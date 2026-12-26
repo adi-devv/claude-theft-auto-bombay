@@ -437,3 +437,13 @@ limit moved 55% → about 59% over the round.
 is; plazas and junctions (bare slabs, giant asphalt cracks, wrong markings); traffic and
 missions that survive real driving (run-overs, stuck vehicles, driven missions, camera).
 
+
+### Round 3 in progress (started 27 Dec 2026, weekly limit 58% at launch)
+
+Seven Opus 5.6 builders launched from the brief in ARCHITECTURE.md §13: LIFE, CITY,
+LANDMARKS, PEOPLE, VEHICLES, RENDER, PLAY (ownership as §12.1). When they report: log tokens
+here, relay cross-area requests, integrate (check-map, smoke, integ), run
+`node harness/run.mjs --round 3`, write `captures/round-3/NOTES.md`, launch one fresh Fable
+critic with the same brief as round 2 (no previous scores), record `CRITIC.md`, update the
+tables, commit, tag `round-3`, push, then round 4. Check the weekly limit at each report
+(stop and power-off rule in the Protocol section).
