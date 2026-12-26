@@ -5,11 +5,13 @@ Marine Drive to the Gateway of India, Churchgate to Crawford Market — running 
 browser on Three.js/WebGL. Every model, texture, sound and animation is generated in code;
 nothing is downloaded at runtime.
 
-> **Status: round 1.** The whole game exists in a first playable form: the city and its
-> landmarks, eleven vehicle types, on-foot movement and combat, traffic, pedestrians, police
-> and a five-star wanted level, five story missions, fares, races, shops, HUD, map, radio and
-> saving. It is rough. Each round an independent critic scores it and the next round fixes
-> that critic's list; scores and usage per round are in [ROUNDS.md](ROUNDS.md).
+> **Status: round 3.** The whole game is playable: the city and its landmarks, over twenty vehicle
+> models including boats, on-foot movement and combat, traffic, pedestrians, vendors, police
+> and a five-star wanted level, five story missions, fares, races, shops, local trains you can
+> ride, a full day and night with monsoon storms, HUD, map, radio and saving. It is still far
+> from the commercial bar it is judged against. Each round an independent critic scores it and
+> the next round fixes that critic's list; scores and usage per round are in
+> [ROUNDS.md](ROUNDS.md).
 
 ## Run it
 
@@ -62,7 +64,7 @@ npm install            # only for the harness (puppeteer-core) and to re-vendor 
 npm run check          # map, road-network and collision checks in Node, no browser
 npm run harness        # headless capture: screenshots, telemetry, traces → captures/latest/
 npm run harness -- --suite smoke
-npm run harness -- --round 1     # write the round's capture packet to captures/round-1/
+npm run harness -- --round 3     # write the round's capture packet to captures/round-3/
 ```
 
 The harness drives the installed Chrome or Edge headless with the GPU on (set `BROWSER_PATH`

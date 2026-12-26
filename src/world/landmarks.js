@@ -1,7 +1,8 @@
 // Hero landmarks. Each is written into its own Geo (one mesh, one draw call) in local space:
 // +X right, front facade faces −Z, origin at the footprint centre, y = 0 at footpath level.
 import { Geo, rgb } from './geo.js';
-import { H, blackHorse, wellington, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
+import { H, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
+import { I, blackHorse, wellington, portMemorial, gatehouse, runFountains } from './lm-icons.js';
 
 // ---------- shared vocabulary ----------
 export function kit(g) {
@@ -372,19 +373,23 @@ B.bombay_hospital = hospital('#e2ddd0', 48, 13);
 B.st_george = hospital('#d9cbb0', 14, 3);
 B.asvini = hospital('#ece8de', 14, 4);
 
-Object.assign(B, H);
+Object.assign(B, H, I);
 B.malabar = (g, k, l) => malabar(g, l);
 
 // The Kala Ghoda itself: a riderless black horse on a plinth.
-export const kalaGhoda = blackHorse;
+let night = null; // glow and lamp helpers of the build in progress
+export const kalaGhoda = (g, colliders, x, z, heading) => blackHorse(g, colliders, x, z, heading, night);
 
 // Works that belong to a landmark's setting; they share its mesh, so they cost no draw call.
 const SETTING = {
   regal_cinema(g, k, c) { g.at(32, 0.14, 410, 0); wellington(g); c.colliders.addCircle(32, 410, 6.6, { y1: 8, tag: 'landmark', ref: { id: 'regal_cinema' } }); c.lamp(32, 402); c.lamp(32, 418); },
   townhall(g, k, c) { horniman(g, k, c.F, c.colliders, c.masses); c.lamp(205, 12); },
+  airindia(g, k, c) { c.F.claim(-548, 368, 27, 27, 5.236, 'airindia'); c.F.keepOpen(-522, 296, -548, 368, 12, 0.1); }, // no ordinary block may stand against it
   trident(g, k, c) { const s = c.site(-536, 414, 11.5, 11.5, 5.236, 'express', 16); if (s) express(g, s.box); },
   eros(g, k, c) { const s = c.site(-438, -137, 11.5, 11.5, 4.712, 'soona', 16); if (s) soona(g, k, s.box, 11.5); },
-  gpo(g, k, c) { const s = c.site(330, -172, 17, 11, Math.PI, 'port_trust', 40); if (s) { portTrust(g, k, s.box, 17, 11); c.lamp(s.x - 8, s.z + 16); c.lamp(s.x + 8, s.z + 16); } },
+  gpo(g, k, c) { const s = c.site(330, -172, 17, 11, Math.PI, 'port_trust', 40); if (s) { portTrust(g, k, s.box, 17, 11); c.lamp(s.x - 8, s.z + 16); c.lamp(s.x + 8, s.z + 16); }
+    const m = c.site(312, -164, 3.4, 3.4, 0, 'port_memorial', 30); if (m) { portMemorial(g, m.box); c.lamp(m.x, m.z, 0.35); }
+    const h = c.site(456, -150, 10.5, 5, -Math.PI / 2, 'ballard_gatehouse', 14); if (h) { gatehouse(g, k, h.box); c.lamp(h.x - 8, h.z, 0.3); } },
   malabar(g, k, c) {
     let b = null;
     for (let x = -730; x <= -660; x += 3) for (let z = -930; z <= -850; z += 3) { if (c.map.zoneAt(x, z)?.id !== 'chowpatty' || c.F.outerDist(x, z) < 6) continue; const d = Math.hypot(x + 692, z + 880); if (!b || d < b[2]) b = [x, z, d]; }
@@ -408,7 +413,7 @@ function lift(g, amount) {
     return mat(layer, col, o);
   };
 }
-const NO_LIFT = new Set([...Object.keys(H), 'malabar', 'eros', 'metro_cinema', 'taj_tower', 'rbi', 'bse']);
+const NO_LIFT = new Set([...Object.keys(H), ...Object.keys(I), 'malabar', 'eros', 'metro_cinema', 'taj_tower', 'rbi', 'bse']);
 
 export function buildLandmarks(G, F, add) {
   const { map, colliders } = G.world, out = { signs: [], beacons: [], lamps: [], records: [], masses: [] };
@@ -416,6 +421,7 @@ export function buildLandmarks(G, F, add) {
   // Pool of light on the ground. Falls back to a lamp with its head underground (light in the
   // baked street map, no visible star) when the renderer has no spill lights.
   const lamp = (x, z, power = 0.2) => { if (G.render?.spillLight) G.render.spillLight(x, z, { reach: 13, color: 0xffc890, power }); else out.lamps.push({ x, y: -9, z }); };
+  night = { lamp, glow }; runFountains(G);
   // Nearest clear plot to (x, z) for an extra building; claims it and moves the pen there.
   const site = (g, x, z, hx, hz, heading, id, reach) => {
     const c = Math.cos(heading), s = Math.sin(heading), fits = (px, pz) => {
@@ -430,6 +436,7 @@ export function buildLandmarks(G, F, add) {
   for (const def of map.LANDMARKS) {
     const h = (def.heading * Math.PI) / 180, g = new Geo(), y = 0.14, l = { ...def, signs: [], beacons: [], lamps: [], glow, rng: G.rng.at('landmark', def.x, def.z) };
     const toWorld = (x, z) => ({ x: def.x + x * Math.cos(h) - z * Math.sin(h), z: def.z + x * Math.sin(h) + z * Math.cos(h) });
+    if (!def.backdrop && def.id !== 'malabar') l.glow = (x, y0, z, c, size, i) => { const p = toWorld(x, z); glow(p.x, y0, p.z, c, size, i); };
     const box = (x, z, hx, hz, top, rot = 0, low = false) => {
       const p = toWorld(x, z);
       if (def.id === 'flora_fountain' && x === 0 && z === 0) colliders.addCircle(p.x, p.z, 7.2, { y1: 3, tag: 'landmark', ref: { id: def.id } });

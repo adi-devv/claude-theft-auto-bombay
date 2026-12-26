@@ -6,20 +6,23 @@ import { Crowd, POSE, createFootpaths, makeLook, KHAKI, ELITE, WHITES } from './
 import { Instances, clamp, wrap, approach, turnTo, headingTo, isPlayer, num, TAU } from './util.js';
 import { pointInPoly } from '../world/mapdata.js';
 
-const CHAR_IN = 40, CHAR_OUT = 47, CHAR_MAX = 24, R_WALK = 105, R_SLOT = 100;
-const CAP = 96;
+const CHAR_IN = 40, CHAR_OUT = 47, CHAR_MAX = 24, CHAR_FIRST = 3, R_WALK = 105, R_SLOT = 100;
+const CAP = 230, WALKERS = 74, SLOTTED = 72, STROLLERS = 58; // people simulated around the viewer
+const VIEW_FILL = 44; // people put in clear view of the camera when a scene is first filled
 const SCARED = { flee: 1, cower: 1, fall: 1, dead: 1, pulledOut: 1, hit: 1 };
 const clipOf = { stand: 'idle' };
 
 export function createPeds(G, nav, traffic) {
   const net = nav.net, col = G.world.colliders, fp = createFootpaths(G);
   const rng = G.rng.stream('peds');
-  const crowd = new Crowd(G, 260);
+  const crowd = new Crowd(G, 460);
   const peds = G.peds;
   const focus = traffic.focus;
   const stats = { spawned: 0, killed: 0, hit: 0, fled: 0, fights: 0, crossings: 0, punches: 0, returned: 0, unstuck: 0 };
   const slots = [], matches = [];
-  let nextId = 1, stepN = 0, populated = false, lastFx = 1e9, lastFz = 1e9, slotR = R_SLOT, nChars = 0, walkers = 0, slotted = 0;
+  let nextId = 1, stepN = 0, populated = false, lastFx = 1e9, lastFz = 1e9, slotR = R_SLOT, nChars = 0, walkers = 0, slotted = 0, strollers = 0;
+  const lastP = { x: G.player.pos.x, z: G.player.pos.z }, extras = [];
+  let bubbleT = 0;
   const tmp = { x: 0, z: 0, heading: 0 }, res = {}, vA = new THREE.Vector3(), vB = new THREE.Vector3();
   const P = G.player;
   // The city's day: how many people are out, how many of them by the sea, how many round the offices.
@@ -49,6 +52,7 @@ export function createPeds(G, nav, traffic) {
       edge: null, slot: null, match: null, clip: '', clipT: 0, y: 0, phase: r.range(0, 6), amp: 0,
       t: 0, dx: 0, dz: 0, run: 0, fx: 0, fz: 0, ax: 0, az: 0, dead: false, gone: false, stuckT: 0, dodgeT: 0,
       sees: false, seesT: 0, shotT: r.range(0.4, 1.2), burst: 0, arrestT: 0, punchT: 0, route: null, routeI: 0, routeT: 0, whisk: 0,
+      area: null, from: null, goalPt: null, rest: '', side: 0, hug: false, ret: null, after: '', tx: undefined, ddx: 0, ddz: 0, fleeH: 0, blindT: 0, sideS: 0, speed: 0, beat: false, goal: null, mayShoot: false,
       lie: 0, seatY: 0, crimeT: -9, name: o.name || null, unit: o.unit || null, cover: null, maxHealth: 0, blip: o.blip,
       isPed: true, mission: !!o.mission, persistent: !!o.persistent,
     };
@@ -73,6 +77,21 @@ export function createPeds(G, nav, traffic) {
     giveCharacter(p);
     return p;
   }
+
+  // Nobody stands on top of the player when they appear somewhere: at boot, after a respawn, after a teleport.
+  function makeRoom(force) {
+    const moved = Math.hypot(P.pos.x - lastP.x, P.pos.z - lastP.z);
+    lastP.x = P.pos.x; lastP.z = P.pos.z;
+    if (!force && (moved < 4 || P.vehicle || P.mode === 'train')) return;
+    bubbleT = G.time.t + 5;
+    for (const p of [...peds]) {
+      if (p.mission || p.persistent || p.persist || p.unit || d2(p, P.pos.x, P.pos.z) > 7.5) continue;
+      if (p.slot) p.slot.cool = G.time.t + 60;
+      if (p.match) p.match.lost(p);
+      remove(p);
+    }
+  }
+  G.events.on('player:respawn', () => makeRoom(true));
 
   function dropFarthest() {
     let b = null, bd = 0;
@@ -206,8 +225,20 @@ export function createPeds(G, nav, traffic) {
     p.edge = { type: 2, pts, u: 0, len: polyLen(pts), to: { road, side: -side, end }, road, side, s, dir: 1, off: 0, node: net.nodes.get(end === 'a' ? road.a : road.b), end, go: false, wait: 0 };
   }
   // Safe to step out? Red for this road at signals; a gap in the traffic everywhere.
+  const gates = new Map();
   function canCross(p, e) {
     const signalled = e.node.kind === 'signal';
+    if (!signalled) { // people gather and cross in a bunch, then the traffic gets its turn
+      const k = e.road.index * 2 + (e.end === 'b' ? 1 : 0), g = gates.get(k) ?? -99, t = G.time.t - g;
+      const rest = e.node.kind === 'roundabout' ? 26 : 15;
+      if (t > 2.2 && t < rest) return false;
+      if (!gapFor(p, e, false)) return false;
+      if (t >= rest) gates.set(k, G.time.t);
+      return true;
+    }
+    return gapFor(p, e, true);
+  }
+  function gapFor(p, e, signalled) {
     if (e.wait < 20 && traffic.pressed(e.road, e.end)) return false;
     if (signalled && net.signal(e.node.id, e.road, G.time.t) !== 'red') return false;
     const need = Math.min(15, (e.len / Math.max(1.8, p.pace * 1.35)) * 0.85);
@@ -244,6 +275,11 @@ export function createPeds(G, nav, traffic) {
         return;
       }
       speed = Math.max(speed * 1.35, 1.8);
+      { // whether or not anybody is watching: cars with real bodies are about
+        if ((stepN + p.id) % 4 === 0 || !near) { const L = e.len || 1; e.car = carAhead(p, (e.pts[1].x - e.pts[0].x) / L, (e.pts[1].z - e.pts[0].z) / L); }
+        if (e.car === 1) { p.tx = headingTo(e.pts[1].x - e.pts[0].x, e.pts[1].z - e.pts[0].z); play(p, 'idle'); if (!near) p.vel.x = p.vel.z = 0; else p.dx = p.dz = 0; return; }
+        if (e.car === 2) speed = 3.4; // caught in front of one: get out of the way
+      }
     }
     play(p, 'walk');
     if (e.type === 0) sidestep(p, e, dt);
@@ -267,6 +303,18 @@ export function createPeds(G, nav, traffic) {
       if ((stepN + p.id) % 6 === 0) p.hug = col.blocked(tmp.x, tmp.z, 0.8);
       if (p.hug) { col.resolveCircle(tmp.x, tmp.z, 0.3, 0.5, res); if (res.hit) { p.pos.x = res.x; p.pos.z = res.z; } }
     }
+  }
+  // A moving vehicle about to pass where this person is heading: 1 wait for it, 2 already in its path, 0 clear.
+  function carAhead(p, ux, uz) {
+    for (const v of G.vehicles) {
+      const rx = p.pos.x - v.pos.x, rz = p.pos.z - v.pos.z, s = Math.hypot(v.vel.x, v.vel.z);
+      if (s < 0.4 || rx * rx + rz * rz > (v.radius + 4 + s * 1.6) ** 2) continue;
+      const c = Math.cos(v.heading), sn = Math.sin(v.heading), far = v.hz + 0.7 + s * 0.9 + s * s * 0.09;
+      const inside = (k, m) => { const x = rx + ux * k, z = rz + uz * k, f = x * sn - z * c; return Math.abs(x * c + z * sn) < v.hx + m && f > -v.hz - 0.4 && f < far; };
+      if (inside(0, 0.45)) return 2;
+      if (inside(0.7, 0.5) || inside(1.5, 0.5)) return 1;
+    }
+    return 0;
   }
   function advance(p, e, d) {
     if (e.type === 0) {
@@ -419,11 +467,11 @@ export function createPeds(G, nav, traffic) {
       const dx = p.pos.x - v.pos.x, dz = p.pos.z - v.pos.z, D = dx * dx + dz * dz, s = Math.abs(v.speed);
       if (D > 484 || s < 4) continue;
       const lane = v.ai?.agent && v.driver === 'ai' && !p.onRoad; // ordinary traffic beside a footpath is nothing new
-      if (lane) continue;
+      if (lane && D > 80) continue;
       const ux = v.vel.x / s, uz = v.vel.z / s, along = dx * ux + dz * uz;
       if (along < 0 || along > s * 1.25 + 3) continue;
       const lat = dx * uz * -1 + dz * ux; // signed distance off its line
-      if (Math.abs(lat) > v.hx + 1.1) continue;
+      if (Math.abs(lat) > v.hx + (lane ? 0.45 : 1.1)) continue;
       const side = lat >= 0 ? 1 : -1;
       p.dodgeT = 0.55; p.ddx = -uz * side; p.ddz = ux * side;
       if (v.driver === 'player' && !p.hostile && p.role !== 'cop' && p.role !== 'mission' && s > 7) startFlee(p, v.pos.x, v.pos.z, rng.range(3, 6));
@@ -556,7 +604,12 @@ export function createPeds(G, nav, traffic) {
 
   // ---------- slots: people who belong to a place ----------
   function addSlot(x, z, heading, kind, o = {}) {
-    if (!o.free && col.blocked(x, z, 0.3)) return false;
+    if (!o.free) {
+      if (col.blocked(x, z, 0.3)) return false;
+      const h = net.nearest(x, z, 24);
+      if (h && h.s > h.road.sA && h.s < h.road.sB && Math.abs(h.side) < h.road.half + 0.6) return false; // not within reach of a wing mirror
+      for (const [ox, oz] of [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) if (net.surface(x + ox, z + oz) === 'road') return false; // nor where a bus swings round a corner
+    }
     slots.push({ x, z, heading, kind, seatY: o.seatY || 0, role: o.role || 'civilian', r: o.r ?? slotRng.next(), ped: null, cool: 0, weight: o.weight || 1, sea: !!o.sea || seaSlots });
     return true;
   }
@@ -589,6 +642,16 @@ export function createPeds(G, nav, traffic) {
       const n = r.int(2, 4), fx = Math.sin(st.heading), fz = -Math.cos(st.heading);
       for (let i = 0; i < n; i++) addSlot(st.x - fz * (i - n / 2) * 0.95 - fx * 0.2 * (i % 2), st.z + fx * (i - n / 2) * 0.95 - fz * 0.2 * (i % 2), st.heading + r.range(-0.6, 0.6), r.pick(['idle', 'phone', 'idle', 'talk']));
     }
+    // Commuters on the platforms.
+    for (const l of map.RAIL) if (l.platform) {
+      const [a, b] = l.pts, L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, off = (k) => (k - (l.tracks - 1) / 2) * l.gauge, last = off(l.tracks - 1) + 2.4;
+      const rows = [-last, last];
+      for (let k = 0; k < l.tracks - 1; k += 2) rows.push((off(k) + off(k + 1)) / 2);
+      for (const o of rows) for (let q = 12 + r.range(0, 6); q < l.platform.to - 6; q += r.range(3.2, 9)) {
+        const o2 = o + r.range(-0.35, 0.35), n = r.chance(0.3) ? 2 : 1;
+        for (let k = 0; k < n; k++) addSlot(a[0] + ux * (q + k * 0.75) - uz * o2, a[1] + uz * (q + k * 0.75) + ux * o2, n > 1 ? headingTo(ux, uz) + (k ? Math.PI : 0) : r.range(0, TAU), n > 1 ? (k ? 'idle' : 'talk') : r.pick(['idle', 'phone', 'idle']));
+      }
+    }
     // Vendors behind their stalls: every stall WORLD lists, plus the older list of standing places.
     const posts = [];
     for (const v of sp.vendors || []) posts.push(v);
@@ -596,6 +659,14 @@ export function createPeds(G, nav, traffic) {
       const h = s.heading || 0, q = { x: s.vendorX ?? s.x - Math.sin(h) * 0.9, z: s.vendorZ ?? s.z + Math.cos(h) * 0.9, heading: h, sure: true };
       const at = posts.findIndex((v) => Math.hypot(v.x - s.x, v.z - s.z) < 2.2);
       if (at >= 0) posts[at].sure = true; else posts.push(q);
+    }
+    // A vendor never stands in the road: if that side of the stall is carriageway they serve from the other.
+    const inRoad = (x, z) => { if (net.surface(x, z) === 'road') return true; for (const [ox, oz] of [[0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]]) if (net.surface(x + ox, z + oz) === 'road') return true; return false; };
+    for (let i = posts.length - 1; i >= 0; i--) {
+      const v = posts[i], h = v.heading || 0;
+      if (!inRoad(v.x, v.z)) continue;
+      const x = v.x + Math.sin(h) * 1.75, z = v.z - Math.cos(h) * 1.75;
+      if (inRoad(x, z) || col.blocked(x, z, 0.2)) posts.splice(i, 1); else posts[i] = { ...v, x, z, heading: wrap(h + Math.PI) };
     }
     if (posts.length) for (const v of posts) addSlot(v.x, v.z, v.heading || 0, 'vend', { role: 'vendor', r: r.next() * (v.sure ? 0.15 : 0.8), free: true });
     else for (const road of net.roads) {
@@ -650,13 +721,20 @@ export function createPeds(G, nav, traffic) {
     const sea = seaTime();
     slotted = 0;
     for (const p of peds) if (p.slot) slotted++;
-    const cap = Math.round(46 * G.params.peds), R2 = slotR * slotR;
-    for (const s of slots) {
+    const cap = Math.round(SLOTTED * G.params.peds), R2 = slotR * slotR;
+    let list = slots;
+    if (all) { // fill the picture first, then outwards
+      const near = [];
+      for (const s of slots) { const d = Math.hypot(s.x - focus.x, s.z - focus.z); if (d < R_SLOT) near.push([s, d + (traffic.seen(s.x, s.z, 170) ? 0 : 200)]); }
+      list = near.sort((a, b) => a[1] - b[1]).map((q) => q[0]);
+      if (slotted > cap * 0.7) for (const p of [...peds]) if (p.slot && !traffic.inView(p.pos.x, p.pos.z, 170)) { remove(p); slotted--; }
+    }
+    for (const s of list) {
       const d = (s.x - focus.x) ** 2 + (s.z - focus.z) ** 2;
       if (s.ped) { if (d > (R_SLOT + 15) ** 2 || (slotted > cap && d > R2)) { if (d > 60 * 60 || !traffic.visible(s.x, s.z)) { remove(s.ped); slotted--; } } continue; }
       if (d > R2 || slotted >= cap || G.time.t < s.cool) continue;
       const lim = s.role === 'vendor' ? 0.9 * f : f * (s.kind.startsWith('sit') ? wet : 1) * (s.sea ? sea : 1);
-      if (s.r > lim) continue;
+      if (s.r > lim || (s.x - P.pos.x) ** 2 + (s.z - P.pos.z) ** 2 < 9) continue;
       if (!all && d < 45 * 45 && traffic.visible(s.x, s.z)) continue;
       fillSlot(s);
     }
@@ -664,16 +742,27 @@ export function createPeds(G, nav, traffic) {
   }
 
   // ---------- walkers ----------
-  function spawnWalker(all) {
-    for (let t = 0; t < 10; t++) {
-      const road = net.roads[rng.int(0, net.roads.length - 1)];
-      const w = (road.sB - road.sA) * (road.id.startsWith('cc') ? 3 : road.arcade ? 2.2 : road.kind === 'lane' ? 0.7 : road.seaSide ? 0.4 + 1.6 * seaTime() : OFFICE.test(road.id) ? officeTime() : 1);
-      if (rng.next() * 700 > w) continue;
-      const side = road.seaSide && rng.chance(0.75) ? (road.seaSide === 'left' ? -1 : 1) : rng.sign(), s = rng.range(road.sA + 4, road.sB - 4);
+  const okSpot = (x, z, all) => {
+    const d = Math.hypot(x - focus.x, z - focus.z);
+    return !(d > R_WALK + 40 || (!all && (d > R_WALK || d < 25 || (d < 62 && traffic.visible(x, z)))) || d2At(x, z, P.pos.x, P.pos.z) < 12 || d2At(x, z, focus.cx, focus.cz) < 14);
+  };
+  const d2At = (x, z, a, b) => (x - a) * (x - a) + (z - b) * (z - b);
+  function spawnWalker(all, mustSee) {
+    for (let t = 0; t < (mustSee ? 24 : 10); t++) {
+      let road, side, s;
+      if (mustSee) { // somewhere in the picture, on the nearest footpath
+        const f = rng.range(9, 125), l = rng.range(-1, 1) * f * focus.tan * 0.94, h = net.nearest(focus.cx + focus.fx * f - focus.fz * l, focus.cz + focus.fz * f + focus.fx * l, 34);
+        if (!h) continue;
+        road = h.road; side = h.side >= 0 ? 1 : -1; s = clamp(h.s, road.sA + 4, road.sB - 4);
+      } else {
+        road = net.roads[rng.int(0, net.roads.length - 1)];
+        const w = (road.sB - road.sA) * (road.id.startsWith('cc') ? 3 : road.arcade ? 2.2 : road.kind === 'lane' ? 0.7 : road.seaSide ? 0.4 + 1.6 * seaTime() : OFFICE.test(road.id) ? officeTime() : 1);
+        if (rng.next() * 700 > w) continue;
+        side = road.seaSide && rng.chance(0.75) ? (road.seaSide === 'left' ? -1 : 1) : rng.sign(); s = rng.range(road.sA + 4, road.sB - 4);
+      }
       net.offsetPoint(road, s, fp.midOff(road, side), tmp);
-      const d = Math.hypot(tmp.x - focus.x, tmp.z - focus.z);
-      if (d > R_WALK || (!all && d < 62 && traffic.visible(tmp.x, tmp.z)) || (!all && d < 25) || Math.hypot(tmp.x - P.pos.x, tmp.z - P.pos.z) < 3) continue;
-      const cop = rng.chance(0.035), n = cop ? 1 : rng.chance(0.3) ? 2 : 1, dir = rng.sign();
+      if (!okSpot(tmp.x, tmp.z, all) || (mustSee && !traffic.seen(tmp.x, tmp.z, 170))) continue;
+      const cop = rng.chance(0.03), n = cop ? 1 : rng.chance(0.3) ? 2 : 1, dir = rng.sign();
       for (let i = 0; i < n; i++) {
         const p = make(cop ? 'cop' : 'civilian', tmp.x, tmp.z, 0, { state: 'walk' });
         p.beat = cop;
@@ -685,23 +774,134 @@ export function createPeds(G, nav, traffic) {
         p.pos.x = tmp.x; p.pos.z = tmp.z; p.heading = tmp.heading;
         walkers++;
       }
-      return true;
+      return n;
     }
-    return false;
+    return 0;
   }
   function manageWalkers(all) {
-    const cap = Math.round(44 * G.params.peds * timeFactor() * (G.weather.rain > 0.5 ? 0.7 : 1));
-    walkers = 0;
+    const f = G.params.peds * timeFactor() * (G.weather.rain > 0.5 ? 0.6 : 1), cap = Math.round(WALKERS * f), capS = Math.round(STROLLERS * f);
+    walkers = strollers = 0;
     let bodies = 0;
     for (let i = peds.length - 1; i >= 0; i--) {
       const p = peds[i];
       if (p.dead) bodies++;
       if (p.slot || p.match || p.persist || p.persistent || p.mission || p.unit) continue;
-      const D = d2(p, focus.x, focus.z), far = D > (R_WALK + 20) ** 2;
+      const D = d2(p, focus.x, focus.z), far = D > (R_WALK + 45) ** 2 || (D > (R_WALK + 15) ** 2 && !traffic.inView(p.pos.x, p.pos.z, 180));
       if (far || (p.dead && ((p.t > 22 && D > 900 && !traffic.visible(p.pos.x, p.pos.z)) || p.t > 90 || (bodies > 9 && p.t > 5)))) { remove(p); continue; }
-      if (!p.dead) walkers++;
+      if (!p.dead) { if (p.state === 'stroll') strollers++; else walkers++; }
     }
-    if (all) { for (let i = 0; i < cap * 12 && walkers < cap; i++) spawnWalker(true); } else for (let i = 0; i < 2 && walkers < cap && peds.length < CAP; i++) spawnWalker(false);
+    if (all) {
+      for (const a of areas) if (a.gap() < 150) while (!a.ready) a.build(200);
+      let n = 0;
+      for (const p of peds) if (traffic.seen(p.pos.x, p.pos.z, 170)) n++;
+      const fill = Math.round(VIEW_FILL * f);
+      for (let i = 0; i < 90 && n < fill; i++) {
+        if (strollers < capS) n += spawnStroller(true, true);
+        if (n < fill && walkers < cap) n += spawnWalker(true, true);
+      }
+      for (let i = 0; i < cap * 12 && walkers < cap; i++) spawnWalker(true);
+      for (let i = 0; i < capS * 2 && strollers < capS; i++) spawnStroller(true);
+      return;
+    }
+    for (const a of areas) if (!a.ready && a.gap() < 190) { a.build(5); break; }
+    if (peds.length < CAP) {
+      for (let i = 0; i < 2 && walkers < cap; i++) spawnWalker(false);
+      if (strollers < capS) spawnStroller(false);
+    }
+  }
+
+  // ---------- strollers: beaches, maidans, plazas and the forecourts of landmarks ----------
+  // Each open place holds a handful of standing points joined by clear straight walks.
+  const areas = [];
+  class Area {
+    constructor(id, x, z, r, n, poly) { this.id = id; this.x = x; this.z = z; this.r = r; this.want = n; this.poly = poly; this.pts = []; this.ready = false; this.tries = 0; this.link = 0; this.rng = G.rng.at('area', x, z); }
+    gap() { return Math.max(0, Math.hypot(this.x - focus.x, this.z - focus.z) - this.r * 0.8); }
+    good(x, z) {
+      if (this.poly && !pointInPoly(x, z, this.poly)) return false;
+      const s = G.world.surface(x, z);
+      return s !== 'road' && s !== 'water' && s !== 'rail' && !col.blocked(x, z, 0.42);
+    }
+    clear(a, b) {
+      const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz) / 1.1);
+      for (let i = 1; i < n; i++) if (!this.good(a.x + (dx * i) / n, a.z + (dz * i) / n)) return false;
+      return true;
+    }
+    build(work) { // a little at a time, so driving up to a place never hitches
+      const N = this.poly ? 64 : 34;
+      while (work-- > 0 && !this.ready) {
+        if (this.pts.length < N && this.tries < N * 9) {
+          this.tries++;
+          const a = this.rng.range(0, TAU), d = Math.sqrt(this.rng.next()) * this.r, x = this.x + Math.sin(a) * d, z = this.z + Math.cos(a) * d;
+          if (this.good(x, z) && !this.pts.some((p) => d2At(p.x, p.z, x, z) < 12)) this.pts.push({ x, z, to: [] });
+        } else if (this.link < this.pts.length) {
+          const p = this.pts[this.link], near = [];
+          for (let i = this.link + 1; i < this.pts.length; i++) { const D = d2At(p.x, p.z, this.pts[i].x, this.pts[i].z); if (D < 34 * 34) near.push([D, i]); }
+          near.sort((a, b) => a[0] - b[0]);
+          let made = 0;
+          for (const [, i] of near.slice(0, 7)) if (made < 4 && this.clear(p, this.pts[i])) { p.to.push(this.pts[i]); this.pts[i].to.push(p); made++; }
+          this.link++;
+        } else { this.pts = this.pts.filter((p) => p.to.length); this.ready = true; }
+      }
+    }
+  }
+  function buildAreas() {
+    const map = G.world.map, zone = (id, n) => {
+      const z = map.ZONES.find((q) => q.id === id);
+      if (!z) return;
+      if (z.circle) { areas.push(new Area(id, z.circle.x, z.circle.z, z.circle.r, n)); return; }
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const [x, y] of z.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, y); z1 = Math.max(z1, y); }
+      areas.push(new Area(id, (x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2, n, z.poly));
+    };
+    zone('chowpatty', 46); zone('oval', 26); zone('cross', 22); zone('azad', 26); zone('gateway_plaza', 34); zone('horniman_garden', 10);
+    for (const id of ['cst', 'churchgate', 'crawford', 'flora', 'metro', 'kala-ghoda', 'taj', 'ballard', 'nariman-point', 'horniman']) { const p = map.PLACES[id]; if (p) areas.push(new Area(id, p.x, p.z, 42, id === 'cst' || id === 'churchgate' ? 34 : 18)); }
+    for (const l of map.LANDMARKS) {
+      if (l.backdrop || !isFinite(l.x)) continue;
+      const h = ((l.heading || 0) * Math.PI) / 180, d = (l.d || 20) / 2 + 14, x = l.x + Math.sin(h) * d, z = l.z - Math.cos(h) * d;
+      if (Math.abs(x) < 1500 && G.world.surface(x, z) !== 'water') areas.push(new Area('front:' + l.id, x, z, clamp((l.w || 30) * 0.55, 20, 46), 18));
+    }
+  }
+  function spawnStroller(all, mustSee) {
+    let best = null, sum = 0;
+    for (const a of areas) if (a.ready && a.pts.length > 2 && a.gap() < R_WALK) { a.w = a.want * (1 - Math.min(0.9, (a.n || 0) / a.want)); sum += a.w; }
+    let k = rng.next() * sum;
+    for (const a of areas) if (a.ready && a.pts.length > 2 && a.gap() < R_WALK) { best = a; if ((k -= a.w) <= 0) break; }
+    if (!best) return 0;
+    for (let t = 0; t < (mustSee ? 16 : 6); t++) {
+      const q = rng.pick(best.pts), nx = rng.pick(q.to), u = rng.next(), x = q.x + (nx.x - q.x) * u, z = q.z + (nx.z - q.z) * u;
+      if (!okSpot(x, z, all) || (mustSee && !traffic.seen(x, z, 170))) continue;
+      const n = rng.chance(0.35) ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const p = make('civilian', x + i * 0.7, z, headingTo(nx.x - x, nx.z - z), { state: 'stroll' });
+        p.area = best; p.from = q; p.goalPt = nx; p.t = 0; p.side = i * 0.75;
+        p.pace = i ? peds[peds.length - 2].pace : best.poly && rng.chance(0.12) ? rng.range(2.4, 3.2) : rng.range(0.8, 1.4);
+        strollers++; best.n = (best.n || 0) + 1;
+      }
+      return n;
+    }
+    return 0;
+  }
+  function stepStroll(p, dt, near) {
+    if (p.t > 0) { p.t -= dt; play(p, p.rest || 'idle'); p.vel.multiplyScalar(0.8); return; }
+    const q = p.goalPt;
+    let dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = Math.hypot(dx, dz);
+    if (d < 1.3 || p.stuckT > 3) {
+      const back = p.stuckT > 3, to = back ? [p.from] : q.to;
+      let nx = rng.pick(to);
+      if (nx === p.from && to.length > 1) nx = rng.pick(to);
+      if (!back && d2At(q.x, q.z, focus.x, focus.z) > 45 * 45) for (const o of to) if (d2At(o.x, o.z, focus.x, focus.z) < d2At(nx.x, nx.z, focus.x, focus.z) && rng.chance(0.7)) nx = o; // the crowd gathers where the viewer is
+      p.from = q; p.goalPt = nx; p.stuckT = 0;
+      if (!back && rng.chance(0.3)) { p.t = rng.range(2, 10); p.rest = rng.pick(['idle', 'phone', 'talk', 'idle']); p.tx = rng.range(-Math.PI, Math.PI); return; }
+      return;
+    }
+    dx /= d; dz /= d;
+    play(p, p.pace > 2 ? 'run' : 'walk');
+    if (near) { want(p, dx, dz, p.pace); p.stuckT = p.speed < p.pace * 0.3 ? p.stuckT + dt : Math.max(0, p.stuckT - dt); }
+    else { p.vel.x = dx * p.pace; p.vel.z = dz * p.pace; p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt; p.heading = turnTo(p.heading, headingTo(dx, dz), 5 * dt); }
+    if ((stepN + p.id) % 5 === 0 || p.hug) { // keep clear of walls, planters and kiosks
+      p.hug = col.blocked(p.pos.x, p.pos.z, 0.45);
+      if (p.hug) { col.resolveCircle(p.pos.x, p.pos.z, 0.32, 0.5, res); if (res.hit) { p.pos.x = res.x; p.pos.z = res.z; p.stuckT += dt * 0.6; } }
+    }
   }
 
   // ---------- cricket ----------
@@ -789,11 +989,16 @@ export function createPeds(G, nav, traffic) {
 
   // ---------- per ped ----------
   function step(p, dt) {
-    const D = eyeD2(p), near = D < 55 * 55 || !!p.character;
+    const D = eyeD2(p), near = D < 45 * 45 || !!p.character;
+    if (!near && (p.state === 'walk' || p.state === 'stroll' || p.state === 'slot')) { // distant walkers move at 20 Hz
+      if ((stepN + p.id) % 3) return;
+      dt *= 3;
+    }
     p.dx = p.dz = 0;
     const face = p.tx;
     switch (p.state) {
       case 'walk': stepWalk(p, dt, near); break;
+      case 'stroll': stepStroll(p, dt, near); break;
       case 'slot': play(p, SLOT_CLIP[p.slot?.kind] || 'idle'); break;
       case 'cricket': stepCricket(p); break;
       case 'flee': stepFlee(p, dt); break;
@@ -822,10 +1027,10 @@ export function createPeds(G, nav, traffic) {
     const still = p.state === 'slot' || (p.state === 'dead' && p.t > 2);
     if ((stepN + p.id) % 6 === 0 && near) {
       watchTraffic(p);
-      if (!still) avoid(p);
+      if (!still || D < 9) avoid(p);
     }
     if (still && p.dodgeT <= 0) { p.vel.set(0, 0, 0); }
-    else if (near || p.state !== 'walk') {
+    else if (near || (p.state !== 'walk' && p.state !== 'stroll')) {
       let wx = p.dx + p.ax, wz = p.dz + p.az;
       if (p.dodgeT > 0) { p.dodgeT -= dt; wx = p.ddx * 4.6; wz = p.ddz * 4.6; }
       if (!down) {
@@ -841,7 +1046,7 @@ export function createPeds(G, nav, traffic) {
       if (sp > 0.4 && !down && !(p.clip.startsWith('aim') || p.clip === 'fire')) p.heading = turnTo(p.heading, headingTo(p.vel.x, p.vel.z), 9 * dt);
       else if (face !== undefined && !down) p.heading = turnTo(p.heading, face, 7 * dt);
     }
-    if ((stepN + p.id) % 8 === 0 && !still) p.y = groundY(p.pos.x, p.pos.z);
+    if ((stepN + p.id) % (near ? 8 : 24) === 0 && !still) p.y = groundY(p.pos.x, p.pos.z);
     p.pos.y = approach(p.pos.y, p.y, dt * 1.5);
     const sp = Math.hypot(p.vel.x, p.vel.z);
     p.speed = down ? 0 : sp;
@@ -874,7 +1079,8 @@ export function createPeds(G, nav, traffic) {
     }
     if (!P.vehicle && p.state !== 'fight' && p.state !== 'hunt') {
       const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-      if (d < 1.1 && d > 0.01) { ax += (dx / d) * (1.1 - d) * 3; az += (dz / d) * (1.1 - d) * 3; }
+      const R = G.time.t < bubbleT ? 2.4 : 1.1; // give someone who has just appeared a moment
+      if (d < R && d > 0.01) { ax += (dx / d) * (R - d) * 3; az += (dz / d) * (R - d) * 3; }
     }
     for (const v of G.vehicles) {
       const dx = p.pos.x - v.pos.x, dz = p.pos.z - v.pos.z;
@@ -890,6 +1096,7 @@ export function createPeds(G, nav, traffic) {
   // ---------- frame ----------
   let ballMesh = null;
   function frame() {
+    makeRoom(false);
     crowd.begin();
     for (const p of peds) {
       if (p.character) continue;
@@ -901,24 +1108,38 @@ export function createPeds(G, nav, traffic) {
       else if (p.clip === 'talk' || p.clip === 'vend' || p.clip === 'phone') pose = POSE.talk;
       crowd.add(p.pos.x, p.pos.y + (p.slot ? p.seatY : 0), p.pos.z, p.heading, p.scale, p.look, p.phase, p.amp, pose, p.lie);
     }
+    for (const f of extras) f(crowd); // passengers on the trains
     crowd.end();
     ballMesh.begin();
     for (const m of matches) if (m.live && m.ball.on) ballMesh.add(m.ball.x, m.ball.y + 0.1, m.ball.z, 0);
     ballMesh.end();
   }
 
+  let unarmed = false;
+  function fill(dt) {
+    for (const p of [...peds]) {
+      if (p.persist || p.persistent || p.mission || p.unit || p.match || p.dead) continue;
+      const D = d2(p, focus.x, focus.z);
+      if (D > R_WALK * R_WALK || (!p.slot && D > 30 * 30 && !traffic.inView(p.pos.x, p.pos.z, 170))) remove(p); // the rest are dealt out again, the picture first
+    }
+    for (const a of areas) { a.n = 0; for (const p of peds) if (p.area === a) a.n++; }
+    slotR = R_SLOT;
+    populated = false; for (const m of matches) m.update(dt); // a match in the picture may start now
+    manageSlots(true); manageWalkers(true); makeRoom(true); manageCharacters(CHAR_FIRST);
+    populated = true;
+  }
   function update(dt) {
     stepN++;
-    if (!populated || Math.hypot(focus.x - lastFx, focus.z - lastFz) > 110) {
-      for (const p of [...peds]) if (!p.persist && !p.persistent && !p.mission && !p.unit && !p.match && d2(p, focus.x, focus.z) > R_WALK * R_WALK) remove(p);
-      slotR = R_SLOT;
-      for (const m of matches) m.update(dt);
-      manageSlots(true); manageWalkers(true); manageCharacters(CHAR_MAX);
-      populated = true;
-    }
+    if (!populated || Math.hypot(focus.x - lastFx, focus.z - lastFz) > 40) fill(dt); // first step, a teleport or a camera cut
     lastFx = focus.x; lastFz = focus.z;
+    makeRoom(false);
+    if (unarmed && G.combat?.attachWeapon) { unarmed = false; for (const p of peds) if (p.armed && p.character) G.combat.attachWeapon(p, p.weapon); } // made before combat existed
     for (const m of matches) m.update(dt);
     for (let i = peds.length - 1; i >= 0; i--) { const p = peds[i]; if (p) step(p, dt); }
+    if (G.time.t < bubbleT && P.mode === 'foot') for (const p of peds) { // and nobody strolls into them while they get their bearings
+      const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+      if (d < 1.7 && d > 0.01 && !p.dead && !p.mission && !p.persistent && !p.unit && !p.hostile) { p.pos.x = P.pos.x + (dx / d) * 1.7; p.pos.z = P.pos.z + (dz / d) * 1.7; }
+    }
     const k = stepN % 10;
     if (k === 2) manageWalkers(false);
     if (k === 6 && stepN % 20 === 6) manageSlots(false);
@@ -926,14 +1147,15 @@ export function createPeds(G, nav, traffic) {
   }
 
   const S = {
-    spawn, remove, despawn: remove, scare, stats, slots, matches, stepHunt, setPath, make, giveCharacter, fp, col, dmgPlayer,
+    spawn, remove, despawn: remove, extras, areas, scare, stats, slots, matches, stepHunt, setPath, make, giveCharacter, fp, col, dmgPlayer,
     init() {
       const g = new THREE.SphereGeometry(0.075, 8, 6);
       const cols = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < cols.length; i += 3) { cols[i] = 0.55; cols[i + 1] = 0.03; cols[i + 2] = 0.03; }
       g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
       ballMesh = new Instances(G.scene, g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), 8);
-      buildSlots(); buildMatches();
+      buildSlots(); buildMatches(); buildAreas();
     },
+    prewarm() { unarmed = !G.combat; fill(0); lastFx = focus.x; lastFz = focus.z; },
     update, frame,
     telemetry() {
       const byState = {}, byRole = {};
@@ -949,7 +1171,10 @@ export function createPeds(G, nav, traffic) {
         if ((!p.slot || (!p.slot.kind.startsWith('sit') && p.slot.kind !== 'vend')) && col.blocked(p.pos.x, p.pos.z, 0.1)) { inWall++; bad.push(['wall', p.state, +p.pos.x.toFixed(1), +p.pos.z.toFixed(1), p.edge?.type, p.edge?.road?.id || p.edge?.node?.id]); }
         if (G.world.surface(p.pos.x, p.pos.z) === 'water' && !p.slot) water++;
       }
-      return { total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };
+      const view = { people: 0, clear: 0 }; // in the camera's frame, and not behind a building
+      let nearest = 99;
+      for (const p of peds) { if (traffic.inView(p.pos.x, p.pos.z, 170)) { view.people++; if (traffic.seen(p.pos.x, p.pos.z, 170)) view.clear++; } if (!p.dead) nearest = Math.min(nearest, Math.sqrt(d2(p, P.pos.x, P.pos.z))); }
+      return { view, nearest: +nearest.toFixed(2), total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };
     },
   };
   return S;

@@ -39,15 +39,16 @@ export function createFx(G) {
   return {
     group,
     tracer(x0, y0, z0, x1, y1, z1) {
+      // A short streak: long bars across the screen read as lasers.
       const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.hypot(dx, dy, dz), v = 320 / l;
       if (l < 6) return;
-      const s = 4 / l; // start clear of the muzzle: the streak is drawn about its middle
-      emit('tracer', x0 + dx * s, y0 + dy * s, z0 + dz * s, { vx: dx * v, vy: dy * v, vz: dz * v, life: Math.max(0.017, (l - 8) / 320) });
+      const s = 2.2 / l; // start clear of the muzzle: the streak is drawn about its middle
+      emit('tracer', x0 + dx * s, y0 + dy * s, z0 + dz * s, { vx: dx * v, vy: dy * v, vz: dz * v, life: Math.max(0.017, (l - 4) / 320) });
     },
     flash(x, y, z, size = 0.35, life = 0.05, color = 0xffc46b, grow = 0) {
-      if (size > 1.2) emit('flashball', x, y, z, { size: size * 0.95, life: Math.min(life, 0.13) / 0.12, color, grow: grow * 0.4 });
+      if (size > 1.2) emit('flashball', x, y, z, { size: size * 0.55, life: Math.min(life, 0.08) / 0.12, color, grow: grow * 0.25 }); // the fireball carries the blast, this only opens it
       else {
-        emit('muzzle', x, y, z, { size: size * 1.25, life: life / 0.05 });
+        emit('muzzle', x, y, z, { size: size * 0.8, life: life / 0.05 });
         G.render?.flash?.(x, y, z, 0xffb060, 26, 0.06);
       }
     },

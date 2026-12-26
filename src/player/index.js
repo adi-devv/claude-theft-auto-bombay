@@ -125,8 +125,10 @@ export default function create(G) {
     return { x: x + Math.sin(face) * 0.06, z: z - Math.cos(face) * 0.06, y: !wall && s.y1 > g + 0.62 ? g + 0.38 : s.y1, face: wrap(face), wall };
   }
   let near = null;
+  let boardable = null;
   function offerSeat() {
     const M = G.missions?.prompt; sitCd -= 1 / 60;
+    if (offerTrain(M)) { near = null; return; }
     if (G.time.step % 6 === 0) {
       near = null; let bd = 9; const C = G.world.colliders;
       if (C && P.mode === 'foot' && !airborne && !P.aiming && P.speed < 4.5) for (const s of C.query(P.pos.x, P.pos.z, 1.35, found)) { if (s.type !== 'box' || !(s.tag === 'parapet' || s.tag === 'bench' || s.tag === 'seawall')) continue; const q = seatOn(s); if (!q || q.y - P.pos.y > 1.05) continue; const d = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); if (d < bd) { bd = d; near = q; } }
@@ -137,6 +139,24 @@ export default function create(G) {
       seat = { ...near, t: 0, up: 0, fx: P.pos.x, fy: P.pos.y, fz: P.pos.z, fh: P.heading }; near = null; api.prompt = null; if (M?.text === 'Sit') M.key = M.text = '';
       P.sitting = true; P.inCover = P.aiming = P.sprinting = false; P.vel.set(0, 0, 0); ch.play('sit', { fade: 0.55 });
     }
+  }
+  // ---------- local trains ---------- (G.trains is LIFE's; it carries the player while aboard)
+  function offerTrain(M) {
+    const T = G.trains;
+    if (!T?.nearestBoardable) return false;
+    if (G.time.step % 6 === 0) boardable = P.mode === 'foot' && !airborne && !P.aiming ? T.nearestBoardable(P.pos.x, P.pos.z, 3) : null;
+    if (!boardable) return false;
+    api.prompt = M?.key && M.action ? null : { key: 'E', text: 'Board' };
+    if (I.pressed('interact') && !(M?.key && M.action) && T.board?.(boardable)) { boardable = null; api.prompt = null; P.inCover = P.sprinting = false; P.vel.set(0, 0, 0); P.speed = 0; lean.f = lean.s = 0; ch.play('hang', { fade: 0.35 }); syncPrev(); }
+    return true;
+  }
+  function riding() {
+    const T = G.trains, tr = P.train;
+    ch.play('hang', { fade: 0.3 }); P.speed = 0; P.aiming = P.inCover = P.sprinting = false;
+    const open = !!(tr && tr.doorsOpen);
+    api.prompt = open ? { key: 'E', text: 'Get off' } : null;
+    if (open && (I.pressed('interact') || I.pressed('enterExit')) && T?.alight?.()) { api.prompt = null; if (P.mode === 'train') P.mode = 'foot'; ch.play('idle', { fade: 0.25 }); syncPrev(); }
+    if (!T || !tr) { P.mode = 'foot'; api.prompt = null; ch.play('idle'); }
   }
   function seated(dt) {
     const s = seat; s.t += dt; P.vel.set(0, 0, 0); P.speed = 0; P.aiming = P.sprinting = false; lean.f *= 0.85; lean.s *= 0.85;
@@ -433,11 +453,13 @@ export default function create(G) {
     },
     update(dt) {
       if (P.mode !== 'driving' || !P.vehicle) { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; lean.pf = lean.f; lean.ps = lean.s; if (P.mode !== 'foot' || down) lean.f = lean.s = 0; }
+      if (P.mode !== 'foot' && P.mode !== 'train') api.prompt = null;
       switch (P.mode) {
         case 'foot': foot(dt); break;
         case 'entering': if (seq) entering(dt); else P.mode = 'foot'; break;
         case 'exiting': if (seq) exiting(dt); else P.mode = 'foot'; break;
         case 'driving': driving(dt); break;
+        case 'train': riding(); break;
         case 'dead': case 'busted': vertical(dt); break;
         default: // 'cutscene': whoever set it moves the player
           if (P.vehicle) driving(dt);
@@ -453,6 +475,7 @@ export default function create(G) {
         ch.root.position.set(s[0], s[1] - 0.05, s[2]).applyMatrix4(v.mesh.matrix); ch.root.quaternion.copy(v.mesh.quaternion);
         return;
       }
+      if (P.mode === 'train') { ch.root.position.copy(P.pos); ch.root.rotation.set(0, -P.heading, 0); return; } // drawn with the coach, which does not interpolate
       const x = prev.x + (P.pos.x - prev.x) * alpha, y = prev.y + (P.pos.y - prev.y) * alpha, z = prev.z + (P.pos.z - prev.z) * alpha, h = prev.h + wrap(P.heading - prev.h) * alpha;
       const dv = Math.hypot(P.pos.x - prev.x, P.pos.z - prev.z) > 3;
       eul.set(-(lean.pf + (lean.f - lean.pf) * alpha), -h, -(lean.ps + (lean.s - lean.ps) * alpha)); q4.setFromEuler(eul);

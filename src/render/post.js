@@ -2,13 +2,108 @@
 // source for next frame's wet-road reflections) → ambient occlusion → bloom mips → composite.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { ssr } from './shared.js';
+import { rawMaterial, ssr } from './shared.js';
 
-const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
-const mat = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
+const VS = 'in vec2 uv; out vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 
-// D3D's compiler folds !(x >= 0) into x < 0 and lets NaN through, so look at the exponent bits.
-const FINITE = 'bool finite3( vec3 c ) { uvec3 e = floatBitsToUint( c ) & uvec3( 0x7f800000u ); return e.x != 0x7f800000u && e.y != 0x7f800000u && e.z != 0x7f800000u; }';
+// Every pass is a branch of one program. Lookups name their mip level, so the branches are real.
+const fs = (reversed) => /* glsl */`
+  in vec2 vUv;
+  uniform sampler2D tCol, tDepth, tHalf, tBloom, tAO;
+  uniform float uPass, uLod, uExposure, uAmt, uAO, uTime, uNightG, uBloom; uniform vec2 uTexel, uNF, uProj;
+  // D3D's compiler folds !(x >= 0) into x < 0 and lets NaN through, so look at the exponent bits.
+  bool finite3( vec3 c ) { uvec3 e = floatBitsToUint( c ) & uvec3( 0x7f800000u ); return e.x != 0x7f800000u && e.y != 0x7f800000u && e.z != 0x7f800000u; }
+  vec4 ok( vec3 c ) { return finite3( c ) ? vec4( c, 1.0 ) : vec4( 0.0 ); }
+  float vz( float d ) {
+    ${reversed ? 'return uNF.x * uNF.y / ( uNF.x + d * ( uNF.y - uNF.x ) );' : 'return uNF.x * uNF.y / ( uNF.y - d * ( uNF.y - uNF.x ) );'}
+  }
+  vec3 P( vec2 uv ) { float z = textureLod( tHalf, uv, 0.0 ).a; return vec3( ( uv * 2.0 - 1.0 ) * uProj * z, z ); }
+  vec3 aces( vec3 c ) {
+    const mat3 A = mat3( 0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777 );
+    const mat3 B = mat3( 1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602 );
+    c = A * c; c = ( c * ( c + 0.0245786 ) - 0.000090537 ) / ( c * ( 0.983729 * c + 0.4329510 ) + 0.238081 );
+    return clamp( B * c, 0.0, 1.0 );
+  }
+  void copyPass() {
+    vec2 o = uTexel * 0.5;
+    vec3 a = textureLod( tCol, vUv + vec2( -o.x, -o.y ), 0.0 ).rgb, b = textureLod( tCol, vUv + vec2( o.x, -o.y ), 0.0 ).rgb;
+    vec3 c = textureLod( tCol, vUv + vec2( -o.x, o.y ), 0.0 ).rgb, d = textureLod( tCol, vUv + vec2( o.x, o.y ), 0.0 ).rgb;
+    // Average only the valid texels: a stray NaN must reach neither the bloom nor the reflections.
+    vec4 s4 = ok( a ) + ok( b ) + ok( c ) + ok( d );
+    vec3 s = s4.rgb / max( s4.a, 1.0 );
+    gl_FragColor = vec4( min( s, vec3( 60.0 ) ), min( vz( textureLod( tDepth, vUv, 0.0 ).r ), 60000.0 ) );
+  }
+  void aoPass() {
+    vec3 p = P( vUv );
+    if ( p.z > 160.0 ) { gl_FragColor = vec4( 1.0 ); return; }
+    vec3 l = p - P( vUv - vec2( uTexel.x, 0.0 ) ), r = P( vUv + vec2( uTexel.x, 0.0 ) ) - p;
+    vec3 d = p - P( vUv - vec2( 0.0, uTexel.y ) ), u = P( vUv + vec2( 0.0, uTexel.y ) ) - p;
+    vec3 dx = abs( l.z ) < abs( r.z ) ? l : r, dy = abs( d.z ) < abs( u.z ) ? d : u;
+    vec3 n = normalize( cross( dy, dx ) );
+    float ang = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832;
+    float R = 0.75 + p.z * 0.012, occ = 0.0;
+    vec2 rad = R / ( p.z * uProj );
+    rad = min( rad, vec2( 0.12 ) );
+    for ( int i = 0; i < 8; i ++ ) {
+      float f = ( float( i ) + 0.5 ) / 8.0, a = ang + float( i ) * 2.39996;
+      vec3 q = P( vUv + vec2( cos( a ), sin( a ) ) * rad * f * 0.5 ) - p;
+      float len = length( q ) + 1e-4;
+      occ += max( dot( q / len, n ) - 0.12, 0.0 ) * smoothstep( R * 1.6, 0.0, len );
+    }
+    float ao = clamp( 1.0 - occ * 0.38, 0.0, 1.0 );
+    gl_FragColor = vec4( mix( ao, 1.0, smoothstep( 90.0, 160.0, p.z ) ) );
+  }
+  void bloomPass() {
+    vec2 o = uTexel;
+    vec3 c = textureLod( tCol, vUv, uLod ).rgb;
+    vec3 k = textureLod( tCol, vUv + o, uLod ).rgb + textureLod( tCol, vUv - o, uLod ).rgb + textureLod( tCol, vUv + vec2( o.x, -o.y ), uLod ).rgb + textureLod( tCol, vUv + vec2( -o.x, o.y ), uLod ).rgb;
+    vec3 s;
+    if ( uPass > 3.5 ) {
+      s = c * 0.25 + k * 0.0625 + ( textureLod( tCol, vUv + vec2( o.x, 0.0 ), uLod ).rgb + textureLod( tCol, vUv - vec2( o.x, 0.0 ), uLod ).rgb + textureLod( tCol, vUv + vec2( 0.0, o.y ), uLod ).rgb + textureLod( tCol, vUv - vec2( 0.0, o.y ), uLod ).rgb ) * 0.125;
+      s *= uAmt;
+    } else {
+      s = c * 0.5 + k * 0.125;
+      if ( uPass < 2.5 ) { // keep only what is brighter than a sunlit wall: lamps, windows, the sun
+        s *= uExposure;
+        float l = max( s.r, max( s.g, s.b ) );
+        s *= smoothstep( 0.95, 2.6, l );
+        s = s / ( 1.0 + l * 0.055 );
+      }
+    }
+    gl_FragColor = vec4( s, 1.0 );
+  }
+  void outPass() {
+    vec3 c = textureLod( tCol, vUv, 0.0 ).rgb;
+    if ( ! finite3( c ) ) c = textureLod( tHalf, vUv, 0.0 ).rgb;
+    if ( uAO > 0.5 ) {
+      // Depth-aware 4-tap upsample of the half-resolution occlusion.
+      float ao = 0.0, ws = 0.0, z0 = textureLod( tHalf, vUv, 0.0 ).a;
+      for ( int i = 0; i < 4; i ++ ) {
+        vec2 o = vec2( i == 0 || i == 3 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0 ) * uTexel;
+        float z = textureLod( tHalf, vUv + o, 0.0 ).a, w = 1.0 / ( 0.02 + abs( z - z0 ) / z0 );
+        ao += textureLod( tAO, vUv + o, 0.0 ).r * w; ws += w;
+      }
+      ao /= ws;
+      c *= mix( ao, 1.0, smoothstep( 0.6, 3.0, max( c.r, c.g ) * uExposure ) );
+    }
+    c = c * uExposure + textureLod( tBloom, vUv, 0.0 ).rgb * uBloom;
+    vec2 q = vUv - 0.5;
+    c *= 1.0 - dot( q, q ) * 0.42;
+    c = aces( c * 1.32 );
+    // Grade: warm highlights, teal in the night shadows, a little more contrast.
+    float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+    c = mix( vec3( l ), c, 1.10 );
+    c += mix( vec3( -0.002, 0.003, 0.009 ), vec3( -0.006, 0.004, 0.012 ), uNightG ) * ( 1.0 - smoothstep( 0.0, 0.35, l ) );
+    c *= mix( vec3( 1.0 ), vec3( 1.03, 1.0, 0.95 ), smoothstep( 0.3, 0.9, l ) );
+    c = clamp( c, 0.0, 1.0 );
+    c = mix( c * 12.92, 1.055 * pow( max( c, 1e-5 ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) );
+    float g = fract( sin( dot( gl_FragCoord.xy + fract( uTime ) * 61.0, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+    c += ( g - 0.5 ) * mix( 0.010, 0.020, uNightG );
+    gl_FragColor = vec4( c, 1.0 );
+  }
+  void main() {
+    if ( uPass < 0.5 ) copyPass(); else if ( uPass < 1.5 ) aoPass(); else if ( uPass < 4.5 ) bloomPass(); else outPass();
+  }`;
 
 export function createPost(renderer, quality) {
   const Q = { low: { samples: 0, ao: false, mips: 4 }, med: { samples: 2, ao: true, mips: 5 }, high: { samples: 4, ao: true, mips: 5 } }[quality] || {};
@@ -16,111 +111,16 @@ export function createPost(renderer, quality) {
   let w = 0, h = 0, main, half, aoRT, chain = [];
   let first = true;
 
-  const copyM = mat(/* glsl */`
-    varying vec2 vUv; uniform sampler2D tCol, tDepth; uniform vec2 uTexel, uNF;
-    float vz( float d ) {
-      ${reversed ? 'return uNF.x * uNF.y / ( uNF.x + d * ( uNF.y - uNF.x ) );' : 'return uNF.x * uNF.y / ( uNF.y - d * ( uNF.y - uNF.x ) );'}
-    }
-    ${FINITE} vec4 ok( vec3 c ) { return finite3( c ) ? vec4( c, 1.0 ) : vec4( 0.0 ); }
-    void main() {
-      vec2 o = uTexel * 0.5;
-      vec3 a = texture2D( tCol, vUv + vec2( -o.x, -o.y ) ).rgb, b = texture2D( tCol, vUv + vec2( o.x, -o.y ) ).rgb;
-      vec3 c = texture2D( tCol, vUv + vec2( -o.x, o.y ) ).rgb, d = texture2D( tCol, vUv + vec2( o.x, o.y ) ).rgb;
-      // Average only the valid texels: a stray NaN must reach neither the bloom nor the reflections.
-      vec4 s4 = ok( a ) + ok( b ) + ok( c ) + ok( d );
-      vec3 s = s4.rgb / max( s4.a, 1.0 );
-      gl_FragColor = vec4( min( s, vec3( 60.0 ) ), min( vz( texture2D( tDepth, vUv ).r ), 60000.0 ) );
-    }`, { tCol: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } });
-
-  const aoM = mat(/* glsl */`
-    varying vec2 vUv; uniform sampler2D tHalf; uniform vec2 uTexel, uProj;
-    vec3 P( vec2 uv ) { float z = textureLod( tHalf, uv, 0.0 ).a; return vec3( ( uv * 2.0 - 1.0 ) * uProj * z, z ); }
-    void main() {
-      vec3 p = P( vUv );
-      if ( p.z > 160.0 ) { gl_FragColor = vec4( 1.0 ); return; }
-      vec3 l = p - P( vUv - vec2( uTexel.x, 0.0 ) ), r = P( vUv + vec2( uTexel.x, 0.0 ) ) - p;
-      vec3 d = p - P( vUv - vec2( 0.0, uTexel.y ) ), u = P( vUv + vec2( 0.0, uTexel.y ) ) - p;
-      vec3 dx = abs( l.z ) < abs( r.z ) ? l : r, dy = abs( d.z ) < abs( u.z ) ? d : u;
-      vec3 n = normalize( cross( dy, dx ) );
-      float ang = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832;
-      float R = 0.75 + p.z * 0.012, occ = 0.0;
-      vec2 rad = R / ( p.z * uProj );
-      rad = min( rad, vec2( 0.12 ) );
-      for ( int i = 0; i < 8; i ++ ) {
-        float f = ( float( i ) + 0.5 ) / 8.0, a = ang + float( i ) * 2.39996;
-        vec3 q = P( vUv + vec2( cos( a ), sin( a ) ) * rad * f * 0.5 ) - p;
-        float len = length( q ) + 1e-4;
-        occ += max( dot( q / len, n ) - 0.12, 0.0 ) * smoothstep( R * 1.6, 0.0, len );
-      }
-      float ao = clamp( 1.0 - occ * 0.30, 0.0, 1.0 );
-      gl_FragColor = vec4( mix( ao, 1.0, smoothstep( 90.0, 160.0, p.z ) ) );
-    }`, { tHalf: { value: null }, uTexel: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2() } });
-
-  // Bloom down and up in one program: uMode 0 = first (threshold), 1 = down, 2 = up.
-  const BLOOM = /* glsl */`
-    varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uMode, uExposure, uAmt;
-    void main() {
-      vec2 o = uTexel;
-      vec3 c = texture2D( tSrc, vUv ).rgb;
-      vec3 k = texture2D( tSrc, vUv + o ).rgb + texture2D( tSrc, vUv - o ).rgb + texture2D( tSrc, vUv + vec2( o.x, -o.y ) ).rgb + texture2D( tSrc, vUv + vec2( -o.x, o.y ) ).rgb;
-      vec3 s;
-      if ( uMode > 1.5 ) {
-        s = c * 0.25 + k * 0.0625 + ( texture2D( tSrc, vUv + vec2( o.x, 0.0 ) ).rgb + texture2D( tSrc, vUv - vec2( o.x, 0.0 ) ).rgb + texture2D( tSrc, vUv + vec2( 0.0, o.y ) ).rgb + texture2D( tSrc, vUv - vec2( 0.0, o.y ) ).rgb ) * 0.125;
-        s *= uAmt;
-      } else {
-        s = c * 0.5 + k * 0.125;
-        if ( uMode < 0.5 ) { // keep only what is brighter than a sunlit wall: lamps, windows, the sun
-          s *= uExposure;
-          float l = max( s.r, max( s.g, s.b ) );
-          s *= smoothstep( 0.95, 2.6, l );
-          s = s / ( 1.0 + l * 0.055 );
-        }
-      }
-      gl_FragColor = vec4( s, 1.0 );
-    }`;
-  const bloomU = () => ({ tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uMode: { value: 1 }, uExposure: { value: 1 }, uAmt: { value: 1 } });
-  const downM = mat(BLOOM, bloomU(), { transparent: true, blending: THREE.NoBlending });
-  const upM = mat(BLOOM, bloomU(), { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
-  upM.uniforms.uMode.value = 2;
-
-  const outM = mat(/* glsl */`
-    varying vec2 vUv; uniform sampler2D tCol, tBloom, tAO, tHalf; uniform float uExposure, uAO, uTime, uNightG, uBloom; uniform vec2 uHalfTexel;
-    ${FINITE}
-    vec3 aces( vec3 c ) {
-      const mat3 A = mat3( 0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777 );
-      const mat3 B = mat3( 1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602 );
-      c = A * c; c = ( c * ( c + 0.0245786 ) - 0.000090537 ) / ( c * ( 0.983729 * c + 0.4329510 ) + 0.238081 );
-      return clamp( B * c, 0.0, 1.0 );
-    }
-    void main() {
-      vec3 c = texture2D( tCol, vUv ).rgb;
-      if ( ! finite3( c ) ) c = texture2D( tHalf, vUv ).rgb;
-      if ( uAO > 0.5 ) {
-        // Depth-aware 4-tap upsample of the half-resolution occlusion.
-        float ao = 0.0, ws = 0.0, z0 = texture2D( tHalf, vUv ).a;
-        for ( int i = 0; i < 4; i ++ ) {
-          vec2 o = vec2( i == 0 || i == 3 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0 ) * uHalfTexel;
-          float z = texture2D( tHalf, vUv + o ).a, w = 1.0 / ( 0.02 + abs( z - z0 ) / z0 );
-          ao += texture2D( tAO, vUv + o ).r * w; ws += w;
-        }
-        ao /= ws;
-        c *= mix( ao, 1.0, smoothstep( 0.6, 3.0, max( c.r, c.g ) * uExposure ) );
-      }
-      c = c * uExposure + texture2D( tBloom, vUv ).rgb * uBloom;
-      vec2 q = vUv - 0.5;
-      c *= 1.0 - dot( q, q ) * 0.42;
-      c = aces( c * 1.32 );
-      // Grade: warm highlights, teal in the night shadows, a little more contrast.
-      float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-      c = mix( vec3( l ), c, 1.10 );
-      c += mix( vec3( -0.002, 0.003, 0.009 ), vec3( -0.006, 0.004, 0.012 ), uNightG ) * ( 1.0 - smoothstep( 0.0, 0.35, l ) );
-      c *= mix( vec3( 1.0 ), vec3( 1.03, 1.0, 0.95 ), smoothstep( 0.3, 0.9, l ) );
-      c = clamp( c, 0.0, 1.0 );
-      c = mix( c * 12.92, 1.055 * pow( max( c, 1e-5 ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) );
-      float g = fract( sin( dot( gl_FragCoord.xy + fract( uTime ) * 61.0, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-      c += ( g - 0.5 ) * mix( 0.010, 0.020, uNightG );
-      gl_FragColor = vec4( c, 1.0 );
-    }`, { tCol: { value: null }, tBloom: { value: null }, tAO: { value: null }, tHalf: { value: null }, uExposure: { value: 1 }, uAO: { value: 0 }, uTime: { value: 0 }, uNightG: { value: 0 }, uBloom: { value: 0.16 }, uHalfTexel: { value: new THREE.Vector2() } });
+  const FS = fs(reversed), v2 = () => ({ value: new THREE.Vector2() });
+  // uPass: 0 half-res copy, 1 occlusion, 2 bloom threshold, 3 bloom down, 4 bloom up, 5 composite.
+  // Each material leaves the textures it does not read at null: one may be its own target.
+  const mat = (pass, extra = {}) => rawMaterial('post', VS, FS, {
+    uPass: { value: pass }, uLod: { value: 0 }, tCol: { value: null }, tDepth: { value: null }, tHalf: { value: null }, tBloom: { value: null }, tAO: { value: null },
+    uTexel: v2(), uNF: v2(), uProj: v2(), uExposure: { value: 1 }, uAmt: { value: 1 }, uAO: { value: 0 }, uTime: { value: 0 }, uNightG: { value: 0 }, uBloom: { value: 0.16 },
+  }, { depthTest: false, depthWrite: false, ...extra });
+  const copyM = mat(0), aoM = mat(1), outM = mat(5);
+  const downM = mat(3, { transparent: true, blending: THREE.NoBlending });
+  const upM = mat(4, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
 
   const fsq = new FullScreenQuad(copyM);
   const pass = (m, rt, clear = false) => {
@@ -171,13 +171,13 @@ export function createPost(renderer, quality) {
       let src = half;
       downM.uniforms.uExposure.value = exposure;
       for (let i = 0; i < chain.length; i++) {
-        downM.uniforms.tSrc.value = src.texture; downM.uniforms.uMode.value = i ? 1 : 0;
+        downM.uniforms.tCol.value = src.texture; downM.uniforms.uPass.value = i ? 3 : 2; downM.uniforms.uLod.value = i ? 0 : 1; // the first source is mipped
         downM.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
         pass(downM, chain[i]);
         src = chain[i];
       }
       for (let i = chain.length - 1; i > 0; i--) {
-        upM.uniforms.tSrc.value = chain[i].texture; upM.uniforms.uTexel.value.set(1 / chain[i].width, 1 / chain[i].height);
+        upM.uniforms.tCol.value = chain[i].texture; upM.uniforms.uTexel.value.set(1 / chain[i].width, 1 / chain[i].height);
         upM.uniforms.uAmt.value = 0.92;
         pass(upM, chain[i - 1]);
       }
@@ -185,7 +185,7 @@ export function createPost(renderer, quality) {
       o.tCol.value = main.texture; o.tBloom.value = chain[0].texture; o.tAO.value = aoRT?.texture ?? null; o.tHalf.value = half.texture;
       o.uAO.value = Q.ao ? 1 : 0; o.uExposure.value = exposure; o.uTime.value = time % 10; o.uNightG.value = night;
       o.uBloom.value = 0.15 + night * 0.05 + wet * 0.03;
-      o.uHalfTexel.value.set(1 / half.width, 1 / half.height);
+      o.uTexel.value.set(1 / half.width, 1 / half.height);
       pass(outM, null);
     },
   };

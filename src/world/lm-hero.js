@@ -1,117 +1,14 @@
 // Round 2 landmark builders: these replace the round 1 versions of the same id. Same local space
 // as landmarks.js (+X right, facade faces −Z, y = 0 at footpath level).
-import { tube, figure, horse } from './lm-sculpt.js';
+import { tube, figure } from './lm-sculpt.js';
+import { portrait } from './lm-icons.js';
 
 const TAU = Math.PI * 2;
 export const H = {};
 
-// ---------- Gateway of India ----------
-H.gateway = (g, k, l, box) => {
-  const C = '#ffd287', T = '#ffe2a6', D = '#f0bd70', J = '#e8bc76', Z = 11.5;
-  g.flood(0.4, 6);
-  const band = (x0, x1, y, z, h = 0.45, d = 0.3) => g.box(x0, y, z - d, x1, y + h, z + 0.1, 5, { back: false, bottom: true });
-  for (const turn of [0, Math.PI]) {
-    g.push(0, 0, 0, turn);
-    // Great arch: outer frame and two stepped orders.
-    g.mat('plain', C).archPanel(-8.4, 8.4, 0, 21.5, 11.4, 9.8, 0.76, -Z, 1.0, 5, 12);
-    g.mat('plain', T).archPanel(-7.2, 7.2, 0, 20.5, 10.4, 9.8, 0.76, -Z + 1.0, 0.7, 5, 12);
-    g.mat('plain', D).archPanel(-6.6, 6.6, 0, 20.0, 9.4, 9.8, 0.76, -Z + 1.7, 1.6, 5, 12);
-    g.mat('plain', T); for (const y of [2.2, 9.4]) for (const s of [-1, 1]) band(s < 0 ? -8.4 : 5.8, s < 0 ? -5.8 : 8.4, y, -Z);
-    for (const s of [-1, 1]) {
-      const x0 = s < 0 ? -22 : 8.4, x1 = s < 0 ? -8.4 : 22, m = (x0 + x1) / 2, z = -Z + 1.2;
-      g.mat('plain', C).archPanel(x0, x1, 0, 15, 6.6, 6.2, 0.72, z, 1.1, 5, 9);
-      g.mat('plain', T).archPanel(x0 + 1.6, x1 - 1.6, 0, 14.2, 5.7, 6.2, 0.72, z + 1.1, 1.4, 5, 9);
-      g.mat('plain', T); band(x0, x1, 11.7, z); band(x0, x1, 14.1, z, 0.35); band(x0, m - 3.6, 2.2, z); band(m + 3.6, x1, 2.2, z);
-      g.mat('jali', J).wall(x1 - 1.6, z - 0.08, x0 + 1.6, z - 0.08, 12.4, 13.9, 6, 1);
-      g.mat('plain', D); for (const x of [x0 + 0.5, m - 4.5, m + 4.5, x1 - 0.5]) g.box(x - 0.35, 0, z - 0.3, x + 0.35, 11.7, z, 5, { back: false });
-    }
-    g.mat('plain', T); band(-7, 7, 18.7, -Z); band(-7, 7, 20.6, -Z);
-    g.mat('jali', J).wall(6.6, -Z - 0.08, -6.6, -Z - 0.08, 19.2, 20.55, 11, 1);
-    g.mat('plain', T); for (let x = -7.8; x < 8; x += 1.2) g.box(x - 0.22, 21.0, -Z - 0.75, x + 0.22, 21.6, -Z, 2, { bottom: true, back: false });
-    g.pop();
-  }
-  for (const s of [-1, 1]) { // end walls, each with its own arch
-    g.push(s * 22, 0, 0, s < 0 ? -Math.PI / 2 : Math.PI / 2);
-    g.mat('plain', C).archPanel(-10.3, 10.3, 0, 15, 7.6, 6.8, 0.74, 0, 2.4, 5, 9);
-    g.mat('plain', T); band(-10.3, 10.3, 11.7, 0); band(-10.3, 10.3, 14.1, 0, 0.35); g.mat('jali', J).wall(8, -0.08, -8, -0.08, 12.4, 13.9, 9, 1);
-    g.pop();
-    g.mat('plain', C).wall(s * 8.4, s < 0 ? -Z : Z, s * 8.4, s < 0 ? Z : -Z, 14, 21.5, 5, 1.6);
-    g.mat('plain', D); g.ceil(s < 0 ? -22 : 8.4, -Z + 1.2, s < 0 ? -8.4 : 22, Z - 1.2, 13.9);
-  }
-  g.mat('plain', D); g.ceil(-8.4, -Z + 1, 8.4, Z - 1, 20.4);
-  k.cornice(-22, -Z + 1.2, 22, Z - 1.2, 15, 0.7, 0.9, T); k.cornice(-8.4, -Z, 8.4, Z, 21.6, 0.7, 1.05, T);
-  // Merloned parapets.
-  g.mat('plain', T);
-  const merlons = (x0, x1, y, z, h) => { g.box(x0, y, z - 0.18, x1, y + h * 0.5, z + 0.18, 4); const n = Math.round((x1 - x0) / 1.25); for (let i = 0; i < n; i++) { const x = x0 + ((i + 0.5) * (x1 - x0)) / n; g.box(x - 0.38, y + h * 0.5, z - 0.16, x + 0.38, y + h, z + 0.16, 4); } };
-  for (const s of [-1, 1]) {
-    merlons(-22.4, -10.8, 15.7, s * (Z - 0.7), 1.2); merlons(10.8, 22.4, 15.7, s * (Z - 0.7), 1.2); merlons(-7.6, 7.6, 22.3, s * (Z + 0.6), 1.3);
-    g.push(s * 22.4, 0, 0, Math.PI / 2); merlons(-Z + 0.8, Z - 0.8, 15.7, 0, 1.2); g.pop(); g.push(s * 8.9, 0, 0, Math.PI / 2); merlons(-Z + 1.6, Z - 1.6, 22.3, 0, 1.3); g.pop();
-  }
-  // Central dome on a low sixteen-sided drum.
-  g.mat('jali', '#e6c88c').prism(0, 0, 7.3, 22.3, 25.0, 16, 1, 1, 0); g.mat('plain', T).lathe(0, 0, [[7.3, 24.8], [8.0, 24.9], [8.0, 25.3], [7.0, 25.5]], 32, 12);
-  g.mat('smooth', '#f1d9a6').dome(0, 0, 7.0, 25.4, { squash: 0.74, bulge: 0.03, seg: 32, ribs: 16, rows: 9, finial: 2.6 });
-  // Four turrets with open kiosks: the outline everybody knows.
-  for (const x of [-9.6, 9.6]) for (const z of [-Z - 0.3, Z + 0.3]) {
-    g.mat('plain', C).prism(x, z, 2.05, 0, 22.4, 8, 0.4, 5);
-    g.mat('plain', T); for (const [y, r, h] of [[0, 2.45, 1.6], [5.6, 2.3, 0.4], [10.6, 2.3, 0.4], [15.2, 2.45, 0.6], [19.2, 2.3, 0.4], [22.2, 2.7, 0.5]]) g.prism(x, z, r, y, y + h, 8, 0.5, 0.2);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; g.mat('jali', J).push(x + Math.sin(a) * 1.92, 0, z - Math.cos(a) * 1.92, a).wall(0.5, 0, -0.5, 0, 11.6, 14.6, 1, 3).pop(); g.mat('plain', T).cyl(x + Math.sin(a) * 1.75, z + Math.cos(a) * 1.75, 0.2, 22.7, 26, 6, 1, false); }
-    g.mat('plain', T).lathe(x, z, [[0.2, 25.85], [2.75, 25.95], [2.8, 26.25], [1.9, 26.6]], 16, 6);
-    g.mat('smooth', '#f1d9a6').dome(x, z, 1.95, 26.5, { squash: 1.12, bulge: 0.12, seg: 16, ribs: 8, rows: 8, finial: 2 });
-  }
-  g.flood(0.3, 6); g.mat('steps', '#d9d0bd').box(-25, -0.1, -15, 25, 0.16, 15, 3);
-  for (const x of [-20.6, -9.4, 9.4, 20.6]) for (const z of [-9.4, 9.4]) box(x, z, Math.abs(x) > 12 ? 1.7 : 2.8, 2.4, 26);
-};
-
-// ---------- Flora Fountain and the Hutatma Chowk memorial ----------
-H.flora_fountain = (g, k, l, box) => {
-  const W = '#f7f1e2', P = '#e6dfce';
-  g.flood(0.24, 1);
-  g.mat('plain', P); g.prism(0, 0, 9.0, 0, 0.3, 16, 1, 0.1); g.prism(0, 0, 8.2, 0.3, 0.6, 16, 1, 0.1);
-  g.mat('plain', W).lathe(0, 0, [[6.6, 0.6], [6.75, 0.9], [6.5, 1.35], [6.95, 1.55], [6.95, 1.75], [6.35, 1.75], [6.3, 1.2]], 40, 16);
-  g.mat('smooth', '#4f8a92').lathe(0, 0, [[6.35, 1.45], [0, 1.47]], 32, 6);
-  for (let t = 0; t < 4; t++) {
-    // Cruciform pier with an arched niche on every face.
-    g.push(0, 0, 0, (t * Math.PI) / 2);
-    g.mat('plain', W).archPanel(-1.35, 1.35, 1.2, 5.0, 1.5, 3.0, 0.5, -2.1, 0.55, 3, 6); g.mat('plain', '#a59d8a').wall(0.9, -1.5, -0.9, -1.5, 1.2, 4.6, 1, 1);
-    g.mat('plain', W); g.wall(-1.35, -2.1, -1.35, -1.2, 1.2, 5, 0.3, 1); g.wall(1.35, -1.2, 1.35, -2.1, 1.2, 5, 0.3, 1); for (const s of [-1, 1]) g.cbox(s * 1.18, 1.2, -2.2, 0.32, 3.8, 0.3, 2);
-    g.box(-1.6, 4.95, -2.45, 1.6, 5.3, 0, 3, { back: false, bottom: true }); g.gable(-1.5, -2.35, 1.5, 0, 5.3, 0.8, 'z', 3, true);
-    // Shell bowl spilling into the basin, fed by a mask.
-    g.lathe(0, -3.5, [[0.55, 1.2], [0.3, 1.5], [0.32, 1.9], [1.15, 2.35], [1.2, 2.5], [0.95, 2.42], [0, 2.35]], 16, 5); g.lathe(0, -2.15, [[0.05, 2.8], [0.3, 2.95], [0.3, 3.2], [0, 3.35]], 8, 2);
-    // Corner figure on its own projecting pedestal, and a dolphin below.
-    g.push(0, 0, 0, Math.PI / 4);
-    g.mat('plain', W).box(-0.75, 1.2, -3.35, 0.75, 2.7, -1.2, 3); g.box(-0.9, 2.7, -3.5, 0.9, 2.92, -1.2, 3, { bottom: true }); g.box(-0.45, 2.9, -2.1, 0.45, 5.0, -1.2, 3);
-    figure(g, 0, 2.92, -2.75, 2.5, 0, { raise: t % 2, col: W });
-    g.mat('smooth', W); tube(g, [[0, 1.55, -4.7, 0.05], [0, 1.65, -4.55, 0.26], [0, 1.85, -4.2, 0.33], [0, 2.25, -3.85, 0.22], [0, 2.75, -3.85, 0.1], [0, 2.95, -4.05, 0.2], [0, 3.05, -4.15, 0.02]], 8);
-    g.pop(); g.pop();
-  }
-  g.mat('plain', W).floor(-1.6, -1.6, 1.6, 1.6, 5.32);
-  // Upper stage: scrolled stem, broad scalloped bowl, small bowl, drum, and Flora.
-  g.mat('smooth', W).lathe(0, 0, [[1.5, 5.3], [1.45, 5.7], [0.95, 6.0], [0.7, 6.6], [0.85, 7.0], [1.5, 7.3], [2.45, 7.7], [2.6, 7.95], [2.5, 8.05], [0.9, 7.85]], 28, 10);
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; g.lathe(Math.sin(a) * 2.42, Math.cos(a) * 2.42, [[0.05, 7.5], [0.32, 7.75], [0.3, 8.05], [0, 8.12]], 7, 2); }
-  g.lathe(0, 0, [[0.85, 7.85], [0.55, 8.2], [0.5, 8.8], [0.8, 9.05], [1.05, 9.2], [1.0, 9.35], [0.7, 9.4], [0.66, 9.8], [0.85, 9.9], [0.85, 10.05], [0, 10.05]], 18, 8);
-  figure(g, 0, 10.05, 0, 3.6, 0.5, { raise: 1, col: '#fffaf0', seg: 12 });
-  g.mat('panel', '#8fa6aa', { lit: 0.3 }); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.push(Math.sin(a) * 2.6, 1.5, Math.cos(a) * 2.6, -a).quad([-0.09, 0, 0.35], [0.09, 0, 0.35], [0.05, 6.3, 0], [-0.05, 6.3, 0]).pop(); }
-  // Hutatma Chowk memorial: a farmer and a worker carrying one torch.
-  g.flood(0.55, 1).push(0, 0, 11.3, Math.PI);
-  g.mat('smooth', '#5a5450').box(-1.5, 0, -0.9, 1.5, 0.35, 0.9, 3).box(-1.1, 0.35, -0.65, 1.1, 1.9, 0.65, 3);
-  figure(g, -0.42, 1.9, 0, 2.5, 0.25, { robe: false, raise: 1, col: '#4a3a2a' }); figure(g, 0.5, 1.9, 0.05, 2.5, -0.2, { robe: false, col: '#4a3a2a' });
-  g.mat('smooth', '#4a3a2a').cbox(-0.05, 4.3, -0.15, 0.09, 0.9, 0.09, 1); g.mat('panel', '#ff8a2a', { lit: 1 }).dome(-0.05, -0.15, 0.17, 5.15, { squash: 2.4, seg: 8, rows: 4, ribs: 2 });
-  g.pop(); g.flood(0);
-  box(0, 0, 7, 7, 3.2, 0, true); box(0, 11.3, 1.5, 0.9, 4.4);
-};
-
-// The Kala Ghoda: a riderless black horse on a tall stone plinth.
-export function blackHorse(g, colliders, x, z, heading) {
-  heading += 1.3; g.at(x, 0.14, z, heading).flood(0.4, 1); // turned to show its profile to the junction
-  g.mat('steps', '#d8d0c0').box(-2.7, 0, -3.6, 2.7, 0.22, 3.6, 3); g.mat('plain', '#e8dfca').box(-2.2, 0.22, -3.1, 2.2, 0.6, 3.1, 3).box(-1.5, 0.6, -2.4, 1.5, 3.3, 2.4, 4).box(-1.75, 3.3, -2.65, 1.75, 3.6, 2.65, 4, { bottom: true });
-  g.mat('smooth', '#5b4a2c').box(-0.9, 1.4, -2.46, 0.9, 2.5, -2.4, 2);
-  g.flood(1, 7).push(0, 3.6, 0).mat('smooth', '#2b2a31'); horse(g, 1.7); g.pop(); g.flood(0);
-  colliders.addBox(x, z, 2.2, 3.1, heading, { y1: 3.6, tag: 'statue' });
-}
-
 // ---------- Churchgate Station ----------
 H.churchgate = (g, k, l, box) => {
-  const C = '#efe9da', R = '#a3231b', a = l.rng;
+  const C = '#efe9da', R = '#a3231b';
   g.flood(0.26, 1);
   // Glazed concourse under the long flat canopy.
   g.mat('curtain', '#d5e0e2', { lit: 0.95, seed: 4 }).wall(31, -4.5, -31, -4.5, 0, 6.4, 12, 1); g.mat('plain', C); g.wall(-31, -6, -31, 14, 0, 7); g.wall(31, 14, 31, -6, 0, 7); g.wall(-31, 14, 31, 14, 0, 7); g.floor(-31, -6, 31, 14, 7);
@@ -123,56 +20,12 @@ H.churchgate = (g, k, l, box) => {
   g.mat('plain', '#fffaf0'); for (let i = 0; i <= 10; i++) { const x = -20 + i * 3.4; g.box(x - 0.16, 7, -1.9, x + 0.16, 31, -1, 4, { back: false }); } for (let y = 7; y <= 31; y += 4) g.box(-20.2, y - 0.15, -2.0, 14.2, y + 0.15, -1, 4, { back: false, bottom: true });
   g.box(-21, 31, -2.4, 15, 32.2, 13.6, 5, { bottom: true });
   // Blank stair tower carrying the mosaic mural.
-  g.mat('plain', C).box(14, 0, -3, 30, 36, 13, 5).box(13.6, 36, -3.4, 30.4, 37, 13.4, 5, { bottom: true });
-  const pal = ['#d8432f', '#f0a02c', '#2f7fa8', '#38a088', '#f2d15a', '#7a4a9c', '#e8743c', '#2a4f7c'], nx = 6, ny = 11, sx = 14 / nx, sy = 25 / ny, mz = -3.06;
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-    const x = 15 + i * sx, y = 9 + j * sy, bl = [x, y, mz], br = [x + sx, y, mz], tl = [x, y + sy, mz], tr = [x + sx, y + sy, mz];
-    g.mat('smooth', a.pick(pal)); if (a.chance(0.5)) { g.tri(br, bl, tl); g.mat('smooth', a.pick(pal)); g.tri(br, tl, tr); } else { g.tri(br, bl, tr); g.mat('smooth', a.pick(pal)); g.tri(bl, tl, tr); }
-  }
-  g.mat('smooth', '#17161a'); // the round spectacles, drawn over the mosaic
-  for (const cx of [18.7, 25.3]) for (let i = 0; i < 20; i++) { const p = (r, t) => [cx - Math.sin(t) * r, 23 + Math.cos(t) * r, -3.12], u = (i / 20) * TAU, v = ((i + 1) / 20) * TAU; g.quad(p(2.28, v), p(2.28, u), p(2.7, u), p(2.7, v)); g.quad(p(2.28, u), p(2.28, v), p(2.7, v), p(2.7, u)); }
-  g.box(21.3, 23.3, -3.14, 22.7, 23.7, -3.05, 2);
+  g.mat('plain', C).box(14, 0, -3, 31, 36, 13, 5).box(13.6, 36, -3.4, 31.4, 37, 13.4, 5, { bottom: true });
+  portrait(g, l.rng, 14.6, 30.4, 8.4, 35.4, -3.06);
   g.mat('plain', C).box(-29.6, 7, -5, -22.4, 15.2, -2, 4); g.mat('plain', R).box(-29.8, 15.2, -5.3, -22.2, 15.8, -1.8, 4); k.clock(-26, 11.3, -5.2, 3); k.flag(-3, 5, 32, 9);
   l.signs.push({ key: 'CHURCHGATE', x: 0, y: 8.8, z: -14.4, w: 32, h: 3.0 }); g.mat('metal', '#8d9294'); for (const x of [-14, -5, 5, 14]) g.cbox(x, 7, -14, 0.25, 3.2, 0.25, 2);
   g.flood(0); box(0, 4.7, 31, 9.3, 14); for (let x = -30; x <= 30; x += 10) box(x, -12.6, 0.5, 0.4, 5);
 };
-
-// ---------- Regal Cinema ----------
-H.regal_cinema = (g, k, l, box) => {
-  const C = '#f6e8c6', W = '#fffaf0', R = '#b03a2a', T = '#2f6b74', X = 13, F = -10;
-  const STEP = [[8.4, 19.2, 1.2], [6.8, 21.6, 0.6], [5.2, 24.0, 0], [3.4, 26.2, -0.5]];
-  g.flood(0.36, 1);
-  k.mass(-X, F + 2, X, 14, 4.8, 17, 'deco', C, { bw: 4.3, fh: 4.1, lit: 0.45, seed: 14 });
-  g.mat('curtain', '#d8e2e0', { lit: 1, seed: 9 }).wall(X, F + 2, -X, F + 2, 0, 4.8, 8, 1); g.mat('plain', C); g.wall(-X, F + 2, -X, 14, 0, 4.8); g.wall(X, 14, X, F + 2, 0, 4.8); g.wall(-X, 14, X, 14, 0, 4.8);
-  // Speed bands wrapping the wings and their round corners.
-  for (let y = 5.2; y < 17; y += 2.05) g.mat('plain', y < 6 ? R : W).box(-X - 0.25, y, F + 1.6, X + 0.25, y + 0.35, 14.2, 5, { back: false, bottom: true });
-  for (const s of [-1, 1]) { g.mat('deco', C, { lit: 0.5, seed: 5 }).lathe(s * (X - 2.6), F + 2.4, [[3, 4.8], [3, 17]], 20, 5, 0, TAU, 3); for (const y of [4.8, 8.9, 13, 17]) g.mat('plain', y === 17 ? R : W).lathe(s * (X - 2.6), F + 2.4, [[3, y], [3.5, y], [3.5, y + 0.45], [2.9, y + 0.45]], 20, 5); }
-  // Stepped centrepiece with tall fluted lights.
-  for (const [w, h, d] of STEP) { g.mat('plain', C).box(-w, 4.8, F + d, w, h, 4, 5); g.mat('plain', W).box(-w - 0.15, h, F + d - 0.15, w + 0.15, h + 0.35, 4.1, 5, { bottom: true }); }
-  for (let i = -2; i <= 2; i++) g.mat('curtain', '#cfe0dc', { lit: 1, seed: 7 }).wall(i * 1.3 + 0.42, F - 0.56, i * 1.3 - 0.42, F - 0.56, 8, 20.6, 1, 6);
-  g.mat('plain', R); for (let i = 0; i < 6; i++) { const x = -3.25 + i * 1.3; g.box(x - 0.17, 7.4, F - 1.2, x + 0.17, 22 + (2.5 - Math.abs(i - 2.5)) * 1.3, F - 0.4, 5); }
-  // Marquee with running lights; the name on a roof frame.
-  g.mat('plain', W).box(-9, 4.6, F - 4, 9, 6.3, F + 2.2, 4, { bottom: true }); g.mat('panel', '#ffd89a', { lit: 1 }).box(-8.8, 4.52, F - 3.8, 8.8, 4.6, F + 1.8, 1, { top: false, bottom: true }); for (let x = -8.6; x < 8.8; x += 0.72) { g.cbox(x, 4.72, F - 4.06, 0.18, 0.14, 0.1, 1); g.cbox(x, 6.1, F - 4.06, 0.18, 0.14, 0.1, 1); }
-  g.mat('metal', '#777c7e'); for (const x of [-5, 0, 5]) g.cbox(x, 26.4, F + 1, 0.2, 4.2, 0.2, 2); g.mat('plain', T).box(-7.2, 27.3, F + 0.6, 7.2, 30.4, F + 0.9, 4, { bottom: true });
-  l.signs.push({ key: 'REGAL', x: 0, y: 5.45, z: F - 4.2, w: 10, h: 1.2 }, { key: 'REGAL', x: 0, y: 28.85, z: F + 0.5, w: 14, h: 2.9 });
-  g.mat('panel', '#ff8a4a', { lit: 1 }); for (const s of [-1, 1]) g.box(s * 3.45 - 0.06, 8, F - 0.62, s * 3.45 + 0.06, 26, F - 0.5, 1);
-  g.flood(0); box(0, 2, X, 12, 17); box(0, F + 0.8, 8.4, 1.6, 24);
-};
-
-// Wellington Fountain, the domed stone well-house in the middle of Regal circle.
-export function wellington(g) {
-  const S = '#ead7ab', T = '#fff2d2'; g.flood(0.3, 1);
-  g.mat('steps', '#ddd3bf'); g.prism(0, 0, 7.2, 0, 0.3, 8, 2, 0.1); g.prism(0, 0, 6.5, 0.3, 0.6, 8, 2, 0.1);
-  g.mat('plain', S).lathe(0, 0, [[5.6, 0.6], [5.8, 1.2], [5.7, 1.5], [5.2, 1.5], [5.1, 1.0]], 24, 12); g.mat('smooth', '#4f8a92').lathe(0, 0, [[5.2, 1.25], [0, 1.27]], 24, 5);
-  g.mat('plain', S).prism(0, 0, 3.0, 0.8, 2.6, 8, 1, 0.5); g.mat('plain', T).prism(0, 0, 3.3, 2.6, 2.95, 8, 1, 0.1); g.mat('plain', S).prism(0, 0, 2.5, 2.95, 7.6, 8, 0.6, 1.2);
-  for (let i = 0; i < 8; i++) {
-    g.push(0, 0, 0, (i / 8) * TAU);
-    g.mat('plain', T).archPanel(-0.8, 0.8, 3, 6.6, 1.05, 4.9, 0.7, -2.62, 0.25, 3, 5); g.mat('smooth', i % 2 ? '#6d5f48' : '#8c7a58').wall(0.6, -2.38, -0.6, -2.38, 3, 6.3, 1, 1); g.mat('plain', T).gable(-0.95, -2.7, 0.95, -2.1, 6.6, 1.0, 'z', 3, true);
-    g.push(0, 0, 0, Math.PI / 8); g.mat('plain', S).box(-0.28, 0.9, -3.35, 0.28, 5.6, -2.3, 3); g.mat('plain', T).spire(0, -2.95, 0.42, 5.6, 2.4, 4, Math.PI / 4); g.pop(); g.pop();
-  }
-  g.mat('plain', T).lathe(0, 0, [[2.4, 7.4], [3.05, 7.6], [3.05, 8.0], [2.4, 8.1]], 24, 8); g.mat('smooth', '#f0deb4').dome(0, 0, 2.45, 8.05, { squash: 1.05, bulge: 0.04, seg: 24, ribs: 8, rows: 8 });
-  g.mat('plain', T).prism(0, 0, 0.55, 10.5, 11.5, 8, 0.4, 0.3); g.dome(0, 0, 0.65, 11.5, { squash: 1.1, seg: 10, ribs: 6, rows: 4, finial: 1.3 }); g.flood(0);
-}
 
 // ---------- University: convocation hall and library ----------
 H.university = (g, k, l, box) => {
@@ -235,17 +88,6 @@ H.wankhede = (g, k, l, box) => {
 };
 
 // ---------- Nariman Point ----------
-H.airindia = (g, k, l, box) => {
-  const C = '#ffffff'; g.flood(0.34, 7);
-  k.mass(-22, -13, 22, 13, 0, 9, 'ribbon', C, { bw: 4.4, fh: 4.5, lit: 0.8 }); k.cornice(-22, -13, 22, 13, 8.8, 0.9, 1, C);
-  k.mass(-17, -8, 17, 8, 9, 97, 'archwin', C, { bw: 3.4, fh: 3.83, lit: 0.45, seed: 29 });
-  g.mat('smooth', C); for (let i = 0; i <= 10; i++) { const x = -17 + i * 3.4; for (const z of [-8.8, 8]) g.box(x - 0.45, 9, z, x + 0.45, 99, z + 0.8, 5); } for (const s of [-1, 1]) g.box(s < 0 ? -20.5 : 17, 0, -5, s < 0 ? -17 : 20.5, 103, 5, 5);
-  k.cornice(-17, -8, 17, 8, 97, 2.6, 1.0, C, 'smooth');
-  // Rooftop sign box.
-  g.flood(0); g.mat('plain', '#b3161c').box(-15, 101.5, -7.5, 15, 110.5, 7.5, 5, { bottom: true }); g.mat('metal', '#9a9a96'); for (const x of [-12, 0, 12]) g.cbox(x, 99, 0, 0.6, 3, 4, 3);
-  g.mat('panel', '#ff3a24', { lit: 1 }); for (const y of [101.3, 110.4]) g.box(-15.15, y, -7.65, 15.15, y + 0.3, 7.65, 1);
-  l.signs.push({ key: 'AIR', x: 0, y: 106, z: -7.65, w: 26, h: 7.2 }, { key: 'AIR', x: 0, y: 106, z: 7.65, w: 26, h: 7.2, back: true }, { key: 'AIR', x: 15.15, y: 106, z: 0, w: 14, h: 4, rot: Math.PI / 2 }, { key: 'AIR', x: -15.15, y: 106, z: 0, w: 14, h: 4, rot: -Math.PI / 2 }); l.beacons.push([18.7, 103.6, 0]); box(0, 0, 22, 13, 100);
-};
 H.trident = (g, k, l, box) => {
   const C = '#f3e3c4', B = '#c9a878'; g.flood(0.2, 1);
   k.mass(-20, -15, 20, 15, 0, 11, 'bronze', '#ffffff', { bw: 4, fh: 3.6, lit: 0.8 }); k.cornice(-20, -15, 20, 15, 10.8, 1, 1, C);
@@ -371,14 +213,14 @@ export function malabar(g, l) {
   // Walkeshwar temple: white curvilinear spire by the water.
   { const p = hill(0.76, -0.86), y = p[1]; g.flood(0.9, 1).mat('smooth', '#fff8ea').lathe(p[0], p[2], [[5, y - 3], [5, y + 6], [4.6, y + 10], [3.4, y + 16], [1.8, y + 21], [1.4, y + 22], [2.0, y + 23], [0, y + 25.5]], 12, 6); g.flood(0); }
   // Trees: overlapping crowns over the whole bay slope and crest.
-  const greens = ['#3f5f2b', '#4b6f33', '#36532a', '#577a38', '#445f2e', '#2f4a27'], N = 6;
+  const greens = ['#3f5f2b', '#4b6f33', '#36532a', '#577a38', '#445f2e', '#2f4a27'], N = 5; // 15 triangles a crown: the hill is only ever seen from across the water
   const crown = (x, y, z, r, h) => {
     const tw = R.next(), i0 = g.v; g.mat('plain', R.pick(greens));
-    for (const [w, yy, ny] of [[0.72, 0.05, 0.1], [1, 0.45, 0.45], [0.62, 0.84, 0.8]]) for (let i = 0; i < N; i++) { const a = ((i + tw) / N) * TAU, q = r * w * R.range(0.82, 1.18), m = Math.hypot(1, ny); g.vert(x + Math.sin(a) * q, y + h * yy * R.range(0.92, 1.08), z + Math.cos(a) * q, Math.sin(a) / m, ny / m, Math.cos(a) / m, x * 0.1 + i, y * 0.1); }
+    for (const [w, yy, ny] of [[0.86, 0.05, 0.15], [0.9, 0.62, 0.6]]) for (let i = 0; i < N; i++) { const a = ((i + tw) / N) * TAU, q = r * w * R.range(0.82, 1.18), m = Math.hypot(1, ny); g.vert(x + Math.sin(a) * q, y + h * yy * R.range(0.92, 1.08), z + Math.cos(a) * q, Math.sin(a) / m, ny / m, Math.cos(a) / m, x * 0.1 + i, y * 0.1); }
     const c = g.vert(x, y + h, z, 0, 1, 0, x * 0.1, z * 0.1);
-    for (let i = 0; i < N; i++) { const e = (i + 1) % N; for (let j = 0; j < 2; j++) { const a = i0 + j * N + i, b = i0 + j * N + e; g.idx(a, b, b + N); g.idx(a, b + N, a + N); } g.idx(i0 + 2 * N + i, i0 + 2 * N + e, c); }
+    for (let i = 0; i < N; i++) { const e = (i + 1) % N; const a = i0 + i, b = i0 + e; g.idx(a, b, b + N); g.idx(a, b + N, a + N); g.idx(a + N, b + N, c); }
   };
-  for (let i = 0; i < 3200; i++) { const t = Math.pow(R.next(), 0.9) * 0.985, s = R.range(-0.95, 0.3), p = hill(t, s); if (p[1] < 1.2 || (t < 0.13 && p[2] > -1100)) continue; const r = R.range(4.6, 9.2); crown(p[0], p[1] - 2, p[2], r, r * R.range(1.15, 1.6)); }
+  for (let i = 0; i < 1350; i++) { const t = Math.pow(R.next(), 0.9) * 0.985, s = R.range(-0.95, 0.3), p = hill(t, s); if (p[1] < 1.2 || (t < 0.13 && p[2] > -1100)) continue; const r = R.range(6.6, 11.6); crown(p[0], p[1] - 2, p[2], r, r * R.range(0.95, 1.3)); }
   // Walkeshwar Road: the necklace carries on along the foot of the hill.
   for (let i = 0; i < 40; i++) { const p = hill(0.27 + (i / 40) * 0.6, -0.955), y = Math.max(5, p[1] + 5); g.mat('metal', '#4a4a48').box(p[0] - 0.15, p[1] - 3, p[2] - 0.15, p[0] + 0.15, y, p[2] + 0.15, 3); l.glow(p[0], y + 0.6, p[2], 0xffb060, 3.4, 1.1); }
 }

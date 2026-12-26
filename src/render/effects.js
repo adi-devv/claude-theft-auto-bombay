@@ -1,7 +1,7 @@
 // Pooled, instanced transparent effects: glow sprites, particles, ground decals, rain and
-// splashes. One draw call each.
+// splashes. One draw call each, and one shader program for all of them (uFx says which).
 import * as THREE from 'three';
-import { globalUniforms, GLOBAL_GLSL, noiseTex, ssr } from './shared.js';
+import { globalUniforms, GLOBAL_GLSL, noiseTex, rawMaterial, ssr } from './shared.js';
 
 const quad = () => {
   const g = new THREE.InstancedBufferGeometry();
@@ -13,42 +13,192 @@ const dyn = (arr, n) => { const a = new THREE.InstancedBufferAttribute(arr, n); 
 const range = (attr, lo, hi) => { attr.clearUpdateRanges(); attr.addUpdateRange(lo * attr.itemSize, (hi - lo) * attr.itemSize); attr.needsUpdate = true; };
 const tmpC = new THREE.Color();
 
+// ---------- the shared program ----------
+// uFx: 0 glows, 1 particles, 2 decals, 3 rain streaks, 4 splashes. Meshes use only the attributes
+// their kind needs: aPos, aCol, aMisc and aVel mean different things to each.
+const FX_VS = GLOBAL_GLSL + /* glsl */`
+  attribute vec4 aPos, aCol, aMisc; attribute vec3 aVel;
+  uniform float uFx, uPx, uWind, uSelf; uniform vec3 uLight; uniform vec4 uFl;
+  varying vec2 vP; varying vec4 vC; varying vec4 vM; varying vec4 vR; varying float vFog;
+  float h1( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
+  void main() {
+    vP = position.xy; vC = vec4( 1.0 ); vM = vec4( 0.0 ); vR = vec4( 0.0 ); vFog = 1.0;
+    if ( uFx < 0.5 ) {
+      vec4 mv = viewMatrix * vec4( aPos.xyz, 1.0 );
+      float dist = length( mv.xyz );
+      float lamp = aCol.a > 0.5 ? uLamp : 1.0;           // a = 1: street furniture, lit at dusk
+      float size = aPos.w * ( 1.0 + sbB.w * 0.35 + uRain * 0.4 );
+      float far = step( 0.5, aCol.a ) * smoothstep( 120.0, 420.0, dist );
+      size = max( size, dist * uPx * mix( 2.6, 4.6, far ) );
+      vC.rgb = aCol.rgb * lamp * ( 1.0 + far * 1.4 ) * exp( - sbB.x * dist * 0.75 );
+      mv.xyz *= 1.0 - min( 0.5, 0.55 / dist );            // pull in front of the fitting itself
+      mv.xy += position.xy * size;
+      gl_Position = projectionMatrix * mv;
+      if ( aPos.w <= 0.0 || lamp <= 0.0 || dist < 0.6 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+    } else if ( uFx < 1.5 ) {
+      float shape = floor( aMisc.y ), seed = fract( aMisc.y );
+      vM = vec4( seed, shape, aMisc.z, aMisc.w );
+      vec4 mv = viewMatrix * vec4( aPos.xyz, 1.0 );
+      float c = cos( aMisc.x ), s = sin( aMisc.x ), soft = aPos.w;
+      vec2 q;
+      if ( shape == 1.0 || shape == 3.0 ) {
+        vec2 d = ( viewMatrix * vec4( aVel, 0.0 ) ).xy; float sp = length( d ); d = sp > 0.01 ? d / sp : vec2( 1.0, 0.0 );
+        float wid = max( aPos.w, - mv.z * 0.0009 ), v3 = max( length( aVel ), 0.01 );
+        q = d * position.x * ( wid + min( v3 * ( shape == 1.0 ? 0.018 : 0.010 ), 1.25 ) * sp / v3 ) + vec2( -d.y, d.x ) * position.y * wid;
+      } else {
+        vec2 e = position.xy;
+        if ( shape == 2.0 ) e.y *= 0.25 + 0.75 * abs( cos( aMisc.x * 1.7 + seed * 6.0 ) );
+        q = mat2( c, s, -s, c ) * e * aPos.w;
+      }
+      mv.xy += q;
+      vR = vec4( c, s, soft, - mv.z );
+      vec3 lamp = texture2D( sbLampMap, ( aPos.xz - sbRect.xy ) * sbRect.zw ).rgb;
+      vec3 fd = uFl.xyz - aPos.xyz;
+      vec3 lit = uLight + lamp * lamp * uLamp * 1.6 + uLamp * vec3( 0.075, 0.058, 0.045 ) + uFlash + vec3( 1.0, 0.42, 0.13 ) * uFl.w / ( 3.0 + dot( fd, fd ) );
+      vC = vec4( aCol.rgb * mix( lit, vec3( uSelf ), aMisc.z ), aCol.a );
+      if ( shape == 1.0 ) vC.a *= smoothstep( 0.6, 4.0, - mv.z ); // a streak past the eye is a blur, not a bar
+      vFog = exp( - sbB.x * length( mv.xyz ) );
+      gl_Position = projectionMatrix * mv;
+    } else if ( uFx < 2.5 ) {
+      vM.xy = vec2( aCol.x, aCol.w );
+      float c = cos( aPos.w ), s = sin( aPos.w ); vec2 q = position.xy * 0.5 * aCol.yz; q = vec2( q.x * c - q.y * s, q.x * s + q.y * c );
+      vec3 w = aPos.xyz + ( dot( aMisc.xy, aMisc.xy ) > 0.1 ? vec3( - aMisc.y * q.x, q.y, aMisc.x * q.x ) : vec3( q.x, 0.0, q.y ) ); // aMisc set: on a wall facing it
+      gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
+    } else {
+      vec4 mv;
+      if ( uFx < 3.5 ) {
+        vM.x = -1.0;
+        vec3 box = vec3( 34.0, 20.0, 34.0 );
+        vec3 v = vec3( uWind * 5.5, -13.0 - aPos.w * 4.0, uWind * 2.0 );
+        vec3 p = mod( aPos.xyz * box + v * uTime - cameraPosition, box ) - box * 0.5 + cameraPosition;
+        mv = viewMatrix * vec4( p, 1.0 );
+        vec3 d = normalize( ( viewMatrix * vec4( v, 0.0 ) ).xyz );
+        vec2 dir = length( d.xy ) > 0.01 ? normalize( d.xy ) : vec2( 0.0, 1.0 );
+        float dist = - mv.z, len = 0.42, wid = 0.005 + dist * 0.00085;
+        mv.xyz += d * position.y * len; mv.xy += vec2( -dir.y, dir.x ) * position.x * wid;
+        vec3 lamp = texture2D( sbLampMap, ( p.xz - sbRect.xy ) * sbRect.zw ).rgb;
+        lamp *= lamp * smoothstep( 13.0, 7.0, p.y ); lamp = mix( vec3( dot( lamp, vec3( 0.4, 0.4, 0.2 ) ) ), lamp, 0.55 );
+        vC = vec4( uLight * 2.2 + mix( 0.06, 0.09, uLamp ) + lamp * uLamp * 3.0 + uFlash, 1.0 );
+        vC.a = smoothstep( 1.2, 4.5, dist ) * smoothstep( 17.0, 9.0, dist ) * step( aPos.w, uRain * 1.05 ) * step( 0.0, p.y );
+      } else {
+        float per = 0.28 + aPos.w * 0.12, k = uTime / per + aPos.z * 7.0, slot = floor( k ); vM.x = fract( k );
+        vec2 r = vec2( h1( slot * 1.31 + aPos.x * 113.0 ), h1( slot * 2.17 + aPos.y * 71.0 ) );
+        vec2 box = vec2( 30.0 );
+        vec2 xz = mod( r * box - cameraPosition.xz, box ) - box * 0.5 + cameraPosition.xz;
+        mv = viewMatrix * vec4( xz.x, 0.03, xz.y, 1.0 );
+        float sz = 0.02 + 0.075 * vM.x;
+        mv.x += position.x * sz; mv.y += position.y * 0.32 * sz;
+        vec3 lamp = texture2D( sbLampMap, ( xz - sbRect.xy ) * sbRect.zw ).rgb;
+        vC = vec4( uLight * 1.3 + lamp * lamp * uLamp * 1.6 + uFlash, step( aPos.w, uRain * 1.2 ) * smoothstep( 16.0, 8.0, - mv.z ) );
+      }
+      gl_Position = vC.a <= 0.0 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * mv;
+    }
+  }`;
+const FX_FS = GLOBAL_GLSL + /* glsl */`
+  uniform sampler2D uPuff, uPrev, uNoise; uniform vec2 uRes; uniform vec3 uSunV, uSunC, uLight; uniform float uFx;
+  varying vec2 vP; varying vec4 vC; varying vec4 vM; varying vec4 vR; varying float vFog;
+  void main() {
+    if ( uFx < 0.5 ) {
+      float r = length( vP );
+      if ( r > 1.0 ) discard;
+      float f = 1.0 - r;
+      float core = exp( - r * r * 90.0 ) * 3.0, halo = f * f * f * 0.20 + exp( - r * 9.0 ) * 0.55;
+      gl_FragColor = vec4( vC.rgb * ( core + halo ) * smoothstep( 0.0, 0.25, f ), 1.0 );
+    } else if ( uFx < 1.5 ) {
+      float r = length( vP ), a, age = vM.w, cover = 1.0; vec3 col = vC.rgb;
+      if ( vM.y < 0.5 ) {
+        vec4 t = texture2D( uPuff, ( clamp( vP * 0.5 + 0.5, 0.01, 0.99 ) + floor( vec2( vM.x * 2.0, fract( vM.x * 2.0 ) * 2.0 ) ) ) * 0.5 );
+        vec2 n2 = t.rg * 2.0 - 1.0; n2 = mat2( vR.x, vR.y, - vR.y, vR.x ) * n2;
+        vec3 n = vec3( n2, sqrt( max( 0.0, 1.0 - dot( n2, n2 ) ) ) );
+        if ( vM.z > 0.5 ) {
+          // Flame: hot where dense and young; it breaks up from the thin parts as it cools.
+          // Levels stay under white so that the billows keep their shading; uSelf holds them
+          // there when the exposure opens up at night.
+          float cut = age * 0.62, bil = t.b * ( 0.72 + 0.28 * n.y ), heat = clamp( t.a * 0.62 + bil * 0.75 - age * 1.05 - 0.16, 0.0, 1.0 );
+          a = smoothstep( cut, cut + 0.40, t.a );
+          vec3 fl = mix( vec3( 0.055, 0.010, 0.004 ), vec3( 1.15, 0.20, 0.022 ), smoothstep( 0.02, 0.40, heat ) );
+          fl = mix( fl, vec3( 2.5, 0.95, 0.16 ), smoothstep( 0.36, 0.72, heat ) );
+          fl = mix( fl, vec3( 4.2, 2.5, 0.85 ), smoothstep( 0.72, 1.0, heat ) );
+          col *= fl * ( 0.25 + 0.95 * bil );
+          cover = 0.90;
+        } else {
+          float cut = age * 0.38;
+          a = smoothstep( cut, cut + 0.62, t.a );
+          float wrap = clamp( dot( n, uSunV ) * 0.6 + 0.4, 0.0, 1.0 );
+          vec3 alb = vC.rgb / max( uLight, vec3( 1e-3 ) );
+          col = vC.rgb * ( 0.62 + 0.38 * n.y ) * ( 0.45 + 0.75 * t.b ) + alb * uSunC * wrap * wrap * ( 0.35 + 0.65 * t.b );
+        }
+        // Melt into whatever the sprite cuts through instead of showing a hard line.
+        if ( uRes.x > 1.0 ) a *= clamp( ( textureLod( uPrev, gl_FragCoord.xy / uRes, 0.0 ).a - vR.w ) / ( vR.z * 0.55 + 0.02 ), 0.0, 1.0 );
+        a *= smoothstep( 0.25, 1.1, vR.w );
+      } else if ( vM.y < 1.5 ) {
+        a = exp( - vP.y * vP.y * 5.0 ) * smoothstep( -1.0, 0.9, vP.x ) * smoothstep( 1.0, 0.9, vP.x ) * smoothstep( 1.0, 0.8, abs( vP.y ) ); cover = 0.1;
+      } else if ( vM.y < 2.5 ) {
+        // Broken shard: an uneven polygon, one flat tone per tumble.
+        float an = atan( vP.y, vP.x ) + vM.x * 6.0, k = 6.2832 / ( 3.0 + floor( vM.x * 3.0 ) );
+        float ed = cos( mod( an, k ) - k * 0.5 ) * r / ( 0.52 + 0.3 * sin( an * 1.3 + vM.x * 20.0 ) ), w = fwidth( ed ) + 1e-3;
+        a = 1.0 - smoothstep( 1.0 - w, 1.0, ed );
+        col *= 0.55 + 0.9 * abs( vR.x ) + 0.25 * vP.y;
+      } else if ( vM.y < 3.5 ) {
+        a = smoothstep( 1.0, 0.55, r );
+        col *= 0.7 + 1.6 * smoothstep( 0.45, 0.0, length( vP - vec2( 0.2, 0.35 ) ) );
+      } else if ( vM.y < 4.5 ) {
+        // Muzzle star: a hot core, a few uneven gas jets, a soft halo.
+        float an = atan( vP.y, vP.x ), j = 0.5 + 0.5 * cos( an * 5.0 + vM.x * 6.0 ) * cos( an * 2.0 + vM.x * 11.0 );
+        float reach = 0.30 + 0.62 * j * j;
+        a = pow( max( 0.0, 1.0 - r / reach ), 1.5 ) + 0.35 * exp( - r * r * 9.0 ) * smoothstep( 1.0, 0.7, r ); cover = 0.0;
+        col = mix( col, vec3( 18.0, 14.0, 9.0 ), smoothstep( 0.30, 0.0, r ) );
+      } else {
+        a = 0.45 * exp( - r * r * 5.5 ) * smoothstep( 1.0, 0.6, r ) * ( 1.0 - age * age ); cover = 0.0;
+        if ( uRes.x > 1.0 ) a *= clamp( ( textureLod( uPrev, gl_FragCoord.xy / uRes, 0.0 ).a - vR.w ) / ( vR.z * 0.6 + 0.02 ), 0.0, 1.0 );
+      }
+      a *= vC.a * vFog;
+      if ( a < 0.003 ) discard;
+      gl_FragColor = vec4( col * a, a * cover );
+    } else if ( uFx < 2.5 ) {
+      float n = texture2D( uNoise, vP * 0.21 + vM.y ).r, f = texture2D( uNoise, vP * 0.9 + vM.y ).g, r = length( vP ), an = atan( vP.y, vP.x );
+      vec3 c = vec3( 1.0 ); float a = 0.0;
+      if ( vM.x < 0.5 ) { a = smoothstep( 1.0, 0.55, abs( vP.x ) ) * smoothstep( 1.0, 0.8, abs( vP.y ) ) * ( 0.35 + 0.5 * f ); c = vec3( 0.28 ); }
+      else if ( vM.x < 1.5 ) {
+        // Scorch: sooty heart, rays thrown outwards.
+        float ray = texture2D( uNoise, vec2( an * 0.60 + vM.y * 3.0, 0.13 + vM.y ) ).g;
+        a = smoothstep( 1.0, 0.10, r * ( 1.25 - 0.55 * ray ) + ( n - 0.5 ) * 0.7 ) * ( 0.72 + 0.4 * f ) * smoothstep( 1.0, 0.85, r ); c = vec3( 0.10, 0.09, 0.085 );
+      } else if ( vM.x < 2.5 ) {
+        float e = r + ( n - 0.5 ) * 0.9; a = smoothstep( 0.70, 0.60, e );
+        vec2 cl = floor( vP * 7.0 ); float h = fract( sin( dot( cl + vM.y * 50.0, vec2( 12.9898, 78.233 ) ) ) * 43758.5 );
+        a = max( a, smoothstep( 0.42 * h, 0.42 * h - 0.12, length( fract( vP * 7.0 ) - 0.5 ) ) * step( 0.72, h ) * smoothstep( 0.98, 0.8, r ) );
+        c = mix( vec3( 0.36, 0.025, 0.02 ), vec3( 0.22, 0.012, 0.012 ), smoothstep( 0.6, 0.2, e ) );
+      } else if ( vM.x < 3.5 ) {
+        // Bullet hole: dark pit inside a pale chipped rim (values above 1 brighten).
+        float ch = 0.62 + 0.30 * cos( an * 3.0 + vM.y * 40.0 ) * cos( an * 5.0 + vM.y * 17.0 );
+        float chip = smoothstep( ch, ch - 0.14, r ), pit = smoothstep( 0.34, 0.22, r );
+        gl_FragColor = vec4( mix( mix( vec3( 1.0 ), vec3( 1.42, 1.38, 1.30 ) * ( 0.75 + 0.45 * f ), chip ), vec3( 0.07 ), pit ), 1.0 );
+        return;
+      } else { a = smoothstep( 1.0, 0.4, r + ( n - 0.5 ) ) * 0.6; c = vec3( 0.3 ); }
+      gl_FragColor = vec4( mix( vec3( 1.0 ), c, clamp( a, 0.0, 1.0 ) ), 1.0 );
+    } else {
+      float a, k = 0.35;
+      if ( vM.x < -0.5 ) a = ( 1.0 - vP.x * vP.x ) * ( 1.0 - vP.y * vP.y ) * vC.a * 0.46;
+      else {
+        float r = length( vP ), ring = smoothstep( 0.26, 0.0, abs( r - 0.72 ) ) + smoothstep( 0.35, 0.0, r ) * step( vM.x, 0.35 );
+        a = ring * ( 1.0 - vM.x ) * vC.a * 0.32; k = 0.3;
+      }
+      if ( a < 0.005 ) discard;
+      gl_FragColor = vec4( vC.rgb * a, a * k );
+    }
+  }`;
+const fxMaterial = (kind, uniforms, extra) => rawMaterial('fx', FX_VS, FX_FS, {
+  ...globalUniforms(), uFx: { value: kind }, uPx: { value: 0.002 }, uWind: { value: 0 }, uSelf: { value: 1 }, uLight: { value: new THREE.Color(1, 1, 1) }, uFl: { value: new THREE.Vector4() },
+  uPuff: { value: null }, uPrev: { value: null }, uNoise: { value: noiseTex }, uRes: { value: new THREE.Vector2() }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, ...uniforms,
+}, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, ...extra });
+
 // ---------- glows ----------
 export function createGlows(G, capacity = 3072) {
   const pos = new Float32Array(capacity * 4), col = new Float32Array(capacity * 4);
   const g = quad(), aP = dyn(pos, 4), aC = dyn(col, 4);
   g.setAttribute('aPos', aP); g.setAttribute('aCol', aC);
   g.instanceCount = 0;
-  const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false, toneMapped: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-    uniforms: { ...globalUniforms(), uPx: { value: 0.002 } },
-    vertexShader: GLOBAL_GLSL + /* glsl */`
-      attribute vec4 aPos, aCol; uniform float uPx; varying vec2 vP; varying vec3 vC;
-      void main() {
-        vP = position.xy;
-        vec4 mv = viewMatrix * vec4( aPos.xyz, 1.0 );
-        float dist = length( mv.xyz );
-        float lamp = aCol.a > 0.5 ? uLamp : 1.0;           // a = 1: street furniture, lit at dusk
-        float size = aPos.w * ( 1.0 + sbB.w * 0.35 + uRain * 0.4 );
-        float far = step( 0.5, aCol.a ) * smoothstep( 120.0, 420.0, dist );
-        size = max( size, dist * uPx * mix( 2.6, 4.6, far ) );
-        vC = aCol.rgb * lamp * ( 1.0 + far * 1.4 ) * exp( - sbB.x * dist * 0.75 );
-        mv.xyz *= 1.0 - min( 0.5, 0.55 / dist );            // pull in front of the fitting itself
-        mv.xy += position.xy * size;
-        gl_Position = projectionMatrix * mv;
-        if ( aPos.w <= 0.0 || lamp <= 0.0 || dist < 0.6 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
-      }`,
-    fragmentShader: /* glsl */`
-      varying vec2 vP; varying vec3 vC;
-      void main() {
-        float r = length( vP );
-        if ( r > 1.0 ) discard;
-        float f = 1.0 - r;
-        float core = exp( - r * r * 90.0 ) * 3.0, halo = f * f * f * 0.20 + exp( - r * 9.0 ) * 0.55;
-        gl_FragColor = vec4( vC * ( core + halo ) * smoothstep( 0.0, 0.25, f ), 1.0 );
-      }`,
-  });
+  const m = fxMaterial(0, {}, { blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 1010; mesh.matrixAutoUpdate = false;
   G.scene.add(mesh);
@@ -133,8 +283,8 @@ const KINDS = {
   blood: { n: 7, life: [0.35, 0.8], size: [0.008, 0.024], grow: 0, speed: [1.0, 3.4], up: 1.3, grav: -9.8, drag: 0.5, color: [0.17, 0.006, 0.006], alpha: 0.95, add: 0, shape: 3 },
   mist: { n: 2, life: [0.22, 0.45], size: [0.07, 0.14], grow: 0.5, speed: [0.3, 1.0], up: 0.3, grav: -1.5, drag: 2.5, color: [0.20, 0.010, 0.010], alpha: 0.5, add: 0, shape: 0 },
   'rain-splash': { n: 4, life: [0.12, 0.28], size: [0.006, 0.013], grow: 0, speed: [0.6, 1.6], up: 1.3, grav: -9.8, drag: 0.2, color: [0.6, 0.66, 0.72], alpha: 0.5, add: 0, shape: 3 },
-  // Used by combat/fx.js: exact velocities, no scatter.
-  tracer: { n: 1, life: [1, 1], size: [0.016, 0.016], grow: 0, speed: [1, 1], up: 0, grav: 0, drag: 0, color: [13.0, 8.0, 3.0], alpha: 0.9, add: 1, shape: 1 },
+  // Used by combat/fx.js: exact velocities, no scatter. Streaks are never longer than 2.5 m.
+  tracer: { n: 1, life: [1, 1], size: [0.006, 0.006], grow: 0, speed: [1, 1], up: 0, grav: 0, drag: 0, color: [15.0, 9.6, 4.0], alpha: 0.95, add: 1, shape: 1 },
   muzzle: { n: 1, life: [0.05, 0.05], size: [1, 1], grow: 0, speed: [0, 0], up: 0, grav: 0, drag: 0, color: [14.0, 7.5, 2.6], alpha: 1, add: 1, shape: 4 },
   flashball: { n: 1, life: [0.12, 0.12], size: [1, 1], grow: 0, speed: [0, 0], up: 0, grav: 0, drag: 0, color: [9.0, 5.0, 2.0], alpha: 1, add: 1, shape: 5 },
 };
@@ -149,90 +299,7 @@ export function createParticles(G, capacity = 1600) {
   const g = quad(), A = [dyn(uP, 4), dyn(uC, 4), dyn(uM, 4), dyn(uV, 3)];
   g.setAttribute('aPos', A[0]); g.setAttribute('aCol', A[1]); g.setAttribute('aMisc', A[2]); g.setAttribute('aVel', A[3]);
   g.instanceCount = 0;
-  const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false, toneMapped: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: {
-      ...globalUniforms(), uPuff: { value: makePuffTexture() }, uLight: { value: new THREE.Color(1, 1, 1) }, uPrev: ssr.uPrev, uRes: { value: new THREE.Vector2() },
-      uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uFl: { value: new THREE.Vector4() },
-    },
-    vertexShader: GLOBAL_GLSL + /* glsl */`
-      attribute vec4 aPos, aCol, aMisc; attribute vec3 aVel; uniform vec3 uLight; uniform vec4 uFl;
-      varying vec2 vP; varying vec4 vC; varying vec4 vM; varying vec4 vR; varying float vFog;
-      void main() {
-        float shape = floor( aMisc.y ), seed = fract( aMisc.y );
-        vP = position.xy; vM = vec4( seed, shape, aMisc.z, aMisc.w );
-        vec4 mv = viewMatrix * vec4( aPos.xyz, 1.0 );
-        float c = cos( aMisc.x ), s = sin( aMisc.x ), soft = aPos.w;
-        vec2 q;
-        if ( shape == 1.0 || shape == 3.0 ) {
-          vec2 d = ( viewMatrix * vec4( aVel, 0.0 ) ).xy; float sp = length( d ); d = sp > 0.01 ? d / sp : vec2( 1.0, 0.0 );
-          float wid = max( aPos.w, - mv.z * 0.0009 );
-          q = d * position.x * ( wid + sp * ( shape == 1.0 ? 0.018 : 0.010 ) ) + vec2( -d.y, d.x ) * position.y * wid;
-        } else {
-          vec2 e = position.xy;
-          if ( shape == 2.0 ) e.y *= 0.25 + 0.75 * abs( cos( aMisc.x * 1.7 + seed * 6.0 ) );
-          q = mat2( c, s, -s, c ) * e * aPos.w;
-        }
-        mv.xy += q;
-        vR = vec4( c, s, soft, - mv.z );
-        vec3 lamp = texture2D( sbLampMap, ( aPos.xz - sbRect.xy ) * sbRect.zw ).rgb;
-        vec3 fd = uFl.xyz - aPos.xyz;
-        vec3 lit = uLight + lamp * lamp * uLamp * 1.6 + uLamp * vec3( 0.075, 0.058, 0.045 ) + uFlash + vec3( 1.0, 0.42, 0.13 ) * uFl.w / ( 3.0 + dot( fd, fd ) );
-        vC = vec4( aCol.rgb * mix( lit, vec3( 1.0 ), aMisc.z ), aCol.a );
-        vFog = exp( - sbB.x * length( mv.xyz ) );
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uPuff, uPrev; uniform vec2 uRes; uniform vec3 uSunV, uSunC, uLight;
-      varying vec2 vP; varying vec4 vC; varying vec4 vM; varying vec4 vR; varying float vFog;
-      void main() {
-        float r = length( vP ), a, age = vM.w, cover = 1.0; vec3 col = vC.rgb;
-        if ( vM.y < 0.5 ) {
-          vec4 t = texture2D( uPuff, ( clamp( vP * 0.5 + 0.5, 0.01, 0.99 ) + floor( vec2( vM.x * 2.0, fract( vM.x * 2.0 ) * 2.0 ) ) ) * 0.5 );
-          vec2 n2 = t.rg * 2.0 - 1.0; n2 = mat2( vR.x, vR.y, - vR.y, vR.x ) * n2;
-          vec3 n = vec3( n2, sqrt( max( 0.0, 1.0 - dot( n2, n2 ) ) ) );
-          if ( vM.z > 0.5 ) {
-            // Flame: hot where dense and young; it breaks up from the thin parts as it cools.
-            float cut = age * 0.62, heat = clamp( t.a * 1.25 - age * 0.95 + 0.12 * t.b, 0.0, 1.0 );
-            a = smoothstep( cut, cut + 0.40, t.a );
-            col *= mix( vec3( 0.55, 0.055, 0.008 ), vec3( 3.6, 1.05, 0.13 ), smoothstep( 0.05, 0.45, heat ) );
-            col = mix( col, vec3( 9.0, 5.2, 1.9 ) * vC.rgb, smoothstep( 0.45, 1.0, heat ) );
-            col *= ( 0.45 + 0.75 * t.b ) * 0.42;
-            cover = 0.62;
-          } else {
-            float cut = age * 0.38;
-            a = smoothstep( cut, cut + 0.62, t.a );
-            float wrap = clamp( dot( n, uSunV ) * 0.6 + 0.4, 0.0, 1.0 );
-            vec3 alb = vC.rgb / max( uLight, vec3( 1e-3 ) );
-            col = vC.rgb * ( 0.62 + 0.38 * n.y ) * ( 0.45 + 0.75 * t.b ) + alb * uSunC * wrap * wrap * ( 0.35 + 0.65 * t.b );
-          }
-          // Melt into whatever the sprite cuts through instead of showing a hard line.
-          if ( uRes.x > 1.0 ) a *= clamp( ( texture2D( uPrev, gl_FragCoord.xy / uRes ).a - vR.w ) / ( vR.z * 0.55 + 0.02 ), 0.0, 1.0 );
-          a *= smoothstep( 0.25, 1.1, vR.w );
-        } else if ( vM.y < 1.5 ) {
-          a = exp( - vP.y * vP.y * 5.0 ) * smoothstep( -1.0, 0.8, vP.x ) * smoothstep( 1.0, 0.8, vP.x ) * smoothstep( 1.0, 0.8, abs( vP.y ) ); cover = 0.1;
-        } else if ( vM.y < 2.5 ) {
-          // Broken shard: an uneven polygon, one flat tone per tumble.
-          float an = atan( vP.y, vP.x ) + vM.x * 6.0, k = 6.2832 / ( 3.0 + floor( vM.x * 3.0 ) );
-          float ed = cos( mod( an, k ) - k * 0.5 ) * r / ( 0.52 + 0.3 * sin( an * 1.3 + vM.x * 20.0 ) ), w = fwidth( ed ) + 1e-3;
-          a = 1.0 - smoothstep( 1.0 - w, 1.0, ed );
-          col *= 0.55 + 0.9 * abs( vR.x ) + 0.25 * vP.y;
-        } else if ( vM.y < 3.5 ) {
-          a = smoothstep( 1.0, 0.55, r );
-          col *= 0.7 + 1.6 * smoothstep( 0.45, 0.0, length( vP - vec2( 0.2, 0.35 ) ) );
-        } else if ( vM.y < 4.5 ) {
-          // Muzzle star: a hot core, a few uneven gas jets, a soft halo.
-          float an = atan( vP.y, vP.x ), j = 0.5 + 0.5 * cos( an * 5.0 + vM.x * 6.0 ) * cos( an * 2.0 + vM.x * 11.0 );
-          float reach = 0.30 + 0.62 * j * j;
-          a = pow( max( 0.0, 1.0 - r / reach ), 1.5 ) + 0.35 * exp( - r * r * 9.0 ) * smoothstep( 1.0, 0.7, r ); cover = 0.0;
-          col = mix( col, vec3( 18.0, 14.0, 9.0 ), smoothstep( 0.30, 0.0, r ) );
-        } else { a = exp( - r * r * 5.5 ) * smoothstep( 1.0, 0.6, r ); cover = 0.0; }
-        a *= vC.a * vFog;
-        if ( a < 0.003 ) discard;
-        gl_FragColor = vec4( col * a, a * cover );
-      }`,
-  });
+  const m = fxMaterial(1, { uPuff: { value: makePuffTexture() }, uPrev: ssr.uPrev }, { blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 1005; mesh.matrixAutoUpdate = false;
   G.scene.add(mesh);
@@ -270,14 +337,14 @@ export function createParticles(G, capacity = 1600) {
     emit,
     // light = sky ambient; o = { sunV, sunC, fl, w, h } from the renderer.
     frame(dt, light, cam, o) {
-      const u = m.uniforms; u.uLight.value.copy(light); u.uSunV.value.copy(o.sunV); u.uSunC.value.copy(o.sunC); u.uFl.value.copy(o.fl); u.uRes.value.set(o.w, o.h);
+      const u = m.uniforms; u.uLight.value.copy(light); u.uSunV.value.copy(o.sunV); u.uSunC.value.copy(o.sunC); u.uFl.value.copy(o.fl); u.uRes.value.set(o.w, o.h); u.uSelf.value = o.self;
       const wx = G.weather.wind * 1.6, e = cam.matrixWorldInverse.elements;
       for (let i = 0; i < live; i++) {
         const t = life[i] / max[i];
         if (t >= 1) { live--; if (i < live) { move(i, live); i--; } continue; } // tested before ageing, so a one-frame flash is always seen
         const k = Math.max(0, 1 - drag[i] * dt), p = i * 4, v = i * 3, puff = Ms[p + 1] < 1;
         P[p + 3] = Math.max(0.004, base[i] + grow[i] * life[i] * (1 - 0.3 * t));
-        Cl[p + 3] = alpha[i] * (puff ? Math.min(1, t * (Ms[p + 2] ? 14 : 7) + 0.15) * (1 - t * t) : 1 - t * t * t);
+        Cl[p + 3] = alpha[i] * (puff ? Math.min(1, Ms[p + 2] ? t * 14 + 0.5 : t * 7 + 0.15) * (1 - t * t) : 1 - t * t * t);
         Ms[p + 3] = t;
         life[i] += dt;
         vel[v] = vel[v] * k + (puff ? wx * dt : 0); vel[v + 1] = vel[v + 1] * k + grav[i] * dt; vel[v + 2] *= k;
@@ -305,49 +372,10 @@ export function createParticles(G, capacity = 1600) {
 const DECAL = { skid: 0, scorch: 1, blood: 2, bullet: 3, oil: 4 };
 export function createDecals(G, capacity = 640) {
   const a = new Float32Array(capacity * 4), b = new Float32Array(capacity * 4), n = new Float32Array(capacity * 2);
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, 0.5, 0, -0.5], 3));
-  g.setIndex([0, 1, 2, 0, 2, 3]);
-  const A = dyn(a, 4), B = dyn(b, 4), Nw = dyn(n, 2);
-  g.setAttribute('aA', A); g.setAttribute('aB', B); g.setAttribute('aN', Nw);
+  const g = quad(), A = dyn(a, 4), B = dyn(b, 4), Nw = dyn(n, 2);
+  g.setAttribute('aPos', A); g.setAttribute('aCol', B); g.setAttribute('aMisc', Nw);
   g.instanceCount = 0;
-  const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide,
-    blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
-    uniforms: { ...globalUniforms(), uNoise: { value: noiseTex } },
-    vertexShader: /* glsl */`
-      attribute vec4 aA, aB; attribute vec2 aN; varying vec2 vP; varying vec2 vK;
-      void main() {
-        vP = position.xz * 2.0; vK = vec2( aB.x, aB.w );
-        float c = cos( aA.w ), s = sin( aA.w ); vec2 q = position.xz * aB.yz; q = vec2( q.x * c - q.y * s, q.x * s + q.y * c );
-        vec3 w = aA.xyz + ( dot( aN, aN ) > 0.1 ? vec3( - aN.y * q.x, q.y, aN.x * q.x ) : vec3( q.x, 0.0, q.y ) ); // aN set: on a wall facing aN
-        gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
-      }`,
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; varying vec2 vP; varying vec2 vK;
-      void main() {
-        float n = texture2D( uNoise, vP * 0.21 + vK.y ).r, f = texture2D( uNoise, vP * 0.9 + vK.y ).g, r = length( vP ), an = atan( vP.y, vP.x );
-        vec3 c = vec3( 1.0 ); float a = 0.0;
-        if ( vK.x < 0.5 ) { a = smoothstep( 1.0, 0.55, abs( vP.x ) ) * smoothstep( 1.0, 0.8, abs( vP.y ) ) * ( 0.35 + 0.5 * f ); c = vec3( 0.28 ); }
-        else if ( vK.x < 1.5 ) {
-          // Scorch: sooty heart, rays thrown outwards.
-          float ray = texture2D( uNoise, vec2( an * 0.60 + vK.y * 3.0, 0.13 + vK.y ) ).g;
-          a = smoothstep( 1.0, 0.10, r * ( 1.25 - 0.55 * ray ) + ( n - 0.5 ) * 0.7 ) * ( 0.72 + 0.4 * f ) * smoothstep( 1.0, 0.85, r ); c = vec3( 0.10, 0.09, 0.085 );
-        } else if ( vK.x < 2.5 ) {
-          float e = r + ( n - 0.5 ) * 0.9; a = smoothstep( 0.70, 0.60, e );
-          vec2 cl = floor( vP * 7.0 ); float h = fract( sin( dot( cl + vK.y * 50.0, vec2( 12.9898, 78.233 ) ) ) * 43758.5 );
-          a = max( a, smoothstep( 0.42 * h, 0.42 * h - 0.12, length( fract( vP * 7.0 ) - 0.5 ) ) * step( 0.72, h ) * smoothstep( 0.98, 0.8, r ) );
-          c = mix( vec3( 0.36, 0.025, 0.02 ), vec3( 0.22, 0.012, 0.012 ), smoothstep( 0.6, 0.2, e ) );
-        } else if ( vK.x < 3.5 ) {
-          // Bullet hole: dark pit inside a pale chipped rim (values above 1 brighten).
-          float ch = 0.62 + 0.30 * cos( an * 3.0 + vK.y * 40.0 ) * cos( an * 5.0 + vK.y * 17.0 );
-          float chip = smoothstep( ch, ch - 0.14, r ), pit = smoothstep( 0.34, 0.22, r );
-          gl_FragColor = vec4( mix( mix( vec3( 1.0 ), vec3( 1.42, 1.38, 1.30 ) * ( 0.75 + 0.45 * f ), chip ), vec3( 0.07 ), pit ), 1.0 );
-          return;
-        } else { a = smoothstep( 1.0, 0.4, r + ( n - 0.5 ) ) * 0.6; c = vec3( 0.3 ); }
-        gl_FragColor = vec4( mix( vec3( 1.0 ), c, clamp( a, 0.0, 1.0 ) ), 1.0 );
-      }`,
-  });
+  const m = fxMaterial(2, {}, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide, forceSinglePass: true, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor });
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 990; mesh.matrixAutoUpdate = false;
   G.scene.add(mesh);
@@ -380,74 +408,24 @@ export function createDecals(G, capacity = 640) {
 export function createRain(G, quality) {
   const N = { low: 1400, med: 2600, high: 4200 }[quality] || 2600, M = { low: 250, med: 500, high: 900 }[quality] || 500;
   const s = G.rng.fx;
-  // Streaks (uMode 0) and splashes (uMode 1) share one program.
-  const VS = GLOBAL_GLSL + /* glsl */`
-    attribute vec4 aS; uniform float uWind, uMode; uniform vec3 uAmb; varying vec2 vP; varying vec4 vC; varying float vT;
-    float h1( float n ) { return fract( sin( n * 91.17 ) * 43758.5453 ); }
-    void main() {
-      vP = position.xy; vec4 mv;
-      if ( uMode < 0.5 ) {
-        vT = -1.0;
-        vec3 box = vec3( 34.0, 20.0, 34.0 );
-        vec3 v = vec3( uWind * 5.5, -13.0 - aS.w * 4.0, uWind * 2.0 );
-        vec3 p = mod( aS.xyz * box + v * uTime - cameraPosition, box ) - box * 0.5 + cameraPosition;
-        mv = viewMatrix * vec4( p, 1.0 );
-        vec3 d = normalize( ( viewMatrix * vec4( v, 0.0 ) ).xyz );
-        vec2 dir = length( d.xy ) > 0.01 ? normalize( d.xy ) : vec2( 0.0, 1.0 );
-        float dist = - mv.z, len = 0.42, wid = 0.005 + dist * 0.00085;
-        mv.xyz += d * position.y * len; mv.xy += vec2( -dir.y, dir.x ) * position.x * wid;
-        vec3 lamp = texture2D( sbLampMap, ( p.xz - sbRect.xy ) * sbRect.zw ).rgb;
-        lamp *= lamp * smoothstep( 13.0, 7.0, p.y ); lamp = mix( vec3( dot( lamp, vec3( 0.4, 0.4, 0.2 ) ) ), lamp, 0.55 );
-        vC = vec4( uAmb * 2.2 + mix( 0.06, 0.09, uLamp ) + lamp * uLamp * 3.0 + uFlash, 1.0 );
-        vC.a = smoothstep( 1.2, 4.5, dist ) * smoothstep( 17.0, 9.0, dist ) * step( aS.w, uRain * 1.05 ) * step( 0.0, p.y );
-      } else {
-        float per = 0.28 + aS.w * 0.12, k = uTime / per + aS.z * 7.0, slot = floor( k ); vT = fract( k );
-        vec2 r = vec2( h1( slot * 1.31 + aS.x * 113.0 ), h1( slot * 2.17 + aS.y * 71.0 ) );
-        vec2 box = vec2( 30.0 );
-        vec2 xz = mod( r * box - cameraPosition.xz, box ) - box * 0.5 + cameraPosition.xz;
-        mv = viewMatrix * vec4( xz.x, 0.03, xz.y, 1.0 );
-        float sz = 0.02 + 0.075 * vT;
-        mv.x += position.x * sz; mv.y += position.y * 0.32 * sz;
-        vec3 lamp = texture2D( sbLampMap, ( xz - sbRect.xy ) * sbRect.zw ).rgb;
-        vC = vec4( uAmb * 1.3 + lamp * lamp * uLamp * 1.6 + uFlash, step( aS.w, uRain * 1.2 ) * smoothstep( 16.0, 8.0, - mv.z ) );
-      }
-      gl_Position = vC.a <= 0.0 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * mv;
-    }`;
-  const FS = /* glsl */`
-    varying vec2 vP; varying vec4 vC; varying float vT;
-    void main() {
-      float a, k = 0.35;
-      if ( vT < -0.5 ) a = ( 1.0 - vP.x * vP.x ) * ( 1.0 - vP.y * vP.y ) * vC.a * 0.46;
-      else {
-        float r = length( vP ), ring = smoothstep( 0.26, 0.0, abs( r - 0.72 ) ) + smoothstep( 0.35, 0.0, r ) * step( vT, 0.35 );
-        a = ring * ( 1.0 - vT ) * vC.a * 0.32; k = 0.3;
-      }
-      if ( a < 0.005 ) discard;
-      gl_FragColor = vec4( vC.rgb * a, a * k );
-    }`;
-  const mk = (n, mode) => {
+  const mk = (n, kind) => {
     const g = quad(), seed = new Float32Array(n * 4);
     for (let i = 0; i < seed.length; i++) seed[i] = s.next();
-    g.setAttribute('aS', new THREE.InstancedBufferAttribute(seed, 4));
+    g.setAttribute('aPos', new THREE.InstancedBufferAttribute(seed, 4));
     g.instanceCount = n;
-    const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide,
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { ...globalUniforms(), uWind: { value: 0 }, uMode: { value: mode }, uAmb: { value: new THREE.Color() } },
-      vertexShader: VS, fragmentShader: FS,
-    });
+    const m = fxMaterial(kind, {}, { side: THREE.DoubleSide, forceSinglePass: true, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = 1020;
     G.scene.add(mesh);
     return mesh;
   };
-  const streaks = mk(N, 0), splash = mk(M, 1);
+  const streaks = mk(N, 3), splash = mk(M, 4);
   return {
     frame(light) {
       const on = G.weather.rain > 0.02;
       streaks.visible = on; splash.visible = on;
       if (!on) return;
-      for (const m of [streaks, splash]) { m.material.uniforms.uWind.value = G.weather.wind; m.material.uniforms.uAmb.value.copy(light).multiplyScalar(0.5); }
+      for (const m of [streaks, splash]) { m.material.uniforms.uWind.value = G.weather.wind; m.material.uniforms.uLight.value.copy(light).multiplyScalar(0.5); }
     },
   };
 }

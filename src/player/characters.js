@@ -2,7 +2,7 @@
 // geometry buffers, with its own colour attribute. Disposed characters are pooled.
 import * as THREE from 'three';
 import { makeStream } from '../core/rng.js';
-import { outfitGeometry, outfitInfo, OUTFITS, BONES, PARENT, JOINT, B, SLOT } from './body.js';
+import { outfitGeometry, readyGeometry, buildInBackground, outfitInfo, OUTFITS, BONES, PARENT, JOINT, B, SLOT } from './body.js';
 import { SKIN, HAIR, TOPS, BOTTOMS, swatch, traits } from './looks.js';
 import { characterDetail, PRINT } from './detail.js';
 import { CLIPS, POSE_LEN, evalClip, strideLength } from './clips.js';
@@ -11,10 +11,20 @@ const PANTS = BOTTOMS;
 const SARIS = [[0xb3202f, 0xe0a63a], [0x0f6b5c, 0xe7c65a], [0x6a2478, 0xd9a441], [0xd9691e, 0x7a1f2a], [0x1f4e8c, 0xd7c9a0], [0xc93d6e, 0xf0d9a0], [0x3c7a35, 0xd6402f], [0xe0b02e, 0x8c2147]];
 const BRIGHT = [0xc2335a, 0x2f8f86, 0xd98a2b, 0x6a5fb0, 0xe3dcc8, 0x3f7fbe, 0xb84a32, 0x7aa35a, 0xe8c9cf];
 const KURTAS = [0xe9e4d6, 0xd9cdb0, 0xa9bcc8, 0xc7b0a0, 0x8a9a7c, 0xf0ede6, 0x7b6a82];
-const c0 = new THREE.Color();
+const c0 = new THREE.Color(), AUX = B.aux;
+// How far the fingers close, [knuckles, middle joints] for the right hand then the left.
+const REST = [0.2, 0.28, 0.24, 0.34], CURL = {
+  walk: [0.35, 0.5, 0.35, 0.5], run: [0.95, 1.1, 0.95, 1.1], sprint: [0.6, 0.8, 0.6, 0.8], flee: [0.1, 0.2, 0.1, 0.2], punch: [1.45, 1.6, 1.45, 1.6], cover: [0.6, 0.8, 0.6, 0.8],
+  aimPistol: [1.2, 1.35, 1.0, 1.1], firePistol: [1.2, 1.35, 1.0, 1.1], aimLong: [1.2, 1.35, 0.8, 0.95], fireLong: [1.2, 1.35, 0.8, 0.95], reload: [1.2, 1.35, 0.8, 0.9], sitCar: [1.1, 1.3, 1.1, 1.3], sitBike: [1.2, 1.4, 1.2, 1.4], bat: [1.25, 1.5, 1.25, 1.5], bowl: [0.7, 0.8, 0.3, 0.4],
+  handsUp: [0.02, 0.05, 0.02, 0.05], cower: [0.3, 0.4, 0.3, 0.4], phone: [0.9, 1.1, 0.3, 0.4], eat: [0.95, 0.9, 0.3, 0.4], talk: [0.12, 0.25, 0.2, 0.35], vend: [0.6, 0.7, 0.5, 0.6], pullOut: [1.0, 1.2, 1.0, 1.2], openDoor: [0.9, 1.1, 0.3, 0.4], hang: [1.35, 1.5, 0.25, 0.35], dead: [0.45, 0.6, 0.45, 0.6], fall: [0.1, 0.2, 0.1, 0.2],
+};
+const TWO_HANDED = { aimLong: 0.3, fireLong: 0.3, aimPistol: 0.02, firePistol: 0.02 }; // left hand: metres along the barrel from the right
+const dV = (a, b) => new THREE.Vector3(JOINT[b][0] - JOINT[a][0], JOINT[b][1] - JOINT[a][1], JOINT[b][2] - JOINT[a][2]);
+const UPPER = dV(B.armL, B.foreL), FORE = dV(B.foreL, B.handL), L1 = UPPER.length(), L2 = FORE.length() + 0.05; UPPER.normalize(); FORE.normalize();
 
 export function createCharacters(G) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  material.defines = { ...material.defines, SB_SKIN: '( cSlot < 0.5 ? 0.3 : 0.0 )' }; // how far light bleeds red into skin (render/shared.js)
   material.name = 'character'; material.onBeforeCompile = characterDetail; material.customProgramCacheKey = () => 'character';
   // Pushing the shadow-map depth back a little stops cloth shadowing itself.
   const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6 });
@@ -46,7 +56,7 @@ export function createCharacters(G) {
     if (outfit === 'cricket') { c.top = 0xf0eee6; c.bottom = 0xeceae1; c.cap = r.pick([0x1c3f7c, 0x7c1f2c, 0x1f5a3c]); c.shoe = 0xe9e7e0; }
     if (/vendor/.test(outfit)) { c.accent = r.pick([0xb8322a, 0xd8d2c0, 0x3f7a4c]); if (outfit === 'vendorB') c.bottom = r.pick([0x3f5f7a, 0x7a3b32, 0xd9d2bf, 0x4c6b46]); c.shoe = 0x5a4030; }
     if (outfit === 'thug') { c.top = r.pick([0x15161a, 0x5a1616, 0x2a2f3a, 0xd9d9d6]); c.bottom = r.pick([0x1d2330, 0x24211e]); }
-    if (outfit === 'hero') { c.skin = 0xa26d4a; c.hair = 0x120e0c; c.top = 0x6b4630; c.white = 0xe4dfd2; c.bottom = 0x3a5478; c.shoe = 0xc9c3b6; c.sole = 0xe8e4da; c.belt = 0xa7a196; }
+    if (outfit === 'hero') { c.skin = 0xa87350; c.hair = 0x15100d; c.top = 0x1d5a5c; c.white = 0xe4dfd2; c.bottom = 0x35496a; c.shoe = 0xc9c3b6; c.sole = 0xe8e4da; c.belt = 0xa7a196; }
     if (/office|police/.test(outfit)) { c.sole = 0x15110e; c.shoe = r.pick([0x1a1512, 0x2c1c14, 0x111214]); }
     if (pal) {
       const p = { ...pal };
@@ -55,6 +65,7 @@ export function createCharacters(G) {
       Object.assign(c, p);
       if (/kurta/.test(outfit)) c.bottom = 0xe6e2d8;
     }
+    c.beard = c.hair; c.pallu = c.bottom; c.nail = c.skin; c.eye = 0xd8d0c8;
     return c;
   }
 
@@ -63,16 +74,17 @@ export function createCharacters(G) {
     const o = outfitInfo(outfit), shirt = r.pick(['plain', 'plain', 'stripe', 'check', 'check', 'print']);
     const top = o.jacket ? 'leather' : /^office/.test(outfit) ? r.pick(['plain', 'plain', 'stripe']) : /police|cricket|vendorB|kurta|sari/.test(outfit) ? 'plain' : /salwar|jeansW/.test(outfit) ? r.pick(['print', 'plain', 'print']) : /^tee|thug/.test(outfit) ? r.pick(['plain', 'band', 'plain']) : outfit === 'vendor' ? r.pick(['check', 'plain', 'stripe']) : shirt;
     return {
-      skin: o.female ? 8 : o.moustache ? 6 : Math.floor(r.range(o.beard ? 3 : 1, 6)), top: PRINT[top] + (o.collar && !o.jacket ? 8 : 0),
+      hair: Math.round((o.recede || 0) * 3) + (o.female ? 8 : 0), skin: o.female ? 8 : o.moustache ? 6 : Math.floor(r.range(o.beard ? 3 : 1, 6)), top: PRINT[top] + (o.collar && !o.jacket ? 8 : 0),
       bottom: PRINT[o.sari ? 'drape' : o.lungi ? 'check' : /jeans|tee|thug|hero|Quiff/.test(outfit) ? 'denim' : 'plain'], accent: outfit === 'vendor' ? PRINT.check : o.dupatta ? PRINT.print : 0,
     };
   }
   function buildMesh(outfit) {
     const own = (src) => { const g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(src.attributes.position.count * 4), 4, true)); g.userData = src.userData; return g; };
-    const g = own(outfitGeometry(outfit)), mid = own(outfitGeometry(outfit, 2));
-    const bones = BONES.map((n) => { const b = new THREE.Bone(); b.name = n; return b; });
-    for (let i = 0; i < bones.length; i++) { const p = PARENT[i], J = JOINT[i]; if (p < 0) bones[i].position.set(...J); else { bones[i].position.set(J[0] - JOINT[p][0], J[1] - JOINT[p][1], J[2] - JOINT[p][2]); bones[p].add(bones[i]); } }
-    const mesh = new THREE.SkinnedMesh(g, material);
+    const mid = own(outfitGeometry(outfit, 2)), near = readyGeometry(outfit);
+    const bones = BONES.map((n) => { const b = new THREE.Bone(); b.name = n; return b; }), aux = bones[AUX];
+    aux.matrixAutoUpdate = aux.matrixWorldAutoUpdate = false; // outside the hierarchy: it only carries numbers to the shader
+    for (let i = 0; i < AUX; i++) { const p = PARENT[i], J = JOINT[i]; if (p < 0) bones[i].position.set(...J); else { bones[i].position.set(J[0] - JOINT[p][0], J[1] - JOINT[p][1], J[2] - JOINT[p][2]); bones[p].add(bones[i]); } }
+    const mesh = new THREE.SkinnedMesh(mid, material);
     mesh.add(bones[0]); mesh.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(bones));
     mesh.customDepthMaterial = depthMat; mesh.castShadow = true; mesh.receiveShadow = true;
@@ -80,16 +92,25 @@ export function createCharacters(G) {
     mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1.2, -0.3, -1.2), new THREE.Vector3(1.2, 2.2, 1.2));
     const grips = {};
     for (const [side, bn] of [['right', B.handR], ['left', B.handL]]) { const o = new THREE.Object3D(); o.name = `grip-${side}`; o.position.set(side === 'right' ? 0.0 : -0.0, -0.085, -0.03); o.rotation.x = -Math.PI / 2; bones[bn].add(o); grips[side] = o; }
-    return { mesh, bones, grips, outfit, full: g, mid };
+    return { mesh, bones, grips, outfit, full: near ? own(near) : null, mid, own, lut: null };
   }
 
-  const eul = new THREE.Euler();
+  // Colours and details into a geometry's own attribute.
+  function paint(rig, g) {
+    const { slots, frac } = g.userData, arr = g.attributes.color.array, lut = rig.lut;
+    for (let i = 0; i < slots.length; i++) { const q = lut[slots[i]]; arr[i * 4] = q[0]; arr[i * 4 + 1] = q[1]; arr[i * 4 + 2] = q[2]; arr[i * 4 + 3] = q[3] + Math.round(204 * frac[i]); }
+    g.attributes.color.needsUpdate = true;
+  }
+
+  const eul = new THREE.Euler(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
+  const people = new Set();
   class Character {
     constructor(rig, o, r) {
       this.rig = rig; this.root = rig.mesh; this.outfit = rig.outfit; this.female = !!rig.mesh.geometry.userData.female;
       this.seedInfo = { o: r.next() * 6.28, sg: r.sign(), female: this.female, v: o.still ? 0 : Math.floor(r.next() * 6) };
       this.clip = 'idle'; this.t = r.next() * 10; this.speedMul = 1; this.fadeT = 1; this.fadeD = 0.001; this.finished = false;
       this.ctx = { speed: 0, phase: r.next(), aimPitch: 0, steer: 0, bike: false, count: 0 };
+      this.curl = Float32Array.from(REST); this.eyeT = r.next() * 4; this.fade = 0; this.grab = 0;
       this.from = new Float32Array(POSE_LEN); this.cur = new Float32Array(POSE_LEN); this.tgt = new Float32Array(POSE_LEN);
       const h = o.build?.height ?? (this.female ? r.range(0.9, 0.97) : r.range(0.95, 1.05)), w = o.build?.width ?? r.range(0.95, 1.1);
       this.scale = h; this.root.scale.set(h * w, h, h * w);
@@ -111,9 +132,9 @@ export function createCharacters(G) {
       return this;
     }
     update(dt, speed = 0) {
-      if (!this.near && G.camera) { // full detail within about 11 m at the normal lens
-        const d = this.root.position.distanceTo(G.camera.position) * Math.tan((G.camera.fov || 55) * 0.00873) * 1.92, g = this.root.geometry;
-        if (d < 11 ? g !== this.rig.full : d > 12.5 && g !== this.rig.mid) this.root.geometry = d < 11 ? this.rig.full : this.rig.mid;
+      if (!this.near && G.camera) { // full detail within about 6 m at the normal lens
+        const d = this.root.position.distanceTo(G.camera.position) * Math.tan((G.camera.fov || 55) * 0.00873) * 1.92, g = this.root.geometry, full = this.rig.full;
+        if (d < 6 ? full && g !== full : d > 7 && g !== this.rig.mid) this.root.geometry = d < 6 ? full : this.rig.mid;
       }
       const x = this.ctx, c = CLIPS[this.clip];
       x.speed += (speed - x.speed) * Math.min(1, dt * 12 + (dt === 0 ? 1 : 0));
@@ -129,12 +150,31 @@ export function createCharacters(G) {
       const bones = this.rig.bones;
       for (let i = 0; i < 17; i++) { eul.set(cur[i * 3], cur[i * 3 + 1], cur[i * 3 + 2]); bones[i].quaternion.setFromEuler(eul, false); }
       const H = JOINT[0]; bones[0].position.set(H[0] + cur[51], H[1] + cur[52], H[2] + cur[53]);
+      const to = CURL[this.clip] || REST, cu = this.curl, kc = Math.min(1, dt * 11 + (dt === 0 ? 1 : 0));
+      for (let i = 0; i < 4; i++) cu[i] += (to[i] - cu[i]) * kc;
+      bones[B.fingR].rotation.z = -cu[0]; bones[B.tipR].rotation.z = -cu[1]; bones[B.fingL].rotation.z = cu[2]; bones[B.tipL].rotation.z = cu[3];
+      const hold = TWO_HANDED[this.clip]; this.grab += ((hold === undefined ? 0 : 1) - this.grab) * Math.min(1, dt * 12);
+      if (hold !== undefined && this.grab > 0.02) this.support(hold);
+      // Eyes: a blink every few seconds, slow glances, shut when dead.
+      this.eyeT += dt; const cyc = 2.4 + (this.seedInfo.o % 1) * 2.6, bl = this.eyeT % cyc, e = aux(this);
+      e[13] = this.clip === 'dead' ? 0.9 : bl < 0.16 ? Math.sin((bl / 0.16) * Math.PI) : 0; e[14] = 0.9 * Math.sin(this.eyeT * 0.43 + this.seedInfo.o) * Math.sin(this.eyeT * 0.19);
+    }
+    // Two-bone reach: puts the left hand on the gun, `along` metres in front of the right one.
+    support(along) {
+      const b = this.rig.bones, root = this.root; root.updateMatrixWorld(true);
+      const p = Math.max(-0.9, Math.min(0.9, this.ctx.aimPitch || 0)), fwd = v1.set(0, Math.sin(p), -Math.cos(p)).applyQuaternion(root.quaternion), k = this.scale;
+      const T = v2.setFromMatrixPosition(this.rig.grips.right.matrixWorld).addScaledVector(fwd, along * k); T.y -= (along > 0.1 ? 0.035 : 0.05) * k; T.addScaledVector(v3.set(-1, 0, 0).applyQuaternion(root.quaternion), (along > 0.1 ? 0.015 : 0.03) * k);
+      const A = v3.setFromMatrixPosition(b[B.armL].matrixWorld), a = L1 * k, c = L2 * k, D = v4.subVectors(T, A), d = Math.max(0.1, Math.min(a + c - 0.004, D.length())); D.normalize();
+      const x = (a * a - c * c + d * d) / (2 * d), y = Math.sqrt(Math.max(0, a * a - x * x)), pole = v5.set(-0.55, -1, 0.1).applyQuaternion(root.quaternion); pole.addScaledVector(D, -pole.dot(D)).normalize();
+      const E = pole.multiplyScalar(y).addScaledVector(D, x).add(A), w = this.grab * this.grab * (3 - 2 * this.grab);
+      const turn = (bone, parentQ, rest, dir) => { qb.setFromUnitVectors(fwd.copy(rest).applyQuaternion(parentQ), dir).multiply(parentQ); qc.copy(parentQ).invert().multiply(qb); bone.quaternion.slerp(qc, w); return parentQ.multiply(bone.quaternion); };
+      b[B.chest].getWorldQuaternion(qa); turn(b[B.armL], qa, UPPER, D.subVectors(E, A).normalize()); turn(b[B.foreL], qa, FORE, D.subVectors(T, E).normalize());
     }
     hand(side = 'right') { return this.rig.grips[side === 'left' ? 'left' : 'right']; }
     setPose(px, py, pz, heading = 0) { this.root.position.set(px, py, pz); this.root.rotation.set(0, -heading, 0); }
     dispose() {
       if (this.disposed) return;
-      this.disposed = true; stats.live--;
+      this.disposed = true; stats.live--; people.delete(this);
       this.root.removeFromParent();
       for (const s of ['left', 'right']) this.rig.grips[s].clear();
       let p = pool.get(this.outfit); if (!p) pool.set(this.outfit, (p = [])); p.push(this.rig);
@@ -151,18 +191,40 @@ export function createCharacters(G) {
     }
     const det = details(name, r), col = colours(name, role, r, palette);
     const rig = pool.get(name)?.pop() || buildMesh(name);
-    const lut = [];
-    for (const [n, i] of Object.entries(SLOT)) { c0.set(col[n] ?? 0xff00ff); lut[i] = [c0.r * 65535, c0.g * 65535, c0.b * 65535, i * 16 + (det[n] || 0)]; }
-    for (const g of [rig.full, rig.mid]) { const slots = g.userData.slots, arr = g.attributes.color.array; for (let i = 0; i < slots.length; i++) { const q = lut[slots[i]]; arr[i * 4] = q[0]; arr[i * 4 + 1] = q[1]; arr[i * 4 + 2] = q[2]; arr[i * 4 + 3] = q[3]; }
-    g.attributes.color.needsUpdate = true; }
+    const lut = rig.lut = [];
+    for (const [n, i] of Object.entries(SLOT)) { c0.set(col[n] ?? 0xff00ff); lut[i] = [c0.r * 65535, c0.g * 65535, c0.b * 65535, (i * 16 + (det[n] || 0)) * 256 + 26]; }
+    if (!rig.full && (role === 'player' || readyGeometry(name))) rig.full = rig.own(outfitGeometry(name));
+    paint(rig, rig.mid); if (rig.full) paint(rig, rig.full);
     rig.mesh.geometry = role === 'player' ? rig.full : rig.mid;
     rig.mesh.visible = true; rig.mesh.position.set(0, 0, 0); rig.mesh.quaternion.identity(); rig.mesh.name = `person-${name}`;
     stats.live++; stats.created++;
     const ch = new Character(rig, { build, still: role === 'player', near: role === 'player' }, r);
-    G.scene.add(ch.root);
+    G.scene.add(ch.root); people.add(ch); aux(ch)[12] = 0;
     return ch;
   }
-  // Build every outfit up front: on demand it hitches the first time each one appears.
-  const t0 = performance.now(); for (const o of OUTFITS) { outfitGeometry(o); outfitGeometry(o, 2); } stats.prebuildMs = Math.round(performance.now() - t0);
-  return { create, stats, clips: Object.keys(CLIPS) };
+  // Fades people who stand between the eye and the player (dithered in the shader).
+  function clearView(eye, focus, dt, on = true) {
+    const dx = focus.x - eye.x, dz = focus.z - eye.z, len = Math.hypot(dx, dz) || 1, k = Math.min(1, dt * 10);
+    for (const ch of people) {
+      if (ch.near) continue;
+      let want = 0;
+      if (on) {
+        const p = ch.root.position, px = p.x - eye.x, pz = p.z - eye.z, t = (px * dx + pz * dz) / len, off = Math.abs(px * dz - pz * dx) / len, y = eye.y + (focus.y - eye.y) * Math.min(1, Math.max(0, t / len)) - p.y;
+        if (t > -0.4 && t < len - 0.3 && y > -0.4 && y < 2.15 * ch.scale) want = 1 - Math.min(1, Math.max(0, (off - 0.5) / 0.3));
+        if (Math.hypot(px, pz) < 0.75 && y < 2.2) want = 1;
+      }
+      ch.fade += (want * 0.94 - ch.fade) * k; if (ch.fade < 0.01) ch.fade = 0; aux(ch)[12] = ch.fade;
+    }
+  }
+  // The middle builds up front: on demand they hitch the first time each one appears. The
+  // close-up ones follow from a worker.
+  const t0 = performance.now(); for (const o of OUTFITS) outfitGeometry(o, 2); outfitGeometry('hero'); stats.prebuildMs = Math.round(performance.now() - t0); stats.close = 1;
+  buildInBackground((name) => {
+    stats.close++; if (stats.close >= OUTFITS.length) stats.prebuildAll = Math.round(performance.now() - t0);
+    const rigs = [...people].filter((ch) => ch.outfit === name).map((ch) => ch.rig).concat(pool.get(name) || []);
+    for (const rig of rigs) if (!rig.full) { rig.full = rig.own(readyGeometry(name)); if (rig.lut) paint(rig, rig.full); }
+  });
+  const setFade = (ch, v) => { if (ch?.rig) { ch.fade = Math.max(0, Math.min(0.94, v)); aux(ch)[12] = ch.fade; } };
+  return { create, stats, clearView, setFade, clips: Object.keys(CLIPS) };
 }
+const aux = (ch) => ch.rig.bones[AUX].matrixWorld.elements;

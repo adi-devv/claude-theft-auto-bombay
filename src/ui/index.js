@@ -36,8 +36,11 @@ export default function create(G) {
   }
   function prompt() {
     const p = G.player;
-    if (menus.open || (p.mode !== 'foot' && p.mode !== 'driving') || G.combat?.down?.kind) return null;
+    if (menus.open || !['foot', 'driving', 'train'].includes(p.mode) || G.combat?.down?.kind) return null;
     const m = G.missions?.prompt;
+    const own = G.playerSys?.prompt; // sitting, boarding and leaving a train: PEOPLE's
+    if (m?.key && m.action) return m;
+    if (own?.text) return { key: own.key || 'E', text: G.missions?.trains?.label(own.text) || own.text };
     if (m?.key) return m;
     if (p.mode === 'foot' && G.vehicleSys?.nearest) {
       let v = null;

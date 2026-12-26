@@ -73,12 +73,20 @@ export function roadMaterial() {
       float det = smoothstep( 60.0, 8.0, sbD );
       base *= 1.0 + ( n2.a - 0.5 ) * 0.9 * det + ( n2.g - 0.5 ) * 0.35;
       vec3 col = vec3( base ) * vec3( 1.0, 0.985, 0.95 );
-      // Tar patches and utility cuts.
-      vec2 pc = floor( p / vec2( 7.0, 5.0 ) ); float ph = fract( sin( dot( pc, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-      vec2 pf = fract( p / vec2( 7.0, 5.0 ) ); float patchM = step( 0.86, ph ) * step( 0.12, pf.x ) * step( pf.x, 0.55 + ph * 0.3 ) * step( 0.2, pf.y ) * step( pf.y, 0.75 );
-      col = mix( col, vec3( 0.040 ), patchM * 0.45 * ( 1.0 - 0.6 * uWet ) );
-      float crack = smoothstep( 0.055, 0.0, texture2D( uNoise, p * 0.037 ).b ) * smoothstep( 0.42, 0.7, n0.g );
-      col *= 1.0 - crack * 0.6 * det;
+      // Utility cuts and tar patches, laid square to the road rather than to the map.
+      vec2 rp = vRb.z < 1.5 && vRa.y > -50.0 ? vRa.xy : p;
+      vec2 pg = rp / vec2( 2.9, 7.3 ), pc = floor( pg ), pf = fract( pg ); float ph = fract( sin( dot( pc, vec2( 12.9898, 78.233 ) ) + vRa.w ) * 43758.5453 );
+      vec2 pe = smoothstep( vec2( 0.0 ), vec2( 0.03, 0.012 ), pf - vec2( 0.10, 0.12 ) ) * smoothstep( vec2( 0.0 ), vec2( 0.03, 0.012 ), vec2( 0.40 + ph * 0.45, 0.25 + ph * 0.6 ) - pf );
+      float patchM = step( 0.88, ph ) * pe.x * pe.y;
+      col = mix( col, vec3( 0.043 ) * ( 0.8 + 0.4 * n2.g ), patchM * 0.55 * ( 1.0 - 0.6 * uWet ) );
+      // Hairline crazing: cells a hand wide, in worn spots only, gone within ten metres.
+      float crackD = smoothstep( 9.0, 2.5, sbD );
+      if ( crackD > 0.0 ) {
+        float cr = smoothstep( 0.075, 0.0, texture2D( uNoise, p * 0.43 + n1.rg * 0.03 ).b ) * smoothstep( 0.54, 0.70, n1.r * 0.6 + n0.g * 0.45 );
+        col *= 1.0 - cr * 0.45 * crackD;
+      }
+      // Oil drips where traffic waits.
+      col *= 1.0 - 0.35 * smoothstep( 0.72, 0.90, texture2D( uNoise, p * 0.137 + 0.4 ).g ) * smoothstep( 0.35, 0.7, n0.r );
       sbRough = 0.93 - n1.r * 0.12;
       // Lane geometry.
       float lat = vRa.x, al = abs( lat ), hw = vRa.w, fw = max( fwidth( lat ), 0.004 ), fs = max( fwidth( vRa.y ), 0.004 );
@@ -87,28 +95,33 @@ export function roadMaterial() {
       // Tyre polish and oil down each lane.
       float lx = fract( laneP ) - 0.5;
       col *= 1.0 + on * ( 0.18 * exp( - pow( ( abs( lx ) - 0.24 ) * 9.0, 2.0 ) ) - 0.22 * exp( - lx * lx * 90.0 ) * n0.g );
-      float paint = 0.0; float yellow = 0.0;
+      float paint = 0.0;
       float endOff = 6.6;
-      float body = step( vRb.z > 0.5 ? endOff : 1.0, sA ) * step( vRb.w > 0.5 ? endOff : 1.0, sB );
-      for ( int i = 1; i < 3; i ++ ) {
+      float body = step( vRb.z > 0.6 ? endOff : 2.2, sA ) * step( vRb.w > 0.6 ? endOff : 2.2, sB );
+      for ( int i = 1; i < 4; i ++ ) {
         if ( float( i ) >= vRb.x ) break;
-        paint = max( paint, sbLine( al - inner - float( i ) * 3.3, 0.13, fw ) * step( fract( sA / 6.0 ), 0.5 ) * body );
+        paint = max( paint, sbLine( al - inner - float( i ) * 3.3, 0.15, fw ) * step( fract( sA / 6.0 ), 0.5 ) * body );
       }
       paint = max( paint, sbLine( al - hw + 0.28, 0.11, fw ) * body );
-      if ( vRb.y > 0.0 ) yellow = sbLine( al - inner - 0.16, 0.13, fw ) * body;
-      else if ( vRb.x > 1.5 ) yellow = max( sbLine( al - 0.14, 0.12, fw ), 0.0 ) * body;
+      // White throughout, as Indian roads are marked: solid beside a median or between two-lane
+      // halves, broken down the middle of a two-way street.
+      if ( vRb.y > 0.0 ) paint = max( paint, sbLine( al - inner - 0.16, 0.13, fw ) * body );
+      else if ( vRb.x > 1.5 ) paint = max( paint, sbLine( al, 0.16, fw ) * body );
       else paint = max( paint, sbLine( al, 0.13, fw ) * step( fract( sA / 5.0 ), 0.55 ) * body );
       // Stop lines and zebras at signals. Left-hand traffic: arriving lanes are on the left.
       float zeb = step( 0.32, fract( ( lat + 0.2 ) / 1.05 ) );
       float zfw = 1.0 - smoothstep( 0.25, 0.9, fw );
       zeb = mix( 0.66, zeb, zfw );
-      float nearHw = step( al, hw - 0.35 ) * step( inner, al );
-      if ( vRb.z > 0.5 ) { paint = max( paint, zeb * nearHw * step( 1.0, sA ) * step( sA, 4.2 ) ); paint = max( paint, sbLine( sA - 5.6, 0.45, fs ) * step( 0.0, lat ) * nearHw ); }
-      if ( vRb.w > 0.5 ) { paint = max( paint, zeb * nearHw * step( 1.0, sB ) * step( sB, 4.2 ) ); paint = max( paint, sbLine( sB - 5.6, 0.45, fs ) * step( lat, 0.0 ) * nearHw ); }
+      float nearHw = step( al, hw - 0.35 );
+      // 1 = signal (zebra, solid stop line), 0.7 = roundabout (zebra, broken line), 0.5 = give way.
+      float dash = step( 0.4, fract( lat ) );
+      if ( vRb.z > 0.6 ) paint = max( paint, zeb * nearHw * step( 1.0, sA ) * step( sA, 4.2 ) );
+      if ( vRb.z > 0.4 ) paint = max( paint, sbLine( sA - ( vRb.z > 0.6 ? 5.6 : 1.3 ), vRb.z > 0.9 ? 0.45 : 0.28, fs ) * step( 0.0, lat ) * nearHw * ( vRb.z > 0.9 ? 1.0 : dash ) );
+      if ( vRb.w > 0.6 ) paint = max( paint, zeb * nearHw * step( 1.0, sB ) * step( sB, 4.2 ) );
+      if ( vRb.w > 0.4 ) paint = max( paint, sbLine( sB - ( vRb.w > 0.6 ? 5.6 : 1.3 ), vRb.w > 0.9 ? 0.45 : 0.28, fs ) * step( lat, 0.0 ) * nearHw * ( vRb.w > 0.9 ? 1.0 : dash ) );
       float wear = smoothstep( 0.18, 0.62, n1.g * 0.6 + n2.g * 0.5 ) * 0.9;
       col = mix( col, vec3( 0.60, 0.59, 0.56 ), paint * on * wear );
-      col = mix( col, vec3( 0.62, 0.42, 0.07 ), yellow * on * wear );
-      sbRough = mix( sbRough, 0.65, max( paint, yellow ) * on );
+      sbRough = mix( sbRough, 0.65, paint * on );
       // Grit collects at the kerb.
       float gut = on * smoothstep( 1.1, 0.0, hw - al );
       col = mix( col, vec3( 0.085, 0.074, 0.058 ), gut * 0.55 );
@@ -136,12 +149,13 @@ export function roadMaterial() {
       vec3 hl = vec3( 0.0 );
       for ( int i = 0; i < 10; i ++ ) {
         vec4 B = uVehB[ i ];
+        if ( B.z <= 0.0 ) continue; // unused slot or lights off
         vec2 rel = vWp.xz - uVehA[ i ].xy, dr = uVehA[ i ].zw;
         float f = dot( rel, dr ) - B.x, s = dot( rel, vec2( - dr.y, dr.x ) ), fp = clamp( f, 0.0, 60.0 );
         float wd = 0.75 + fp * 0.24, q = clamp( ( abs( s ) - B.y * 0.4 ) / wd, 0.0, 5.0 );
         hl += vec3( 1.0, 0.85, 0.60 ) * B.z * smoothstep( 0.4, 5.0, fp ) * exp( - fp * 0.085 ) * exp( - q * q * 1.6 ) * 0.38;
         float bk = clamp( - f - 2.0 * B.x, -0.2, 12.0 ), s2 = clamp( s * s, 0.0, 40.0 );
-        hl += vec3( 1.0, 0.05, 0.02 ) * B.z * step( - 0.19, bk ) * exp( - max( bk, 0.0 ) * 0.75 ) * exp( - s2 * 0.45 ) * 0.42 * B.w;
+        hl += vec3( 1.0, 0.05, 0.02 ) * B.z * smoothstep( - 0.2, 0.5, bk ) * exp( - max( bk, 0.0 ) * 0.75 ) * exp( - s2 * 0.45 ) * 0.42 * B.w;
       }
       outgoingLight += hl * ( diffuseColor.rgb + 0.02 * uWet ) * mix( 0.25, 1.0, uLamp );
       ${WET_END}`,
@@ -163,8 +177,10 @@ export function footpathMaterial() {
       float fwq = max( fwidth( q.y ), fwidth( q.x ) ), det = 1.0 - smoothstep( 0.10, 0.45, fwq );
       float joint = 1.0 - smoothstep( 0.0, 0.10, min( min( f.x, 1.0 - f.x ) * 2.0, min( f.y, 1.0 - f.y ) ) );
       vec3 grey = vec3( 0.235, 0.225, 0.205 ), red = vec3( 0.245, 0.115, 0.080 );
-      float band = step( 0.5, texture2D( uNoise, floor( p / 24.0 ) * 0.37 + 0.11 ).a );
-      vec3 col = mix( grey, red, band * step( 0.62, fract( ( c.y + c.x * 0.0 ) / 8.0 ) ) );
+      // A red course runs along the kerb; the field is grey, with lengths relaid in other batches.
+      vec4 n3 = texture2D( uNoise, vec2( p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8 ) * 0.0063 );
+      vec3 col = mix( grey, mix( vec3( 0.215, 0.180, 0.140 ), red, 0.35 ), smoothstep( 0.50, 0.56, n3.r ) * 0.6 );
+      col = mix( col, red, step( 0.34, vKb.x ) * step( vKb.x, 0.95 ) );
       col *= 0.80 + 0.35 * n0.r + ( r - 0.5 ) * 0.24 * det;
       col *= 1.0 - joint * 0.55 * det;
       // Paan stains, damp, dust.
@@ -204,9 +220,20 @@ export function groundMaterial(splat, rect) {
       vec2 suv = ( p - uSplatRect.xy ) * uSplatRect.zw;
       vec4 S = texture2D( uSplat, suv + ( n1.rg - 0.5 ) * 0.0010 );
       float det = smoothstep( 90.0, 12.0, sbD );
-      // Concrete forecourts.
-      vec2 sl = p / 2.4; vec2 sf = fract( sl ); float sj = ( 1.0 - smoothstep( 0.0, 0.012, min( min( sf.x, 1.0 - sf.x ), min( sf.y, 1.0 - sf.y ) ) ) ) * det;
-      vec3 col = vec3( 0.185, 0.172, 0.150 ) * ( 0.72 + n0.r * 0.45 + ( n1.g - 0.5 ) * 0.3 ) * ( 1.0 - sj * 0.4 );
+      // The same noise turned and rescaled twice: no period survives the product.
+      vec2 q1 = mat2( 0.788, 0.616, -0.616, 0.788 ) * p, q2 = mat2( 0.391, -0.920, 0.920, 0.391 ) * p;
+      vec4 m0 = texture2D( uNoise, q1 * 0.0037 + 0.13 ), m1 = texture2D( uNoise, q2 * 0.0291 + 0.57 );
+      float yard = smoothstep( 0.3, 0.7, min( S.g, S.b ) ); S.g *= 1.0 - yard; S.b *= 1.0 - yard;
+      // Compounds and forecourts: concrete bays, old tarmac and swept earth run into each other.
+      vec2 sl = p / 3.0, sc = floor( sl ), sf = fract( sl ); float sj = ( 1.0 - smoothstep( 0.0, 0.010, min( min( sf.x, 1.0 - sf.x ), min( sf.y, 1.0 - sf.y ) ) ) ) * smoothstep( 40.0, 8.0, sbD ), sr = fract( sin( dot( sc, vec2( 12.99, 78.23 ) ) ) * 43758.5 );
+      vec3 conc = vec3( 0.172, 0.158, 0.135 ) * ( 0.72 + n0.r * 0.4 + ( n1.g - 0.5 ) * 0.3 + ( sr - 0.5 ) * 0.16 ) * ( 1.0 - sj * 0.35 );
+      vec3 tarm = vec3( 0.078, 0.075, 0.070 ) * ( 0.75 + 0.35 * m1.r + 0.5 * ( n2.g - 0.5 ) + 0.5 * ( n2.a - 0.5 ) * det );
+      vec3 dust = vec3( 0.200, 0.158, 0.112 ) * ( 0.75 + 0.3 * n1.r + 0.35 * ( n2.g - 0.5 ) );
+      float tm = max( smoothstep( 0.47, 0.53, m0.r * 0.72 + m1.g * 0.28 + ( n2.g - 0.5 ) * 0.05 ), yard );
+      vec3 col = mix( conc, tarm, tm );
+      col = mix( col, dust, smoothstep( 0.60, 0.78, m1.r * 0.62 + n1.g * 0.40 ) * mix( 0.65, 0.3, yard ) );
+      // Oil, betel and drain stains.
+      col *= 1.0 - 0.38 * smoothstep( 0.66, 0.86, texture2D( uNoise, q1 * 0.113 ).g ) * mix( 0.7, 1.0, yard );
       sbRough = 0.92;
       // Plaza: polished basalt and sandstone slabs.
       vec2 pl = p / 1.5; vec2 pc = floor( pl ), pf = fract( pl ); float pr = fract( sin( dot( pc, vec2( 12.99, 78.23 ) ) ) * 43758.5 );
@@ -214,10 +241,10 @@ export function groundMaterial(splat, rect) {
       vec3 plaza = mix( vec3( 0.25, 0.225, 0.185 ), vec3( 0.145, 0.142, 0.140 ), step( 0.5, fract( ( pc.x + pc.y ) * 0.5 ) ) * 0.28 ) * ( 0.8 + 0.3 * n0.r + ( pr - 0.5 ) * 0.15 ) * ( 1.0 - pj * 0.5 );
       col = mix( col, plaza, S.b ); sbRough = mix( sbRough, 0.72, S.b );
       // Maidan: green in the wet season, worn to red earth where people play.
-      float worn = smoothstep( 0.66, 0.84, n0.r * 0.62 + n1.r * 0.46 );
+      float worn = smoothstep( 0.60, 0.80, m0.g * 0.40 + m1.r * 0.42 + n1.r * 0.22 );
       vec4 n3 = texture2D( uNoise, p * 2.3 );
-      vec3 grass = mix( vec3( 0.040, 0.092, 0.016 ), vec3( 0.092, 0.132, 0.030 ), smoothstep( 0.25, 0.8, n1.g ) ) * ( 0.62 + 0.55 * n2.g * det + 0.45 * n3.a * det + 0.5 * ( 1.0 - det ) );
-      grass *= 0.93 + 0.14 * step( 0.5, fract( p.x * 0.11 + p.y * 0.02 ) );
+      vec3 grass = mix( vec3( 0.040, 0.092, 0.016 ), vec3( 0.092, 0.132, 0.030 ), smoothstep( 0.25, 0.8, n1.g * 0.35 + m1.g * 0.35 + m0.r * 0.3 ) ) * ( 0.62 + 0.55 * n2.g * det + 0.45 * n3.a * det + 0.5 * ( 1.0 - det ) );
+      grass = mix( grass, vec3( 0.150, 0.138, 0.045 ), smoothstep( 0.45, 0.75, m0.g * 0.35 + m1.r * 0.6 ) * 0.4 ); // drier swathes
       grass = mix( grass, vec3( 0.205, 0.130, 0.076 ) * ( 0.8 + 0.35 * n2.r ), worn * 0.6 );
       float gm = smoothstep( 0.35, 0.65, S.r + ( n2.g - 0.5 ) * 0.35 );
       col = mix( col, grass, gm ); sbRough = mix( sbRough, 0.97, gm );
@@ -251,13 +278,22 @@ export function seaMaterial(coast, rect) {
       ${SEA_GLSL}`,
     color: /* glsl */`
       vec2 p = vWp.xz;
-      float shore = texture2D( uCoast, ( p - uCoastRect.xy ) * uCoastRect.zw ).r * 60.0; // metres from land
+      vec2 coastRG = texture2D( uCoast, ( p - uCoastRect.xy ) * uCoastRect.zw ).rg;
+      if ( coastRG.g > 0.75 ) discard; // well inland: nothing of the sea shows in the rail cutting
+      float shore = coastRG.r * 60.0; // metres from land
       float far = smoothstep( 40.0, 900.0, sbD );
-      float calm = mix( 1.0, 0.6, far ) * ( 0.8 + uRain * 0.7 );
+      // From above, swells a few pixels wide print a corduroy: let them sink into the roughness
+      // with height, and let broad gusts, sampled at turned and unrelated scales, take over.
+      float up = smoothstep( 0.10, 0.45, - sbV.y ) * smoothstep( 60.0, 320.0, sbD );
+      vec2 g1 = mat2( 0.788, 0.616, -0.616, 0.788 ) * p, g2 = mat2( 0.391, -0.920, 0.920, 0.391 ) * p;
+      float gust = texture2D( uNoise, g1 * 0.00061 + uTime * 0.0004 ).r * 0.55 + texture2D( uNoise, g2 * 0.00173 - uTime * 0.0007 ).r * 0.45;
+      float calm = mix( 1.0, 0.6, far ) * ( 0.8 + uRain * 0.7 * ( 1.0 - up ) ) * mix( 0.72, 1.25, smoothstep( 0.35, 0.65, gust ) ) * ( 1.0 - 0.985 * up );
       vec2 w = sbSeaSlope( p, uTime, sbD ) * calm;
       sbN = normalize( vec3( w.x, 1.0, w.y ) );
       vec3 deep = vec3( 0.010, 0.024, 0.026 ), shallow = vec3( 0.060, 0.074, 0.056 );
-      vec3 col = mix( shallow, deep, smoothstep( 0.0, 45.0, shore ) );
+      vec3 col = mix( shallow, deep, smoothstep( 0.0, 45.0, shore ) ) * mix( 1.0, 0.70 + 0.60 * gust, max( up, 0.5 ) );
+      // Silt drifting in the bays, seen from above.
+      col = mix( col, vec3( 0.050, 0.058, 0.044 ), up * smoothstep( 0.46, 0.70, gust ) * 0.45 );
       // Foam: lapping bands at the wall and the beach.
       float fn = texture2D( uNoise, p * 0.11 + uTime * 0.012 ).r * 0.65 + texture2D( uNoise, p * 0.42 - uTime * 0.02 ).g * 0.5;
       float lap = 3.2 + 2.0 * sin( uTime * 0.7 + p.x * 0.07 + p.y * 0.05 );
@@ -265,7 +301,7 @@ export function seaMaterial(coast, rect) {
       foam += smoothstep( 0.80, 0.93, fn ) * 0.18 * ( 1.0 - far ) * ( 0.4 + uRain );
       col = mix( col, vec3( 0.52, 0.55, 0.54 ), clamp( foam, 0.0, 0.85 ) );
       diffuseColor.rgb = col;
-      sbRough = mix( 0.10, 0.26, far ) + foam * 0.5;`,
+      sbRough = mix( mix( 0.10, 0.26, far ), 0.42, up ) + foam * 0.5;`,
     end: /* glsl */`
       {
         float ndv = clamp( dot( - sbV, sbN ), 0.0, 1.0 ), F = 0.02 + 0.98 * pow( 1.0 - ndv, 5.0 );

@@ -48,7 +48,11 @@ export function createRespawn(G, money) {
             const y = G.world.groundY(q.x, q.z), face = q.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2);
             let h = face, room = -1;
             for (const t of [0, 0.6, -0.6, 1.05, -1.05]) { const o = open(face + t, q.x, q.z, y); if (o > room + 0.3) { room = o; h = face + t; } if (room >= 4.8) break; }
-            const score = Math.hypot(q.x - x, q.z - z) + (4.8 - Math.min(4.8, room)) * 15;
+            // Nobody within arm's reach, nor between the player and the camera behind.
+            const bx = q.x - Math.sin(h) * 2.6, bz = q.z + Math.cos(h) * 2.6;
+            let crowd = 0;
+            for (const p of G.peds) if (p.pos && Math.min(Math.hypot(p.pos.x - q.x, p.pos.z - q.z), Math.hypot(p.pos.x - bx, p.pos.z - bz)) < 2.6) crowd++;
+            const score = Math.hypot(q.x - x, q.z - z) + (4.8 - Math.min(4.8, room)) * 15 + crowd * 30;
             if (score < bs) { bs = score; best = { x: q.x, z: q.z, heading: h, road: r.name, room }; }
           }
         }

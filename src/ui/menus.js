@@ -20,7 +20,7 @@ export function createMenus(G, root, map, hud) {
   function show(which) {
     open = which; sel = 0; msg = '';
     for (const [n, e] of [['pause', pause], ['map', full], ['shop', shopEl], ['title', title]]) e.classList.toggle('on', n === which);
-    hud.el.classList.toggle('dimmed', !!which);
+    hud.el.classList.toggle('dimmed', !!which); root.classList.toggle('menu-open', !!which);
     hud.el.style.opacity = which ? 0 : '';
     const was = G.time.paused;
     G.time.paused = !!which;
@@ -90,7 +90,7 @@ export function createMenus(G, root, map, hud) {
 
   // ---------- map ----------
   full.innerHTML = `<div class="bg"></div><canvas class="fullmap"></canvas><div class="legend"><h2>South Bombay</h2>${[
-    ['mission', 'Story job'], ['race', 'Street race'], ['food', 'Food and chai'], ['vadapav', 'Vada pav, ₹20'], ['boat', 'Boat job'], ['arms', 'Umbrella shop'], ['garage', 'Garage'], ['hospital', 'Hospital'], ['police', 'Police station'], ['objective', 'Objective'], ['waypoint', 'Your waypoint'],
+    ['mission', 'Story job'], ['race', 'Street race'], ['food', 'Food and chai'], ['vadapav', 'Vada pav, ₹20'], ['boat', 'Boat job'], ['arms', 'Umbrella shop'], ['garage', 'Garage'], ['station', 'Local trains, ₹10'], ['hospital', 'Hospital'], ['police', 'Police station'], ['objective', 'Objective'], ['waypoint', 'Your waypoint'],
   ].map(([k, n]) => `<div><i style="background:${KIND[k].color}">${svg(KIND[k].glyph)}</i>${n}</div>`).join('')}</div><div class="keys"><kbd>Click</kbd>set or clear a waypoint<kbd>Drag</kbd>move<kbd>Wheel</kbd>zoom<kbd>M</kbd>close</div>`;
   const cv = full.querySelector('canvas');
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);

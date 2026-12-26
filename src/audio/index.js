@@ -119,10 +119,23 @@ export default function create(G) {
     return h < 5 ? 0.18 : h < 9 ? 0.18 + 0.82 * ramp(5, 9) : h < 19 ? 1 : h < 22 ? 1 - 0.4 * ramp(19, 22) : 0.6 - 0.42 * ramp(22, 24);
   }
   // Sound covers a kilometre in three seconds: the later the roll, the softer, duller and lower it is.
-  function thunder(delay, power) {
+  // `at`: where the bolt struck. The bearing is taken when the sound arrives, so turning the head counts.
+  function thunder(delay, power, at) {
     const km = (delay * 343) / 1000, near = Math.max(0, 1 - km / 5);
-    play('thunder', { gain: (0.3 + 0.7 * power) * near ** 1.4 * 1.1, far: Math.min(0.9, km / 3), pitch: 1.2 - Math.min(0.5, km * 0.28), pan: rng.range(-0.5, 0.5) });
-    if (km < 0.45) play('crash', { gain: 0.45 * power, far: 0.2, pitch: 1.5 }); // the crack that only a close strike has
+    play('thunder', { gain: (0.3 + 0.7 * power) * near ** 1.4 * 1.1, far: Math.min(0.9, km / 3), pitch: 1.2 - Math.min(0.5, km * 0.28), pan: panOf(at) });
+    if (km < 0.45) play('crash', { gain: 0.45 * power, far: 0.2, pitch: 1.5, pan: panOf(at) }); // the crack that only a close strike has
+  }
+  function panOf(at) {
+    if (!at) return rng.range(-0.5, 0.5);
+    const dx = at.x - ear.x, dz = at.z - ear.z, d = Math.hypot(dx, dz) || 1;
+    return ((dx * ear.rx + dz * ear.rz) / d) * 0.75;
+  }
+  // The flash's own place if RENDER gives one (x and z, or a bearing), else a random bearing;
+  // the distance is what the delay says it must be.
+  function strike(e) {
+    const delay = e?.delay ?? 1.5, near = Number.isFinite(e?.x) && Number.isFinite(e?.z);
+    const a = [e?.bearing, e?.azimuth, e?.heading].find(Number.isFinite) ?? rng.range(0, Math.PI * 2), r = delay * 343;
+    rolls.push({ t: delay, delay, power: Math.min(1, e?.power ?? 0.7), at: near ? { x: e.x, z: e.z } : { x: ear.x + Math.sin(a) * r, z: ear.z - Math.cos(a) * r } });
   }
   function ambience(dt) {
     const B = A.beds, W = G.weather, inCar = G.player.vehicle && !G.player.vehicle.spec?.twoWheeler && G.player.vehicle.type !== 'auto', k = inCar ? 0.45 : 1;
@@ -142,7 +155,7 @@ export default function create(G) {
     if ((bustleT -= dt) <= 0) { bustleT = rng.range(1.5, 6) / Math.max(0.15, bz); if (rng.chance(bz)) around(rng.pick(['horn_auto', 'horn_taxi', 'horn_car', 'horn_bike', 'horn_bus']), 45, 72, { gain: 0.9 * k, pitch: rng.range(0.94, 1.06) }); }
     if ((crowT -= dt) <= 0) { crowT = rng.range(4, 14); if (sun > 0.35 && dry > 0.4) play('crow', { x: ear.x + rng.range(-30, 30), z: ear.z + rng.range(-30, 30), gain: 0.5, pitch: rng.range(0.85, 1.15) }); }
     if ((trainT -= dt) <= 0) { trainT = rng.range(45, 110) / Math.max(0.35, bz); if (G.time.clock < 1 || G.time.clock > 4.2) { const w = Math.hypot(ear.x + 300, ear.z + 250) < Math.hypot(ear.x - 262, ear.z + 560); play('train', { x: w ? -300 : 262, z: w ? -250 : -560, gain: 0.5, pitch: w ? 1 : 0.89 }); } }
-    for (let i = rolls.length; i--;) if ((rolls[i].t -= dt) <= 0) { thunder(rolls[i].delay, rolls[i].power); rolls.splice(i, 1); }
+    for (let i = rolls.length; i--;) if ((rolls[i].t -= dt) <= 0) { thunder(rolls[i].delay, rolls[i].power, rolls[i].at); rolls.splice(i, 1); }
     if (W.kind === 'storm' && !seenBolt && (thunderT -= dt) <= 0) { thunderT = rng.range(9, 26); thunder(rng.range(1, 9), rng.range(0.4, 1)); }
   }
 
@@ -171,12 +184,12 @@ export default function create(G) {
     name: 'audio',
     async init() {
       G.audio = {
-        play, radio, unlock: resume, muted, plays, renderTest, bustle, thunder, sounds: null,
+        play, radio, unlock: resume, muted, plays, renderTest, bustle, thunder, rolls, panOf, sounds: null,
         setVolumes(m, r, s) { vol.master = m; vol.radio = r; vol.sfx = s; applyVolumes(); },
         get running() { return A?.ctx.state === 'running'; },
       };
       const ev = G.events;
-      ev.on('lightning', (e) => { seenBolt = true; if (rolls.length < 4) rolls.push({ t: e?.delay ?? 1.5, delay: e?.delay ?? 1.5, power: Math.min(1, e?.power ?? 0.7) }); });
+      ev.on('lightning', (e) => { seenBolt = true; if (rolls.length < 4) strike(e); });
       ev.on('vehicle:horn', ({ vehicle: v }) => { if (v && v !== G.player.vehicle && !A?.voices.some((c) => c.vehicle === v)) play(hornFor(v.type), { x: v.pos.x, z: v.pos.z, gain: 0.45 + 0.4 * bustle() }); });
       ev.on('vehicle:collision', ({ a, b, x, z }) => {
         if (G.time.t - crashT < 0.12) return;

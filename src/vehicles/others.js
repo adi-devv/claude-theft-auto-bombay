@@ -7,8 +7,8 @@ import { person } from './cars.js';
 const YEL = mat(0xf2b705, 0.6), CANVAS = mat(0xe9ad08, 0.82), BLK = mat(0x0d0d10, 0.3);
 const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 
-export function buildAuto() {
-  const b = new Builder(), g = new Builder();
+export function buildAuto(lod = 0) {
+  const b = new Builder(lod), g = new Builder(lod);
   // Front cowl: horizontal slices of a half-ellipse, black below, yellow band above.
   const halfPlan = (w, d, zc, y, n = 12) => range(-Math.PI / 2, Math.PI / 2, n).map((a) => [w * Math.sin(a), y, zc - d * Math.cos(a) ** 0.8]);
   const cowl = [[0.3, 0.3, 0.42, -0.62], [0.36, 0.42, 0.56, -0.6], [0.5, 0.5, 0.63, -0.58], [0.68, 0.55, 0.62, -0.56], [0.86, 0.575, 0.57, -0.56], [0.98, 0.585, 0.5, -0.56], [1.02, 0.575, 0.46, -0.56]];
@@ -93,8 +93,8 @@ function legs(b, x, y, z, part, color) {
 }
 
 export const BUS = { L: 9.6, W: 2.5, H: 4.38, zF: -2.95, zR: 2.45, wheelR: 0.49 };
-export function buildBus() {
-  const b = new Builder(), g = new Builder();
+export function buildBus(lod = 0) {
+  const b = new Builder(lod), g = new Builder(lod);
   const { L, W, zF, zR, wheelR } = BUS, z0 = -L / 2, z1 = L / 2, HW = W / 2;
   const RED = { ...M.paint, r: 0.34 }, CREAM = mat(0xf0e2bd, 0.4), archR = 0.6, sill = 0.32, rc = 0.32;
   b.warp = g.warp = (x, y, z) => { const u = x / HW, k = 1 - sstep(z0, z0 + 0.8, z); return [x, y, z + k * (0.13 * u * u + 0.05 * Math.max(0, y - 2.3))]; };
@@ -155,6 +155,7 @@ export function buildBus() {
   const outline = (y, k) => { const f = plan(-1), r = plan(1), i = inset(3.98) + k; const m = ([x, z]) => [x * (1 - i / HW), y, clamp(z, z0 + k, z1 - k)]; return [...f.map(m), ...r.slice().reverse().map(m)]; };
   b.use(RED).grid([outline(3.98, 0), outline(4.12, 0.04), outline(4.22, 0.13), outline(4.29, 0.3)], { wrap: true });
   { const o = outline(4.29, 0.3), n = plan(-1).length; b.use(mat(0xd8cfb8, 0.55)); for (let i = 0; i < n - 1; i++) b.quad(o[i], o[i + 1], [o[i + 1][0] * 0.98, 4.33, -4], [o[i][0] * 0.98, 4.33, -4]), b.quad([o[i][0] * 0.98, 4.33, -4], [o[i + 1][0] * 0.98, 4.33, -4], [o[2 * n - 2 - i][0] * 0.98, 4.33, 4], [o[2 * n - 1 - i][0] * 0.98, 4.33, 4]), b.quad([o[2 * n - 1 - i][0] * 0.98, 4.33, 4], [o[2 * n - 2 - i][0] * 0.98, 4.33, 4], o[2 * n - 2 - i], o[2 * n - 1 - i]); }
+  if (lod) { b.hide = (mt) => mt.part === 15 || mt.part === PART.PASSENGER || mt.part === PART.DRIVER; b.use(mat(0x15110e, 0.9)).box(0, 2.35, 0, W - 0.24, 3.3, L - 0.7); }
   // Interior: two floors, seats, lit ceilings.
   b.use(mat(0x3a3029, 0.9, 0, 0, 15)).box(0, 0.62, 0, W - 0.1, 0.05, L - 0.5).box(0, 2.4, 0, W - 0.1, 0.06, L - 0.4);
   const lit = mat(0xfff0cf, 0.6, 0, 0, PART.INTERIOR); b.use(lit).box(0, 2.33, 0, 0.5, 0.03, L - 1.6).box(0, 4.14, 0, 0.5, 0.03, L - 1.6);
@@ -180,8 +181,8 @@ export function buildBus() {
   return { body: b, glass: g };
 }
 
-export function buildScooter() {
-  const b = new Builder(), g = new Builder(), P = M.paint;
+export function buildScooter(lod = 0) {
+  const b = new Builder(lod), g = new Builder(lod), P = M.paint;
   // Leg shield: slices from floorboard to bars.
   const arc = (w, d, zc, y) => range(-1, 1, 10).map((u) => [w * u, y, zc + d * u * u]);
   b.use(P).grid([arc(0.1, 0.02, -0.5, 0.24), arc(0.17, 0.07, -0.44, 0.34), arc(0.19, 0.08, -0.42, 0.55), arc(0.2, 0.09, -0.4, 0.74), arc(0.16, 0.09, -0.4, 0.86)]);
@@ -206,8 +207,8 @@ export function buildScooter() {
   return { body: b, glass: g };
 }
 
-export function buildBike() {
-  const b = new Builder(), g = new Builder(), P = M.paint;
+export function buildBike(lod = 0) {
+  const b = new Builder(lod), g = new Builder(lod), P = M.paint;
   b.use(P).loft([{ x: 0, y: 0.83, z: -0.4, w: 0.06, h: 0.05 }, { x: 0, y: 0.86, z: -0.32, w: 0.135, h: 0.1, e: 2.4 }, { x: 0, y: 0.88, z: -0.12, w: 0.155, h: 0.11, e: 2.4 }, { x: 0, y: 0.84, z: 0.08, w: 0.1, h: 0.085 }, { x: 0, y: 0.81, z: 0.14, w: 0.06, h: 0.05 }], { seg: 16 });
   b.use(M.chrome).lampDisc(0, 0.985, -0.16, 0.03, 0.0, -1, 8).sphere(0, 0.985, -0.17, 0.035, 0.012, 0.035, 10, 4);
   b.use(mat(0x15120f, 0.65)).loft([{ x: 0, y: 0.8, z: 0.06, w: 0.07, h: 0.03, e: 3 }, { x: 0, y: 0.8, z: 0.2, w: 0.135, h: 0.045, e: 3 }, { x: 0, y: 0.82, z: 0.42, w: 0.14, h: 0.045, e: 3 }, { x: 0, y: 0.87, z: 0.56, w: 0.115, h: 0.045, e: 3 }, { x: 0, y: 0.89, z: 0.8, w: 0.07, h: 0.03, e: 3 }], { seg: 14 });
@@ -261,8 +262,7 @@ function rider(b, x, y, z, o) {
 }
 
 // ---------------------------------------------------------------------------------------
-// One wheel geometry with four variants; the shader collapses all but the instance's own.
-// Unit radius 1, unit half-width 0.5, axis X. aVar: 0 steel+hubcap, 1 alloy, 2 heavy, 3 spoked.
+// Four wheel geometries. Unit radius 1, unit half-width 0.5, axis X: 0 steel+hubcap, 1 alloy, 2 heavy, 3 spoked.
 export function buildWheel() {
   const parts = [];
   for (let v = 0; v < 4; v++) {
@@ -292,9 +292,7 @@ export function buildWheel() {
         }
       }
     }
-    const geo = b.build(40), n = geo.attributes.position.count;
-    geo.setAttribute('aVar', new THREE.Float32BufferAttribute(new Float32Array(n).fill(v), 1));
-    parts.push(geo);
+    parts.push(b.build(40));
   }
   return parts;
 }

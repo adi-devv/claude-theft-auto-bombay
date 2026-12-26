@@ -1,0 +1,918 @@
+{
+ "telemetry": [
+  {
+   "label": "programs",
+   "value": [
+    {
+     "id": 0,
+     "name": "sky",
+     "used": 2,
+     "key": "0,1,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "tail": "0,1,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "Mesh"
+     ]
+    },
+    {
+     "id": 1,
+     "name": "PMREMGGXConvolution",
+     "used": 1,
+     "key": "2,3,highp,srgb-linear,false,false,,,false,false,false,false,false,fals",
+     "tail": "8,8392720,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": []
+    },
+    {
+     "id": 2,
+     "name": "PMREMGGXIntegration",
+     "used": 1,
+     "key": "2,4,highp,srgb-linear,false,false,,,false,false,false,false,false,fals",
+     "tail": "8,8392720,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": []
+    },
+    {
+     "id": 3,
+     "name": "fx",
+     "used": 5,
+     "key": "5,6,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "tail": "5,6,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "Mesh"
+     ]
+    },
+    {
+     "id": 4,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,SSR_STEPS,18,highp,srgb-linear,301,true,5,256,false",
+     "tail": ",0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8388624,8520723,sb-road",
+     "by": [
+      "road"
+     ]
+    },
+    {
+     "id": 5,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,SSR_STEPS,18,highp,srgb-linear,301,true,5,256,false",
+     "tail": ",0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8388624,8520723,sb-foot",
+     "by": [
+      "footpath"
+     ]
+    },
+    {
+     "id": 6,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,SSR_STEPS,18,highp,srgb-linear,301,true,5,256,false",
+     "tail": ",3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8388624,8520723,sb-ground",
+     "by": [
+      "land"
+     ]
+    },
+    {
+     "id": 7,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,SSR_STEPS,18,highp,srgb-linear,301,true,5,256,false",
+     "tail": "0,0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8388624,8520723,sb-sea",
+     "by": [
+      "sea"
+     ]
+    },
+    {
+     "id": 8,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,L_PANEL,13.0,L_CLOCK,23.0,L_SHOP,32.0,L_ASHLAR,2.0,",
+     "tail": ",0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8391696,8520723,sb-city",
+     "by": [
+      "lm:gateway",
+      "lm:taj",
+      "lm:taj_tower",
+      "lm:cst",
+      "lm:bmc",
+      "lm:crawford"
+     ]
+    },
+    {
+     "id": 9,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": ",0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8391697,8520723,sb-prop",
+     "by": [
+      "lamp",
+      "lamp2",
+      "heritage",
+      "signal",
+      "gantry",
+      "disc"
+     ]
+    },
+    {
+     "id": 10,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": ",0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8391699,8520723,sb-prop",
+     "by": [
+      "lamp",
+      "lamp2",
+      "heritage",
+      "signal",
+      "gantry",
+      "disc"
+     ]
+    },
+    {
+     "id": 11,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,uv,false,false,fal",
+     "tail": ",0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8392209,8522771,sb-leaf",
+     "by": [
+      "rain-far",
+      "rain",
+      "neem-far",
+      "neem",
+      "palm-far",
+      "palm"
+     ]
+    },
+    {
+     "id": 12,
+     "name": "",
+     "used": 2,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": ",0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8388625,8520723,sb-sign",
+     "by": [
+      "sign",
+      "board"
+     ]
+    },
+    {
+     "id": 13,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": ">', 'float metalnessFactor = vWM.y * ( 1.0 - vWM.z );');\n  }",
+     "by": [
+      "veh-wheels-0",
+      "veh-wheels-1",
+      "veh-wheels-2",
+      "veh-wheels-3"
+     ]
+    },
+    {
+     "id": 14,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,uv,false,false,fal",
+     "tail": ">', 'totalEmissiveRadiance += diffuseColor.rgb * vGl;');\n  }",
+     "by": [
+      "veh-signs"
+     ]
+    },
+    {
+     "id": 15,
+     "name": "",
+     "used": 2,
+     "key": "7,8,highp,srgb-linear,false,false,,,false,false,false,false,false,fals",
+     "tail": "0,8391697,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "veh-pools",
+      "veh-glow"
+     ]
+    },
+    {
+     "id": 16,
+     "name": "",
+     "used": 1,
+     "key": "9,10,highp,srgb-linear,false,false,,,false,false,false,false,false,fal",
+     "tail": "0,8391697,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "veh-skids"
+     ]
+    },
+    {
+     "id": 17,
+     "name": "",
+     "used": 1,
+     "key": "11,12,highp,srgb-linear,false,false,,,false,false,false,false,false,fa",
+     "tail": "0,8391697,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "veh-wakes"
+     ]
+    },
+    {
+     "id": 18,
+     "name": "",
+     "used": 17,
+     "key": "physical,STANDARD,,PHYSICAL,,highp,srgb-linear,301,true,5,256,false,fa",
+     "tail": "0,3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8389777,8522771,veh-body",
+     "by": [
+      "veh-auto",
+      "veh-auto-far",
+      "veh-taxi",
+      "veh-taxi-far",
+      "veh-bus",
+      "veh-bus-far"
+     ]
+    },
+    {
+     "id": 19,
+     "name": "",
+     "used": 15,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": ",3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8388625,8391699,veh-glass",
+     "by": [
+      "veh-auto-glass",
+      "veh-taxi-glass",
+      "veh-bus-glass",
+      "veh-hatch-glass",
+      "veh-sedan-glass",
+      "veh-suv-glass"
+     ]
+    },
+    {
+     "id": 20,
+     "name": "character",
+     "used": 1,
+     "key": "physical,STANDARD,,SB_SKIN,( cSlot < 0.5 ? 0.3 : 0.0 ),highp,srgb-line",
+     "tail": ",3,1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,0,8391696,8522803,character",
+     "by": [
+      "person-hero",
+      "person-shirtOld",
+      "person-sariB",
+      "person-jeansW",
+      "person-sari",
+      "person-kurta"
+     ]
+    },
+    {
+     "id": 21,
+     "name": "",
+     "used": 2,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": "1,8520723,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "Mesh"
+     ]
+    },
+    {
+     "id": 22,
+     "name": "",
+     "used": 2,
+     "key": "basic,highp,srgb-linear,false,false,,,false,false,false,false,false,fa",
+     "tail": "5,8520723,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "Mesh"
+     ]
+    },
+    {
+     "id": 23,
+     "name": "crowd",
+     "used": 1,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": "Col2 : aTint > 0.5 ? instanceColor.rgb : color.rgb;`);\n    }",
+     "by": [
+      "crowd"
+     ]
+    },
+    {
+     "id": 24,
+     "name": "",
+     "used": 3,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": "9,8520723,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "Mesh",
+      "combat-fx"
+     ]
+    },
+    {
+     "id": 25,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": "1,8522771,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "Mesh"
+     ]
+    },
+    {
+     "id": 26,
+     "name": "",
+     "used": 5,
+     "key": "lambert,highp,srgb-linear,301,true,5,256,false,false,false,false,false",
+     "tail": "9,8520723,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "pickup-cash",
+      "pickup-health",
+      "pickup-armour",
+      "pickup-ammo",
+      "pickup-weapon"
+     ]
+    },
+    {
+     "id": 27,
+     "name": "",
+     "used": 1,
+     "key": "physical,STANDARD,,highp,srgb-linear,301,true,5,256,false,false,false,",
+     "tail": "8,8520723,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "shop-kiosks"
+     ]
+    },
+    {
+     "id": 28,
+     "name": "",
+     "used": 1,
+     "key": "basic,highp,srgb-linear,false,false,,,uv,false,false,false,false,false",
+     "tail": "8,8522771,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "shop-signs"
+     ]
+    },
+    {
+     "id": 29,
+     "name": "",
+     "used": 3,
+     "key": "13,14,highp,srgb-linear,false,false,,,false,false,false,false,false,fa",
+     "tail": "0,8389649,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "Mesh"
+     ]
+    },
+    {
+     "id": 30,
+     "name": "",
+     "used": 1,
+     "key": "depth,highp,srgb-linear,false,false,,,false,false,false,false,false,fa",
+     "tail": "8,8533008,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": []
+    },
+    {
+     "id": 31,
+     "name": "",
+     "used": 1,
+     "key": "depth,highp,srgb-linear,false,false,,,false,false,false,false,false,fa",
+     "tail": "9,8533008,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": []
+    },
+    {
+     "id": 32,
+     "name": "",
+     "used": 1,
+     "key": "depth,highp,srgb-linear,false,false,,,uv,false,false,false,false,false",
+     "tail": "1,8530960,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": []
+    },
+    {
+     "id": 33,
+     "name": "",
+     "used": 1,
+     "key": "depth,highp,srgb-linear,false,false,,,false,false,false,false,false,fa",
+     "tail": "1,8533008,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": []
+    },
+    {
+     "id": 34,
+     "name": "",
+     "used": 9,
+     "key": "depth,highp,srgb-linear,false,false,,,false,false,false,false,false,fa",
+     "tail": "1,1,0,1,0,0,3,0,0,0,0,1,0,0,0,3201,8388609,8530960,veh-depth",
+     "by": [
+      "veh-auto-far [depth]",
+      "veh-taxi-far [depth]",
+      "veh-scooter-far [depth]",
+      "veh-bike-far [depth]",
+      "veh-hatch-far [depth]",
+      "veh-suv-far [depth]"
+     ]
+    },
+    {
+     "id": 35,
+     "name": "",
+     "used": 1,
+     "key": "depth,highp,srgb-linear,false,false,,,false,false,false,false,false,fa",
+     "tail": "8,8530992,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": [
+      "person-hero [depth]",
+      "person-shirtOld [depth]",
+      "person-sariB [depth]",
+      "person-jeansW [depth]",
+      "person-sari [depth]",
+      "person-kurta [depth]"
+     ]
+    },
+    {
+     "id": 36,
+     "name": "post",
+     "used": 5,
+     "key": "15,16,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "tail": "15,16,onBeforeCompile( /* shaderobject, renderer */ ) {}",
+     "by": []
+    }
+   ]
+  }
+ ],
+ "final": {
+  "ready": true,
+  "fps": 63.7,
+  "frameMs": {
+   "p50": 15.7,
+   "p95": 16.2,
+   "max": 24
+  },
+  "cpuMs": {
+   "p50": 6.8,
+   "p95": 8.1
+  },
+  "stepMs": 1.95,
+  "draw": {
+   "calls": 253,
+   "triangles": 1018056,
+   "lines": 0,
+   "points": 0,
+   "geometries": 502,
+   "textures": 51,
+   "programs": 37,
+   "maxCalls": 275,
+   "warmCalls": 594
+  },
+  "gl": {
+   "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (AMD)",
+   "software": false
+  },
+  "heapMB": 247.1,
+  "player": {
+   "mode": "foot",
+   "x": -30,
+   "y": 0.15,
+   "z": 1,
+   "heading": 1.222,
+   "speed": 0,
+   "speedKmh": 0,
+   "health": 100,
+   "armour": 0,
+   "cash": 500,
+   "wanted": 0,
+   "weapon": "fist",
+   "vehicle": null,
+   "surface": "footpath",
+   "road": "Veer Nariman Road"
+  },
+  "counts": {
+   "vehicles": 27,
+   "peds": 108,
+   "pickups": 10,
+   "markers": 28,
+   "police": 3,
+   "colliders": 14773
+  },
+  "time": {
+   "t": 4.18,
+   "step": 251,
+   "frame": 298,
+   "clock": 21,
+   "hours": 21,
+   "night": 1,
+   "phase": "night",
+   "paused": false
+  },
+  "weather": {
+   "kind": "rain",
+   "rain": 0.6,
+   "wetness": 1,
+   "haze": 0.5
+  },
+  "mission": {
+   "id": null,
+   "stage": 0,
+   "objective": ""
+  },
+  "systems": {
+   "render": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.002,
+    "quality": "high",
+    "glows": 1932,
+    "particles": 945,
+    "exposure": 2.65,
+    "reversedDepth": true,
+    "size": [
+     960,
+     540
+    ]
+   },
+   "world": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": {
+     "field": 294,
+     "textures": 3,
+     "roads": 395,
+     "land": 421,
+     "edges": 89,
+     "landmarks": 143,
+     "streets": 408,
+     "blocks": 380,
+     "mesh": 182,
+     "props": 673,
+     "bake": 199,
+     "tiles": 0
+    },
+    "buildings": 4386,
+    "landmarks": 35,
+    "nearTris": 1221425,
+    "farTris": 96668,
+    "count": {
+     "lamps": 1686,
+     "signs": 2329,
+     "vendors": 497,
+     "parking": 79,
+     "trees": 1292,
+     "dressed": 4225
+    }
+   },
+   "vehicles": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.62,
+    "live": 27,
+    "awake": 20,
+    "drawCalls": 12,
+    "drawn": 16,
+    "near": 1,
+    "tris": 30451,
+    "spawned": 29,
+    "collisions": 0,
+    "explosions": 0,
+    "runovers": 0
+   },
+   "player": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.044,
+    "mode": "foot",
+    "phase": null,
+    "clip": "idle",
+    "down": false,
+    "airborne": false,
+    "y": 0.15,
+    "aiming": false,
+    "inCover": false,
+    "sitting": false,
+    "characters": 20,
+    "enters": 0,
+    "exits": 0,
+    "pullOuts": 0,
+    "bails": 0
+   },
+   "camera": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.096,
+    "mode": "foot",
+    "cycle": 0,
+    "yaw": 1.222,
+    "pitch": -0.12,
+    "arm": 3.3,
+    "fov": 55,
+    "x": -32.98,
+    "y": 2.05,
+    "z": 2.38
+   },
+   "ai": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 1.134,
+    "stepParts": {
+     "traffic": 0.596,
+     "peds": 0.519,
+     "police": 0.006,
+     "ambient": 0.027
+    },
+    "traffic": {
+     "view": {
+      "vehicles": 30,
+      "moving": 28,
+      "clear": 23,
+      "clearMoving": 21,
+      "parked": 2
+     },
+     "agents": 107,
+     "live": 27,
+     "held": {
+      "yield": 1
+     },
+     "hour": 0.98,
+     "bodies": 20,
+     "bodiesMoving": 19,
+     "meanSpeed": 5.76,
+     "allMoving": 104,
+     "allMeanSpeed": 7.96,
+     "stoppedAtRed": 1,
+     "givingWay": 2,
+     "offRoad": 0,
+     "offList": [],
+     "wrongWay": 0,
+     "capacity": 110,
+     "stuck": 0,
+     "maxStuck": 1.5,
+     "latErrMax": 0.81,
+     "parkedLive": 0,
+     "parkedSlots": 35,
+     "byType": {
+      "auto": 20,
+      "hatch": 15,
+      "taxi": 17,
+      "scooter": 12,
+      "sedan3": 4,
+      "bike": 13,
+      "suv": 10,
+      "van": 5,
+      "sedan": 8,
+      "sedan2": 2,
+      "sports": 1
+     },
+     "spawned": 107,
+     "removed": 0,
+     "jamsResolved": 0,
+     "collisions": 0,
+     "playerHits": 0,
+     "redRuns": 0,
+     "overtakes": 6,
+     "laneChanges": 18,
+     "honks": 1,
+     "bailed": 0,
+     "panics": 0,
+     "reacquired": 0,
+     "filters": 0,
+     "pedYields": 0,
+     "maxStuckEver": 1.5,
+     "vehicleService": "drive"
+    },
+    "peds": {
+     "view": {
+      "people": 47,
+      "clear": 34
+     },
+     "nearest": 4.82,
+     "total": 108,
+     "characters": 19,
+     "crowd": 89,
+     "moving": 67,
+     "byState": {
+      "vend": 30,
+      "sitGround": 3,
+      "walk": 40,
+      "stroll": 35
+     },
+     "byRole": {
+      "vendor": 30,
+      "civilian": 75,
+      "cop": 3
+     },
+     "strayOnRoad": 0,
+     "inWall": 0,
+     "water": 0,
+     "bad": [],
+     "slots": 1780,
+     "slotR": 100,
+     "matches": [
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      }
+     ],
+     "spawned": 125,
+     "killed": 0,
+     "hit": 0,
+     "fled": 0,
+     "fights": 0,
+     "crossings": 0,
+     "punches": 0,
+     "returned": 0,
+     "unstuck": 0
+    },
+    "police": {
+     "stars": 0,
+     "heat": 0,
+     "searching": false,
+     "unseen": 0,
+     "cars": 0,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 0,
+     "officerClips": {},
+     "roadblocks": 0,
+     "nearestCar": 999,
+     "nearestOfficer": 999,
+     "carTypes": [],
+     "total": {
+      "spawnedCars": 0,
+      "spawnedOfficers": 0,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 0,
+      "rams": 0,
+      "seen": false,
+      "maxStars": 0,
+      "crimes": 0,
+      "now": 4.183333333333324
+     }
+    },
+    "ambient": {
+     "boats": 22,
+     "launches": 3,
+     "trains": 9,
+     "trainsAtPlatform": 2,
+     "coaches": 9,
+     "aboard": null,
+     "flocks": 26,
+     "scattered": 0
+    }
+   },
+   "combat": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.019,
+    "shots": 0,
+    "hits": 0,
+    "kills": 0,
+    "melee": 0,
+    "explosions": 0,
+    "damageTaken": 0,
+    "npcShots": 0,
+    "weapon": "fist",
+    "clip": null,
+    "ammo": null,
+    "reloading": false,
+    "down": null,
+    "downs": 0,
+    "pickups": 10,
+    "collected": 0,
+    "dummies": 0
+   },
+   "missions": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.019,
+    "active": null,
+    "stage": null,
+    "stages": null,
+    "timer": null,
+    "bars": [],
+    "done": [],
+    "next": "m1_delivery",
+    "prompt": "",
+    "shops": 23,
+    "races": [
+     {
+      "id": "necklace",
+      "length": 1344,
+      "checkpoints": 10
+     },
+     {
+      "id": "fort",
+      "length": 1272,
+      "checkpoints": 10
+     },
+     {
+      "id": "colaba",
+      "length": 860,
+      "checkpoints": 7
+     }
+    ],
+    "fare": null,
+    "train": null,
+    "race": null,
+    "save": false
+   },
+   "audio": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.005,
+    "muted": true,
+    "context": "none",
+    "played": 5,
+    "plays": {
+     "bump": 3,
+     "crash": 1,
+     "horn_taxi": 1
+    },
+    "radio": "Radio off",
+    "stations": 5,
+    "bustle": 0.73,
+    "voices": 0,
+    "coast": 999
+   },
+   "ui": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.003,
+    "visible": false,
+    "menu": null,
+    "tab": "night",
+    "draws": 0,
+    "objective": "",
+    "subtitle": null,
+    "toasts": [],
+    "district": "fort",
+    "road": "Veer Nariman Road",
+    "gps": null,
+    "banner": null,
+    "prompt": null
+   }
+  },
+  "events": [
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:collision",
+   "vehicle:collision",
+   "vehicle:collision",
+   "vehicle:collision",
+   "train:departed",
+   "vehicle:collision",
+   "vehicle:collision",
+   "vehicle:collision",
+   "vehicle:collision",
+   "vehicle:horn",
+   "vehicle:collision",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn"
+  ],
+  "errors": [],
+  "params": {
+   "seed": 1947,
+   "q": "high",
+   "manual": false
+  }
+ }
+}

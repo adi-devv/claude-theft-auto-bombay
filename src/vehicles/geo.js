@@ -26,7 +26,7 @@ export const M = {
   chrome: { c: lin(0xd8dade), p: 0, r: 0.14, m: 1 },
   steel: { c: lin(0x8c8f94), p: 0, r: 0.38, m: 0.9 },
   engine: { c: lin(0x4a4c50), p: 0, r: 0.45, m: 0.85 },
-  head: { c: lin(0xf2f4f8), p: 0, r: 0.12, m: 0.1, part: 1 },
+  head: { c: lin(0xc9ced4), p: 0, r: 0.1, m: 0.55, part: 1 },
   tail: { c: lin(0x8e0d10), p: 0, r: 0.2, m: 0, part: 2 },
   indL: { c: lin(0xc8690e), p: 0, r: 0.25, m: 0, part: 3 },
   indR: { c: lin(0xc8690e), p: 0, r: 0.25, m: 0, part: 4 },
@@ -36,7 +36,9 @@ export const mat = (hex, r = 0.5, m = 0, p = 0, part = 0) => ({ c: lin(hex), p, 
 export const withPart = (mt, part) => ({ ...mt, part });
 
 export class Builder {
-  constructor() {
+  // lod = 1: the same calls give a coarse body (no small tubes, rings or trinkets) for distance and shadows.
+  constructor(lod = 0) {
+    this.lod = lod; this.n = []; this.hide = null;
     this.p = []; this.c = []; this.m = []; this.d = [];
     this.warp = null;       // optional fn([x,y,z]) → [x,y,z] applied to every point
     this.door = null;       // [hx, hz] while building door parts
@@ -46,18 +48,20 @@ export class Builder {
 
   use(mt) { this.mt = mt; return this; }
 
+  // A point may carry its own (already warped) normal in q[3..5].
   _v(q) {
     let x = q[0], y = q[1], z = q[2];
     if (this.xf) { const e = this.xf.elements; const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; x = X; y = Y; z = Z; }
     if (this.warp) { const w = this.warp(x, y, z); x = w[0]; y = w[1]; z = w[2]; }
     this.p.push(x, y, z);
+    if (q.length > 3) this.n.push(q[3], q[4], q[5]); else this.n.push(9, 0, 0);
     const t = this.mt;
     this.c.push(t.c[0], t.c[1], t.c[2]);
     this.m.push(t.p || 0, t.r, t.m, t.part || 0);
     if (this.door) this.d.push(this.door[0], this.door[1], 1); else this.d.push(0, 0, 0);
   }
 
-  tri(a, b, c) { this._v(a); this._v(b); this._v(c); return this; }
+  tri(a, b, c) { if (this.hide?.(this.mt)) return this; this._v(a); this._v(b); this._v(c); return this; }
   quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); return this; }
 
   // rows of points; faces between consecutive rows. `pick(i,j)` may return a material or null to skip.
@@ -75,6 +79,7 @@ export class Builder {
 
   // Box, optionally subdivided (so that the body warp bends it) and rotated.
   box(cx, cy, cz, sx, sy, sz, { nx = 1, ny = 1, nz = 1, rx = 0, ry = 0, rz = 0, taperTop = 1, taperFront = 1 } = {}) {
+    if (this.lod) { if (Math.max(sx, sy, sz) < 0.09 || Math.min(sx, sy, sz) < 0.012 && Math.max(sx, sy, sz) < 0.5) return this; nx = Math.ceil(nx / 3); ny = 1; nz = Math.ceil(nz / 3); }
     const hx = sx / 2, hy = sy / 2, hz = sz / 2;
     const rot = rx || ry || rz ? new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)) : null;
     const v = new THREE.Vector3();
@@ -102,6 +107,7 @@ export class Builder {
   // Superellipse loft along any path. sections: [{ x,y,z, w, h, e (exponent), nx,ny,nz? }] cross-section in XY plane by
   // default (path along Z), or in XZ when `axis:'y'`.
   loft(sections, { seg = 14, axis = 'z', cap = true, pick = null } = {}) {
+    if (this.lod) { if (Math.max(...sections.map((q) => Math.max(q.w, q.h))) < 0.05) return this; seg = Math.max(6, Math.ceil(seg * 0.5)); }
     const rows = sections.map((s) => {
       const row = [];
       const e = 2 / (s.e || 2);
@@ -123,6 +129,7 @@ export class Builder {
 
   // Tube through points.
   tube(points, r, seg = 6, cap = true) {
+    if (this.lod) { if ((Array.isArray(r) ? Math.max(...r) : r) < 0.024) return this; seg = 4; cap = false; }
     const P = points.map((q) => new THREE.Vector3(...q));
     const rows = [];
     const up = new THREE.Vector3(0, 1, 0), t = new THREE.Vector3(), n = new THREE.Vector3(), b = new THREE.Vector3();
@@ -141,6 +148,7 @@ export class Builder {
   }
 
   sphere(cx, cy, cz, rx, ry = rx, rz = rx, a = 10, b = 7, v0 = 0, v1 = 1) {
+    if (this.lod) { if (Math.max(rx, ry, rz) < 0.06) return this; a = 6; b = 4; }
     const rows = [];
     for (let i = 0; i <= b; i++) {
       const v = (v0 + (v1 - v0) * (i / b)) * Math.PI, row = [];
@@ -152,6 +160,7 @@ export class Builder {
 
   // Disc / dome facing −Z (dir = −1) or +Z (dir = 1): round lamps, badges.
   lampDisc(x, y, z, r, bulge, dir = -1, seg = 14) {
+    if (this.lod) { seg = 7; if (r < 0.05) return this; }
     const c = [x, y, z + dir * bulge], ring = (k, d) => Array.from({ length: seg }, (_, i) => { const a = (i / seg) * Math.PI * 2; return [x + Math.cos(a) * r * k, y + Math.sin(a) * r * k, z + dir * d]; });
     const r1 = ring(0.6, bulge * 0.75), r2 = ring(1, 0);
     for (let i = 0; i < seg; i++) this.tri(c, r1[i], r1[(i + 1) % seg]);
@@ -160,10 +169,14 @@ export class Builder {
 
   // Torus-like ring in the XY plane.
   ring(x, y, z, r, t, seg = 16, k = 6) {
+    if (this.lod) return this;
     const rows = [];
     for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2, row = []; for (let j = 0; j < k; j++) { const b = (j / k) * Math.PI * 2, rr = r + Math.cos(b) * t; row.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + Math.sin(b) * t]); } rows.push(row); }
     return this.grid(rows, { wrap: true });
   }
+
+  // Adds everything another builder holds (its glass, say) as one opaque material.
+  absorb(o, mt) { for (let i = 0; i < o.p.length / 3; i++) { this.p.push(o.p[i * 3], o.p[i * 3 + 1], o.p[i * 3 + 2]); this.n.push(o.n[i * 3], o.n[i * 3 + 1], o.n[i * 3 + 2]); this.c.push(...mt.c); this.m.push(mt.p, mt.r, mt.m, mt.part); this.d.push(o.d[i * 3], o.d[i * 3 + 1], o.d[i * 3 + 2]); } return this; }
 
   mirrorX(fn) { fn(1); fn(-1); return this; }
 
@@ -178,9 +191,15 @@ export class Builder {
       if (l > 1e-10) { x /= l; y /= l; z /= l; }
       fn[f * 3] = x; fn[f * 3 + 1] = y; fn[f * 3 + 2] = z;
     }
-    const at = new Map(), keyOf = (i) => `${Math.round(P[i * 3] * 2000)},${Math.round(P[i * 3 + 1] * 2000)},${Math.round(P[i * 3 + 2] * 2000)}`;
-    const keys = new Array(n);
-    for (let i = 0; i < n; i++) { const k = (keys[i] = keyOf(i)), f = (i / 3) | 0; if (fa[f] < 1e-10) continue; let a = at.get(k); if (!a) at.set(k, (a = [])); a.push(f); }
+    // Point ids by quantised position, then faces around each point.
+    const ids = new Map(), pid = new Int32Array(n), at = [];
+    for (let i = 0; i < n; i++) {
+      const k = ((Math.round(P[i * 3] * 2000) + 60000) * 60000 + Math.round(P[i * 3 + 1] * 2000) + 20000) * 120000 + Math.round(P[i * 3 + 2] * 2000) + 60000, f = (i / 3) | 0;
+      let id = ids.get(k); if (id === undefined) { id = at.length; ids.set(k, id); at.push([]); }
+      pid[i] = id; if (fa[f] >= 1e-10) at[id].push(f);
+    }
+    const C = this.c, MM = this.m, D = this.d, N = this.n, looks = new Map(), look = new Int32Array(n);
+    for (let i = 0; i < n; i++) { const k = `${C[i * 3]},${C[i * 3 + 1]},${C[i * 3 + 2]},${MM[i * 4]},${MM[i * 4 + 1]},${MM[i * 4 + 2]},${MM[i * 4 + 3]},${D[i * 3 + 2]}`; if (i && MM[i * 4 + 1] === MM[i * 4 - 3] && C[i * 3] === C[i * 3 - 3] && C[i * 3 + 1] === C[i * 3 - 2] && C[i * 3 + 2] === C[i * 3 - 1] && MM[i * 4] === MM[i * 4 - 4] && MM[i * 4 + 2] === MM[i * 4 - 2] && MM[i * 4 + 3] === MM[i * 4 - 1] && D[i * 3 + 2] === D[i * 3 - 1]) { look[i] = look[i - 1]; continue; } let q = looks.get(k); if (q === undefined) looks.set(k, (q = looks.size)); look[i] = q; }
     const pos = [], nor = [], col = [], ma = [], dr = [], index = [], weld = new Map();
     for (let f = 0; f < nF; f++) {
       if (fa[f] < 1e-10) continue;
@@ -188,15 +207,15 @@ export class Builder {
       for (let q = 0; q < 3; q++) {
         const i = f * 3 + q;
         let x = 0, y = 0, z = 0;
-        for (const g of at.get(keys[i])) {
+        if (N[i * 3] < 8) { x = N[i * 3]; y = N[i * 3 + 1]; z = N[i * 3 + 2]; if (x * fx + y * fy + z * fz < 0) { x = -x; y = -y; z = -z; } }
+        else for (const g of at[pid[i]]) {
           const gx = fn[g * 3], gy = fn[g * 3 + 1], gz = fn[g * 3 + 2];
           let d = gx * fx + gy * fy + gz * fz, s = 1;
           if (d < -cosC) { d = -d; s = -1; } // tolerate mixed winding between patches
           if (d >= cosC) { const w = fa[g] * s; x += gx * w; y += gy * w; z += gz * w; }
         }
         const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
-        const C = this.c, MM = this.m, D = this.d;
-        const k = `${keys[i]}|${Math.round(x * 50)},${Math.round(y * 50)},${Math.round(z * 50)}|${C[i * 3].toFixed(3)},${C[i * 3 + 1].toFixed(3)},${C[i * 3 + 2].toFixed(3)}|${MM[i * 4]},${MM[i * 4 + 1]},${MM[i * 4 + 2]},${MM[i * 4 + 3]}|${D[i * 3 + 2]}`;
+        const k = ((pid[i] * 101 + Math.round(x * 50) + 50) * 101 + Math.round(y * 50) + 50) * 101 * 512 + (Math.round(z * 50) + 50) * 512 + look[i];
         let id = weld.get(k);
         if (id === undefined) {
           id = pos.length / 3; weld.set(k, id);

@@ -39,6 +39,12 @@ uniform sampler2D sbLampMap;
 #define uWindows sbC.w
 `;
 
+// Raw GLSL3 materials: three keys an ordinary ShaderMaterial's program by the scene's light count
+// and the output colour space, so one shader drawn in two places became two programs.
+const RAW_VS = 'precision highp float; precision highp int; precision highp sampler2D;\n#define attribute in\n#define varying out\n#define texture2D texture\nin vec3 position; uniform mat4 modelViewMatrix, projectionMatrix, viewMatrix; uniform vec3 cameraPosition;\n';
+const RAW_FS = 'precision highp float; precision highp int; precision highp sampler2D;\n#define varying in\n#define texture2D texture\nlayout(location = 0) out highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\nuniform vec3 cameraPosition;\n';
+export const rawMaterial = (name, vs, fs, uniforms, extra = {}) => new THREE.RawShaderMaterial({ name, glslVersion: THREE.GLSL3, vertexShader: RAW_VS + vs, fragmentShader: RAW_FS + fs, uniforms, toneMapped: false, ...extra });
+
 const C = THREE.ShaderChunk;
 
 // ---------- cascaded sun shadow: three directional lights, only the first one shades ----------
@@ -66,6 +72,9 @@ float sbSunShadow() {
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
   if ( receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) directLight.color *= sbSunShadow();
   #endif
+  #ifdef STANDARD
+  sbSunC = directLight.color; // after its shadow
+  #endif
   RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 #endif
 ` + src.slice(i1);
@@ -75,7 +84,7 @@ float sbSunShadow() {
 C.lights_physical_pars_fragment = GLOBAL_GLSL + /* glsl */`
 vec3 sbWorldPos( vec3 vp ) { return ( vec4( - vp, 0.0 ) * viewMatrix ).xyz + cameraPosition; }
 float sbOcc = 1.0;
-vec3 sbLampIrr = vec3( 0.0 );
+vec3 sbLampIrr = vec3( 0.0 ), sbSunC = vec3( 0.0 );
 ` + C.lights_physical_pars_fragment;
 
 // Street lamps are baked top-down into sbLampMap (rgb = irradiance, a = sky visibility).
@@ -87,8 +96,30 @@ C.lights_fragment_maps += /* glsl */`
   vec3 sbN = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix );
   sbOcc = mix( sbL.a, 1.0, smoothstep( 0.0, 34.0, sbP.y ) );
   irradiance *= sbOcc;
-  #if defined( RE_IndirectSpecular )
-  radiance *= mix( 0.25, 1.0, sbOcc );
+  #if defined( SSR_STEPS ) || defined( L_PANEL )
+    #if defined( RE_IndirectSpecular )
+    radiance *= mix( 0.25, 1.0, sbOcc );
+    #endif
+  #else
+  {
+    // People, vehicles and props stand close to the ground: what faces down sees little sky.
+    float sbLow = 1.0 - smoothstep( 0.0, 1.3, sbP.y );
+    irradiance *= 1.0 - sbLow * ( 0.62 * clamp( 0.45 - 0.55 * sbN.y, 0.0, 1.0 ) );
+    #if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )
+    // The environment map is open sky. In a street the lower part of it is really house fronts
+    // and road, which is what draws the dark horizon line along paint and glass.
+    vec3 sbCity = irradiance * vec3( 0.105, 0.098, 0.088 ) + sbSunC * 0.012;
+    float sbHz = mix( 0.62, 0.07, smoothstep( 0.15, 1.0, sbOcc ) );
+    vec3 sbR = transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
+    float sbW = 0.05 + material.roughness * 0.5, sbSk = sbHz * ( 0.86 + 0.14 * sin( atan( sbR.x, sbR.z ) * 9.0 + floor( sbP.z * 0.06 ) ) );
+    radiance = mix( sbCity * ( sbR.y < 0.0 ? 0.75 : 1.0 ), radiance * mix( 0.55, 1.0, sbOcc ), smoothstep( sbSk - sbW, sbSk + sbW, sbR.y ) );
+    #ifdef USE_CLEARCOAT
+      vec3 sbR2 = transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix );
+      sbSk = sbHz * ( 0.86 + 0.14 * sin( atan( sbR2.x, sbR2.z ) * 9.0 + floor( sbP.z * 0.06 ) ) );
+      clearcoatRadiance = mix( sbCity * ( sbR2.y < 0.0 ? 0.75 : 1.0 ), clearcoatRadiance * mix( 0.6, 1.0, sbOcc ), smoothstep( sbSk - 0.05, sbSk + 0.05, sbR2.y ) );
+    #endif
+    #endif
+  }
   #endif
   float sbH = 1.0 - smoothstep( 5.0, 13.0, sbP.y ) * 0.86;
   vec3 sbLc = sbL.rgb * sbL.rgb * uLamp * 5.0 * sbH;
@@ -108,6 +139,18 @@ C.lights_fragment_maps += /* glsl */`
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     sbLampIrr = sbLc * ( 0.42 + 0.16 * sbN.y );
     // Bounce from lit streets and the glowing sky: warm from below and the sides, cool from above.
+    float sbFz = 1.0 - max( dot( geometryNormal, geometryViewDir ), 0.0 );
+    #ifdef SB_SKIN
+    {
+      // Skin: light bleeds red past the edge of the shadow, and a faint sheen at grazing angles.
+      float sbSkn = SB_SKIN, sbNl = dot( geometryNormal, directionalLights[ 0 ].direction );
+      reflectedLight.directDiffuse += sbSkn * material.diffuseContribution * sbSunC * RECIPROCAL_PI * vec3( 0.42, 0.10, 0.035 ) * smoothstep( 0.0, 0.10, sbNl ) * smoothstep( 0.62, 0.10, sbNl );
+      reflectedLight.indirectSpecular += sbSkn * irradiance * 0.035 * sbFz * sbFz * sbFz;
+      sbFz *= 1.0 - sbSkn;
+    }
+    #endif
+    // Cloth and other rough dielectrics catch a soft fringe of light at the silhouette.
+    reflectedLight.indirectDiffuse += irradiance * material.diffuseContribution * sbFz * sbFz * sbFz * 0.30 * smoothstep( 0.68, 0.85, material.roughness );
     irradiance += uLamp * ( mix( vec3( 0.62, 0.44, 0.29 ), vec3( 0.30, 0.34, 0.46 ), 0.5 + 0.5 * sbN.y ) * ( 0.62 + 0.38 * max( dot( geometryNormal, geometryViewDir ), 0.0 ) ) + 0.55 * sqrt( sbLc ) * vec3( 0.5, 0.42, 0.32 ) );
   }
   #else
@@ -206,6 +249,13 @@ float sbIGN( vec2 p ) { return 0.5; }
 // Soft screen-space reflection: walk the ray through blurred copies of last frame and gather
 // what it passes with smooth weights. No dither, no holes; where nothing is found a falls to 0
 // and the environment map shows. rgb = colour, a = confidence.
+// Ten widening steps, two taps of the half-resolution depth's first mip each (= four texels a
+// tap): at most 30 fetches. SSR_STEPS stays the switch that says "this material reflects".
+#if SSR_STEPS > 10
+#define SB_TRACE 10
+#else
+#define SB_TRACE SSR_STEPS
+#endif
 vec4 sbTrace( vec3 P, vec3 R, float rough ) {
   if ( uSSR < 0.5 ) return vec4( 0.0 );
   // Paving joints and ripples finer than a pixel would sparkle: settle to a flat mirror far away.
@@ -213,7 +263,7 @@ vec4 sbTrace( vec3 P, vec3 R, float rough ) {
   R = normalize( mix( R, vec3( fv.x, max( - fv.y, 0.015 ), fv.z ), mix( 0.72, 0.96, smoothstep( 3.0, 22.0, fd ) ) ) );
   vec4 acc = vec4( 0.0 );
   float t = 0.7, prevT = 0.0;
-  for ( int i = 0; i < SSR_STEPS; i ++ ) {
+  for ( int i = 0; i < SB_TRACE; i ++ ) {
     vec4 c = uPrevVP * vec4( P + R * t, 1.0 );
     if ( c.w < 0.3 ) break;
     vec2 uv = c.xy / c.w * 0.5 + 0.5;
@@ -221,16 +271,16 @@ vec4 sbTrace( vec3 P, vec3 R, float rough ) {
     float edge = e.x * e.y;
     if ( edge <= 0.0 ) break;
     float st = t - prevT;
-    // Four depth taps, each tested on its own: silhouettes come out soft instead of stepped.
-    vec2 o = vec2( 0.0045, 0.0080 ), o2 = vec2( o.x, - o.y ) * 0.6;
-    vec4 dz = c.w - vec4( textureLod( uPrev, uv + o, 0.0 ).a, textureLod( uPrev, uv - o, 0.0 ).a, textureLod( uPrev, uv + o2, 0.0 ).a, textureLod( uPrev, uv - o2, 0.0 ).a );
-    float w = dot( smoothstep( vec4( 0.0 ), vec4( st * 0.7 + 0.15 ), dz ) * smoothstep( vec4( st * 5.0 + 3.0 ), vec4( st * 2.0 + 1.0 ), dz ), vec4( 0.25 ) ) * edge;
+    // Two depth taps, each tested on its own: silhouettes come out soft instead of stepped.
+    vec2 o = ( ( i & 1 ) == 0 ? vec2( 0.0040, 0.0070 ) : vec2( 0.0040, - 0.0070 ) );
+    vec2 dz = c.w - vec2( textureLod( uPrev, uv + o, 1.0 ).a, textureLod( uPrev, uv - o, 1.0 ).a );
+    float w = dot( smoothstep( vec2( 0.0 ), vec2( st * 0.5 + 0.15 ), dz ) * smoothstep( vec2( st * 3.5 + 3.0 ), vec2( st * 1.5 + 1.0 ), dz ), vec2( 0.5 ) ) * edge;
     if ( w > 0.0 ) {
       vec3 col = min( textureLod( uPrev, uv, clamp( 2.6 + rough * 3.0 + log2( 1.0 + t * 0.12 ), 2.6, 4.6 ) ).rgb, vec3( 5.0 ) );
       acc += vec4( col, 1.0 ) * w * ( 1.0 - acc.a );
       if ( acc.a > 0.97 ) break;
     }
-    prevT = t; t = t * 1.30 + 0.25;
+    prevT = t; t = t * 1.62 + 0.35;
   }
   return vec4( acc.rgb / max( acc.a, 1e-3 ), acc.a * 0.85 );
 }
@@ -240,7 +290,7 @@ vec3 sbVehStreak( vec3 P, vec3 V, float rough ) {
   float vh = max( length( V.xz ), 1e-3 ), slope = max( - V.y, 0.0 ) / vh; vec2 rh = V.xz / vh;
   for ( int i = 0; i < 10; i ++ ) {
     vec4 A = uRfA[ i ], B = uRfB[ i ];
-    if ( B.z <= 0.0 ) continue;
+    if ( B.z <= 0.0 ) break; // sorted nearest first, so the rest are off too
     for ( int k = 0; k < 2; k ++ ) {
       float sgn = k == 0 ? 1.0 : -1.0;
       vec2 dl = A.xy + A.zw * B.x * sgn - P.xz;
@@ -258,30 +308,29 @@ vec3 sbVehStreak( vec3 P, vec3 V, float rough ) {
 // Lamp heads live on a horizontal plane ~8.6 m up: intersect the reflected ray with it and
 // look the city's lamps up in a top-down map. Several pitch-perturbed rays make the streak.
 vec3 sbLampStreak( vec3 P, vec3 V, vec3 N, float rough ) {
+  if ( uLamp < 0.01 ) return vec3( 0.0 );
   N = normalize( mix( N, vec3( 0.0, 1.0, 0.0 ), smoothstep( 3.0, 22.0, distance( P, cameraPosition ) ) * 0.9 ) );
   vec3 sum = vec3( 0.0 );
   vec3 side = normalize( vec3( V.x, 0.0, V.z ) + 1e-5 );
-  vec2 pq = vec2( 0.0 ), pq2 = vec2( 0.0 ); bool has = false;
-  for ( int i = 0; i < 9; i ++ ) {
-    float k = float( i ) / 8.0 * 2.0 - 1.0;
-    vec3 n = normalize( N + side * k * rough * 1.1 );
-    vec3 r = reflect( V, n );
-    if ( r.y < 0.02 ) { has = false; continue; }
-    float t = ( 8.6 - P.y ) / r.y;
-    if ( t > 420.0 ) { has = false; continue; }
-    vec2 q = P.xz + r.xz * t;
-    float t2 = ( 3.6 - P.y ) / r.y;
-    vec2 q2 = P.xz + r.xz * t2;
-    if ( ! has ) { has = true; pq = q; pq2 = q2; continue; }
-    // Each step covers a strip of the lamp plane: filter along it, so streaks stay smooth.
-    vec2 g = q - pq, g2 = q2 - pq2, ac = vec2( - side.z, side.x ) * ( 1.6 + t * 0.012 );
-    vec4 e = textureGrad( uLampPlane, ( ( q + pq ) * 0.5 - sbRect.xy ) * sbRect.zw, g * sbRect.zw, ac * sbRect.zw );
-    float shop = textureGrad( uLampPlane, ( ( q2 + pq2 ) * 0.5 - sbRect.xy ) * sbRect.zw, g2 * sbRect.zw, ac * sbRect.zw ).a;
-    pq = q; pq2 = q2;
-    float w = 1.0 - abs( k ) * 0.75;
-    sum += ( e.rgb * 9.0 + vec3( 1.0, 0.72, 0.42 ) * shop * 0.8 ) * w * exp( - sbB.x * t );
+  // Six strips of the lamp plane, and three (each two strips long) of the shopfront plane.
+  vec2 pq = vec2( 0.0 ), pq2 = vec2( 0.0 ), ac = vec2( - side.z, side.x ); bool has = false, has2 = false;
+  for ( int i = 0; i < 7; i ++ ) {
+    float k = float( i ) / 6.0 * 2.0 - 1.0; bool even = ( i & 1 ) == 0;
+    vec3 r = reflect( V, normalize( N + side * k * rough * 1.1 ) );
+    float t = ( 8.6 - P.y ) / max( r.y, 1e-4 );
+    if ( r.y < 0.02 || t > 420.0 ) { has = false; has2 = false; continue; }
+    vec2 q = P.xz + r.xz * t, wide = ac * ( 1.6 + t * 0.012 ) * sbRect.zw;
+    float w = exp( - sbB.x * t );
+    // Each step covers a strip of the plane: filter along it, so streaks stay smooth.
+    if ( has ) sum += textureGrad( uLampPlane, ( ( q + pq ) * 0.5 - sbRect.xy ) * sbRect.zw, ( q - pq ) * sbRect.zw, wide ).rgb * 9.0 * w * ( 1.0 - abs( k - 0.1667 ) * 0.75 );
+    pq = q; has = true;
+    if ( even ) {
+      vec2 q2 = P.xz + r.xz * ( 3.6 - P.y ) / r.y;
+      if ( has2 ) sum += vec3( 1.6, 1.152, 0.672 ) * textureGrad( uLampPlane, ( ( q2 + pq2 ) * 0.5 - sbRect.xy ) * sbRect.zw, ( q2 - pq2 ) * sbRect.zw, wide ).a * w * ( 1.0 - abs( k - 0.3333 ) * 0.75 );
+      pq2 = q2; has2 = true;
+    }
   }
-  return ( sum / 8.0 + sbVehStreak( P, V, rough ) ) * uLamp;
+  return ( sum / 6.0 + sbVehStreak( P, V, rough ) ) * uLamp;
 }
 `;
 

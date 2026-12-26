@@ -59,5 +59,6 @@ export const KIND = {
   arms: { glyph: 'umbrella', color: C.orchid }, food: { glyph: 'cup', color: C.leaf }, garage: { glyph: 'wrench', color: C.sea },
   vadapav: { glyph: 'pav', color: '#ff9d3c' }, boat: { glyph: 'boat', color: C.sea },
   race: { glyph: 'flag', color: '#ff8fc0' }, checkpoint: { glyph: 'flag', color: '#ff8fc0' }, fare: { glyph: 'person', color: '#ffe06a' },
+  station: { glyph: 'train', color: '#e7c6ff' },
   hospital: { glyph: 'cross', color: '#ffffff' }, police: { glyph: 'shield', color: '#7fb2ff' }, waypoint: { glyph: 'pin', color: C.cream },
 };

@@ -32,7 +32,10 @@ export function createTelemetry(G) {
       draw.lines = i.render.lines; draw.points = i.render.points;
       draw.geometries = i.memory.geometries; draw.textures = i.memory.textures;
       draw.programs = i.programs ? i.programs.length : 0;
-      if (draw.calls > draw.maxCalls) draw.maxCalls = draw.calls;
+      // The shader warm-up frame is drawn unculled behind the loading screen, before `ready`:
+      // it is reported on its own and kept out of the per-frame peak the budget applies to.
+      if (!api.ready) draw.warmCalls = Math.max(draw.warmCalls || 0, draw.calls);
+      else if (draw.calls > draw.maxCalls) draw.maxCalls = draw.calls;
       if (!gl) {
         try {
           const ctx = renderer.getContext();

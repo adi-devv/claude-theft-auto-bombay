@@ -23,7 +23,7 @@ export function buildStory(kit) {
     { p: lane('bp1', 0.5, 1), who: 'the crane crew at Ballard Pier', line: ['Crane crew', 'Still steaming. Tell Firoza she is a national treasure.'] },
   ];
   const m1 = {
-    id: 'm1_delivery', title: 'Hot Tiffin, Cold Rain', giver: F, reward: 3000, start: cafe,
+    id: 'm1_delivery', forgive: true, title: 'Hot Tiffin, Cold Rain', giver: F, reward: 3000, start: cafe,
     blurb: 'Three dinners, one kaali-peeli, no excuses.',
     brief: [
       [F, 'Kabby! The delivery boy has eloped. Three dinners, and the rain is coming.'],
@@ -38,7 +38,8 @@ export function buildStory(kit) {
       },
       ...drops.map((d, i) => ({
         goal: `Deliver to ${d.who}`,
-        timer: (c) => 26 + roadDist(i ? drops[i - 1].p : cafe, d.p) / 9.5 + (c.data.left || 0) * 0.5,
+        // Enough for the lights and a queue: the clock is there to stop a detour, not a red signal.
+        timer: (c) => 50 + roadDist(i ? drops[i - 1].p : cafe, d.p) / 7 + (c.data.left || 0) * 0.4,
         late: 'Dinner went cold',
         enter(c) { c.mark(d.p, { radius: 4, label: 'Delivery' }); c.data.wait = 0; },
         step(c, dt) {
@@ -48,31 +49,35 @@ export function buildStory(kit) {
           c.objectiveText(c.riding('taxi') ? `Deliver to ${d.who}` : 'Get back in a taxi');
           c.bar('dal', 'Dal intact', 1 - c.data.spill, c.data.spill > 0.6 ? 'hibiscus' : 'leaf');
           if (c.data.spill >= 1) return { fail: 'You spilled the dal. All of it' };
-          if (c.riding('taxi') && c.at(d.p, 7) && c.slow) c.data.wait += dt; else c.data.wait = 0;
+          if (c.riding('taxi') && c.at(d.p, 9) && c.slow) c.data.wait += dt; else c.data.wait = 0;
           if (c.data.wait > 1) { c.say(...d.line); c.data.left = c.timer; return true; }
         },
       })),
       {
         goal: 'Take the empties back to Café Meherzad',
-        timer: (c) => 32 + roadDist(drops[2].p, cafe) / 9.5 + (c.data.left || 0) * 0.5,
+        timer: (c) => 60 + roadDist(drops[2].p, cafe) / 7 + (c.data.left || 0) * 0.4,
         late: 'Firoza locked up and went home',
         enter(c) { c.mark(lane('vn1', 0.7, 1), { radius: 4, label: 'Café Meherzad' }); },
         step(c) {
           if (wreckedOrGone(c.data.taxi)) return { fail: 'The taxi is a write-off' };
           if (c.data.spill >= 1) return { fail: 'You broke every plate she owns' };
-          if (c.at(lane('vn1', 0.7, 1), 8) && c.slow) { c.data.bonus = Math.round((1 - c.data.spill) * 20) * 50; return true; }
+          if (c.at(lane('vn1', 0.7, 1), 10) && c.slow) { c.data.bonus = Math.round((1 - c.data.spill) * 20) * 50; return true; }
         },
       },
     ],
-    onCollision(c, impulse) { c.data.spill = Math.min(1, (c.data.spill || 0) + Math.min(0.3, impulse)); },
+    onCollision(c, impulse) {
+      c.data.spill = Math.min(1, (c.data.spill || 0) + impulse);
+      if (c.data.spill > 0.6 && !c.data.warned) { c.data.warned = true; c.say(K, 'Easy. That was the dal.'); }
+    },
     outro: [[F, 'All three? And change from the till? Sit. Eat. I have a bigger problem than dinner.']],
   };
 
   // ------------------------------------------------------------------ m2
   const m2start = kerb('mc1', 0.35, 1);
   const m2path = () => path([lane('md2', 0.12, 1, 1), node('md_vn'), node('md_princess'), node('md_chowpatty'), node('mk_opera'), node('mk_marinelines'), node('metro'), node('cst'), node('dn_pm'), node('flora'), node('kalaghoda'), node('regal'), node('mc_mantralaya')], { lane: 1, vmax: 27 });
+  const unseen = (G, v) => { const e = G.camera.matrixWorld.elements; return (v.pos.x - e[12]) * -e[8] + (v.pos.z - e[14]) * -e[10] < 0; }; // behind the camera
   const m2 = {
-    id: 'm2_chase', title: 'Sparrow in a White Sedan', giver: B, reward: 8000, start: m2start,
+    id: 'm2_chase', forgive: true, title: 'Sparrow in a White Sedan', giver: B, reward: 8000, start: m2start,
     blurb: 'A courier has the café’s stolen lease. Catch the sparrow.',
     brief: [
       [B, 'See the white sedan at the signal? That is Khemka’s courier. Everyone calls him Sparrow.'],
@@ -98,26 +103,25 @@ export function buildStory(kit) {
           const { car, drv } = c.data, d = c.dist(car);
           c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
           // Keeps ahead, but never so far that the chase is hopeless.
-          drv.cruise = Math.min(8 + c.t * 3, d > 110 ? 13 : d > 60 ? 18 : d < 14 ? 24 : 21);
-          const near = d < 11;
-          c.data.press = Math.min(1, Math.max(0, c.data.press + (near ? dt / 11 : -dt / 40)));
+          drv.cruise = Math.min(8 + c.t * 2, d > 170 ? 3 : d > 110 ? 5 : d > 60 ? 9.5 : d < 14 ? 18 : 16) * (c.t > 150 ? 0.8 : 1); // and he tires
+          c.data.press = Math.min(1, Math.max(0, c.data.press + (d < 14 ? dt / 10 : d < 30 ? dt / 32 : -dt / 80)));
           const dmg = 1 - Math.max(0, car.health - 350) / 650;
           c.bar('nerve', 'Sparrow’s nerve', 1 - Math.max(c.data.press, dmg), 'hibiscus');
-          c.data.lost = d > 230 ? c.data.lost + dt : 0;
-          c.objectiveText(d > 170 ? 'Sparrow is getting away!' : 'Run Sparrow off the road');
-          if (c.data.lost > 7) return { fail: 'Sparrow flew' };
+          c.data.lost = d > 250 ? c.data.lost + dt : 0;
+          c.objectiveText(d > 180 ? 'Sparrow is getting away!' : 'Run Sparrow off the road');
+          if (c.data.lost > 14) return { fail: 'Sparrow flew' };
           if (drv.done) return { fail: 'Sparrow reached Khemka’s people' };
           if (c.data.press >= 1 || dmg >= 1) { drv.stopped = true; return true; }
         },
       },
       {
         goal: 'Grab the lease from the sedan',
-        timer: 60, late: 'Sparrow caught his breath and ran',
+        timer: 100, late: 'Sparrow caught his breath and ran',
         enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'The lease' }); c.say('Sparrow', 'Okay, okay! Take it! I only do this for the travel allowance!'); },
         step(c) {
           const { car, drv } = c.data; drv.stopped = true;
           c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
-          if (c.dist(car) < 4.6 && Math.abs(car.speed || 0) < 2) { c.toast('Got the lease', 'good'); c.data.drv.stopped = true; return true; }
+          if (c.dist(car) < 5.5 && Math.abs(car.speed || 0) < 2) { c.toast('Got the lease', 'good'); c.data.drv.stopped = true; return true; }
         },
       },
       {
@@ -134,7 +138,7 @@ export function buildStory(kit) {
   const meet = lane('rk1', 0.55, 1);
   const gallery = lane('mg1', 0.84, 1);
   const m3 = {
-    id: 'm3_tail', title: 'Three Cars Back', giver: F, reward: 15000, start: m3start,
+    id: 'm3_tail', forgive: true, title: 'Three Cars Back', giver: F, reward: 15000, start: m3start,
     blurb: 'Follow the bagman. Not too close. Not too far.',
     brief: [
       [F, 'Khemka’s bagman buys mangoes at Crawford every night. In December. Think about that.'],
@@ -158,13 +162,13 @@ export function buildStory(kit) {
         step(c, dt) {
           const { car, drv } = c.data, d = c.dist(car);
           c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
-          drv.cruise = d > 85 ? 7 : 9.5;
-          const close = d < 15 ? 1 : d < 24 ? 0.35 : 0;
-          c.data.sus = Math.min(1, Math.max(0, c.data.sus + (close ? close * dt / 4.5 : -dt / 14)));
-          c.data.lost = d > 120 ? Math.min(1, c.data.lost + dt / 9) : Math.max(0, c.data.lost - dt / 4);
+          drv.cruise = d > 115 ? 2.5 : d > 80 ? 6 : 9.5; // he dawdles: the mangoes are heavy
+          const close = d < 12 ? 1 : d < 20 ? 0.35 : 0;
+          c.data.sus = Math.min(1, Math.max(0, c.data.sus + (close ? close * dt / 6 : -dt / 12)));
+          c.data.lost = d > 140 ? Math.min(1, c.data.lost + dt / 15) : Math.max(0, c.data.lost - dt / 4);
           c.bar('sus', 'Suspicion', c.data.sus, c.data.sus > 0.6 ? 'hibiscus' : 'lamp');
           c.bar('lost', 'Losing him', c.data.lost, 'sea');
-          c.objectiveText(d < 24 ? 'Too close. Drop back' : d > 100 ? 'Too far. Close the gap' : 'Tail the bagman');
+          c.objectiveText(d < 20 ? 'Too close. Drop back' : d > 110 ? 'Too far. Close the gap' : 'Tail the bagman');
           if (car.destroyed || car.health < 700) return { fail: 'You were meant to follow him, not redecorate his car' };
           if (c.data.sus >= 1) return { fail: 'The bagman spotted you' };
           if (c.data.lost >= 1) return { fail: 'You lost the bagman' };
@@ -173,14 +177,14 @@ export function buildStory(kit) {
       },
       {
         goal: 'Photograph the handover from a distance',
-        timer: 60, late: 'The meeting is over',
+        timer: 90, late: 'The meeting is over',
         enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Handover', beam: false }); c.data.shots = 0; c.data.sus = 0; c.data.drv.stopped = true; c.say(T, 'The auction is Friday. By Saturday that café is a parking lot.'); },
         step(c, dt) {
           const d = c.dist(c.data.car);
-          if (d < 12) c.data.sus += dt / 2.5; else c.data.sus = Math.max(0, c.data.sus - dt / 8);
-          if (d >= 12 && d < 55 && c.slow) c.data.shots += dt / 7;
+          if (d < 10) c.data.sus += dt / 3.5; else c.data.sus = Math.max(0, c.data.sus - dt / 8);
+          if (d >= 10 && d < 60 && c.slow) c.data.shots += dt / 7;
           c.bar('film', 'Film exposed', c.data.shots, 'leaf');
-          c.objectiveText(d < 18 ? 'Back off, he will see the lens' : d > 55 ? 'Get closer to the meeting' : c.slow ? 'Hold still, keep shooting' : 'Stop the vehicle to shoot');
+          c.objectiveText(d < 10 ? 'Back off, he will see the lens' : d > 60 ? 'Get closer to the meeting' : c.slow ? 'Hold still, keep shooting' : 'Stop the vehicle to shoot');
           if (c.data.sus >= 1) return { fail: 'Khemka waved at the camera' };
           if (c.data.shots >= 1) return true;
         },
@@ -202,12 +206,12 @@ export function buildStory(kit) {
     brief: [
       [N, 'Dubash Auction Rooms, side door. The lock takes eleven seconds if your hands are steady.'],
       [K, 'And after eleven seconds?'],
-      [N, 'After that it takes every constable in Fort. Bosco has left a fast car round the corner.'],
+      [N, 'After that it takes every constable in Fort. Bosco has left a fast car round the corner. Wear my raincoat. It is lined.'],
     ],
     stages: [
       {
         goal: 'Go to the side door of the Dubash Auction Rooms',
-        enter(c) { c.mark(house, { radius: 2, label: 'Side door' }); const p = lane('kd1', 0.72, 1); c.data.car = c.vehicle('sports', p, p.heading, { color: 0x8c1d2f }); c.give('pistol', 36); },
+        enter(c) { c.mark(house, { radius: 2, label: 'Side door' }); const p = lane('kd1', 0.72, 1); c.data.car = c.vehicle('sports', p, p.heading, { color: 0x8c1d2f }); c.give('pistol', 36); c.player.armour = 100; },
         step: (c) => c.at(house, 3) && c.player.mode !== 'driving',
       },
       {
@@ -224,17 +228,24 @@ export function buildStory(kit) {
       },
       {
         goal: 'Get to Bosco’s car',
-        timer: 75, late: 'Fort is sealed. You waited too long',
+        timer: 110, late: 'Fort is sealed. You waited too long',
         enter(c) {
-          c.wanted(3); c.G.audio?.play?.('alarm', { x: house.x, z: house.z });
+          c.wanted(2); c.G.audio?.play?.('alarm', { x: house.x, z: house.z });
           c.data.guards = [[2.2, 5], [-3, 6]].map(([a, b]) => c.person('thug', { x: house.x + a, z: house.z + b, heading: 0 }, { hostile: true, armed: 'pistol' }));
           if (c.real) c.mark(c.data.car, { kind: 'target', label: 'Getaway car' });
         },
-        step(c) { if (wreckedOrGone(c.data.car) && !c.riding()) return { fail: 'The getaway car did not get away' }; return c.riding(); },
+        // The alarm brings the beat first; the vans are half a minute behind.
+        step(c) { if (c.player.wanted < 3 && (c.t > 25 || c.riding())) c.wanted(3); if (wreckedOrGone(c.data.car) && !c.riding()) return { fail: 'The getaway car did not get away' }; return c.riding(); },
       },
       {
         goal: 'Lose the police',
-        enter(c) { c.data.cool = 0; c.say(B, 'Take the small lanes! Or a respray, if you find a friendly garage!'); },
+        enter(c) {
+          c.data.cool = 0; c.data.freeRespray = true; // Bosco has rung ahead
+          let best = null, bd = Infinity;
+          for (const s of c.G.shops?.list || []) if (s.kind === 'garage') { const d = roadDist(c.player.pos, s); if (d < bd) { bd = d; best = s; } }
+          if (best) c.mark(best, { kind: 'garage', label: best.name, radius: best.radius });
+          c.say(B, 'Lose them in the small lanes! Or drive into the garage on your map. The respray is on me!');
+        },
         step(c, dt) {
           // Without a police system the heat fades once the player is well clear of Fort.
           if (!c.G.wantedSys && c.dist(house) > 220) { c.data.cool += dt; if (c.data.cool > 6) { c.data.cool = 0; c.wanted(Math.max(0, c.player.wanted - 1)); } }
@@ -256,7 +267,7 @@ export function buildStory(kit) {
   // ------------------------------------------------------------------ m5
   const m5start = kerb('cc1', 0.45, 1), shed = kerb('bp1', 0.62, 1), jetty = { x: 184, z: 520 };
   const m5 = {
-    id: 'm5_finale', title: 'High Tide at Apollo Bunder', giver: B, reward: 250000, start: m5start,
+    id: 'm5_finale', forgive: true, title: 'High Tide at Apollo Bunder', giver: B, reward: 250000, start: m5start,
     blurb: 'Khemka has Firoza’s ledger and a launch waiting at the Gateway.',
     brief: [
       [B, 'Khemka’s men lifted the café ledger. Ninety years of debts, favours and recipes.'],
@@ -266,16 +277,17 @@ export function buildStory(kit) {
     stages: [
       {
         goal: 'Reach Khemka’s shed at Ballard Pier',
-        timer: () => 45 + roadDist(m5start, shed) / 9, late: 'The shed is empty. They have gone',
-        enter(c) { c.give('shotgun', 18); c.give('pistol', 36); c.player.armour = 100; const p = lane('cc1', 0.52, 1); c.vehicle('sedan', p, p.heading); c.mark(shed, { radius: 4, label: 'The shed' }); },
-        step: (c) => c.at(shed, 16),
+        timer: () => 90 + roadDist(m5start, shed) / 7, late: 'The shed is empty. They have gone',
+        enter(c) { c.give('shotgun', 24); c.give('pistol', 84); c.player.armour = 100; const p = lane('cc1', 0.52, 1); c.vehicle('sedan', p, p.heading); c.mark(shed, { radius: 4, label: 'The shed' }); },
+        step: (c) => c.at(shed, 42), // far enough out to pick your cover
       },
       {
-        goal: 'Deal with Khemka’s crew',
+        goal: 'Deal with Khemka’s crew', quiet: true,
         enter(c) {
-          const at = [0.5, 0.56, 0.66, 0.72, 0.8];
-          c.data.crew = at.map((f, i) => c.person('thug', kerb('bp1', f, i % 2 ? 1 : -1, 1.6), { hostile: true, armed: i === 2 ? 'shotgun' : 'pistol' }));
+          const at = [0.5, 0.58, 0.68, 0.8], arms = ['pistol', false, 'pistol', 'pistol']; // one of them only brought his fists
+          c.data.crew = at.map((f, i) => c.person('thug', kerb('bp1', f, i % 2 ? 1 : -1, 1.6), { hostile: true, armed: arms[i] }));
           c.say(T, 'It is the taxi driver! Somebody refuse him a fare!');
+          c.say(B, 'Fireworks at the docks tonight, I told the constables. Make all the noise you like.');
         },
         step(c) {
           const left = c.data.crew.filter((q) => c.alive(q));
@@ -297,8 +309,8 @@ export function buildStory(kit) {
         step(c, dt) {
           const { car, drv } = c.data, d = c.dist(car);
           c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
-          drv.cruise = Math.min(4 + c.t * 1.2, d > 120 ? 11 : d < 14 ? 20 : 17);
-          c.data.press = Math.min(1, Math.max(0, c.data.press + (d < 11 ? dt / 13 : -dt / 50)));
+          drv.cruise = Math.min(4 + c.t * 1.2, d > 170 ? 3.5 : d > 110 ? 8 : d > 60 ? 12 : d < 14 ? 18 : 16);
+          c.data.press = Math.min(1, Math.max(0, c.data.press + (d < 14 ? dt / 11 : d < 30 ? dt / 34 : -dt / 80)));
           const dmg = 1 - Math.max(0, car.health - 350) / 650;
           c.bar('nerve', 'Khemka’s nerve', 1 - Math.max(c.data.press, dmg), 'hibiscus');
           if (c.data.press >= 1 || dmg >= 1 || drv.done) { drv.stopped = true; c.data.caught = !drv.done; return true; }
@@ -306,14 +318,19 @@ export function buildStory(kit) {
       },
       {
         goal: 'Reach the launch at the Gateway before it sails',
-        timer: (c) => 40 + roadDist(c.player.pos, jetty) / 8, late: 'The launch sailed with the ledger',
+        timer: (c) => 90 + roadDist(c.player.pos, jetty) / 7, late: 'The launch sailed with the ledger',
         enter(c) { c.data.drv.stopped = true; c.mark(jetty, { radius: 3.5, label: 'The launch' }); c.say(T, c.data.caught ? 'Keep the car! I still have the boat!' : 'Cast off! Cast off, you donkeys!'); },
         step: (c) => c.at(jetty, 6),
       },
       {
         goal: 'Take the ledger home to Café Meherzad',
-        enter(c) { c.mark(cafe, { label: 'Café Meherzad' }); c.say(T, 'Take it! It is only recipes!'); c.say(K, 'You should have read the recipes, Tuli.'); },
-        step: (c) => c.at(cafe, 7) && c.slow,
+        enter(c) { c.data.towed = false; c.mark(cafe, { label: 'Café Meherzad' }); c.say(T, 'Take it! It is only recipes!'); c.say(K, 'You should have read the recipes, Tuli.'); },
+        step(c) {
+          // Khemka's car was left in the only lane out of the Gateway: his people fetch it.
+          const car = c.data.car;
+          if (!c.data.towed && car && c.player.vehicle !== car && (c.t > 15 || c.dist(car) > 40 || unseen(c.G, car))) { c.data.towed = true; c.vehicles.splice(c.vehicles.indexOf(car), 1); c.G.vehicleSys?.despawn?.(car); }
+          return c.at(cafe, 7) && c.slow;
+        },
       },
     ],
     outro: [[F, 'Page forty. His grandfather’s unpaid bill, 1938. With interest, we own his building.'], [K, 'So who is flattening whom?'], [F, 'Nobody. It is a good building. Sit. Bun maska for everybody.']],

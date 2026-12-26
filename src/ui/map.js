@@ -1,6 +1,7 @@
 // The city map: pre-rendered once to a canvas, then used by the arch-shaped minimap (rotating,
 // 15 Hz at most) and by the full-screen map. Owner: PLAY.
 import { C, KIND, drawGlyph } from './glyphs.js';
+import { stationsOf } from '../missions/trains.js';
 
 const S = 1.5, OX = -900, OZ = -1070, MW = 1460, MH = 1930; // px per metre, world origin and extent
 const FONT = 'Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif';
@@ -13,12 +14,13 @@ const SHORT = {
   'Shoorji Vallabhdas Marg': 'S. V. Marg', 'Maharshi Karve Road': 'M. Karve Road', 'P. J. Ramchandani Marg': 'P. J. Ramchandani',
 };
 const ICON = {
-  gateway: 'arch', taj: 'dome', cst: 'train', churchgate: 'train', crawford: 'tower', rajabai: 'tower', wankhede: 'stadium', eros: 'film', regal_cinema: 'film',
+  gateway: 'arch', taj: 'dome', cst: 'dome', crawford: 'tower', rajabai: 'tower', wankhede: 'stadium', eros: 'film', regal_cinema: 'film',
   metro_cinema: 'film', museum: 'dome', gpo: 'dome', townhall: 'arch', bse: 'block', airindia: 'block', vidhan: 'dome', highcourt: 'tower', bmc: 'tower', ncpa: 'film',
 };
 
 export function createMap(G) {
   const map = G.world.map, net = G.world.roadnet;
+  const stations = stationsOf(map);
   const X = (x) => (x - OX) * S, Z = (z) => (z - OZ) * S;
 
   // ---------- base ----------
@@ -209,6 +211,7 @@ export function createMap(G) {
       return [px + (bx - px) * lo, py + (by - py) * lo, true];
     };
     const sv = map.SERVICES;
+    for (const q of stations) { const b = place(q.x, q.z, em * 0.7, false); if (b) blip(g, b[0], b[1], em * 1.35, KIND.station.color, 'train'); }
     for (const q of sv.hospitals) { const b = place(q.x, q.z, em * 0.7, false); if (b) blip(g, b[0], b[1], em * 1.25, KIND.hospital.color, 'cross'); }
     for (const q of sv.policeStations) { const b = place(q.x, q.z, em * 0.7, false); if (b) blip(g, b[0], b[1], em * 1.25, KIND.police.color, 'shield'); }
     const ms = [...G.markers].filter((m) => m.blip).sort((a, b) => (a.fixed ? 0 : 1) - (b.fixed ? 0 : 1));
@@ -299,6 +302,7 @@ export function createMap(G) {
       g.fillStyle = C.ink; g.beginPath(); g.arc(x, y, em * 0.75, 0, TAU); g.fill(); g.fillStyle = '#e8d4b0'; drawGlyph(g, ICON[l.id], x, y, em);
     }
     const sv = map.SERVICES;
+    for (const q of stations) { const [x, y] = toScreen(q.x, q.z); blip(g, x, y, em * 1.5, KIND.station.color, 'train'); }
     for (const q of sv.hospitals) { const [x, y] = toScreen(q.x, q.z); blip(g, x, y, em * 1.3, KIND.hospital.color, 'cross'); }
     for (const q of sv.policeStations) { const [x, y] = toScreen(q.x, q.z); blip(g, x, y, em * 1.3, KIND.police.color, 'shield'); }
     for (const m of [...G.markers].filter((q) => q.blip).sort((a, b) => (a.fixed ? 0 : 1) - (b.fixed ? 0 : 1))) { const k = KIND[m.kind] || KIND.objective, [x, y] = toScreen(m.x, m.z); blip(g, x, y, em * (m.fixed && m.kind !== 'mission' ? 1.4 : 1.8), m.color || k.color, m.glyph || k.glyph); }

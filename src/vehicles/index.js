@@ -131,6 +131,7 @@ export default function create(G) {
     const amt = Math.max(0, dv - 2.4) * 26 * v.spec.crash * (v.driver === 'player' ? 0.75 : 1);
     if (amt) v.damage(amt, { by: other ? (other.driver === 'player' ? 'player' : other) : v.lastBy, x, z, kind: 'crash' });
     v.wake();
+    if (v.spec.tipG && dv > 2.6 && Math.abs((x - v.pos.x) * Math.cos(v.heading) + (z - v.pos.z) * Math.sin(v.heading)) > v.hx * 0.6) v.trip = 0.9; // rammed in the side
     if (v.driver === 'player') {
       G.cameraSys?.shake?.(Math.min(1, dv * 0.07));
       if (dv > 6.5) hurtPlayer((dv - 6) * 2.4 * (v.spec.twoWheeler ? 1.5 : 1), other || null, 'crash');
@@ -225,6 +226,18 @@ export default function create(G) {
     if (j > 0) { crash(a, px, pz, j / ma, b); crash(b, px, pz, j / mb, a); report(a, b, j, px, pz); }
   }
 
+  // Hands off the wheel on a road, the player's car keeps to the bend it is on, as a driver would
+  // without thinking; it never picks a lane or turns a corner by itself, and any steering input wins.
+  function follow(v, step) {
+    if (Math.abs(v.ctrl.steer) > 0.05 || v.ctrl.handbrake || v.spec.water || v.speed < 7 || v.drifting || v.tipped) { v.follow = 0; return; }
+    if ((step + v.id) % 4) return;
+    v.follow = 0;
+    const q = G.world.roadnet?.nearest?.(v.pos.x + v.vel.x * 0.3, v.pos.z + v.vel.z * 0.3, 24);
+    if (!q || q.dist > (q.road.half ?? 7) + 1) return;
+    let d = wrap(q.heading - v.heading); if (Math.abs(d) > Math.PI / 2) d = wrap(d + Math.PI);
+    if (Math.abs(d) < 0.32) v.follow = clamp(d * 1.5, -0.22, 0.22);
+  }
+
   // ---- people ----
   function people(v) {
     const sp = Math.hypot(v.vel.x, v.vel.z);
@@ -310,9 +323,10 @@ export default function create(G) {
     const s = v.spec, c = Math.cos(v.heading), sn = Math.sin(v.heading), sp = Math.abs(v.speed), k = sp / s.topSpeed;
     if (!nearCam(v, 140)) return;
     const W = (lx, lz) => [v.pos.x + lx * c - lz * sn, v.pos.z + lx * sn + lz * c];
-    if (sp > 3 && (step + v.id) % 5 === 0) {
-      for (const sd of [1, -1]) { const [x, z] = W(sd * s.hx * 0.72, -s.hz * (0.62 - 0.4 * k)); emit('spray', x, SEA_Y + 0.15, z, { count: 1, size: 0.8 + s.hx * 0.4 * k, dirX: c * sd * 1.4, dirZ: sn * sd * 1.4, alpha: 0.25 + 0.35 * k }); }
-      const [x, z] = W(0, s.hz + 0.2); emit('spray', x, SEA_Y + 0.15, z, { count: 1, size: 0.9 + k, dirX: -v.vel.x / sp * 0.4, dirZ: -v.vel.z / sp * 0.4, alpha: 0.3 + k * 0.25 });
+    // Fine droplets off the bow shoulders and a low mist over the propeller; the foam itself is the wake ribbon.
+    if (sp > 3 && (step + v.id) % 3 === 0) {
+      for (const sd of [1, -1]) { const [x, z] = W(sd * s.hx * 0.7, -s.hz * (0.66 - 0.45 * k)); emit('spray', x, SEA_Y + 0.12, z, { count: 1, size: 0.16 + s.hx * 0.05, dirX: c * sd * 1.2 + v.vel.x / sp * 0.6, dirZ: sn * sd * 1.2 + v.vel.z / sp * 0.6, alpha: 0.5 * k }); }
+      const [x, z] = W(fxr.range(-0.4, 0.4) * s.hx, s.hz + 0.1); emit('spray', x, SEA_Y + 0.05, z, { count: 1, size: 0.22, dirX: -v.vel.x / sp * 0.5, dirZ: -v.vel.z / sp * 0.5, alpha: 0.35 * k });
     }
     if (v.health < 350 && (step + v.id) % 6 === 0) { const [x, z] = W(0, s.hz * 0.7); emit(v.health < 150 ? 'fire' : 'smoke', x, v.pos.y + 1.1, z, { count: 1, size: 1 }); }
   }
@@ -362,7 +376,7 @@ export default function create(G) {
   }
 
   function telemetry() {
-    const v = G.player.vehicle, o = { live: G.vehicles.length, awake: 0, drawCalls: R?.stats.calls ?? 0, drawn: R?.stats.drawn ?? 0, ...counters };
+    const v = G.player.vehicle, o = { live: G.vehicles.length, awake: 0, drawCalls: R?.stats.calls ?? 0, drawn: R?.stats.drawn ?? 0, near: R?.stats.near ?? 0, tris: R?.stats.tris ?? 0, ...counters };
     for (const q of G.vehicles) if (!q.asleep) o.awake++;
     if (v) o.player = { type: v.type, speedKmh: +(v.speed * 3.6).toFixed(1), rpm: +v.rpm.toFixed(2), gear: v.gear, slip: +v.slip.toFixed(2), rollDeg: +(v.roll * 57.3).toFixed(1), pitchDeg: +(v.pitch * 57.3).toFixed(1), yawRateDeg: +(v.yawRate * 57.3).toFixed(1), driftDeg: +(Math.atan2(v.vel.x * Math.cos(v.heading) + v.vel.z * Math.sin(v.heading), Math.max(0.5, Math.abs(v.speed))) * 57.3).toFixed(1), health: Math.round(v.health), tipped: v.tipped, surf: v.surf, dent: v.dent.map((q) => +q.toFixed(2)) };
     return o;
@@ -397,6 +411,7 @@ export default function create(G) {
         if (v.tipped && v.driver && v.driver !== 'player' && v.tipT > 6) v.right();
         if (!v.asleep) {
           const full = v.driver === 'player' || (v.pos.x - P.x) ** 2 + (v.pos.z - P.z) ** 2 < 900;
+          if (v.driver === 'player') follow(v, step); else v.follow = 0;
           stepVehicle(v, dt, env, full);
           if (v.moor) { // a slack line holds it until somebody takes it
             if (v.driver) { v.moor = null; v.tags.delete('moored'); }

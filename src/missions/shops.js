@@ -69,7 +69,7 @@ export function createShops(G) {
     // Walk up to food and arms; drive up to a garage.
     const at = net.offsetPoint(r, s, def.side * (def.kind === 'garage' ? r.half - 1.7 : r.half + foot - 2.15));
     list.push({
-      ...def, x: at.x, z: at.z, heading: h, stall: { x: stall.x, z: stall.z }, radius: def.kind === 'garage' ? 3.4 : 1.7,
+      ...def, x: at.x, z: at.z, heading: h, stall: { x: stall.x, z: stall.z }, radius: def.kind === 'garage' ? 6.5 : 1.7,
       items: def.items || def.kind === 'food' ? FOOD[def.menu] : def.kind === 'arms' ? ARMS : GARAGE,
     });
     if (def.items) list[list.length - 1].items = def.items;
@@ -153,7 +153,9 @@ export function createShops(G) {
   // ---------- the till ----------
   function stock(shop) {
     const p = G.player;
-    return shop.items.map((it) => {
+    return shop.items.map((def) => {
+      // A friend of the heist pays for one coat of paint.
+      const free = def.respray && G.missions?.run?.c.data.freeRespray, it = free ? { ...def, price: 0, note: 'On Bosco. Clears up to 3 beacons' } : def;
       let off = null;
       if (it.price > p.cash) off = 'Not enough cash';
       if (it.weapon && p.weapons[it.weapon].owned) off = 'Already yours';

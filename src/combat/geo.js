@@ -60,8 +60,8 @@ export const WEAPON_PARTS = {
 // Pickup models, centred on the origin, about 0.45 m across.
 export const PICKUP_PARTS = {
   cash: [
-    { s: [0.36, 0.09, 0.2], p: [0, 0, 0], c: 0x9fc08a }, { s: [0.37, 0.1, 0.05], p: [0, 0, 0], c: 0xf0e2bd },
-    { s: [0.34, 0.08, 0.19], p: [0.03, 0.085, 0.02], r: [0, 0.4, 0], c: 0xd9a0b0 },
+    { s: [0.36, 0.09, 0.2], p: [0, 0, 0], c: 0x3f7d3a }, { s: [0.37, 0.1, 0.05], p: [0, 0, 0], c: 0xe0a63a },
+    { s: [0.34, 0.08, 0.19], p: [0.03, 0.085, 0.02], r: [0, 0.4, 0], c: 0x4f8f48 },
   ],
   // A steel tiffin with a green cross band.
   health: [

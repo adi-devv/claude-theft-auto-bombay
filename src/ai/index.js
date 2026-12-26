@@ -25,7 +25,9 @@ export default function create(G) {
       police = createPolice(G, nav, traffic, peds, VS);
       G.police = police;
       G.wantedSys = police.wanted;
-      ambient = createAmbient(G, traffic);
+      ambient = createAmbient(G, traffic, peds);
+      // The first frame already shows a living street.
+      traffic.prewarm(); peds.prewarm?.();
     },
     update(dt) {
       timed('traffic', () => traffic.update(dt));

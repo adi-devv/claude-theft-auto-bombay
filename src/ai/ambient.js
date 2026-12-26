@@ -1,13 +1,12 @@
-// Ambient life: harbour boats and the Elephanta launch, fishing boats in the bay, local
-// trains at Churchgate and CST, and birds that scatter. All instanced: at most 8 draw calls.
+// Ambient life: harbour boats and the Elephanta launch, fishing boats in the bay and birds that
+// scatter; it also runs the local trains (trains.js). Everything is instanced.
 // Trains and boats are pure functions of simulation time, so any URL shows the same scene.
 // Owner: LIFE.
 import * as THREE from 'three';
+import { createTrains } from './trains.js';
 import { GeoBuilder, Instances, clamp, wrap, headingTo, TAU } from './util.js';
 
-const CAR_L = 19.6, CARS = 10;
-
-export function createAmbient(G, traffic) {
+export function createAmbient(G, traffic, peds) {
   const rng = G.rng.stream('ambient'), P = G.player, focus = traffic.focus;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.05 });
   const matD = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
@@ -41,21 +40,9 @@ export function createAmbient(G, traffic) {
     for (let i = 0; i < 9; i++) b.box(0.4, 0.8, 0.3, (i % 3 - 1) * 1.2, 3.45, -1.4 + Math.floor(i / 3) * 2.4, [0xb3122e, 0xe6c040, 0x35507a, 0xf2efe6][i % 4]);
     return b.build();
   }
-  function trainCar() { // local EMU coach: cream and maroon-violet bands, open doorways
-    const b = new GeoBuilder(), L = CAR_L - 0.7;
-    b.box(3.2, 1.15, L, 0, 1.55, 0, 0x5b2a6e); b.box(3.2, 1.3, L, 0, 2.72, 0, 0xe9e2cf); b.box(3.2, 0.3, L, 0, 3.5, 0, 0x5b2a6e);
-    b.box(3.15, 0.3, L, 0, 3.78, 0, 0x9a9c9e, { tx: 0.72, tz: 0.99 });
-    b.box(3.22, 0.6, L * 0.93, 0, 2.75, 0, 0x12181c);
-    for (const z of [-6.4, 0, 6.4]) { b.box(3.24, 2.1, 1.3, 0, 2.15, z, 0x0c0e10); for (const x of [-1.5, 1.5]) for (const o of [-0.35, 0.3]) if ((z + o + x) % 2 > -0.4) b.box(0.3, 1.45, 0.34, x, 1.95, z + o, [0xb8c4d0, 0x8c2a2a, 0xd8c890, 0x44506a][Math.abs(Math.round(z + o * 9 + x)) % 4]); }
-    b.box(2.7, 0.5, L * 0.9, 0, 0.75, 0, 0x26282b);
-    for (const z of [-7, -5, 5, 7]) b.cyl(0.42, 2.0, 0, 0.44, z, 0x3a3430, { seg: 8 });
-    b.box(2.6, 1.0, 0.06, 0, 2.75, -L / 2 - 0.02, 0x10161a); b.box(2.6, 1.0, 0.06, 0, 2.75, L / 2 + 0.02, 0x10161a);
-    return b.build();
-  }
   const unit = () => new GeoBuilder().box(1, 1, 1, 0, 0, 0, 0xffffff).build();
   const boats = new Instances(G.scene, smallBoat(), mat, 26, { colors: true });
   const ferries = new Instances(G.scene, launch(), mat, 5);
-  const coaches = new Instances(G.scene, trainCar(), mat, CARS * 7);
   const lamps = new Instances(G.scene, unit(), glow, 260, { colors: true });
   const birdB = new Instances(G.scene, new GeoBuilder().box(0.1, 0.1, 0.24, 0, 0.1, 0.02, 0xffffff, { tx: 0.6, tz: 0.8 }).box(0.07, 0.07, 0.09, 0, 0.18, -0.13, 0xffffff).box(0.07, 0.02, 0.14, 0, 0.11, 0.19, 0xffffff).build(), matD, 90, { colors: true });
   const wing = new GeoBuilder();
@@ -107,81 +94,6 @@ export function createAmbient(G, traffic) {
     boats.end(); ferries.end();
   }
   function lamp(x, y, z, h, sx, sy, sz, r, g, b) { const i = lamps.add(x, y, z, h, sx, sy, sz); if (i >= 0) lamps.color(i, r, g, b); }
-
-  // ---------- trains ----------
-  const lines = [];
-  function buildLines() {
-    const src = G.world.spawnPoints.rail || [], by = new Map();
-    for (const r of src) if (r.pts?.length > 3) { if (!by.has(r.line)) by.set(r.line, []); by.get(r.line).push(r.pts); }
-    if (!by.size) for (const r of G.world.map.RAIL) {
-      const list = [];
-      for (let k = 0; k < r.tracks; k++) {
-        const off = (k - (r.tracks - 1) / 2) * r.gauge;
-        list.push(r.pts.map(([x, z, y], i) => { const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)], h = headingTo(b[0] - a[0], b[1] - a[1]); return { x: x + Math.cos(h) * off, y: y + 0.4, z: z + Math.sin(h) * off, heading: h }; }));
-      }
-      by.set(r.id, list);
-    }
-    for (const [id, tracks] of by) {
-      const use = id === 'western' ? [0, 1, 3] : [0, 2, 3, 5];
-      use.forEach((k, i) => {
-        const pts = tracks[Math.min(k, tracks.length - 1)], s = [0];
-        for (let j = 1; j < pts.length; j++) s.push(s[j - 1] + Math.hypot(pts[j].x - pts[j - 1].x, pts[j].z - pts[j - 1].z));
-        lines.push({ id, pts, s, len: s[s.length - 1], off: i * 41 + (id === 'western' ? 6 : 24), period: 132 + i * 7, head: 0, speed: 0, here: false });
-      });
-    }
-  }
-  // Where the buffer-end coach is, `t` seconds into the cycle: arrive, dwell, leave.
-  function trainS(l, t) {
-    const IN = 34, STAY = 78, OUT = 112, D = l.len + 30, stop = 14;
-    if (t < IN) { const k = 1 - t / IN; l.speed = (-2 * D * k) / IN; return stop + D * k * k; }
-    if (t < STAY) { l.speed = 0; return stop; }
-    if (t < OUT) { const k = (t - STAY) / (OUT - STAY); l.speed = (2 * D * k) / (OUT - STAY); return stop + D * k * k; }
-    return 1e9;
-  }
-  const q = { x: 0, y: 0, z: 0, h: 0, p: 0 };
-  function onLine(l, s) {
-    if (s < 0 || s > l.len) return null;
-    let i = 1; while (i < l.s.length - 1 && l.s[i] < s) i++;
-    const a = l.pts[i - 1], b = l.pts[i], L = l.s[i] - l.s[i - 1] || 1, k = (s - l.s[i - 1]) / L;
-    q.x = a.x + (b.x - a.x) * k; q.y = a.y + (b.y - a.y) * k; q.z = a.z + (b.z - a.z) * k;
-    q.h = headingTo(b.x - a.x, b.z - a.z); q.p = Math.atan2(b.y - a.y, L);
-    return q;
-  }
-  let trainsHere = 0, coachesDrawn = 0, hitT = -9;
-  function drawTrains(t, night) {
-    coaches.begin(); coachesDrawn = 0;
-    for (const l of lines) {
-      const s0 = l.head;
-      if (s0 > 1e8) continue;
-      for (let c = 0; c < CARS; c++) {
-        const p = onLine(l, s0 + c * CAR_L + CAR_L / 2 - 4);
-        if (!p) continue;
-        coaches.add(p.x, p.y, p.z, p.h, 1, 1, 1, p.p); coachesDrawn++;
-        if (night) lamp(p.x, p.y + 2.78, p.z, p.h, 3.25, 0.42, CAR_L * 0.84, 1.15, 0.98, 0.62);
-        if (night && c === 0) { const f = l.speed < 0 ? CAR_L / 2 : 0; lamp(p.x - Math.sin(p.h) * (f - 0.2 + (f ? 0 : CAR_L / 2)), p.y + 3.7, p.z + Math.cos(p.h) * (f - 0.2 + (f ? 0 : CAR_L / 2)), p.h, 0.4, 0.3, 0.1, 4, 3.6, 2.6); }
-      }
-    }
-    coaches.end();
-  }
-  function stepTrains(t) {
-    trainsHere = 0;
-    for (const l of lines) {
-      const was = l.here;
-      l.head = trainS(l, (t + l.off) % l.period);
-      l.here = l.speed === 0 && l.head < 100;
-      if (l.here) trainsHere++;
-      if (l.here && !was && G.time.step > 2) G.events.emit('train:arrived', { line: l.id, x: l.pts[1].x, z: l.pts[1].z });
-      if (Math.abs(l.speed) > 1.5 && l.head < l.len && P.mode !== 'dead' && t - hitT > 1) { // do not stand on the track
-        const a = l.pts[0];
-        if (Math.abs(P.pos.x - a.x) < 420 && P.pos.y > -7) for (let c = 0; c < CARS; c++) {
-          const p = onLine(l, l.head + c * CAR_L + CAR_L / 2 - 4);
-          if (!p || Math.abs(p.x - P.pos.x) + Math.abs(p.z - P.pos.z) > 22 || Math.abs(p.y - P.pos.y) > 2.5) continue;
-          const dx = P.pos.x - p.x, dz = P.pos.z - p.z, ch = Math.cos(p.h), sh = Math.sin(p.h);
-          if (Math.abs(dx * ch + dz * sh) < 1.95 && Math.abs(dx * sh - dz * ch) < CAR_L / 2) { hitT = t; G.combat?.damagePlayer?.(200, { by: null, kind: 'runover' }); break; }
-        }
-      }
-    }
-  }
 
   // ---------- birds ----------
   const flocks = [];
@@ -240,15 +152,16 @@ export function createAmbient(G, traffic) {
     birdB.end(); birdW.end();
   }
 
-  buildLines(); buildBirds();
+  const trains = createTrains(G, traffic, peds, mat);
+  buildBirds();
   return {
-    update(dt) { stepTrains(G.time.t); stepBirds(dt); },
+    update(dt) { trains.update(); stepBirds(dt); },
     frame() {
       const t = G.time.t, night = G.time.night > 0.3;
       lamps.begin();
-      drawBoats(t, night); drawTrains(t, night); drawBirds(t);
+      drawBoats(t, night); trains.draw(night, lamp); drawBirds(t);
       lamps.end();
     },
-    telemetry: () => ({ boats: fleet.length, launches: LAUNCHES.length, trains: lines.length, trainsAtPlatform: trainsHere, coaches: coachesDrawn, flocks: flocks.length, scattered }),
+    telemetry: () => ({ boats: fleet.length, launches: LAUNCHES.length, ...trains.telemetry(), flocks: flocks.length, scattered }),
   };
 }

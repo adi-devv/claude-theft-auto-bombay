@@ -79,7 +79,8 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 .count { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 10em; font-weight: 700; line-height: 1; opacity: 0; color: ${C.cream}; } .count.go { animation: punch .95s forwards; }
 
 /* --- the job ticket --- */
-.ticket { position: absolute; left: 50%; top: 21%; width: 39em; margin-left: -19.5em; color: #2a2030; display: none; filter: drop-shadow(0 .5em 1.6em #000a); }
+.menu-open .ticket { visibility: hidden; }
+.ticket { position: absolute; left: 51.5%; top: 5.5%; width: 39em; margin-left: -19.5em; color: #2a2030; display: none; filter: drop-shadow(0 .5em 1.6em #000a); }
 .ticket.on { display: block; animation: ticketIn .6s cubic-bezier(.16,.9,.25,1) both; } .ticket.out { animation: ticketOut .4s ease-in forwards; }
 .ticket .paper { display: flex; background: radial-gradient(circle at 0 50%, transparent .42em, #f6ead0 .45em) 0 0/ 51% 1.5em repeat-y, radial-gradient(circle at 100% 50%, transparent .42em, #f6ead0 .45em) 100% 0/ 51% 1.5em repeat-y; min-height: 13.5em; }
 .ticket .stub { width: 5.6em; border-right: .16em dashed #b89f78; display: grid; place-content: center; writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 1.05em; color: #8b3a34; text-align: center; }
@@ -143,7 +144,8 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 @keyframes ticketIn { from { transform: translate(70vw, 2em) rotate(9deg); } to { transform: rotate(-1.6deg); } }
 @keyframes ticketOut { from { transform: rotate(-1.6deg); } to { transform: translate(-80vw, 0) rotate(-8deg); } }
 @keyframes stamp { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } to { opacity: .92; transform: rotate(-14deg) scale(1); } }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-aspect-ratio: 8/5) {
+  .ticket { font-size: .72em; left: 57%; }
   .tl { width: 21em; } .job { padding-right: 1.5em; }
   .br { flex-direction: column; align-items: flex-end; gap: .3em; font-size: .85em; }
   .bl { max-width: 17em; } .place h2 { font-size: 2em; }

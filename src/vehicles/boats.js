@@ -18,8 +18,8 @@ function hull(b, { z0, z1, beam, sheer, keel, flare = 0.8, stripe = 0.16, band, 
   return Z;
 }
 
-export function buildBoat() {
-  const b = new Builder(), g = new Builder();
+export function buildBoat(lod = 0) {
+  const b = new Builder(lod), g = new Builder(lod);
   const beam = curve([[-3.2, 0.03], [-2.9, 0.3], [-2.3, 0.66], [-1.4, 0.93], [0, 1.04], [3.0, 0.96]]), sheer = curve([[-3.2, 0.98], [-1.5, 0.78], [0.5, 0.66], [3.0, 0.66]]), keel = curve([[-3.2, -0.3], [-2.7, 0.12], [-1.5, 0.34], [3, 0.34]]);
   const Z = hull(b, { z0: -3.2, z1: 3.0, beam, sheer, keel, band: TEAK });
   // Foredeck, cockpit coaming, sole and inner sides.
@@ -54,8 +54,8 @@ export function buildBoat() {
   return { body: b, glass: g };
 }
 
-export function buildYacht() {
-  const b = new Builder(), g = new Builder();
+export function buildYacht(lod = 0) {
+  const b = new Builder(lod), g = new Builder(lod);
   const beam = curve([[-9.2, 0.04], [-8.6, 0.55], [-7, 1.42], [-4.5, 2.12], [-1, 2.42], [4, 2.4], [8.1, 2.12]]), sheer = curve([[-9.2, 2.45], [-6, 2.12], [-2, 1.82], [3, 1.6], [8.1, 1.5]]), keel = curve([[-9.2, -0.9], [-8, 0.2], [-5, 0.8], [8.1, 0.75]]);
   const Z = hull(b, { z0: -9.2, z1: 8.1, beam, sheer, keel, flare: 0.86, stripe: 0.34, n: 30 });
   // Decks: moulded foredeck, teak side decks and cockpit.

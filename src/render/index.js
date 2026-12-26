@@ -42,7 +42,11 @@ export default function create(G) {
   const v = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const fxLight = { sunV: new THREE.Vector3(), sunC: new THREE.Color(), fl: new THREE.Vector4(), w: 1, h: 1 };
   let warmed = false;
-  const bolt = { next: 3, t: 9, power: 0 };
+  const lastDir = new THREE.Vector3(0, 1, 0);
+  const bolt = { next: 3, t: 9, power: 0, az: 0, a: 0, lit: false };
+  // The light that casts the shadows this frame: sun or moon, or a lightning strike.
+  const key = { dir: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), power: 0 };
+  const strike = (b) => (b < 0.62 ? Math.exp(-b * 15) + (b > 0.10 ? 0.75 * Math.exp(-(b - 0.10) * 18) : 0) + (b > 0.23 ? 0.5 * Math.exp(-(b - 0.23) * 11) : 0) : 0);
   const lastFar = { x: 1e9, z: 1e9, d: new THREE.Vector3(), f: new THREE.Vector3(), age: 0 };
 
   function resize() {
@@ -55,7 +59,7 @@ export default function create(G) {
   }
 
   function fitCascade(i) {
-    const c = CASCADES[i], L = suns[i], cam = L.shadow.camera, d = sky.lightDir;
+    const c = CASCADES[i], L = suns[i], cam = L.shadow.camera, d = key.dir;
     G.camera.getWorldDirection(fwd);
     fwd.y *= 0.35; if (fwd.lengthSq() < 0.01) fwd.set(0, 0, -1); fwd.normalize();
     // Looking down from high up, the ground being looked at is what needs the shadow.
@@ -75,18 +79,19 @@ export default function create(G) {
 
   function updateShadows() {
     for (let i = 0; i < 3; i++) {
-      suns[i].intensity = i === 0 ? sky.lightIntensity : 0;
-      suns[i].color.copy(sky.lightColor);
+      suns[i].intensity = i === 0 ? key.power : 0;
+      suns[i].color.copy(key.color);
     }
-    suns[0].position.copy(suns[0].target.position).addScaledVector(sky.lightDir, CASCADES[0].back);
+    suns[0].position.copy(suns[0].target.position).addScaledVector(key.dir, CASCADES[0].back);
     fitCascade(0);
-    if (frameNo % 2 === 0) fitCascade(1); // the three maps take turns, also at boot
+    const turned = frameNo > 3 && lastDir.dot(key.dir) < 0.99; lastDir.copy(key.dir); // a strike moves the light at once
+    if (frameNo % 2 === 0 || turned) fitCascade(1); // the three maps take turns, also at boot
     G.camera.getWorldDirection(fwd);
     const p = G.camera.position, L = lastFar;
-    const moved = Math.hypot(p.x - L.x, p.z - L.z) > 30 || L.d.dot(sky.lightDir) < 0.99995 || L.f.dot(fwd) < 0.93;
-    if (moved && frameNo % 2 === 1 && frameNo > 1) {
+    const moved = Math.hypot(p.x - L.x, p.z - L.z) > 30 || L.d.dot(key.dir) < 0.99995 || L.f.dot(fwd) < 0.93;
+    if (moved && frameNo % 2 === 1 && frameNo > 1 && !turned) {
       fitCascade(2); G.camera.getWorldDirection(fwd);
-      L.x = p.x; L.z = p.z; L.d.copy(sky.lightDir); L.f.copy(fwd);
+      L.x = p.x; L.z = p.z; L.d.copy(key.dir); L.f.copy(fwd);
     }
   }
 
@@ -121,6 +126,13 @@ export default function create(G) {
   function warmUp() {
     warmed = true;
     for (const l of G.world.landmarks ?? []) if (FLOODLIT[l.id] && l.w) spillLight(l.x, l.z, { hx: l.w / 2, hz: l.d / 2, heading: ((l.heading ?? 0) * Math.PI) / 180, reach: 26, color: 0xffb978, power: FLOODLIT[l.id] });
+    // Tell the light patch which pixels of a person are skin (detail.js names its slot cSlot).
+    G.scene.traverse((o) => {
+      const m = o.material;
+      if (m?.name !== 'character' || m.userData.sbSkin || m.defines?.SB_SKIN) return;
+      const own = m.onBeforeCompile; m.userData.sbSkin = true;
+      m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); if (/\bcSlot\s*=/.test(sh.fragmentShader)) sh.fragmentShader = '#define SB_SKIN ( cSlot < 0.5 ? 1.0 : 0.0 )\n' + sh.fragmentShader; };
+    });
     const rt = renderer.getRenderTarget();
     renderer.setRenderTarget(post.target);
     renderer.compile(G.scene, G.camera);
@@ -163,7 +175,8 @@ export default function create(G) {
     name: 'render',
     async init() {
       renderer = new THREE.WebGLRenderer({ canvas: G.canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, stencil: false });
-      renderer.toneMapping = THREE.NoToneMapping; // the composite pass does it
+      renderer.toneMapping = THREE.NoToneMapping; // the composite pass does it, and the sRGB curve
+      renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.setClearColor(0x000000, 1);
@@ -226,8 +239,11 @@ export default function create(G) {
         bolt.next -= dt;
         if (bolt.next <= 0) {
           const r = G.rng.stream('lightning');
-          bolt.next = r.range(5, 16); bolt.t = 0; bolt.power = r.range(0.4, 1);
-          G.events.emit('lightning', { power: bolt.power, delay: r.range(0.6, 3.5) });
+          bolt.next = r.range(5, 16); bolt.t = 0; bolt.power = r.range(0.4, 1); bolt.az = (bolt.power * 977.13) % 1; // no extra draw: seeds replay as before
+          // Where it struck: the same bearing the sky draws it at, as far off as the thunder is late.
+          const delay = r.range(0.6, 3.5), e = G.camera.matrixWorld.elements;
+          const az = Math.atan2(-e[8], e[10]) + (bolt.az < 0.5 ? -1 : 1) * (0.08 + ((bolt.az * 2) % 1) * 0.42), far = delay * 343;
+          G.events.emit('lightning', { power: bolt.power, delay, bearing: az, x: G.camera.position.x + Math.sin(az) * far, z: G.camera.position.z - Math.cos(az) * far });
         }
       }
     },
@@ -240,22 +256,36 @@ export default function create(G) {
     frameNo++;
     sky.update();
     S.a[0] = G.time.t % 3600; S.a[1] = G.time.night; S.a[2] = W.wetness; S.a[3] = W.rain;
-    const b = bolt.t;
-    S.b[1] = b < 0.7 ? bolt.power * 2.2 * (Math.exp(-b * 9) + (b > 0.14 ? 0.8 * Math.exp(-(b - 0.14) * 7) : 0)) : 0;
+    // Lightning is a distant shadow-casting light, not a rise in brightness everywhere. Levels
+    // are divided by the exposure so that a strike looks as strong at midnight as at noon.
+    const zap = strike(bolt.t) * (0.55 + 0.45 * bolt.power) / sky.exposure;
+    S.b[1] = zap * 0.22;
+    key.dir.copy(sky.lightDir); key.color.copy(sky.lightColor); key.power = sky.lightIntensity;
+    if (!bolt.lit && zap > 0.02) { // strikes land somewhere ahead and to one side of the viewer
+      cam.getWorldDirection(fwd);
+      bolt.a = Math.atan2(fwd.x, -fwd.z) + (bolt.az < 0.5 ? -1 : 1) * (0.08 + ((bolt.az * 2) % 1) * 0.42);
+    }
+    bolt.lit = zap > 0.02;
+    if (bolt.lit) {
+      const s = Math.sin(bolt.a), c = -Math.cos(bolt.a);
+      key.dir.set(s * 0.64, 0.77, c * 0.64); key.color.setRGB(0.66, 0.78, 1); key.power = Math.max(zap * 14, sky.lightIntensity * 0.4);
+      sky.bolt.set(s, c, bolt.az, zap);
+    } else sky.bolt.w = 0;
     G.scene.fog.color.copy(sky.horizon); G.scene.fog.density = S.b[0];
     hemi.color.copy(sky.hemiSky); hemi.groundColor.copy(sky.hemiGround); hemi.intensity = 0.9;
     ambient.copy(sky.hemiSky).multiplyScalar(1.6).lerp(sky.horizon, 0.3);
     ambient.r += sky.lightColor.r * sky.lightIntensity * 0.12; ambient.g += sky.lightColor.g * sky.lightIntensity * 0.12; ambient.b += sky.lightColor.b * sky.lightIntensity * 0.12;
     const f = flashState;
-    if (f.t < f.dur) { f.t += frameDt; flash.intensity = f.power * Math.max(0, 1 - f.t / f.dur) ** 2; } else flash.intensity = 0;
+    if (f.t < f.dur) { f.t += frameDt; flash.intensity = f.power * Math.max(0, 1 - f.t / f.dur) ** 2 * Math.min(1, 1 / sky.exposure); } else flash.intensity = 0;
     const paused = G.time.paused;
     glows.frame(cam, renderer.domElement.height);
     cam.updateMatrixWorld();
     if (!warmed) warmUp();
     if (spills.length) stampSpills();
-    fxLight.sunV.copy(sky.lightDir).transformDirection(cam.matrixWorldInverse);
-    fxLight.sunC.copy(sky.lightColor).multiplyScalar(sky.lightIntensity * 0.30);
-    fxLight.fl.set(flash.position.x, flash.position.y, flash.position.z, flash.intensity * 0.02);
+    fxLight.sunV.copy(key.dir).transformDirection(cam.matrixWorldInverse);
+    fxLight.sunC.copy(key.color).multiplyScalar(key.power * 0.30);
+    fxLight.self = Math.min(1, 1 / sky.exposure);
+    fxLight.fl.set(flash.position.x, flash.position.y, flash.position.z, Math.min(12, flash.intensity * 0.012));
     fxLight.w = renderer.domElement.width; fxLight.h = renderer.domElement.height;
     particles.frame(paused ? 0 : Math.min(frameDt, 0.1), ambient, cam, fxLight);
     decals.frame();

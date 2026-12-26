@@ -130,7 +130,7 @@ export default function create(G) {
     } else if (kind === 'vehicle') {
       const v = target;
       if (!v.damage) particles('sparks', x, y, z, { count: 5, nx, nz });
-      const amt = (w.vdmg / w.dmg) * dmg;
+      const amt = (w.vdmg / w.dmg) * dmg * (mine ? 1 : 0.4); // a parked car beside a gunfight should smoke, not go off at once
       if (v.damage) v.damage(amt, { by, x, z, kind: 'bullet' }); else v.health = Math.max(0, (v.health ?? 1000) - amt);
       if (v === G.player.vehicle && !mine && rng.chance(0.4)) damagePlayer(dmg * 0.4, { by, kind: 'bullet', x: by?.pos?.x, z: by?.pos?.z });
       if (mine) { hit.t = G.time.t; hit.kill = false; hit.kind = 'vehicle'; count.hits++; }

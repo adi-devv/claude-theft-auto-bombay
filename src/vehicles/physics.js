@@ -22,7 +22,7 @@ export function initState(v) {
     yawRate: 0, steer: 0, steerAngle: 0, ax: 0, ay: 0, slip: 0, slipF: 0, slipR: 0, spin: 0, rpm: 0.12, gear: 1, shiftT: 0,
     roll: 0, rollV: 0, pitch: 0, pitchV: 0, tip: 0, tipV: 0, tipped: false, tipDir: 0, tipT: 0, y: 0, vy: 0, gPitch: 0, gRoll: 0,
     surf: 'road', wheelAng: 0, wheelAngR: 0, drifting: false, airborne: false, asleep: false, still: 0, gy: [0, 0, 0, 0], gyi: 0,
-    fyF: 0, fyR: 0, xfer: 0, thrL: 0, brk: 0, lift: 0, bob: 0,
+    trip: 0, lockS: 0, lockT: 9, fyF: 0, fyR: 0, xfer: 0, thrL: 0, brk: 0, lift: 0, bob: 0,
   });
 }
 
@@ -46,7 +46,7 @@ export function stepVehicle(v, dt, env, full) {
   if (v.tipped) return tippedStep(v, dt, fx, fz, rx, rz, u, w);
 
   // ---- steering ----
-  const want = driven ? clamp(c.steer || 0, -1, 1) : 0;
+  const want = driven ? clamp(c.steer || v.follow || 0, -1, 1) : 0;
   const SLIP_PEAK = s.peak, rate = (s.steerRate / (1 + Math.abs(u) * s.steerLag)) * (want === 0 || Math.sign(want) !== Math.sign(v.steer) ? 1.6 : 1) * dt;
   v.steer += clamp(want - v.steer, -rate, rate);
   const mu = s.mu * (SURF[v.surf] ?? 0.95) * (1 - 0.3 * env.wet) * (v.flat ? 0.8 : 1);
@@ -111,7 +111,7 @@ export function stepVehicle(v, dt, env, full) {
   const sF = Math.atan2(vlF, Math.max(eps, Math.abs(vgF))), sR = Math.atan2(vlR, Math.max(eps, speed));
   let fyF = -maxF * latF * tyre(sF, s.slide, SLIP_PEAK), fyR = -maxR * latRR * tyre(sR, s.slide, SLIP_PEAK);
   // A lifted wheel carries nothing, so grip falls away as a three-wheeler tips: it balances, warns, then goes.
-  if (s.tipG && v.tip) { const k = Math.max(0.2, 1 - s.tipEase * Math.abs(v.tip)); fyF *= k; fyR *= k; }
+  if (s.tipG && v.tip) { const k = Math.max(0.2, 1 - (v.trip ? 0.35 : 1) * s.tipEase * Math.abs(v.tip)); fyF *= k; fyR *= k; }
   // At low speed cap each force to what stops the sideways motion in one step (no jitter).
   const cF = Math.abs(vlF) / (dt * (1 / m + (a * a) / I)) * 0.8, cR = Math.abs(vlR) / (dt * (1 / m + (b * b) / I)) * 0.8;
   fyF = clamp(fyF, -cF, cF); fyR = clamp(fyR, -cR, cR);
@@ -177,6 +177,7 @@ function groundSamples(v, env, fx, fz, rx, rz, full) {
       const k = 1 - 0.035 * s.kerb; v.vel.x *= k; v.vel.z *= k;
       v.vy += Math.min(1.1, 0.055 * Math.abs(v.speed)) * s.kerb * 0.8;
       v.pitchV += (i < 2 ? 1 : -1) * 0.02 * Math.min(12, Math.abs(v.speed)) * s.kerb; v.rollV += (i % 2 ? 1 : -1) * 0.02 * Math.min(12, Math.abs(v.speed)) * s.kerb;
+      if (s.tipG && Math.abs(v.vel.x * rx + v.vel.z * rz) > 2.2) v.trip = 0.7; // sideways into a kerb
       v.kerbHit = Math.min(1, Math.abs(v.speed) / 20);
     }
     v.gy[i] = y;
@@ -213,11 +214,18 @@ function bodyMotion(v, s, dt, ay, ax) {
   if (s.tipG) {
     const hgt = s.cg, ht = s.tipHalf, side = v.tip !== 0 ? Math.sign(v.tip) : ay > 0 ? -1 : 1; // lean away from the turn
     const A = -side * ay, T = Math.abs(v.tip), k = hgt * hgt + ht * ht;
-    const acc2 = (A * (hgt * Math.cos(T) + ht * Math.sin(T)) - G9 * (ht * Math.cos(T) - hgt * Math.sin(T))) / k;
+    let acc2 = (A * (hgt * Math.cos(T) + ht * Math.sin(T)) - G9 * (ht * Math.cos(T) - hgt * Math.sin(T))) / k;
+    // On its tyres alone it leans, lifts the inside wheel and hangs there: the driver's weight and the
+    // scrubbing front wheel hold it. It takes a trip to go right over: a kerb taken sideways, a ram, or
+    // throwing it from one full lock to the other near top speed.
+    if (v.driver === 'player' && Math.abs(v.steer) > 0.9 && Math.sign(v.steer) !== v.lockS) { if (v.lockT < 0.55 && Math.abs(v.speed) > 13) v.trip = 1.5; v.lockS = Math.sign(v.steer); }
+    v.lockT = Math.abs(v.steer) > 0.9 ? 0 : v.lockT + dt;
+    v.trip = Math.max(0, v.trip - dt);
+    if (!v.trip && T < 0.75) acc2 -= s.tipHold * Math.max(0, T - 0.07) + (T > 0.07 ? 2.5 * Math.max(0, v.tipV * side) : 0);
     let q = (v.tipV * side + acc2 * dt) * (1 - 1.6 * dt), t = T + q * dt;
     if (t <= 0) { t = 0; q = q < -0.6 ? -q * 0.25 : 0; }
     v.tip = t * side; v.tipV = q * side;
-    if (t > Math.atan(ht / hgt) + 0.12) { v.tipped = true; v.tipDir = side; v.tipT = 0; }
+    if (t > Math.atan(ht / hgt) + 0.12) { v.tipped = true; v.tipDir = side; v.tipT = 0; v.trip = 0; }
   }
 }
 

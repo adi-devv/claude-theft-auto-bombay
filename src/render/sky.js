@@ -1,6 +1,6 @@
 // Sky dome, day cycle and the environment map derived from it.
 import * as THREE from 'three';
-import { S, noiseTex, globalUniforms, GLOBAL_GLSL } from './shared.js';
+import { S, noiseTex, globalUniforms, GLOBAL_GLSL, rawMaterial } from './shared.js';
 
 const V3 = THREE.Vector3;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -34,25 +34,20 @@ export function createSky(G, renderer) {
     uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHor: { value: new THREE.Color() },
     uGlow: { value: new THREE.Color() }, uSun: { value: new V3() }, uMoon: { value: new V3() },
     uSunCol: { value: new THREE.Color() }, uCloud: { value: 0 }, uGrey: { value: 0 }, uDay: { value: 0 }, uNoise: { value: noiseTex },
+    uBolt: { value: new THREE.Vector4(0, -1, 0, 0) }, // lightning: direction x, z, seed, strength
   };
-  const make = (env) => new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: !env, fog: false, toneMapped: false,
-    uniforms: { ...dayUniforms, uEnv: { value: env ? 1 : 0 } }, // one program for both
-    vertexShader: /* glsl */`
+  const reversed = renderer.state.buffers.depth.getReversed();
+  const make = (env) => rawMaterial('sky', /* glsl */`
       varying vec3 vDir; uniform float uEnv;
       void main() {
         vDir = position;
         vec4 p = projectionMatrix * mat4( mat3( modelViewMatrix ) ) * vec4( position, 1.0 );
         gl_Position = p;
         if ( uEnv < 0.5 ) {
-          #ifdef USE_REVERSED_DEPTH_BUFFER
-          gl_Position.z = 0.0;
-          #else
-          gl_Position.z = gl_Position.w * 0.9999999;
-          #endif
+          ${reversed ? 'gl_Position.z = 0.0;' : 'gl_Position.z = gl_Position.w * 0.9999999;'}
         }
-      }`,
-    fragmentShader: GLOBAL_GLSL + /* glsl */`
+      }`, GLOBAL_GLSL + /* glsl */`
+      uniform vec4 uBolt;
       uniform vec3 uZen, uMid, uHor, uGlow, uSun, uMoon, uSunCol; uniform float uCloud, uGrey, uEnv, uDay; uniform sampler2D uNoise;
       varying vec3 vDir;
       float hash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
@@ -107,7 +102,20 @@ export function createSky(G, renderer) {
           col = mix( col, cc, c * mix( 0.72, 0.95, uCloud ) * smoothstep( 0.004, 0.10, h ) );
         }
         col *= 1.0 - 0.45 * uGrey * uDay; // rain cloud by day is dark cloud
-        col += vec3( 0.7, 0.8, 1.0 ) * uFlash * ( 0.35 + 0.9 * texture2D( uNoise, d.xz * 0.2 ).r );
+        if ( uBolt.w > 0.001 && uEnv < 0.5 ) {
+          // The cloud lights up round the strike, and the channel itself drops out of it.
+          vec2 az2 = normalize( d.xz + 1e-5 ); float ca = dot( az2, uBolt.xy ), sa = az2.x * uBolt.y - az2.y * uBolt.x;
+          float cl = texture2D( uNoise, d.xz / ( h + 0.25 ) * 0.09 ).r, hot = max( ca, 0.0 );
+          col += vec3( 0.62, 0.72, 1.0 ) * uBolt.w * ( 0.10 + 1.6 * pow( hot, 10.0 ) * exp( - h * 1.6 ) ) * ( 0.25 + 1.5 * cl * cl );
+          if ( ca > 0.6 && h < 0.62 ) {
+            float s0 = uBolt.z, y = h;
+            float px = ( texture2D( uNoise, vec2( y * 0.55 + s0, s0 ) ).r - 0.5 ) * 0.34 + ( texture2D( uNoise, vec2( y * 2.7, s0 + 0.4 ) ).g - 0.5 ) * 0.07;
+            float bx = px + ( 0.34 - y ) * 0.55 + ( texture2D( uNoise, vec2( y * 2.1 + 0.3, s0 + 0.7 ) ).g - 0.5 ) * 0.09;
+            float wd = 0.0011 + 0.0012 * y, m1 = abs( sa - px ), m2b = abs( sa - bx );
+            float ch = exp( - m1 * m1 / ( wd * wd ) ) + 0.45 * exp( - m2b * m2b / ( wd * wd * 0.4 ) ) * step( y, 0.34 ) * smoothstep( 0.10, 0.2, y );
+            col += vec3( 0.80, 0.86, 1.0 ) * uBolt.w * ( ch * 14.0 + 0.45 * exp( - m1 * 34.0 ) ) * smoothstep( 0.62, 0.45, y );
+          }
+        }
         if ( uEnv > 0.5 ) {
           // What the city itself contributes to reflections: dark street below, a warm lit band at the horizon.
           vec3 ground = mix( uHor * 0.17 + uMid * 0.07, vec3( 0.022, 0.016, 0.011 ), uNight );
@@ -123,7 +131,7 @@ export function createSky(G, renderer) {
         }
         gl_FragColor = vec4( col, 1.0 );
       }`,
-  });
+  { ...dayUniforms, uEnv: { value: env ? 1 : 0 } }, { side: THREE.BackSide, depthWrite: false, depthTest: !env });
 
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), make(false));
   dome.frustumCulled = false;
@@ -139,15 +147,13 @@ export function createSky(G, renderer) {
   const sky = {
     sunDir: new V3(), moonDir: new V3(), lightDir: new V3(), lightColor: new THREE.Color(), lightIntensity: 0,
     exposure: 1, horizon: new THREE.Color(), envMap: null, hemiSky: new THREE.Color(), hemiGround: new THREE.Color(),
-    update,
+    update, bolt: dayUniforms.uBolt.value,
     // Rebuilds the environment map when the sky has changed enough to see. Returns true if it did.
     refreshEnv(force = false) {
       const key = `${Math.round(G.time.hours * 6)}|${Math.round(G.weather.haze * 5)}|${Math.round(G.weather.rain * 4)}`;
       if (!force && key === envKey) return false;
       envKey = key;
-      const flash = S.b[1]; S.b[1] = 0;
       const next = pmrem.fromScene(envScene, 0, 0.1, 100, { size: 128 });
-      S.b[1] = flash;
       envRT?.dispose();
       envRT = next;
       sky.envMap = next.texture;

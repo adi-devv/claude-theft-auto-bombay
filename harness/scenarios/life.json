@@ -338,6 +338,400 @@
    ]
   },
   {
+   "name": "noon-cst",
+   "about": "What a player sees 1.5 s after loading at noon: the street is already alive. Counts are of what the camera has in frame.",
+   "params": {
+    "pos": "cst",
+    "time": 12,
+    "weather": "clear",
+    "freeze": 1,
+    "hud": 0
+   },
+   "look": {
+    "landmark": "cst",
+    "bearing": 228,
+    "dist": 120,
+    "height": 12,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "(() => { const a = L.ai(); return (window.V = { ...a.traffic.view, people: a.peds.view.people, clearPeople: a.peds.view.clear, agents: a.traffic.agents, live: a.traffic.live, peds: a.peds.total, step: __game.G.time.step, parts: a.stepParts }); })()",
+     "as": "view"
+    },
+    {
+     "assert": "V.moving >= 12",
+     "msg": "at least 12 moving vehicles in the frame"
+    },
+    {
+     "assert": "V.clearMoving >= 8",
+     "msg": "and at least 8 of them not behind a building"
+    },
+    {
+     "assert": "V.people >= 30 && V.clearPeople >= 24",
+     "msg": "at least 30 people in the frame, 24 of them not behind a building"
+    },
+    {
+     "shot": "noon",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "noon-flora",
+   "about": "What a player sees 1.5 s after loading at noon: the street is already alive. Counts are of what the camera has in frame.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "freeze": 1,
+    "hud": 0
+   },
+   "look": {
+    "landmark": "flora_fountain",
+    "bearing": 200,
+    "dist": 24,
+    "height": 5,
+    "fov": 50
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "(() => { const a = L.ai(); return (window.V = { ...a.traffic.view, people: a.peds.view.people, clearPeople: a.peds.view.clear, agents: a.traffic.agents, live: a.traffic.live, peds: a.peds.total, step: __game.G.time.step, parts: a.stepParts }); })()",
+     "as": "view"
+    },
+    {
+     "assert": "V.moving >= 12",
+     "msg": "at least 12 moving vehicles in the frame"
+    },
+    {
+     "assert": "V.clearMoving >= 8",
+     "msg": "and at least 8 of them not behind a building"
+    },
+    {
+     "assert": "V.people >= 30 && V.clearPeople >= 24",
+     "msg": "at least 30 people in the frame, 24 of them not behind a building"
+    },
+    {
+     "shot": "noon",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "noon-churchgate",
+   "about": "What a player sees 1.5 s after loading at noon: the street is already alive. Counts are of what the camera has in frame.",
+   "params": {
+    "pos": "churchgate",
+    "time": 12,
+    "weather": "clear",
+    "freeze": 1,
+    "hud": 0,
+    "cam": "-252,5,-62,185,-4,66"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "(() => { const a = L.ai(); return (window.V = { ...a.traffic.view, people: a.peds.view.people, clearPeople: a.peds.view.clear, agents: a.traffic.agents, live: a.traffic.live, peds: a.peds.total, step: __game.G.time.step, parts: a.stepParts }); })()",
+     "as": "view"
+    },
+    {
+     "assert": "V.moving >= 12",
+     "msg": "at least 12 moving vehicles in the frame"
+    },
+    {
+     "assert": "V.clearMoving >= 8",
+     "msg": "and at least 8 of them not behind a building"
+    },
+    {
+     "assert": "V.people >= 30 && V.clearPeople >= 24",
+     "msg": "at least 30 people in the frame, 24 of them not behind a building"
+    },
+    {
+     "shot": "noon",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "noon-chowpatty",
+   "about": "What a player sees 1.5 s after loading at noon: the street is already alive. Counts are of what the camera has in frame.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 12,
+    "weather": "clear",
+    "freeze": 1,
+    "hud": 0,
+    "cam": "-690,7,-871,110,-6,66"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "(() => { const a = L.ai(); return (window.V = { ...a.traffic.view, people: a.peds.view.people, clearPeople: a.peds.view.clear, agents: a.traffic.agents, live: a.traffic.live, peds: a.peds.total, step: __game.G.time.step, parts: a.stepParts }); })()",
+     "as": "view"
+    },
+    {
+     "assert": "V.moving >= 12",
+     "msg": "at least 12 moving vehicles in the frame"
+    },
+    {
+     "assert": "V.clearMoving >= 8",
+     "msg": "and at least 8 of them not behind a building"
+    },
+    {
+     "assert": "V.people >= 30 && V.clearPeople >= 24",
+     "msg": "at least 30 people in the frame, 24 of them not behind a building"
+    },
+    {
+     "shot": "noon",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "noon-marine-drive",
+   "about": "What a player sees 1.5 s after loading at noon: the street is already alive. Counts are of what the camera has in frame.",
+   "params": {
+    "pos": "marine-drive",
+    "time": 12,
+    "weather": "clear",
+    "freeze": 1,
+    "hud": 0,
+    "cam": "-484,3,60,30,0,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "(() => { const a = L.ai(); return (window.V = { ...a.traffic.view, people: a.peds.view.people, clearPeople: a.peds.view.clear, agents: a.traffic.agents, live: a.traffic.live, peds: a.peds.total, step: __game.G.time.step, parts: a.stepParts }); })()",
+     "as": "view"
+    },
+    {
+     "assert": "V.moving >= 12",
+     "msg": "at least 12 moving vehicles in the frame"
+    },
+    {
+     "assert": "V.clearMoving >= 8",
+     "msg": "and at least 8 of them not behind a building"
+    },
+    {
+     "assert": "V.people >= 30 && V.clearPeople >= 24",
+     "msg": "at least 30 people in the frame, 24 of them not behind a building"
+    },
+    {
+     "shot": "noon",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "spawn-clearance",
+   "about": "Nobody stands within 1.5 m of the player at boot, after a teleport or after a respawn, nor walks into them in the next two seconds.",
+   "params": {
+    "manual": 1,
+    "pos": "marine-drive",
+    "time": 12
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n    const G = __game.G, P = G.player, out = { min: 99, worst: '', n: 0, stands: 0 };\n    const near = () => { let d = 99; for (const p of G.peds) if (!p.dead) d = Math.min(d, Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z)); return d; };\n    const test = (label) => { let d = 99; for (let i = 0; i < 12; i++) { __game.step(i ? 10 : 1); d = Math.min(d, near()); } out.n++; if (d < out.min) { out.min = +d.toFixed(2); out.worst = label; } };\n    out.boot = +near().toFixed(2); test('boot');\n    const M = G.world.map;\n    for (const id in M.PLACES) { __game.debug.place(id); test('teleport ' + id); }\n    for (const s of [...M.SERVICES.hospitals, ...M.SERVICES.policeStations]) { G.playerSys.respawn(s.x, s.z, 0); G.events.emit('player:respawn', {}); test('respawn ' + (s.id || s.name)); }\n    // onto the exact spot where somebody is standing\n    for (let i = 0; i < 12; i++) { const q = G.peds.filter((p) => !p.dead && Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z) > 15)[i * 3]; if (!q) continue; G.playerSys.teleport(q.pos.x, q.pos.z, 0); out.stands++; test('on top of someone ' + i); }\n    return (window.C = out);\n  })()",
+     "as": "clearance"
+    },
+    {
+     "assert": "C.boot >= 1.5 && C.min >= 1.5 && C.stands > 5",
+     "msg": "no pedestrian within 1.5 m at any spawn, respawn or teleport"
+    },
+    {
+     "shot": "after-teleport",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "train-ride",
+   "about": "Board a local at the western terminus, ride to the north edge of the map and back, and get off on the platform.",
+   "params": {
+    "manual": 1,
+    "pos": "churchgate",
+    "time": 12.5,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n    const G = __game.G, T = G.trains, P = G.player, r = { wait: 0, log: [] };\n    window.R = r; L.events(['train:boarded', 'train:arrived', 'train:departed', 'train:alighted']);\n    const spot = G.world.spawnPoints.rail.filter((q) => q.line === 'western').flatMap((q) => [1, -1].map((e) => { const p = q.pts[6], h = p.heading; return { x: p.x + Math.cos(h) * 2.4 * e, z: p.z + Math.sin(h) * 2.4 * e }; })).find((q) => G.world.groundY(q.x, q.z) > 0.9 && !G.world.colliders.blocked(q.x, q.z, 0.4));\n    G.playerSys.teleport(spot.x, spot.z, 0);\n    r.platformY = +G.world.groundY(P.pos.x, P.pos.z).toFixed(2);\n    let t = null;\n    for (let i = 0; i < 400 && !t; i++) { __game.step(30); t = T.nearestBoardable(P.pos.x, P.pos.z); r.wait += 0.5; if (t && t.dwell < 12) t = null; }\n    r.train = t && t.id; r.dwell = t && +t.dwell.toFixed(1); r.riders = G.peds.length;\n    return r;\n  })()",
+     "as": "platform"
+    },
+    {
+     "assert": "!!R.train && R.platformY > 0.9",
+     "msg": "a train comes in and can be boarded from the platform"
+    },
+    {
+     "eval": "(() => { const P = __game.G.player, t = __game.G.trains.list.find((q) => q.id === R.train); const h = t.heading; __game.debug.cam(P.pos.x - Math.sin(h) * 7, P.pos.y + 1.9, P.pos.z + Math.cos(h) * 7, (h * 180) / Math.PI, -3, 62); __game.step(1); })()"
+    },
+    {
+     "shot": "platform",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { __game.debug.cam(null); const T = __game.G.trains; R.boarded = T.board(T.nearestBoardable(__game.G.player.pos.x, __game.G.player.pos.z)); R.x0 = __game.G.player.pos.x; R.z0 = __game.G.player.pos.z; R.mode = __game.G.player.mode; __game.step(20); return R; })()",
+     "as": "aboard"
+    },
+    {
+     "assert": "R.boarded === true && R.mode === 'train'",
+     "msg": "the player is aboard"
+    },
+    {
+     "eval": "(() => { const t = __game.G.trains.list.find((q) => q.id === R.train), P = __game.G.player; let n = 0; while (Math.abs(t.speed) < 14 && n++ < 200) __game.step(15); const a = __game.G.trains.aboard, h = t.heading; const c = __game.G.trains.coachAt(t, a.coach, {}), e = a.z > 0 ? 1 : -1, z = a.z + e * 2; __game.debug.cam(c.x - Math.sin(c.h) * z, c.y + 2.35, c.z + Math.cos(c.h) * z, (c.h * 180) / Math.PI + (e > 0 ? 0 : 180), -6, 74); __game.step(1); })()"
+    },
+    {
+     "shot": "inside",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player, t = G.trains.list.find((q) => q.id === R.train); __game.debug.cam(null); let n = 0, far = 0, top = 0, jump = 0, px = P.pos.x, pz = P.pos.z; const go = () => { __game.step(6); n++; far = Math.max(far, Math.hypot(P.pos.x - R.x0, P.pos.z - R.z0)); top = Math.max(top, Math.abs(t.speed)); jump = Math.max(jump, Math.hypot(P.pos.x - px, P.pos.z - pz)); px = P.pos.x; pz = P.pos.z; }; while (t.state !== 'north' && n < 3000) go(); R.northZ = +P.pos.z.toFixed(0); R.noAlight = G.trains.alight(); R.travelled = +far.toFixed(0); R.top = +top.toFixed(1); R.jump = +jump.toFixed(2); R.modeNorth = P.mode; return R; })()",
+     "as": "north"
+    },
+    {
+     "shot": "north-edge",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player, t = G.trains.list.find((q) => q.id === R.train); let n = 0; while (t.state !== 'platform' && n++ < 3000) __game.step(6); R.alighted = G.trains.alight(); __game.step(30); R.end = { mode: P.mode, y: +P.pos.y.toFixed(2), d: +Math.hypot(P.pos.x - R.x0, P.pos.z - R.z0).toFixed(1), surface: G.world.surface(P.pos.x, P.pos.z), health: P.health }; R.log = L.log.map((e) => e[0]); return R; })()",
+     "as": "back"
+    },
+    {
+     "assert": "R.travelled > {'western': 600, 'central': 180}['western'] && R.modeNorth === 'train' && R.noAlight === false && R.jump < 3",
+     "msg": "the ride reaches the north edge, smoothly, and nobody can step out there"
+    },
+    {
+     "assert": "R.alighted === true && R.end.mode === 'foot' && R.end.y > 0.9 && R.end.d < 6 && R.end.health === 100",
+     "msg": "back at the terminus the player gets off onto the platform"
+    },
+    {
+     "shot": "back",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "train-ride-cst",
+   "about": "Board a local at the central terminus, ride to the north edge of the map and back, and get off on the platform.",
+   "params": {
+    "manual": 1,
+    "pos": "cst",
+    "time": 12.5,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n    const G = __game.G, T = G.trains, P = G.player, r = { wait: 0, log: [] };\n    window.R = r; L.events(['train:boarded', 'train:arrived', 'train:departed', 'train:alighted']);\n    const spot = G.world.spawnPoints.rail.filter((q) => q.line === 'central').flatMap((q) => [1, -1].map((e) => { const p = q.pts[6], h = p.heading; return { x: p.x + Math.cos(h) * 2.4 * e, z: p.z + Math.sin(h) * 2.4 * e }; })).find((q) => G.world.groundY(q.x, q.z) > 0.9 && !G.world.colliders.blocked(q.x, q.z, 0.4));\n    G.playerSys.teleport(spot.x, spot.z, 0);\n    r.platformY = +G.world.groundY(P.pos.x, P.pos.z).toFixed(2);\n    let t = null;\n    for (let i = 0; i < 400 && !t; i++) { __game.step(30); t = T.nearestBoardable(P.pos.x, P.pos.z); r.wait += 0.5; if (t && t.dwell < 12) t = null; }\n    r.train = t && t.id; r.dwell = t && +t.dwell.toFixed(1); r.riders = G.peds.length;\n    return r;\n  })()",
+     "as": "platform"
+    },
+    {
+     "assert": "!!R.train && R.platformY > 0.9",
+     "msg": "a train comes in and can be boarded from the platform"
+    },
+    {
+     "eval": "(() => { const P = __game.G.player, t = __game.G.trains.list.find((q) => q.id === R.train); const h = t.heading; __game.debug.cam(P.pos.x - Math.sin(h) * 7, P.pos.y + 1.9, P.pos.z + Math.cos(h) * 7, (h * 180) / Math.PI, -3, 62); __game.step(1); })()"
+    },
+    {
+     "shot": "platform",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { __game.debug.cam(null); const T = __game.G.trains; R.boarded = T.board(T.nearestBoardable(__game.G.player.pos.x, __game.G.player.pos.z)); R.x0 = __game.G.player.pos.x; R.z0 = __game.G.player.pos.z; R.mode = __game.G.player.mode; __game.step(20); return R; })()",
+     "as": "aboard"
+    },
+    {
+     "assert": "R.boarded === true && R.mode === 'train'",
+     "msg": "the player is aboard"
+    },
+    {
+     "eval": "(() => { const t = __game.G.trains.list.find((q) => q.id === R.train), P = __game.G.player; let n = 0; while (Math.abs(t.speed) < 14 && n++ < 200) __game.step(15); const a = __game.G.trains.aboard, h = t.heading; const c = __game.G.trains.coachAt(t, a.coach, {}), e = a.z > 0 ? 1 : -1, z = a.z + e * 2; __game.debug.cam(c.x - Math.sin(c.h) * z, c.y + 2.35, c.z + Math.cos(c.h) * z, (c.h * 180) / Math.PI + (e > 0 ? 0 : 180), -6, 74); __game.step(1); })()"
+    },
+    {
+     "shot": "inside",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player, t = G.trains.list.find((q) => q.id === R.train); __game.debug.cam(null); let n = 0, far = 0, top = 0, jump = 0, px = P.pos.x, pz = P.pos.z; const go = () => { __game.step(6); n++; far = Math.max(far, Math.hypot(P.pos.x - R.x0, P.pos.z - R.z0)); top = Math.max(top, Math.abs(t.speed)); jump = Math.max(jump, Math.hypot(P.pos.x - px, P.pos.z - pz)); px = P.pos.x; pz = P.pos.z; }; while (t.state !== 'north' && n < 3000) go(); R.northZ = +P.pos.z.toFixed(0); R.noAlight = G.trains.alight(); R.travelled = +far.toFixed(0); R.top = +top.toFixed(1); R.jump = +jump.toFixed(2); R.modeNorth = P.mode; return R; })()",
+     "as": "north"
+    },
+    {
+     "shot": "north-edge",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player, t = G.trains.list.find((q) => q.id === R.train); let n = 0; while (t.state !== 'platform' && n++ < 3000) __game.step(6); R.alighted = G.trains.alight(); __game.step(30); R.end = { mode: P.mode, y: +P.pos.y.toFixed(2), d: +Math.hypot(P.pos.x - R.x0, P.pos.z - R.z0).toFixed(1), surface: G.world.surface(P.pos.x, P.pos.z), health: P.health }; R.log = L.log.map((e) => e[0]); return R; })()",
+     "as": "back"
+    },
+    {
+     "assert": "R.travelled > {'western': 600, 'central': 180}['central'] && R.modeNorth === 'train' && R.noAlight === false && R.jump < 3",
+     "msg": "the ride reaches the north edge, smoothly, and nobody can step out there"
+    },
+    {
+     "assert": "R.alighted === true && R.end.mode === 'foot' && R.end.y > 0.9 && R.end.d < 6 && R.end.health === 100",
+     "msg": "back at the terminus the player gets off onto the platform"
+    },
+    {
+     "shot": "back",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "trains",
+   "about": "Local trains come in, stand at the platforms for at least 20 s and leave, at both termini.",
+   "params": {
+    "manual": 1,
+    "pos": "churchgate",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-299,2.9,-153,357,-2,66"
+   },
+   "steps": [
+    {
+     "eval": "(() => { const seen = {}, T = __game.G.trains; let lo = 99, hi = 0; for (let i = 0; i < 200; i++) { __game.step(60); let n = 0; for (const t of T.list) { const s = (seen[t.id] ??= { stand: 0, best: 0 }); if (t.doorsOpen) { n++; s.stand++; s.best = Math.max(s.best, s.stand); } else s.stand = 0; } lo = Math.min(lo, n); hi = Math.max(hi, n); } return (window.T = { lo, hi, least: Math.min(...Object.values(seen).map((s) => s.best)), lines: T.list.length }); })()",
+     "as": "trains"
+    },
+    {
+     "assert": "T.hi > T.lo && T.hi >= 2 && T.least >= 20",
+     "msg": "every train arrives, stands at least 20 s and departs"
+    },
+    {
+     "eval": "(() => { const T = __game.G.trains; let n = 0; while (!T.list.some((t) => t.line === 'western' && t.dwell > 8 && t.doorsOpen) && n++ < 400) __game.step(30); })()"
+    },
+    {
+     "shot": "churchgate",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const T = __game.G.trains; __game.debug.cam(-291,3.4,-128,335,-1,50); let n = 0; while (!T.list.some((t) => t.line === 'western' && t.doorsOpen && t.dwell > 5) && n++ < 400) __game.step(30); __game.step(2); })()"
+    },
+    {
+     "shot": "cab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { __game.debug.cam(262,3.1,-503,2,-2,66); const T = __game.G.trains; let n = 0; __game.step(5); while (!T.list.some((t) => t.line === 'central' && t.doorsOpen && t.dwell > 5) && n++ < 400) __game.step(30); })()"
+    },
+    {
+     "shot": "cst",
+     "settle": 0
+    }
+   ]
+  },
+  {
    "name": "signals",
    "about": "At a signal junction vehicles stop for red and go on green.",
    "params": {
@@ -347,7 +741,7 @@
    },
    "steps": [
     {
-     "eval": "(() => {\n    const G = __game.G, seen = { red: 0, green: 0, crossedRed: 0 }, prev = new Map();\n    for (let i = 0; i < 360; i++) {\n      __game.step(10);\n      for (const a of G.traffic.agents) {\n        if (a.why === 'red' && a.v < 0.4) seen.red++;\n        const j = a.legs[0].path, was = prev.get(a.id);\n        if (j && was === false && j.node.kind === 'signal' && a.role === 'traffic') { if (G.world.roadnet.signal(j.node.id, j.from, G.time.t - 0.2) === 'red') seen.crossedRed++; else seen.green++; }\n        prev.set(a.id, !!j);\n      }\n    }\n    seen.redRuns = G.traffic.telemetry().redRuns;\n    return (window.S = seen);\n  })()",
+     "eval": "(() => {\n    const G = __game.G, seen = { red: 0, green: 0, crossedRed: 0 }, prev = new Map();\n    for (let i = 0; i < 360; i++) {\n      __game.step(10);\n      for (const a of G.traffic.agents) {\n        if (a.why === 'red' && a.v < 0.4) seen.red++;\n        const j = a.legs[0].path, was = prev.get(a.id);\n        if (j && was === false && j.node.kind === 'signal' && a.role === 'traffic') { if (G.world.roadnet.signal(j.node.id, j.from, G.time.t - 0.2) === 'red') { if (j.left && j.fl === 0) seen.freeLeft = (seen.freeLeft || 0) + 1; else seen.crossedRed++; } else seen.green++; }\n        prev.set(a.id, !!j);\n      }\n    }\n    seen.redRuns = G.traffic.telemetry().redRuns;\n    return (window.S = seen);\n  })()",
      "as": "signal"
     },
     {
@@ -841,30 +1235,6 @@
     },
     {
      "shot": "harbour",
-     "settle": 0
-    }
-   ]
-  },
-  {
-   "name": "trains",
-   "about": "Local trains come in, wait and leave at both termini.",
-   "params": {
-    "manual": 1,
-    "pos": "churchgate",
-    "time": 17,
-    "cam": "-275,9,-190,340,-14,60"
-   },
-   "steps": [
-    {
-     "eval": "(() => { let lo = 99, hi = 0; for (let i = 0; i < 30; i++) { __game.step(300); const n = L.ai().ambient.trainsAtPlatform; lo = Math.min(lo, n); hi = Math.max(hi, n); } return (window.T = { lo, hi, coaches: L.ai().ambient.coaches }); })()",
-     "as": "trains"
-    },
-    {
-     "assert": "T.hi > T.lo && T.hi >= 2",
-     "msg": "trains arrive and depart"
-    },
-    {
-     "shot": "churchgate",
      "settle": 0
     }
    ]

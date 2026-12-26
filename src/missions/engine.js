@@ -9,9 +9,16 @@ export function createEngine(G, hooks) {
 
   // ---------- places ----------
   const kit = {
-    // A point on the footpath (side +1 right of A→B, −1 left), facing the road.
+    // A point on the footpath (side +1 right of A→B, −1 left), facing the road; moved along
+    // the kerb if a stall, a tree or a lamp post already stands there.
     kerb(roadId, f, side, inset = 1.3) {
-      const r = net.road(roadId), s = r.sA + (r.sB - r.sA) * f, p = net.offsetPoint(r, s, side * (r.half + inset));
+      const r = net.road(roadId), s0 = r.sA + (r.sB - r.sA) * f, stalls = G.world.spawnPoints?.stalls || [];
+      let p = null;
+      for (const ds of [0, 2, -2, 4, -4, 6, -6, 9, -9, 12, -12]) {
+        const q = net.offsetPoint(r, Math.min(r.sB, Math.max(r.sA, s0 + ds)), side * (r.half + inset));
+        if (!p) p = q;
+        if (!G.world.colliders.blocked(q.x, q.z, 0.9) && !stalls.some((t) => Math.hypot(t.x - q.x, t.z - q.z) < 3.2)) { p = q; break; }
+      }
       return { x: p.x, z: p.z, heading: p.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2) };
     },
     // A point in a lane; lane 0 is kerbside.

@@ -12,22 +12,23 @@
 //   peak, relax slip angle of peak grip (rad) and metres rolled before side force builds: soft, lazy tyres = big numbers
 //   xferK/Rate  how much, and how fast, weight moves between the axles; liftOff: rear grip lost on lift-off mid-bend
 //   traffic     relative weight in ambient traffic (0 = never); water: floats, see stepBoat
+//   tipHold     stiffness that keeps a three-wheeler from going over unless something trips it
 //   cg          centre-of-gravity height; tipHalf: effective half track for tipping (autos)
 const D = {
   drive: 'f', mu: 1.0, muRear: 1.04, slide: 0.8, brake: 0.95, steer: 0.62, steerRate: 4.2, grip: 1.0, roll: 0.07, rollHz: 1.7, rollDamp: 0.42,
   pitch: 0.035, cg: 0.5, yawDamp: 1.6, yawI: 1.0, engBrake: 1.1, assist: 0.55, hbrake: 0.62, hbGrip: 0.42, gears: 5, tipHalf: 0, seats: 4, wheels: 4,
   wheelVar: 1, wheelW: 0.2, twoWheeler: false, rev: 8, kerb: 1, crash: 1,
-  peak: 0.15, relax: 0.8, steerLag: 0.03, xferK: 1.25, xferRate: 7, liftOff: 0.14, brakeRate: 7, pitchHz: 1.5, pitchDamp: 0.3, tipEase: 0, feather: 0.6, traffic: 1, water: false,
+  peak: 0.15, relax: 0.8, steerLag: 0.03, xferK: 1.25, xferRate: 7, liftOff: 0.14, brakeRate: 7, pitchHz: 1.5, pitchDamp: 0.3, tipEase: 0, tipHold: 0, feather: 0.6, traffic: 1, water: false,
 };
 
 const list = {
   auto: { name: 'Autorickshaw', length: 2.66, width: 1.32, height: 1.74, mass: 400, topSpeed: 18.6, a0: 2.5, power: 21, zF: -1.02, zR: 0.86, trackF: 0, trackR: 1.1, wheelR: 0.2, wheelW: 0.115, wheelVar: 0, wheels: 3,
-    mu: 0.93, muRear: 1.06, drive: 'r', steer: 0.78, steerRate: 6.5, grip: 1.0, brake: 0.72, roll: 0.13, rollHz: 1.35, rollDamp: 0.24, pitch: 0.075, cg: 0.6, tipHalf: 0.44, yawDamp: 1, gears: 4, seats: 4, rev: 4.5, kerb: 1.5, crash: 1.5, hbGrip: 0.7, pitchHz: 1.4, pitchDamp: 0.24, tipEase: 1.95, peak: 0.17, relax: 0.6, liftOff: 0.05, traffic: 10,
+    mu: 0.93, muRear: 1.06, drive: 'r', steer: 0.78, steerRate: 6.5, grip: 1.0, brake: 0.72, roll: 0.13, rollHz: 1.35, rollDamp: 0.24, pitch: 0.075, cg: 0.6, tipHalf: 0.44, yawDamp: 1, gears: 4, seats: 4, rev: 4.5, kerb: 1.5, crash: 1.5, hbGrip: 0.7, pitchHz: 1.4, pitchDamp: 0.24, tipEase: 1.95, tipHold: 9, peak: 0.17, relax: 0.6, liftOff: 0.05, traffic: 10,
     seat: [[0, 0.66, -0.12], [0.25, 0.7, 0.8], [-0.25, 0.7, 0.8]], door: [0.98, -0.3], hasDoor: false },
   taxi: { name: 'Kaali-Peeli Taxi', length: 4.14, width: 1.5, height: 1.62, mass: 1080, topSpeed: 33.5, a0: 3.4, power: 40, zF: -1.17, zR: 1.17, trackF: 1.24, trackR: 1.24, wheelR: 0.3, wheelW: 0.16, wheelVar: 0,
     mu: 0.86, muRear: 1.0, drive: 'r', steer: 0.6, steerRate: 3.3, brake: 0.76, roll: 0.17, rollHz: 1, rollDamp: 0.21, pitch: 0.085, cg: 0.56, gears: 4, assist: 0.5, pitchHz: 1.15, pitchDamp: 0.22, peak: 0.19, relax: 1.2, yawDamp: 0.9, liftOff: 0.16, traffic: 10,
     seat: [[0.33, 0.55, 0], [-0.33, 0.55, 0.8], [0.33, 0.55, 0.8], [-0.33, 0.55, 0]], door: [1.08, -0.15], hasDoor: true },
-  bus: { name: 'Double-Decker Bus', length: 9.78, width: 2.5, height: 4.38, mass: 10500, topSpeed: 21.5, a0: 1.5, power: 11.5, zF: -2.95, zR: 2.45, trackF: 2.1, trackR: 2.05, wheelR: 0.49, wheelW: 0.3, wheelVar: 2,
+  bus: { name: 'Double-Decker Bus', length: 9.78, width: 2.5, height: 4.38, mass: 10500, topSpeed: 20.6, a0: 1.6, power: 17, zF: -2.95, zR: 2.45, trackF: 2.1, trackR: 2.05, wheelR: 0.49, wheelW: 0.3, wheelVar: 2,
     mu: 0.74, muRear: 1.15, drive: 'r', steer: 0.72, steerRate: 1.7, brake: 0.33, roll: 0.2, rollHz: 0.55, rollDamp: 0.17, pitch: 0.06, cg: 1.3, yawDamp: 2.2, gears: 5, assist: 0.2, seats: 60, rev: 4, kerb: 0.4, crash: 0.35, hbGrip: 0.8, pitchHz: 0.7, pitchDamp: 0.2, peak: 0.2, relax: 1.6, liftOff: 0, brakeRate: 2.4, xferRate: 3, traffic: 1,
     seat: [[0.62, 1.1, -3.72], [-0.8, 1.1, -1.4], [0.8, 1.1, 0.6]], door: [1.62, -3.7], hasDoor: false },
   scooter: { name: 'Scooter', length: 1.82, width: 0.7, height: 1.2, mass: 175, topSpeed: 24, a0: 3.8, power: 36, zF: -0.68, zR: 0.62, trackF: 0, trackR: 0, wheelR: 0.235, wheelW: 0.1, wheelVar: 3, wheels: 2, twoWheeler: true,
@@ -48,7 +49,7 @@ const list = {
   sports: { name: 'Sports Car', length: 4.5, width: 1.92, height: 1.18, mass: 1380, topSpeed: 69, a0: 8.8, power: 235, zF: -1.32, zR: 1.27, trackF: 1.64, trackR: 1.64, wheelR: 0.335, wheelW: 0.27, wheelVar: 1,
     mu: 1.26, muRear: 1.04, drive: 'r', steer: 0.6, steerRate: 5.2, brake: 1.3, roll: 0.042, rollHz: 2.1, rollDamp: 0.4, pitch: 0.036, cg: 0.42, yawDamp: 0.7, slide: 0.76, gears: 6, seats: 2, assist: 0.42, hbGrip: 0.35, grip: 1.06, feather: 0.75, pitchHz: 2.2, pitchDamp: 0.4, peak: 0.115, relax: 0.45, liftOff: 0.2, xferRate: 10, steerLag: 0.022, brakeRate: 9, traffic: 0.15,
     seat: [[0.38, 0.32, 0.12], [-0.38, 0.32, 0.12]], door: [1.28, 0.0], hasDoor: true },
-  police: { name: 'Police Jeep', length: 4.7, width: 1.84, height: 1.96, mass: 1800, topSpeed: 51, a0: 5.2, power: 86, zF: -1.38, zR: 1.38, trackF: 1.56, trackR: 1.56, wheelR: 0.37, wheelW: 0.235, wheelVar: 0,
+  police: { name: 'Police Jeep', length: 4.8, width: 1.86, height: 2.0, mass: 1800, topSpeed: 51, a0: 5.2, power: 86, zF: -1.38, zR: 1.38, trackF: 1.56, trackR: 1.56, wheelR: 0.37, wheelW: 0.235, wheelVar: 0,
     mu: 0.98, muRear: 1.06, drive: 'a', steer: 0.6, steerRate: 4.0, brake: 0.94, roll: 0.11, rollHz: 1.2, rollDamp: 0.3, pitch: 0.075, cg: 0.66, yawDamp: 1.1, kerb: 0.6, crash: 0.6, pitchHz: 1.3, peak: 0.16, relax: 1, liftOff: 0.12, traffic: 0,
     seat: [[0.42, 0.74, 0], [-0.42, 0.74, 0], [0.42, 0.74, 0.92], [-0.42, 0.74, 0.92]], door: [1.26, -0.2], hasDoor: true },
   van: { name: 'Delivery Van', length: 4.6, width: 1.72, height: 1.87, mass: 1500, topSpeed: 33, a0: 3.1, power: 40, zF: -1.55, zR: 1.35, trackF: 1.46, trackR: 1.46, wheelR: 0.31, wheelW: 0.19, wheelVar: 0,

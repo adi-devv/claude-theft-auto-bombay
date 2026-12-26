@@ -1,5 +1,6 @@
 // World-space markers: a lamp-ray rosette on the ground, a floating icon tile and, for the
-// current objective, a string of light above it. Three instanced draw calls. Owner: PLAY.
+// current objective, a string of light above it. Three instanced draw calls
+// sharing one shader program: `uKind` says which of the three is being drawn. Owner: PLAY.
 import * as THREE from 'three';
 import { drawGlyph, GLYPH, KIND } from '../ui/glyphs.js';
 
@@ -45,53 +46,49 @@ export function createMarkerVisuals(G) {
   const iPos = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); // xyz, radius
   const iCol = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); // rgb, tile
   const uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, uMap: { value: iconAtlas() } };
-  const common = { uniforms, transparent: true, depthWrite: false };
+  // Blending and offsets are render state, so these materials all compile to the same program.
+  const material = (kind, more) => new THREE.ShaderMaterial({
+    uniforms: { ...uniforms, uKind: { value: kind } }, transparent: true, depthWrite: false, ...more,
+    vertexShader: `attribute vec4 iPos, iCol; uniform float uTime; uniform int uKind; varying vec2 vP; varying vec3 vC; varying float vA;
+      void main(){ vC = iCol.rgb; vA = 1.0;
+        if (uKind == 0) { vP = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(iPos.xyz + vec3(position.x, 0.06, position.z) * iPos.w * 1.25, 1.0); }
+        else if (uKind == 1) { float n = floor(iCol.a + 0.5);
+          vP = (vec2(mod(n, ${GRID}.0), ${GRID - 1}.0 - floor(n / ${GRID}.0)) + uv) / ${GRID}.0;
+          vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 2.5 + sin(uTime * 2.0 + iPos.x) * 0.08, iPos.z, 1.0);
+          float s = 0.4 * clamp(-mv.z / 20.0, 0.8, 4.2); vA = smoothstep(6.5, 13.0, -mv.z); // gone before it can fill the view
+          mv.y += max(0.0, s - 0.4) * 1.4;
+          mv.xy += position.xy * s; gl_Position = projectionMatrix * mv; }
+        else { vP = uv; vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 0.1 + position.y * 34.0, iPos.z, 1.0);
+          vA = smoothstep(7.0, 24.0, -mv.z); mv.x += position.x * 0.4 * clamp(-mv.z / 60.0, 0.45, 5.0); gl_Position = projectionMatrix * mv; } }`,
+    fragmentShader: `uniform sampler2D uMap; uniform float uTime, uNight; uniform int uKind; varying vec2 vP; varying vec3 vC; varying float vA;
+      void main(){
+        float r = length(vP), w = fwidth(r) * 1.2; vec2 t = texture2D(uMap, vP).rg;
+        if (uKind == 0) { float a = atan(vP.y, vP.x);
+          float rim = smoothstep(0.80 - w, 0.80, r) * (1.0 - smoothstep(0.86, 0.86 + w, r));
+          float beads = smoothstep(0.35, 0.0, length(vec2((fract(a / 6.28318 * 20.0 + uTime * 0.35) - 0.5) * r * 6.28318 / 20.0, r - 0.94)) * 9.0);
+          float rays = step(0.5, fract(a / 6.28318 * 12.0 - uTime * 0.06)) * smoothstep(0.25, 0.8, r) * (1.0 - step(0.8, r)) * 0.22;
+          float f = rim + beads * 1.4 + rays;
+          if (f < 0.01) discard;
+          gl_FragColor = vec4(vC * f * mix(1.0, 0.8, uNight), f); }
+        else if (uKind == 1) { if (t.r < 0.4 || vA < 0.01) discard;
+          gl_FragColor = vec4(mix(vC * 1.05, vec3(0.012, 0.008, 0.02), smoothstep(0.4, 0.6, t.g)), smoothstep(0.35, 0.6, t.r) * vA); }
+        else { float x = abs(vP.x - 0.5) * 2.0, bead = fract(vP.y * 14.0 - uTime * 0.5) - 0.5;
+          float lamp = smoothstep(0.42, 0.0, length(vec2(x, bead * 1.6)));
+          float f = (lamp * 1.1 + smoothstep(0.2, 0.0, x) * 0.45) * pow(1.0 - vP.y, 1.3) * vA;
+          gl_FragColor = vec4(vC * f, f); }
+        ${OUT} }`,
+  });
 
   const flat = new THREE.PlaneGeometry(2, 2); flat.rotateX(-Math.PI / 2);
   const ringGeo = geometry(flat, { iPos, iCol });
-  const ring = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({
-    ...common, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    vertexShader: `attribute vec4 iPos, iCol; varying vec2 vP; varying vec3 vC;
-      void main(){ vP = position.xz; vC = iCol.rgb; gl_Position = projectionMatrix * viewMatrix * vec4(iPos.xyz + vec3(position.x, 0.06, position.z) * iPos.w * 1.25, 1.0); }`,
-    fragmentShader: `uniform float uTime, uNight; varying vec2 vP; varying vec3 vC;
-      void main(){ float r = length(vP), a = atan(vP.y, vP.x);
-        float w = fwidth(r) * 1.2;
-        float rim = smoothstep(0.80 - w, 0.80, r) * (1.0 - smoothstep(0.86, 0.86 + w, r));
-        float beads = smoothstep(0.35, 0.0, length(vec2((fract(a / 6.28318 * 20.0 + uTime * 0.35) - 0.5) * r * 6.28318 / 20.0, r - 0.94)) * 9.0);
-        float rays = step(0.5, fract(a / 6.28318 * 12.0 - uTime * 0.06)) * smoothstep(0.25, 0.8, r) * (1.0 - step(0.8, r)) * 0.22;
-        float f = rim + beads * 1.4 + rays;
-        if (f < 0.01) discard;
-        gl_FragColor = vec4(vC * f * mix(1.0, 0.8, uNight), f); ${OUT} }`,
-  }));
+  const ring = new THREE.Mesh(ringGeo, material(0, { blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   const tilePlane = new THREE.PlaneGeometry(2, 2);
   const tileGeo = geometry(tilePlane, { iPos, iCol });
-  const tile = new THREE.Mesh(tileGeo, new THREE.ShaderMaterial({
-    ...common,
-    vertexShader: `attribute vec4 iPos, iCol; uniform float uTime; varying vec2 vUv; varying vec3 vC; varying float vA;
-      void main(){ float n = floor(iCol.a + 0.5); vC = iCol.rgb;
-        vUv = (vec2(mod(n, ${GRID}.0), ${GRID - 1}.0 - floor(n / ${GRID}.0)) + uv) / ${GRID}.0;
-        vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 2.5 + sin(uTime * 2.0 + iPos.x) * 0.08, iPos.z, 1.0);
-        float s = 0.4 * clamp(-mv.z / 20.0, 0.8, 4.2); vA = smoothstep(6.5, 13.0, -mv.z); // gone before it can fill the view
-        mv.y += max(0.0, s - 0.4) * 1.4;
-        mv.xy += position.xy * s; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec3 vC; varying float vA;
-      void main(){ vec2 t = texture2D(uMap, vUv).rg; if (t.r < 0.4 || vA < 0.01) discard;
-        gl_FragColor = vec4(mix(vC * 1.05, vec3(0.012, 0.008, 0.02), smoothstep(0.4, 0.6, t.g)), smoothstep(0.35, 0.6, t.r) * vA); ${OUT} }`,
-  }));
+  const tile = new THREE.Mesh(tileGeo, material(1));
   const bPos = new THREE.InstancedBufferAttribute(new Float32Array(4 * 4), 4), bCol = new THREE.InstancedBufferAttribute(new Float32Array(4 * 4), 4);
   const beamPlane = new THREE.PlaneGeometry(1, 1); beamPlane.translate(0, 0.5, 0);
   const beamGeo = geometry(beamPlane, { iPos: bPos, iCol: bCol });
-  const beam = new THREE.Mesh(beamGeo, new THREE.ShaderMaterial({
-    ...common, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec4 iPos, iCol; varying vec2 vUv; varying vec3 vC; varying float vA;
-      void main(){ vUv = uv; vC = iCol.rgb; vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 0.1 + position.y * 34.0, iPos.z, 1.0);
-        vA = smoothstep(7.0, 24.0, -mv.z); mv.x += position.x * 0.4 * clamp(-mv.z / 60.0, 0.45, 5.0); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vC; varying float vA;
-      void main(){ float x = abs(vUv.x - 0.5) * 2.0; float bead = fract(vUv.y * 14.0 - uTime * 0.5) - 0.5;
-        float lamp = smoothstep(0.42, 0.0, length(vec2(x, bead * 1.6)));
-        float f = (lamp * 1.1 + smoothstep(0.2, 0.0, x) * 0.45) * pow(1.0 - vUv.y, 1.3) * vA;
-        gl_FragColor = vec4(vC * f, f); ${OUT} }`,
-  }));
+  const beam = new THREE.Mesh(beamGeo, material(2, { blending: THREE.AdditiveBlending }));
   for (const m of [ring, tile, beam]) { m.frustumCulled = false; m.visible = false; G.scene.add(m); }
   ring.renderOrder = 2; beam.renderOrder = 3; tile.renderOrder = 4;
 

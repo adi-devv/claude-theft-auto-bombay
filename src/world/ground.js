@@ -35,7 +35,7 @@ export function buildRoads(G, group) {
   const push = (c, x, z, a, b) => { c.pos.push(x, 0, z); c.nor.push(0, 127, 0, 0); c.aRa.push(...a); c.aRb.push(...b); return c.n++; };
   for (const r of roadnet.roads) {
     const na = roadnet.nodes.get(r.a), nb = roadnet.nodes.get(r.b), E = 0.5;
-    const b = [r.lanes, r.median, na.kind === 'signal' ? 1 : 0, nb.kind === 'signal' ? 1 : 0];
+    const mark = (nd) => (nd.kind === 'signal' ? 1 : nd.kind === 'roundabout' ? 0.7 : nd.links.length > 2 ? 0.5 : 0), b = [r.lanes, r.median, mark(na), mark(nb)];
     const n = Math.max(2, Math.ceil(r.length / 5));
     let prev = null, pc = null;
     for (let i = 0; i <= n; i++) {
@@ -82,16 +82,14 @@ export function buildFootpaths(G, group, F) {
     const i0 = c.n; for (const p of poly) put(c, p[0], KERB, p[1], 0, 1, 0, Math.min(p[2], 2.2), p[2] < 1.6 ? station(p[0], p[1]) : 0);
     for (let i = 1; i < poly.length - 1; i++) c.idx.push(i0, i0 + i + 1, i0 + i);
   };
+  const full = new Uint8Array(NX * NZ);
   for (let j = 0; j < NZ - 1; j++) {
-    let run = null;
-    const flush = () => { if (!run) return; const z0 = RECT.z0 + j * CELL, z1 = z0 + CELL, c = C.get((run[0] + run[1]) / 2, z0); flat(c, [[run[0], z0, 2.2], [run[1], z0, 2.2], [run[1], z1, 2.2], [run[0], z1, 2.2]]); run = null; };
     for (let i = 0; i < NX - 1; i++) {
       const n = j * NX + i, r = [F.road[n], F.road[n + 1], F.road[n + 1 + NX], F.road[n + NX]], o = [F.outer[n], F.outer[n + 1], F.outer[n + 1 + NX], F.outer[n + NX]];
       const rmin = Math.min(...r), rmax = Math.max(...r), omin = Math.min(...o), omax = Math.max(...o);
-      if (rmax <= 0 || omin >= 0) { flush(); continue; }
+      if (rmax <= 0 || omin >= 0) continue;
       const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
-      if (rmin > 0.6 && omax < 0) { if (run && run[1] === x0 && run[1] - run[0] < 40) run[1] = x1; else { flush(); run = [x0, x1]; } continue; }
-      flush();
+      if (rmin > 1.0 && omax < 0) { full[n] = 1; continue; }
       let poly = [[x0, z0, r[0], o[0]], [x1, z0, r[1], o[1]], [x1, z1, r[2], o[2]], [x0, z1, r[3], o[3]]];
       const cut = [];
       if (rmin < 0) poly = clip(poly, (p) => p[2], cut);
@@ -111,7 +109,15 @@ export function buildFootpaths(G, group, F) {
         }
       }
     }
-    flush();
+  }
+  // Whole cells merge into the largest rectangles that fit.
+  for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
+    if (full[j * NX + i] !== 1) continue;
+    let w = 1, h = 1; while (w < 40 && full[j * NX + i + w] === 1) w++;
+    grow: while (h < 40) { for (let k = 0; k < w; k++) if (full[(j + h) * NX + i + k] !== 1) break grow; h++; }
+    for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) full[(j + a) * NX + i + b] = 2;
+    const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + w * CELL, z1 = z0 + h * CELL;
+    flat(C.get((x0 + x1) / 2, (z0 + z1) / 2), [[x0, z0, 2.2], [x1, z0, 2.2], [x1, z1, 2.2], [x0, z1, 2.2]]);
   }
   C.meshes(footpathMaterial(), group, 'footpath');
 }
@@ -138,10 +144,12 @@ export function buildSplat(G, pitches) {
     x.globalAlpha = 1;
     for (const p of pitches) { x.save(); x.translate((p.x - RECT.x0) * sx, (p.z - RECT.z0) * sz); x.rotate(p.heading); x.globalAlpha = 0.72; x.fillRect(-1.6 * sx, -11.5 * sz, 3.2 * sx, 23 * sz); x.restore(); }
   }).slice();
-  const plaza = layer('plaza').slice();
+  // Dock aprons are oily tarmac: marked as sand and plaza together.
+  const yard = () => { for (const z of map.ZONES) if (z.use === 'restricted') { path(z.poly); x.fill(); } };
+  const plaza = layer('plaza', yard).slice(), dock = layer('none', yard).slice();
   const rail = layer('rail', () => { for (const r of map.RAIL) { x.beginPath(); r.pts.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a - RECT.x0) * sx, (b - RECT.z0) * sz)); x.lineWidth = (r.tracks * r.gauge + 2) * sx; x.stroke(); } }).slice();
   const out = new Uint8Array(W * H * 4);
-  for (let i = 0; i < W * H; i++) { out[i * 4] = grass[i * 4]; out[i * 4 + 1] = sand[i * 4]; out[i * 4 + 2] = plaza[i * 4]; out[i * 4 + 3] = 255 - rail[i * 4]; }
+  for (let i = 0; i < W * H; i++) { out[i * 4] = grass[i * 4]; out[i * 4 + 1] = Math.max(sand[i * 4], dock[i * 4]); out[i * 4 + 2] = plaza[i * 4]; out[i * 4 + 3] = 255 - rail[i * 4]; }
   const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat);
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
@@ -222,19 +230,26 @@ export function buildLand(G, group, F, splat) {
 }
 
 export function buildSea(G, group) {
-  const { map } = G.world, W = 240, H = 336, d8 = new Uint8Array(W * H), L = map.LAND;
+  const { map } = G.world, W = 240, H = 336, d8 = new Uint8Array(W * H * 2), L = map.LAND, land = new Uint8Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = RECT.x0 + ((i + 0.5) / W) * (RECT.x1 - RECT.x0), z = RECT.z0 + ((j + 0.5) / H) * (RECT.z1 - RECT.z0);
-    if (map.isLand(x, z)) continue;
+    if (map.isLand(x, z)) { land[j * W + i] = 1; continue; }
     let d = 3600;
     for (let a = 0, b = L.length - 1; a < L.length; b = a++) {
       const ax = L[b][0], az = L[b][1], dx = L[a][0] - ax, dz = L[a][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ex = x - ax - dx * t, ez = z - az - dz * t;
       d = Math.min(d, ex * ex + ez * ez);
     }
     d = Math.sqrt(d); if (inSandSlope(x, z)) d = Math.max(0, d - 26);
-    d8[j * W + i] = Math.min(255, (d / 60) * 255);
+    d8[(j * W + i) * 2] = Math.min(255, (d / 60) * 255);
   }
-  const t = new THREE.DataTexture(d8, W, H, THREE.RedFormat);
+  // Green channel: cells well inside the land, where the sea must not draw at all. The rail
+  // cutting is dug below sea level and the sea plane used to flood it.
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    let all = 1;
+    for (let b = -1; b <= 1 && all; b++) for (let a = -1; a <= 1; a++) { const ii = Math.min(W - 1, Math.max(0, i + a)), jj = Math.min(H - 1, Math.max(0, j + b)); if (!land[jj * W + ii]) { all = 0; break; } }
+    d8[(j * W + i) * 2 + 1] = all ? 255 : 0;
+  }
+  const t = new THREE.DataTexture(d8, W, H, THREE.RGFormat);
   t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   const g = new THREE.PlaneGeometry(9000, 9000, 12, 12); g.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, seaMaterial(t, new THREE.Vector4(RECT.x0, RECT.z0, 1 / (RECT.x1 - RECT.x0), 1 / (RECT.z1 - RECT.z0))));
@@ -297,7 +312,8 @@ export function buildEdges(G, chunkGeo, F, out) {
   }
 }
 
-export function buildRail(G, chunkGeo, F, out) {
+// Sleepers, rail webs and the overhead wires go to nearGeo: too fine to see from far off.
+export function buildRail(G, chunkGeo, nearGeo, F, out) {
   const { map, colliders, spawnPoints } = G.world;
   const at = (r, s) => { // point on a polyline by length
     let i = 0; const P = r.pts; while (i < P.length - 2 && s > Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])) { s -= Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); i++; }
@@ -310,15 +326,17 @@ export function buildRail(G, chunkGeo, F, out) {
     for (let k = 0; k < r.tracks; k++) spawnPoints.rail.push({ line: r.id, track: k, pts: Array.from({ length: Math.floor(len / 12) + 1 }, (_, i) => { const p = at(r, i * 12); return { x: p.x + Math.cos(p.h) * off(k), y: p.y + 0.42, z: p.z + Math.sin(p.h) * off(k), heading: p.h }; }), x: at(r, 30).x + off(k), z: at(r, 30).z, heading: at(r, 30).h });
     for (let s = 0; s < len; s += st) {
       const p = at(r, s), q = at(r, Math.min(len, s + st)), l = Math.hypot(q.x - p.x, q.z - p.z); if (l < 0.5) continue;
-      const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, h = Math.atan2(q.x - p.x, -(q.z - p.z)), g = chunkGeo(mx, mz), y0 = p.y + 0.13, y1 = q.y + 0.13, e = l / 2 + 0.05;
+      const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, h = Math.atan2(q.x - p.x, -(q.z - p.z)), far = chunkGeo(mx, mz), near = nearGeo(mx, mz), y0 = p.y + 0.13, y1 = q.y + 0.13, e = l / 2 + 0.05;
+      let g = near; g.at(mx, 0, mz, h).flood(0); g = far;
       const strip = (x0, x1, dy, layer, col, tile = 4) => { g.mat(layer, col, { seed: 4 }); g.quad([x0, y0 + dy, e], [x1, y0 + dy, e], [x1, y1 + dy, -e], [x0, y1 + dy, -e], 0, 0, (x1 - x0) / tile, l / tile); };
       g.at(mx, 0, mz, h).flood(0);
       const cut = Math.min(p.y, q.y) < -0.02;
       if (cut) strip(-r.half, r.half, 0, 'plain', '#5b5148', 2.5);
       for (let k = 0; k < r.tracks; k++) {
-        for (let u = 0; u < 5; u++) { const z = e - (u + 0.5) * (l / 5), y = y0 + (y1 - y0) * ((u + 0.5) / 5) + 0.07; g.mat('concrete', '#a8a093', { seed: u }).box(off(k) - 1.3, y - 0.1, z - 0.13, off(k) + 1.3, y + 0.02, z + 0.13, 3, { back: false, left: false, right: false }); }
-        for (const x of [-0.8, 0.8]) { strip(off(k) + x - 0.05, off(k) + x + 0.05, 0.22, 'metal', '#8f8a84'); g.mat('plain', '#4a3628'); g.quad([off(k) + x + 0.05, y0 + 0.05, e], [off(k) + x + 0.05, y1 + 0.05, -e], [off(k) + x + 0.05, y1 + 0.22, -e], [off(k) + x + 0.05, y0 + 0.22, e]); g.quad([off(k) + x - 0.05, y1 + 0.05, -e], [off(k) + x - 0.05, y0 + 0.05, e], [off(k) + x - 0.05, y0 + 0.22, e], [off(k) + x - 0.05, y1 + 0.22, -e]); }
+        g = near; for (let u = 0; u < 5; u++) { const z = e - (u + 0.5) * (l / 5), y = y0 + (y1 - y0) * ((u + 0.5) / 5) + 0.07; g.mat('concrete', '#a8a093', { seed: u }).box(off(k) - 1.3, y - 0.1, z - 0.13, off(k) + 1.3, y + 0.02, z + 0.13, 3, { back: false, left: false, right: false }); }
+        for (const x of [-0.8, 0.8]) { g = far; strip(off(k) + x - 0.05, off(k) + x + 0.05, 0.22, 'metal', '#8f8a84'); g = near; g.mat('plain', '#4a3628'); g.quad([off(k) + x + 0.05, y0 + 0.05, e], [off(k) + x + 0.05, y1 + 0.05, -e], [off(k) + x + 0.05, y1 + 0.22, -e], [off(k) + x + 0.05, y0 + 0.22, e]); g.quad([off(k) + x - 0.05, y1 + 0.05, -e], [off(k) + x - 0.05, y0 + 0.05, e], [off(k) + x - 0.05, y0 + 0.22, e], [off(k) + x - 0.05, y1 + 0.22, -e]); }
       }
+      g = far;
       // Retaining walls and parapet of the cutting; a plain boundary wall on the flat.
       for (const sd of [-1, 1]) {
         const x = sd * r.half, wx = mx + Math.cos(h) * x, wz = mz + Math.sin(h) * x;
@@ -341,7 +359,8 @@ export function buildRail(G, chunkGeo, F, out) {
         g.box(-W, y0 + 6.9, -0.14, W, y0 + 7.35, 0.14, 1.2, { bottom: true });
         for (let k = 0; k < r.tracks; k++) g.box(off(k) - 0.05, y0 + 5.7, -0.05, off(k) + 0.05, y0 + 6.9, 0.05, 2);
       }
-      for (let k = 0; k < r.tracks; k++) for (const dy of [5.65, 6.7]) { g.mat('plain', '#26221f'); const o = off(k), t = 0.018; g.quad([o - t, y0 + dy, e], [o + t, y0 + dy, e], [o + t, y1 + dy, -e], [o - t, y1 + dy, -e]); g.quad([o, y0 + dy - t, e], [o, y1 + dy - t, -e], [o, y1 + dy + t, -e], [o, y0 + dy + t, e]); g.quad([o, y1 + dy - t, -e], [o, y0 + dy - t, e], [o, y0 + dy + t, e], [o, y1 + dy + t, -e]); }
+      g = near; for (let k = 0; k < r.tracks; k++) for (const dy of [5.65, 6.7]) { g.mat('plain', '#26221f'); const o = off(k), t = 0.018; g.quad([o - t, y0 + dy, e], [o + t, y0 + dy, e], [o + t, y1 + dy, -e], [o - t, y1 + dy, -e]); g.quad([o, y0 + dy - t, e], [o, y1 + dy - t, -e], [o, y1 + dy + t, -e], [o, y0 + dy + t, e]); g.quad([o, y1 + dy - t, -e], [o, y0 + dy - t, e], [o, y0 + dy + t, e], [o, y1 + dy + t, -e]); }
+      g = far;
       // Side platforms against the boundary walls, under sheet roofs on brackets.
       if (r.platform && !cut && s < r.platform.to) for (const sd of [-1, 1]) {
         const xa = sd * (off(r.tracks - 1) + 1.32), xb = sd * (r.half - 0.28), x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), T = y0 + 0.92; if (x1 - x0 < 0.9) continue;

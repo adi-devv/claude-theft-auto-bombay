@@ -8,9 +8,10 @@ const COLOR = { cash: '#9ad17f', health: '#3ccf7a', armour: '#38b6c9', ammo: '#d
 
 export function createPickups(G, money) {
   const rng = G.rng.stream('pickups');
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.12 });
   const meshes = {};
   for (const kind of Object.keys(PICKUP_PARTS)) {
+    // Each kind glows faintly in its own colour (white washed the notes out); one shared program.
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: COLOR[kind], emissiveIntensity: 0.06 });
     const m = new THREE.InstancedMesh(mergeParts(PICKUP_PARTS[kind]), mat, CAP);
     m.frustumCulled = false; m.count = 0; m.visible = false; m.name = `pickup-${kind}`;
     G.scene.add(m);

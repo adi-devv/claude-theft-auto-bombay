@@ -1,177 +1,987 @@
 {
-  "suite": "people",
-  "about": "People up close, how they move, the on-foot controller, the camera, sitting and boats (owner: PEOPLE).",
-  "defaults": {"seed": 1947, "weather": "clear"},
-  "scenarios": [
+ "suite": "people",
+ "about": "People up close, how they move, the on-foot controller, the camera, sitting and boats (owner: PEOPLE).",
+ "defaults": {
+  "seed": 1947,
+  "weather": "clear"
+ },
+ "scenarios": [
+  {
+   "name": "people-lineup",
+   "about": "Every outfit side by side on the promenade at noon, full figure, faces and backs.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0,
+    "manual": 1
+   },
+   "steps": [
     {
-      "name": "people-lineup",
-      "about": "Every outfit side by side on the promenade at noon, full figure, faces and backs.",
-      "params": {"pos": "promenade", "time": 12, "traffic": 0, "peds": 0, "hud": 0, "manual": 1},
-      "steps": [
-        {"eval": "window.__row=(names,z0,back)=>{const G=__game.G,P=G.player.pos;(window.__ch||[]).forEach(c=>c.dispose());window.__ch=names.map((o,i)=>{const c=G.characters.create({seed:100+i*17,outfit:o});c.setPose(P.x+(i-(names.length-1)/2)*0.78,G.world.groundY(P.x,P.z-z0)||0.15,P.z-z0,back||Math.PI);c.play('idle',{fade:0});c.update(0.1,0);return c;});};window.__cam=(d,h,p,f)=>{const P=__game.G.player.pos;__game.debug.cam(P.x,(__game.G.world.groundY(P.x,P.z)||0.15)+h,P.z-9+d,0,p,f)};__game.G.player.character.root.visible=true;1"},
-        {"eval": "__row(['shirt','shirtOld','officeB','kurta','sari','salwar','jeansW','police'],9);__cam(4.2,1.25,-4,50);1"},
-        {"step": 30},
-        {"shot": "row-a"},
-        {"eval": "__row(['tee','teeB','office','kurtaB','sariB','officeW','vendor','vendorB'],9);1"},
-        {"step": 30},
-        {"shot": "row-b"},
-        {"eval": "__row(['shirt','shirtQuiff','thug','salwar','sari','jeansW','cricket','hero'],9,0.001);1"},
-        {"step": 30},
-        {"shot": "row-backs"},
-        {"eval": "__row(['shirt','sari'],9);__cam(1.15,1.6,-2,40);1"},
-        {"step": 30},
-        {"shot": "faces-a"},
-        {"eval": "__row(['hero','jeansW'],9);1"},
-        {"step": 30},
-        {"shot": "faces-b"},
-        {"eval": "__row(['kurta','police'],9,Math.PI*0.72);1"},
-        {"step": 30},
-        {"shot": "faces-c"},
-        {"eval": "__row(['hero'],9,Math.PI*0.5);__cam(0.9,0.85,0,36);1"},
-        {"step": 30},
-        {"shot": "hand"}
-      ]
+     "eval": "window.__row=(names,z0,back)=>{const G=__game.G,P=G.player.pos;(window.__ch||[]).forEach(c=>c.dispose());window.__ch=names.map((o,i)=>{const c=G.characters.create({seed:100+i*17,outfit:o});c.setPose(P.x+(i-(names.length-1)/2)*0.78,G.world.groundY(P.x,P.z-z0)||0.15,P.z-z0,back||Math.PI);c.play('idle',{fade:0});c.update(0.1,0);return c;});};window.__cam=(d,h,p,f)=>{const P=__game.G.player.pos;__game.debug.cam(P.x,(__game.G.world.groundY(P.x,P.z)||0.15)+h,P.z-9+d,0,p,f)};__game.G.player.character.root.visible=true;1"
     },
     {
-      "name": "people-gaits",
-      "about": "Walk, run, sprint and seated clips from the side.",
-      "params": {"pos": "promenade", "time": 12, "traffic": 0, "peds": 0, "hud": 0, "manual": 1},
-      "steps": [
-        {"eval": "window.__pose=(list)=>{const G=__game.G,P=G.player.pos;(window.__ch||[]).forEach(c=>c.dispose());window.__ch=list.map(([o,cl,sp,t,y],i)=>{const c=G.characters.create({seed:200+i*31,outfit:o});c.play(cl,{fade:0});c.ctx.phase=0;for(let k=0;k<Math.round(t*60);k++)c.update(1/60,sp);c.setPose(P.x+(i-(list.length-1)/2)*1.05,0.15+(y||0),P.z-9,Math.PI/2);return c;});const g=G.world.groundY(P.x,P.z)||0.15;__game.debug.cam(P.x,g+1.1,P.z-9+4.6,0,-3,50)};__pose([['shirt','walk',1.4,1.0],['shirt','walk',1.4,1.25],['jeansW','walk',1.4,1.1],['tee','run',3.05,1.0],['tee','run',3.05,1.18],['hero','sprint',5.6,1.0],['hero','sprint',5.6,1.12]]);1"},
-        {"step": 2},
-        {"shot": "gaits"},
-        {"eval": "__pose([['shirt','sit',0,1,0.75],['jeansW','sit',0,2.3,0.75],['kurtaB','sitGround',0,1],['sari','sitGround',0,1],['tee','eat',0,1.1],['office','talk',0,1],['hero','sitCar',0,1,0.6]]);1"},
-        {"step": 2},
-        {"shot": "seated"}
-      ]
+     "wait": 9000
     },
     {
-      "name": "people-street",
-      "about": "The player and pedestrians on the promenade as played, noon.",
-      "params": {"pos": "promenade", "time": 12},
-      "steps": [
-        {"wait": 2500},
-        {"shot": "noon"},
-        {"down": ["KeyW"]},
-        {"wait": 2200},
-        {"shot": "noon-moving"},
-        {"up": ["KeyW"]},
-        {"perf": 2000}
-      ]
+     "eval": "__game.G.characters.stats",
+     "as": "builds"
     },
     {
-      "name": "people-crowd",
-      "about": "The instanced crowd beyond 47 m through a long lens: it should read as the same people as the full characters.",
-      "params": {"pos": "promenade", "time": 12, "traffic": 0.3, "hud": 0},
-      "steps": [
-        {"wait": 2500},
-        {"eval": "(()=>{const P=__game.G.player;__game.debug.cam(P.pos.x-1,2.4,P.pos.z,P.heading*180/Math.PI,-0.6,9)})()"},
-        {"wait": 600},
-        {"shot": "crowd-long-lens"},
-        {"eval": "({characters:__game.G.characters.stats,ai:__game.telemetry().systems.ai?.peds??null})", "as": "counts"}
-      ]
+     "eval": "__row(['shirt','shirtOld','officeB','kurta','sari','salwar','jeansW','police'],9);__cam(4.2,1.25,-4,50);1"
     },
     {
-      "name": "people-street-night",
-      "about": "The same at night under the lamps.",
-      "params": {"pos": "promenade", "time": 21},
-      "steps": [
-        {"wait": 2500},
-        {"shot": "night"}
-      ]
+     "step": 30
     },
     {
-      "name": "people-curves",
-      "about": "Speed curves: walk, jog and sprint from rest and the stop after each.",
-      "params": {"pos": "promenade", "time": 12, "peds": 0, "traffic": 0},
-      "steps": [
-        {"wait": 1200},
-        {"down": ["AltLeft"]},
-        {"trace": {"label": "walk", "ms": 2500, "every": 60, "hold": ["KeyW"], "analyze": "walk"}},
-        {"up": ["AltLeft"]},
-        {"trace": {"label": "walk-stop", "ms": 900, "every": 60, "analyze": "walk"}},
-        {"trace": {"label": "jog", "ms": 3000, "every": 60, "hold": ["KeyW"], "analyze": "walk"}},
-        {"trace": {"label": "jog-stop", "ms": 1200, "every": 60, "analyze": "walk"}},
-        {"trace": {"label": "sprint", "ms": 3500, "every": 60, "hold": ["KeyW", "ShiftLeft"], "analyze": "walk"}},
-        {"trace": {"label": "sprint-stop", "ms": 1500, "every": 60, "analyze": "walk"}}
-      ]
+     "shot": "row-a"
     },
     {
-      "name": "people-sit",
-      "about": "E sits on the sea wall; a movement key stands up again.",
-      "params": {"pos": "promenade", "time": 18, "traffic": 0.5},
-      "steps": [
-        {"wait": 1200},
-        {"eval": "(()=>{const G=__game.G,P=G.player,C=G.world.colliders;let b=null,bd=1e9;for(const s of C.shapes)if(s.tag==='parapet'||s.tag==='seawall'){const d=Math.hypot(s.x-P.pos.x,s.z-P.pos.z);if(d<bd){bd=d;b=s}}if(!b)return null;const ex=P.pos.x-b.x,ez=P.pos.z-b.z,l=Math.hypot(ex,ez);const q=C.resolveCircle(b.x+ex/l*1.1,b.z+ez/l*1.1,0.35);G.playerSys.teleport(q.x,q.z,Math.atan2(-ex,ez));return {tag:b.tag,bd,x:q.x,z:q.z}})()", "as": "wall"},
-        {"wait": 700},
-        {"shot": "prompt"},
-        {"key": "KeyE"},
-        {"wait": 2200},
-        {"assert": "__game.G.player.sitting === true", "msg": "E sits on the wall"},
-        {"shot": "sitting"},
-        {"eval": "(()=>{const G=__game.G,P=G.player,h=P.heading;__game.debug.cam(P.pos.x+Math.sin(h+0.8)*2.6,P.pos.y+0.7,P.pos.z-Math.cos(h+0.8)*2.6,(h+0.8+Math.PI)*180/Math.PI,-6,45)})()"},
-        {"wait": 300},
-        {"shot": "sitting-front"},
-        {"eval": "__game.debug.cam(null)"},
-        {"hold": "KeyS", "ms": 700},
-        {"wait": 600},
-        {"assert": "!__game.G.player.sitting && ['footpath','plaza'].includes(__game.telemetry().player.surface)", "msg": "a movement key stands up on the footpath"},
-        {"shot": "stood-up"}
-      ]
+     "eval": "__row(['tee','teeB','office','kurtaB','sariB','officeW','vendor','vendorB'],9);1"
     },
     {
-      "name": "people-driver",
-      "about": "The player at the wheel: side view, feet above the floor.",
-      "params": {"pos": "promenade", "time": 12, "veh": "sedan", "traffic": 0, "peds": 0, "hud": 0},
-      "steps": [
-        {"wait": 1000},
-        {"eval": "window.__side=(d,h,p)=>{const v=__game.G.player.vehicle,a=v.heading+Math.PI/2-0.35;__game.debug.cam(v.pos.x+Math.sin(a)*d,v.pos.y+h,v.pos.z-Math.cos(a)*d,(a+Math.PI)*180/Math.PI,p,40)};__side(3.4,1.2,-6);1"},
-        {"wait": 400},
-        {"shot": "driver-side"},
-        {"eval": "__side(3.2,0.12,3);1"},
-        {"wait": 300},
-        {"shot": "under-floor"}
-      ]
+     "step": 30
     },
     {
-      "name": "people-respawn-camera",
-      "about": "Camera after a real death and a real arrest, and in a narrow yard: full arm, clear of geometry.",
-      "params": {"pos": "promenade", "time": 12, "traffic": 0, "peds": 0.3},
-      "steps": [
-        {"wait": 1200},
-        {"eval": "__game.G.combat?.damagePlayer?.(9999,{kind:'fall'}),1"},
-        {"wait": 8500},
-        {"eval": "(()=>{const t=__game.telemetry();return {cam:t.systems.camera,surface:t.player.surface,mode:t.player.mode}})()", "as": "hospital"},
-        {"assert": "(()=>{const t=__game.telemetry();return t.player.mode==='foot'&&t.systems.camera.arm>2.4&&['footpath','plaza'].includes(t.player.surface)})()", "msg": "on foot on a footpath with a full camera arm after the hospital respawn"},
-        {"shot": "respawn-hospital"},
-        {"eval": "__game.G.events.emit('player:busted',{}),1"},
-        {"wait": 8500},
-        {"eval": "(()=>{const t=__game.telemetry();return {cam:t.systems.camera,surface:t.player.surface,mode:t.player.mode}})()", "as": "police"},
-        {"assert": "(()=>{const t=__game.telemetry();return t.player.mode==='foot'&&t.systems.camera.arm>2.4&&['footpath','plaza'].includes(t.player.surface)})()", "msg": "on foot on a footpath with a full camera arm after the police respawn"},
-        {"shot": "respawn-police"},
-        {"eval": "(()=>{const G=__game.G,s=G.world.spawnPoints.hospitals[0];G.playerSys.respawn(s.x,s.z,s.heading||0)})()"},
-        {"wait": 600},
-        {"assert": "__game.telemetry().systems.camera.arm > 2", "msg": "camera has room in a narrow yard"},
-        {"shot": "narrow-yard"}
-      ]
+     "shot": "row-b"
     },
     {
-      "name": "people-boat",
-      "about": "Boarding a moored boat from the jetty and stepping off again.",
-      "params": {"pos": "gateway", "time": 12, "traffic": 0, "peds": 0.2},
-      "steps": [
-        {"wait": 1200},
-        {"eval": "(()=>{const G=__game.G,m=(G.world.spawnPoints.moorings||[])[0],v=G.vehicles.find(q=>q.spec.water);if(!v)return {moorings:(G.world.spawnPoints.moorings||[]).length,boat:null};const x=m?.shoreX??v.pos.x,z=m?.shoreZ??v.pos.z;G.playerSys.teleport(x,z,Math.atan2(v.pos.x-x,-(v.pos.z-z)));return {d:Math.hypot(v.pos.x-x,v.pos.z-z),type:v.type}})()", "as": "boat"},
-        {"wait": 600},
-        {"key": "KeyF"},
-        {"wait": 1500},
-        {"assert": "!__game.G.vehicles.some(q=>q.spec.water) || !!__game.G.player.vehicle?.spec.water", "msg": "F boards the boat"},
-        {"shot": "aboard"},
-        {"key": "KeyF"},
-        {"wait": 1500},
-        {"assert": "__game.G.player.mode === 'foot' && __game.telemetry().player.surface !== 'water'", "msg": "steps off on to land"},
-        {"shot": "ashore"}
-      ]
+     "eval": "__row(['shirt','shirtQuiff','thug','salwar','sari','jeansW','cricket','hero'],9,0.001);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "row-backs"
+    },
+    {
+     "eval": "__row(['shirt','sari'],9);__cam(1.15,1.6,-2,40);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "faces-a"
+    },
+    {
+     "eval": "__row(['hero','jeansW'],9);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "faces-b"
+    },
+    {
+     "eval": "__row(['kurta','police'],9,Math.PI*0.72);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "faces-c"
+    },
+    {
+     "eval": "__row(['hero','office'],9,Math.PI*0.5);__ch.forEach(c=>{c.seedInfo.v=0;c.play('idle',{fade:0,restart:true});c.update(0.5,0)});(()=>{const G=__game.G,b=new G.camera.position.constructor();__ch[0].root.updateMatrixWorld(true);__ch[0].hand('right').getWorldPosition(b);__game.debug.cam(b.x+0.25,b.y+0.05,b.z+0.62,-22,-5,40)})();1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "hand"
+    },
+    {
+     "eval": "__row(['hero'],9,0.001);__ch[0].seedInfo.v=0;__cam(1.25,1.72,-12,50);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "shoulder"
+    },
+    {
+     "eval": "__row(['shirtOld','hero'],9,Math.PI*0.9);__cam(0.8,1.6,-1,40);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "faces-close"
     }
-  ]
+   ]
+  },
+  {
+   "name": "people-gaits",
+   "about": "Walk, run, sprint and seated clips from the side.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "window.__pose=(list)=>{const G=__game.G,P=G.player.pos;(window.__ch||[]).forEach(c=>c.dispose());window.__ch=list.map(([o,cl,sp,t,y],i)=>{const c=G.characters.create({seed:200+i*31,outfit:o});c.play(cl,{fade:0});c.ctx.phase=0;for(let k=0;k<Math.round(t*60);k++)c.update(1/60,sp);c.setPose(P.x+(i-(list.length-1)/2)*1.05,0.15+(y||0),P.z-9,Math.PI/2);return c;});const g=G.world.groundY(P.x,P.z)||0.15;__game.debug.cam(P.x,g+1.1,P.z-9+4.6,0,-3,50)};__pose([['shirt','walk',1.4,1.0],['shirt','walk',1.4,1.25],['jeansW','walk',1.4,1.1],['tee','run',3.05,1.0],['tee','run',3.05,1.18],['hero','sprint',5.6,1.0],['hero','sprint',5.6,1.12]]);1"
+    },
+    {
+     "step": 2
+    },
+    {
+     "shot": "gaits"
+    },
+    {
+     "eval": "__pose([['shirt','sit',0,1,0.75],['jeansW','sit',0,2.3,0.75],['kurtaB','sitGround',0,1],['sari','sitGround',0,1],['tee','eat',0,1.1],['office','talk',0,1],['hero','sitCar',0,1,0.6]]);1"
+    },
+    {
+     "step": 2
+    },
+    {
+     "shot": "seated"
+    }
+   ]
+  },
+  {
+   "name": "people-street",
+   "about": "The player and pedestrians on the promenade as played, noon.",
+   "params": {
+    "pos": "promenade",
+    "time": 12
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "noon"
+    },
+    {
+     "down": [
+      "KeyW"
+     ]
+    },
+    {
+     "wait": 2200
+    },
+    {
+     "shot": "noon-moving"
+    },
+    {
+     "up": [
+      "KeyW"
+     ]
+    },
+    {
+     "perf": 2000
+    }
+   ]
+  },
+  {
+   "name": "people-crowd",
+   "about": "The instanced crowd beyond 47 m through a long lens: it should read as the same people as the full characters.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "traffic": 0.3,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "eval": "(()=>{const P=__game.G.player;__game.debug.cam(P.pos.x-1,2.4,P.pos.z,P.heading*180/Math.PI,-0.6,9)})()"
+    },
+    {
+     "wait": 600
+    },
+    {
+     "shot": "crowd-long-lens"
+    },
+    {
+     "eval": "({characters:__game.G.characters.stats,ai:__game.telemetry().systems.ai?.peds??null})",
+     "as": "counts"
+    }
+   ]
+  },
+  {
+   "name": "people-street-night",
+   "about": "The same at night under the lamps.",
+   "params": {
+    "pos": "promenade",
+    "time": 21
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "night"
+    }
+   ]
+  },
+  {
+   "name": "people-curves",
+   "about": "Speed curves: walk, jog and sprint from rest and the stop after each.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "peds": 0,
+    "traffic": 0
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "down": [
+      "AltLeft"
+     ]
+    },
+    {
+     "trace": {
+      "label": "walk",
+      "ms": 2500,
+      "every": 60,
+      "hold": [
+       "KeyW"
+      ],
+      "analyze": "walk"
+     }
+    },
+    {
+     "up": [
+      "AltLeft"
+     ]
+    },
+    {
+     "trace": {
+      "label": "walk-stop",
+      "ms": 900,
+      "every": 60,
+      "analyze": "walk"
+     }
+    },
+    {
+     "trace": {
+      "label": "jog",
+      "ms": 3000,
+      "every": 60,
+      "hold": [
+       "KeyW"
+      ],
+      "analyze": "walk"
+     }
+    },
+    {
+     "trace": {
+      "label": "jog-stop",
+      "ms": 1200,
+      "every": 60,
+      "analyze": "walk"
+     }
+    },
+    {
+     "trace": {
+      "label": "sprint",
+      "ms": 3500,
+      "every": 60,
+      "hold": [
+       "KeyW",
+       "ShiftLeft"
+      ],
+      "analyze": "walk"
+     }
+    },
+    {
+     "trace": {
+      "label": "sprint-stop",
+      "ms": 1500,
+      "every": 60,
+      "analyze": "walk"
+     }
+    }
+   ]
+  },
+  {
+   "name": "people-sit",
+   "about": "E sits on the sea wall; a movement key stands up again.",
+   "params": {
+    "pos": "promenade",
+    "time": 18,
+    "traffic": 0.5
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player,C=G.world.colliders;let b=null,bd=1e9;for(const s of C.shapes)if(s.tag==='parapet'||s.tag==='seawall'){const d=Math.hypot(s.x-P.pos.x,s.z-P.pos.z);if(d<bd){bd=d;b=s}}if(!b)return null;const ex=P.pos.x-b.x,ez=P.pos.z-b.z,l=Math.hypot(ex,ez);const q=C.resolveCircle(b.x+ex/l*1.1,b.z+ez/l*1.1,0.35);G.playerSys.teleport(q.x,q.z,Math.atan2(-ex,ez));return {tag:b.tag,bd,x:q.x,z:q.z}})()",
+     "as": "wall"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "shot": "prompt"
+    },
+    {
+     "key": "KeyE"
+    },
+    {
+     "wait": 2200
+    },
+    {
+     "assert": "__game.G.player.sitting === true",
+     "msg": "E sits on the wall"
+    },
+    {
+     "shot": "sitting"
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player,h=P.heading;__game.debug.cam(P.pos.x+Math.sin(h+0.8)*2.6,P.pos.y+0.7,P.pos.z-Math.cos(h+0.8)*2.6,(h+0.8+Math.PI)*180/Math.PI,-6,45)})()"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "sitting-front"
+    },
+    {
+     "eval": "__game.debug.cam(null)"
+    },
+    {
+     "hold": "KeyS",
+     "ms": 700
+    },
+    {
+     "wait": 600
+    },
+    {
+     "assert": "!__game.G.player.sitting && ['footpath','plaza'].includes(__game.telemetry().player.surface)",
+     "msg": "a movement key stands up on the footpath"
+    },
+    {
+     "shot": "stood-up"
+    }
+   ]
+  },
+  {
+   "name": "people-driver",
+   "about": "The player at the wheel: side view, feet above the floor.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "veh": "sedan",
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "wait": 1000
+    },
+    {
+     "eval": "window.__side=(d,h,p)=>{const v=__game.G.player.vehicle,a=v.heading+Math.PI/2-0.35;__game.debug.cam(v.pos.x+Math.sin(a)*d,v.pos.y+h,v.pos.z-Math.cos(a)*d,(a+Math.PI)*180/Math.PI,p,40)};__side(3.4,1.2,-6);1"
+    },
+    {
+     "wait": 400
+    },
+    {
+     "shot": "driver-side"
+    },
+    {
+     "eval": "__side(3.2,0.12,3);1"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "under-floor"
+    }
+   ]
+  },
+  {
+   "name": "people-respawn-camera",
+   "about": "Camera after a real death and a real arrest, and in a narrow yard: full arm, clear of geometry.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "traffic": 0,
+    "peds": 0.3
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "__game.G.combat?.damagePlayer?.(9999,{kind:'fall'}),1"
+    },
+    {
+     "wait": 8500
+    },
+    {
+     "eval": "(()=>{const t=__game.telemetry();return {cam:t.systems.camera,surface:t.player.surface,mode:t.player.mode}})()",
+     "as": "hospital"
+    },
+    {
+     "assert": "(()=>{const t=__game.telemetry();return t.player.mode==='foot'&&t.systems.camera.arm>2.4&&['footpath','plaza'].includes(t.player.surface)})()",
+     "msg": "on foot on a footpath with a full camera arm after the hospital respawn"
+    },
+    {
+     "shot": "respawn-hospital"
+    },
+    {
+     "eval": "__game.G.events.emit('player:busted',{}),1"
+    },
+    {
+     "wait": 8500
+    },
+    {
+     "eval": "(()=>{const t=__game.telemetry();return {cam:t.systems.camera,surface:t.player.surface,mode:t.player.mode}})()",
+     "as": "police"
+    },
+    {
+     "assert": "(()=>{const t=__game.telemetry();return t.player.mode==='foot'&&t.systems.camera.arm>2.4&&['footpath','plaza'].includes(t.player.surface)})()",
+     "msg": "on foot on a footpath with a full camera arm after the police respawn"
+    },
+    {
+     "shot": "respawn-police"
+    },
+    {
+     "eval": "(()=>{const G=__game.G,s=G.world.spawnPoints.hospitals[0];G.playerSys.respawn(s.x,s.z,s.heading||0)})()"
+    },
+    {
+     "wait": 600
+    },
+    {
+     "assert": "__game.telemetry().systems.camera.arm > 2",
+     "msg": "camera has room in a narrow yard"
+    },
+    {
+     "shot": "narrow-yard"
+    }
+   ]
+  },
+  {
+   "name": "people-boat",
+   "about": "Boarding a moored boat from the jetty and stepping off again.",
+   "params": {
+    "pos": "gateway",
+    "time": 12,
+    "traffic": 0,
+    "peds": 0.2
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(()=>{const G=__game.G,m=(G.world.spawnPoints.moorings||[])[0],v=G.vehicles.find(q=>q.spec.water);if(!v)return {moorings:(G.world.spawnPoints.moorings||[]).length,boat:null};const x=m?.shoreX??v.pos.x,z=m?.shoreZ??v.pos.z;G.playerSys.teleport(x,z,Math.atan2(v.pos.x-x,-(v.pos.z-z)));return {d:Math.hypot(v.pos.x-x,v.pos.z-z),type:v.type}})()",
+     "as": "boat"
+    },
+    {
+     "wait": 600
+    },
+    {
+     "key": "KeyF"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "assert": "!__game.G.vehicles.some(q=>q.spec.water) || !!__game.G.player.vehicle?.spec.water",
+     "msg": "F boards the boat"
+    },
+    {
+     "shot": "aboard"
+    },
+    {
+     "key": "KeyF"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "assert": "__game.G.player.mode === 'foot' && __game.telemetry().player.surface !== 'water'",
+     "msg": "steps off on to land"
+    },
+    {
+     "shot": "ashore"
+    }
+   ]
+  },
+  {
+   "name": "people-bust-camera",
+   "about": "Arrested beside a car with constables close by, at night: the camera swings to an open view and people between are faded.",
+   "params": {
+    "pos": "ballard",
+    "time": 20,
+    "traffic": 0,
+    "peds": 0.2,
+    "weather": "haze"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "window.__see=()=>{const G=__game.G,P=G.player,c=G.camera.position,C=G.world.colliders;let ok=0,n=0;const faded=(p)=>{const m=p.character?.rig?.bones?.[21]?.matrixWorld.elements[12]||0;return m>0.5};for(const y of [0.3,0.7,1.1,1.5]){n++;const tx=P.pos.x,ty=P.pos.y+(P.mode==='dead'?y*0.25:y),tz=P.pos.z,dx=tx-c.x,dy=ty-c.y,dz=tz-c.z,L=Math.hypot(dx,dy,dz);let b=false;const h=C.raycast(c.x,c.y,c.z,dx,dy,dz,L-0.4,s=>!(s.type==='circle'&&s.r<0.6)&&s.y1>0.9);if(h)b='wall';for(const v of G.vehicles){if(v===P.vehicle||v.spec.twoWheeler)continue;const cs=Math.cos(v.heading),sn=Math.sin(v.heading);for(let t=0;t<1;t+=0.02){const x=c.x+dx*t-v.pos.x,z=c.z+dz*t-v.pos.z,yy=c.y+dy*t-v.pos.y;if(Math.abs(x*cs+z*sn)<v.hx&&Math.abs(-x*sn+z*cs)<v.hz&&yy<v.spec.height*0.9){b='car';break}}}for(const p of G.peds){if(!p.character||p.vehicle||faded(p))continue;const px=p.pos.x-c.x,pz=p.pos.z-c.z,l=Math.hypot(dx,dz),t=(px*dx+pz*dz)/l;if(t>0.1&&t<l-0.4&&Math.abs(px*dz-pz*dx)/l<0.3)b='person'}if(!b)ok++;else window.__why=b}return {seen:ok/n,why:window.__why||null,arm:__game.telemetry().systems.camera.arm,mode:P.mode}};1"
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player;G.vehicleSys.spawn('sedan',P.pos.x+(-1.7),P.pos.z+(0.8),P.heading+(0),{parked:true});G.pedSys.spawn('cop',P.pos.x+(0.7),P.pos.z+(1.2),0,{state:'stand'});G.pedSys.spawn('cop',P.pos.x+(0.1),P.pos.z+(2.0),0,{state:'stand'});})(),1"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "eval": "__game.G.events.emit('player:busted',{}),1"
+    },
+    {
+     "wait": 1800
+    },
+    {
+     "eval": "__see()",
+     "as": "bust"
+    },
+    {
+     "assert": "__see().seen>=0.75",
+     "msg": "the arrested player is in clear view"
+    },
+    {
+     "shot": "bust"
+    },
+    {
+     "wait": 5200
+    },
+    {
+     "eval": "__see()",
+     "as": "respawn"
+    },
+    {
+     "assert": "__see().seen>=0.75",
+     "msg": "the player is in clear view after the respawn"
+    },
+    {
+     "shot": "respawn"
+    }
+   ]
+  },
+  {
+   "name": "people-end-frames",
+   "about": "The frame a mission ends on: at the wheel with traffic behind, just out of the car, and boxed in between parked cars.",
+   "params": {
+    "pos": "ballard",
+    "time": 18,
+    "traffic": 0,
+    "peds": 0.2,
+    "veh": "sedan"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "window.__see=()=>{const G=__game.G,P=G.player,c=G.camera.position,C=G.world.colliders;let ok=0,n=0;const faded=(p)=>{const m=p.character?.rig?.bones?.[21]?.matrixWorld.elements[12]||0;return m>0.5};for(const y of [0.3,0.7,1.1,1.5]){n++;const tx=P.pos.x,ty=P.pos.y+(P.mode==='dead'?y*0.25:y),tz=P.pos.z,dx=tx-c.x,dy=ty-c.y,dz=tz-c.z,L=Math.hypot(dx,dy,dz);let b=false;const h=C.raycast(c.x,c.y,c.z,dx,dy,dz,L-0.4,s=>!(s.type==='circle'&&s.r<0.6)&&s.y1>0.9);if(h)b='wall';for(const v of G.vehicles){if(v===P.vehicle||v.spec.twoWheeler)continue;const cs=Math.cos(v.heading),sn=Math.sin(v.heading);for(let t=0;t<1;t+=0.02){const x=c.x+dx*t-v.pos.x,z=c.z+dz*t-v.pos.z,yy=c.y+dy*t-v.pos.y;if(Math.abs(x*cs+z*sn)<v.hx&&Math.abs(-x*sn+z*cs)<v.hz&&yy<v.spec.height*0.9){b='car';break}}}for(const p of G.peds){if(!p.character||p.vehicle||faded(p))continue;const px=p.pos.x-c.x,pz=p.pos.z-c.z,l=Math.hypot(dx,dz),t=(px*dx+pz*dz)/l;if(t>0.1&&t<l-0.4&&Math.abs(px*dz-pz*dx)/l<0.3)b='person'}if(!b)ok++;else window.__why=b}return {seen:ok/n,why:window.__why||null,arm:__game.telemetry().systems.camera.arm,mode:P.mode}};1"
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player;const v=P.vehicle,s=Math.sin(v.heading),c=-Math.cos(v.heading);G.vehicleSys.spawn('van',v.pos.x-s*6.2,v.pos.z-c*6.2,v.heading,{parked:true});})(),1"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "__see()",
+     "as": "inside"
+    },
+    {
+     "assert": "__see().seen>=0.75",
+     "msg": "own car in clear view with a van on the bumper"
+    },
+    {
+     "shot": "inside-car"
+    },
+    {
+     "key": "KeyF"
+    },
+    {
+     "wait": 2200
+    },
+    {
+     "eval": "__see()",
+     "as": "beside"
+    },
+    {
+     "assert": "__game.G.player.mode==='foot'&&__see().seen>=0.75",
+     "msg": "clear view beside the car"
+    },
+    {
+     "shot": "beside-car"
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player;const h=P.heading,s=Math.sin(h),c=-Math.cos(h);G.vehicleSys.spawn('suv',P.pos.x-s*3.6,P.pos.z-c*3.6,h+1.57,{parked:true});G.cameraSys.snap();})(),1"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "eval": "__see()",
+     "as": "boxed"
+    },
+    {
+     "assert": "__see().seen>=0.75",
+     "msg": "clear view with a car right behind"
+    },
+    {
+     "shot": "boxed-in"
+    }
+   ]
+  },
+  {
+   "name": "people-in-crowd",
+   "about": "The player in the middle of a tight crowd.",
+   "params": {
+    "pos": "promenade",
+    "time": 17,
+    "traffic": 0.3,
+    "peds": 0.4
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "window.__see=()=>{const G=__game.G,P=G.player,c=G.camera.position,C=G.world.colliders;let ok=0,n=0;const faded=(p)=>{const m=p.character?.rig?.bones?.[21]?.matrixWorld.elements[12]||0;return m>0.5};for(const y of [0.3,0.7,1.1,1.5]){n++;const tx=P.pos.x,ty=P.pos.y+(P.mode==='dead'?y*0.25:y),tz=P.pos.z,dx=tx-c.x,dy=ty-c.y,dz=tz-c.z,L=Math.hypot(dx,dy,dz);let b=false;const h=C.raycast(c.x,c.y,c.z,dx,dy,dz,L-0.4,s=>!(s.type==='circle'&&s.r<0.6)&&s.y1>0.9);if(h)b='wall';for(const v of G.vehicles){if(v===P.vehicle||v.spec.twoWheeler)continue;const cs=Math.cos(v.heading),sn=Math.sin(v.heading);for(let t=0;t<1;t+=0.02){const x=c.x+dx*t-v.pos.x,z=c.z+dz*t-v.pos.z,yy=c.y+dy*t-v.pos.y;if(Math.abs(x*cs+z*sn)<v.hx&&Math.abs(-x*sn+z*cs)<v.hz&&yy<v.spec.height*0.9){b='car';break}}}for(const p of G.peds){if(!p.character||p.vehicle||faded(p))continue;const px=p.pos.x-c.x,pz=p.pos.z-c.z,l=Math.hypot(dx,dz),t=(px*dx+pz*dz)/l;if(t>0.1&&t<l-0.4&&Math.abs(px*dz-pz*dx)/l<0.3)b='person'}if(!b)ok++;else window.__why=b}return {seen:ok/n,why:window.__why||null,arm:__game.telemetry().systems.camera.arm,mode:P.mode}};1"
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player;G.pedSys.spawn('civilian',P.pos.x+(0.30),P.pos.z+(1.10),0.4,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(-0.60),P.pos.z+(1.50),2,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(0.50),P.pos.z+(2.00),3,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(-0.20),P.pos.z+(2.60),1,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(1.10),P.pos.z+(1.00),4,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(-1.20),P.pos.z+(0.40),5,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(1.30),P.pos.z+(-0.50),2,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(-0.90),P.pos.z+(-1.10),1,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(0.40),P.pos.z+(-1.50),3,{state:'stand'});G.pedSys.spawn('civilian',P.pos.x+(0.10),P.pos.z+(3.20),0,{state:'stand'});})(),1"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "__see()",
+     "as": "crowd"
+    },
+    {
+     "assert": "__see().seen>=0.75",
+     "msg": "the player can be seen through the crowd"
+    },
+    {
+     "shot": "crowd"
+    },
+    {
+     "hold": "KeyW",
+     "ms": 900
+    },
+    {
+     "shot": "crowd-moving"
+    }
+   ]
+  },
+  {
+   "name": "people-train",
+   "about": "Board a local at a platform with E, ride it, look round with C, get off with E.",
+   "params": {
+    "pos": "churchgate",
+    "time": 9,
+    "traffic": 0.3,
+    "peds": 0.4
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "window.__log={};window.__press=(c)=>{for(const t of ['keydown','keyup'])setTimeout(()=>window.dispatchEvent(new KeyboardEvent(t,{code:c,key:c.slice(3).toLowerCase(),bubbles:true})),t==='keyup'?120:0)};window.__iv=setInterval(()=>{const G=__game.G,T=G.trains,P=G.player,L=window.__log;if(!T){L.none=1;return}if(P.mode==='train'){L.aboard??=G.time.t;if(window.__wantOff&&G.playerSys.prompt?.text==='Get off'){L.offPrompt=1;window.__wantOff=0;window.__press('KeyE')}return}if(L.aboard){L.off=P.mode;return}if(G.playerSys.prompt?.text==='Board'){L.boardPrompt=1;if(!L.pressed){L.pressed=1;setTimeout(()=>window.__press('KeyE'),600)}return}if(L.placed&&G.time.t-L.placed<3)return;for(const tr of T.list){if(!tr.doorsOpen||tr.dwell<5)continue;for(const k of [2,3,4])for(const sd of [1,-1]){const c=T.coachAt(tr,k,{}),q=2.6*sd,x=c.x+q*Math.cos(c.h),z=c.z+q*Math.sin(c.h);if(G.world.groundY(x,z)<c.y+0.4||G.world.colliders.blocked(x,z,0.35))continue;G.playerSys.teleport(x,z,c.h-sd*Math.PI/2);L.placed=G.time.t;L.pressed=0;return}}},250);1"
+    },
+    {
+     "wait": 45000
+    },
+    {
+     "eval": "({log:window.__log,mode:__game.G.player.mode,state:__game.G.player.train?.state})",
+     "as": "boarded"
+    },
+    {
+     "assert": "window.__log.boardPrompt===1&&__game.G.player.mode==='train'",
+     "msg": "the Board prompt is offered and E boards"
+    },
+    {
+     "shot": "riding"
+    },
+    {
+     "key": "KeyC"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "shot": "inside"
+    },
+    {
+     "key": "KeyC"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "shot": "over"
+    },
+    {
+     "key": "KeyC"
+    },
+    {
+     "eval": "(()=>{const tr=__game.G.player.train;window.__wantOff=1;if(tr)tr.phase+=Math.max(0,tr.eta-8);return tr&&tr.eta})()"
+    },
+    {
+     "wait": 25000
+    },
+    {
+     "eval": "({log:window.__log,mode:__game.G.player.mode})",
+     "as": "stop"
+    },
+    {
+     "assert": "window.__log.offPrompt===1&&__game.G.player.mode==='foot'",
+     "msg": "E gets off at the stop"
+    },
+    {
+     "shot": "off"
+    }
+   ]
+  },
+  {
+   "name": "people-aim",
+   "about": "Both hands on the gun, from behind and from the side; a fist and a hit.",
+   "params": {
+    "pos": "promenade",
+    "time": 15,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player;Object.assign(P.weapons.rifle,{owned:true,ammo:90,clip:30});Object.assign(P.weapons.pistol,{owned:true,ammo:90,clip:12});P.weapon='rifle';})(),1"
+    },
+    {
+     "mouse": {
+      "down": "right"
+     }
+    },
+    {
+     "wait": 900
+    },
+    {
+     "shot": "rifle-behind"
+    },
+    {
+     "eval": "window.__sd=(a,d,h)=>{const P=__game.G.player,y=P.heading+a;__game.debug.cam(P.pos.x+Math.sin(y)*d,P.pos.y+h,P.pos.z-Math.cos(y)*d,(y+Math.PI)*180/Math.PI,-3,42)};__sd(-0.9,1.9,1.45);1"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "rifle-side"
+    },
+    {
+     "eval": "__game.G.player.weapon='pistol',1"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "shot": "pistol-side"
+    },
+    {
+     "mouse": {
+      "up": "right"
+     }
+    },
+    {
+     "wait": 700
+    },
+    {
+     "eval": "__sd(-1.2,2.2,1.4),1"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "relaxed"
+    }
+   ]
+  },
+  {
+   "name": "people-bench",
+   "about": "Sitting on a bench heals slowly.",
+   "params": {
+    "pos": "promenade",
+    "time": 10,
+    "traffic": 0.2,
+    "peds": 0.2
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player,C=G.world.colliders;let b=null,bd=1e9;for(const s of C.shapes)if(s.tag==='bench'){const d=Math.hypot(s.x-P.pos.x,s.z-P.pos.z);if(d<bd){bd=d;b=s}}if(!b)return null;for(let k=0;k<16;k++){const a=k*0.393,x=b.x+Math.sin(a)*1.05,z=b.z-Math.cos(a)*1.05;if(!C.blocked(x,z,0.33)&&G.world.surface(x,z)!=='water'){G.playerSys.teleport(x,z,a+Math.PI);P.health=60;return {bd,x,z}}}return 'no spot'})()",
+     "as": "bench"
+    },
+    {
+     "wait": 600
+    },
+    {
+     "key": "KeyE"
+    },
+    {
+     "wait": 5000
+    },
+    {
+     "eval": "({sitting:__game.G.player.sitting,health:__game.G.player.health})",
+     "as": "seated"
+    },
+    {
+     "assert": "__game.G.player.sitting===true&&__game.G.player.health>63",
+     "msg": "seated on the bench and healing"
+    },
+    {
+     "shot": "bench"
+    }
+   ]
+  },
+  {
+   "name": "people-far-shore",
+   "about": "Leaving a boat out at sea is refused.",
+   "params": {
+    "pos": "gateway",
+    "time": 12,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(()=>{const G=__game.G,v=G.vehicles.find(q=>q.spec.water);if(!v)return null;G.playerSys.enterVehicle(v,true);for(let d=60;d<400;d+=20)for(let k=0;k<12;k++){const a=k*0.52,x=v.pos.x+Math.sin(a)*d,z=v.pos.z-Math.cos(a)*d;let ok=true;for(let j=0;j<16&&ok;j++)for(const r of [6,12,18])if(G.world.surface(x+Math.sin(j*0.393)*r,z-Math.cos(j*0.393)*r)!=='water')ok=false;if(ok){G.playerSys.teleport(x,z,a);return {d,a}}}return 'none'})()",
+     "as": "sea"
+    },
+    {
+     "wait": 800
+    },
+    {
+     "key": "KeyF"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "assert": "__game.G.player.mode==='driving'&&!!__game.G.player.vehicle?.spec.water",
+     "msg": "stays aboard far from land"
+    },
+    {
+     "shot": "refused"
+    }
+   ]
+  },
+  {
+   "name": "people-closeup-night",
+   "about": "Faces, hands and cloth at 1 m and 3 m under the lamps.",
+   "params": {
+    "pos": "promenade",
+    "time": 21,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "wait": 9000
+    },
+    {
+     "eval": "window.__row=(names,z0,back)=>{const G=__game.G,P=G.player.pos;(window.__ch||[]).forEach(c=>c.dispose());window.__ch=names.map((o,i)=>{const c=G.characters.create({seed:100+i*17,outfit:o});c.setPose(P.x+(i-(names.length-1)/2)*0.78,G.world.groundY(P.x,P.z-z0)||0.15,P.z-z0,back||Math.PI);c.play('idle',{fade:0});c.update(0.1,0);return c;});};window.__cam=(d,h,p,f)=>{const P=__game.G.player.pos;__game.debug.cam(P.x,(__game.G.world.groundY(P.x,P.z)||0.15)+h,P.z-9+d,0,p,f)};__game.G.player.character.root.visible=true;1"
+    },
+    {
+     "eval": "__row(['shirtOld','hero','sari'],9);__cam(1.3,1.55,-3,46);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "one-metre"
+    },
+    {
+     "eval": "__row(['police','hero','salwar','thug'],9);__cam(3,1.35,-3,50);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "three-metres"
+    }
+   ]
+  },
+  {
+   "name": "people-cst-night",
+   "about": "Pedestrians close to the camera outside CST at night, from before the close-up builds arrive until after: whole bodies in every frame.",
+   "params": {
+    "pos": "cst",
+    "time": 21,
+    "cam": "160,2.2,-378,42,-8,60",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "eval": "(()=>{const G=__game.G,c=G.camera.position,a=42*Math.PI/180;['civilian','civilian','cop','civilian','vendor','civilian','civilian','civilian'].forEach((r,i)=>{const d=3+i*1.1,o=(i%4-1.5)*0.9;G.pedSys.spawn(r,c.x+Math.sin(a)*d+Math.cos(a)*o,c.z-Math.cos(a)*d+Math.sin(a)*o,i,{state:'stand'})});return 1})()"
+    },
+    {
+     "eval": "(()=>{const G=__game.G;return {tri:__game.telemetry().draw.triangles,parts:(()=>{const m={};G.scene.traverse(o=>{if(!o.isMesh||!o.visible)return;const k=(o.name||o.material.name||'unnamed').replace(/-.*/,''),t=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);m[k]=(m[k]||0)+Math.round(t)});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8)})(),near:G.peds.filter(p=>p.character&&Math.hypot(p.pos.x-G.camera.position.x,p.pos.z-G.camera.position.z)<25).map(p=>{const c=p.character,g=c.root.geometry;return [c.outfit,g===c.rig.full?'close':g===c.rig.mid?'mid':'other',+c.fade.toFixed(2),g.index.count/3]})}})()",
+     "as": "t0"
+    },
+    {
+     "shot": "cst-0"
+    },
+    {
+     "wait": 3500
+    },
+    {
+     "eval": "(()=>{const G=__game.G;return {tri:__game.telemetry().draw.triangles,parts:(()=>{const m={};G.scene.traverse(o=>{if(!o.isMesh||!o.visible)return;const k=(o.name||o.material.name||'unnamed').replace(/-.*/,''),t=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);m[k]=(m[k]||0)+Math.round(t)});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8)})(),near:G.peds.filter(p=>p.character&&Math.hypot(p.pos.x-G.camera.position.x,p.pos.z-G.camera.position.z)<25).map(p=>{const c=p.character,g=c.root.geometry;return [c.outfit,g===c.rig.full?'close':g===c.rig.mid?'mid':'other',+c.fade.toFixed(2),g.index.count/3]})}})()",
+     "as": "t1"
+    },
+    {
+     "shot": "cst-1"
+    },
+    {
+     "wait": 6000
+    },
+    {
+     "eval": "(()=>{const G=__game.G;return {tri:__game.telemetry().draw.triangles,parts:(()=>{const m={};G.scene.traverse(o=>{if(!o.isMesh||!o.visible)return;const k=(o.name||o.material.name||'unnamed').replace(/-.*/,''),t=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);m[k]=(m[k]||0)+Math.round(t)});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8)})(),near:G.peds.filter(p=>p.character&&Math.hypot(p.pos.x-G.camera.position.x,p.pos.z-G.camera.position.z)<25).map(p=>{const c=p.character,g=c.root.geometry;return [c.outfit,g===c.rig.full?'close':g===c.rig.mid?'mid':'other',+c.fade.toFixed(2),g.index.count/3]})}})()",
+     "as": "t2"
+    },
+    {
+     "shot": "cst-2"
+    },
+    {
+     "wait": 4000
+    },
+    {
+     "eval": "(()=>{const G=__game.G;return {tri:__game.telemetry().draw.triangles,parts:(()=>{const m={};G.scene.traverse(o=>{if(!o.isMesh||!o.visible)return;const k=(o.name||o.material.name||'unnamed').replace(/-.*/,''),t=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);m[k]=(m[k]||0)+Math.round(t)});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8)})(),near:G.peds.filter(p=>p.character&&Math.hypot(p.pos.x-G.camera.position.x,p.pos.z-G.camera.position.z)<25).map(p=>{const c=p.character,g=c.root.geometry;return [c.outfit,g===c.rig.full?'close':g===c.rig.mid?'mid':'other',+c.fade.toFixed(2),g.index.count/3]})}})()",
+     "as": "t3"
+    },
+    {
+     "shot": "cst-3"
+    }
+   ]
+  }
+ ]
 }

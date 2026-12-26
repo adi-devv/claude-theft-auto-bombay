@@ -447,3 +447,96 @@ here, relay cross-area requests, integrate (check-map, smoke, integ), run
 critic with the same brief as round 2 (no previous scores), record `CRITIC.md`, update the
 tables, commit, tag `round-3`, push, then round 4. Check the weekly limit at each report
 (stop and power-off rule in the Protocol section).
+
+Round 3 builder reports as they arrive (unverified until integration):
+
+- CITY (169,078 tokens): giant asphalt cracks gone; white markings,
+  zebras, stop lines; Marine Drive reads four lanes a side; ~4,300 dressing items (only
+  Horniman Garden's centre still bare on a 3 m grid check); docks with sheds, gantries,
+  containers, berthed ships; denser Causeway; Oval and clear-weather sea no longer tile;
+  Regal palms removed; `view-map-overview` 1.96 M → 1.34 M triangles, world max 1.46 M;
+  programs ≤ 40 in its runs. 36 of 38 world scenarios seen ok. Not proven: frame spikes, load
+  time (27–51 s on the busy machine), draw-call split (416 total), Eros parking exclusion;
+  Kala Ghoda signal pole still there; platforms got no new props. New files `docks.js`,
+  `dress.js`, `pg.js`; collider tags `ship, crane, lorry, cargo, railing, barricade`.
+  Requests relayed: LANDMARKS (Malabar ~100k triangles), PEOPLE (missing torsos and detached
+  heads in a CST night shot; name meshes). Open: VEHICLES wheel LOD/shadows; harness should
+  record frame times in `lm-*` scenarios.
+- RENDER (343,052 tokens): tracers now thin 2.5 m streaks; explosion keeps detail;
+  lightning is a brief directional flash with shadows and a visible bolt; programs 46 → 40
+  (its own 12 → 5); rain path 90 → 30 reflection fetches a pixel, GPU frame about 8.7 → 7.2 ms
+  (noisy); subtle material work (no before/after). Its gate: 12/21, all nine failures are
+  draw calls of 618–652 on the first frame behind the loading screen (223–311 after).
+  Not done: bullet holes not rechecked; white chunks after the explosion, source unknown.
+  Added `rawMaterial` in `shared.js`, optional `SB_SKIN` define. Requests relayed: VEHICLES
+  (single-pass glass), PEOPLE (`SB_SKIN`, `cLine`), PLAY (merge markers). For integration:
+  CITY props always set `instanceColor`; `break` when `B.z <= 0` in the road headlight loop;
+  first-frame draw calls against the 600 gate.
+- PEOPLE (240,698 tokens): separate fingers with nails, hairline, eyeballs, zipped
+  jacket distinct from skin (seen at 1 m and 3 m, day and night); two-handed aiming; camera
+  avoids vehicles, fades people, swings to an open view on bust or death (mission-end frames
+  were staged, not from a real mission); train boarding with `E`, standing ride, three views;
+  bench healing, "Too far from shore", sari drape. Its gate: 10/19, all nine failures are
+  peak draw calls of 605–626 (final frames 60–290). Not done: seated train pose; hair and
+  beard edges jagged close up. CST missing torsos not reproduced (likely a half-edited file
+  caught mid-build; retake at integration). Crowd is 227–242k triangles at CST, now named
+  `crowd`. Added `G.characters.clearView`, `setFade`, clip `hang`. Requests relayed to LIFE
+  (ground cutting through coaches near Dhobi Talao; riders blocking interior views). For
+  integration: first-frame draw-call spike; dotted pattern on skin and trousers.
+- VEHICLES (213,653 tokens): drive suite 31/31. 28 vehicles in view with shadows 886k → 208k
+  triangles (full detail for up to 12 within ~44 m, coarse meshes beyond and for shadows);
+  programs 37 after single-pass glass; bodies rebuilt (recessed door seams, flared arches,
+  layered lamps, new police jeep, clean paint), close-ups of all 15 road types by day;
+  autorickshaw peak roll 18° in the slalom, tips only on a lock-to-lock flick at 60 and can
+  be righted; bus 70.7 km/h (about 17 s to 60); taxi clear of the median, cabin not whited
+  out; yellow bar gone; V-wake and finer spray. New: above 25 km/h with no steering input the
+  player's car gently follows the road's bend. Not done: wake looks solid from above, yacht's
+  wake not visible in its shot; side-ram and kerb tipping untested. Meshes named `veh-…`.
+  For integration: brake glow hard edge in `src/world/materials.js` (`step(-0.19, bk)`);
+  sharp headlight cone at the bumper; one 793-call peak in `closeups-cars` (later 566).
+- LANDMARKS (358,839 tokens at its first pause; later notifications showed 92,883 and then
+  107,995, which looks like the counter restarting when it resumed; counted as 466,834, which
+  may overstate): suite 45/45, every shot viewed. Gateway re-proportioned (narrower wings, low
+  dome); Flora, Wellington, Regal, Ballard (Port Trust, memorial, gatehouse), Nariman Point
+  now read from silhouette by its account; Malabar 100k → 25.7k triangles; Kala Ghoda plinth
+  raised to 4.6 m and horse enlarged; fountains are particle droplets (faint in stills); all
+  scenarios wait 1.5 s. Weaker: Kala Ghoda horse dim at night, Churchgate known by its mural
+  and sign, University scenario crops the tower. New file `lm-icons.js`. For integration:
+  lamp posts in front of Wellington and Flora, signal and lamp by Kala Ghoda, tree over
+  Churchgate's right side; `runFountains` chains `scene.onBeforeRender`; `f_cLine` warning.
+- Orchestrator while waiting: the 605–652 draw-call peaks were the shader warm-up frame drawn
+  unculled behind the loading screen; telemetry now reports it as `draw.warmCalls` and keeps
+  it out of the per-frame peak. Brake glow fades in smoothly; headlight loop skips empty slots.
+
+- PLAY (299,850 tokens): driven missions (key presses only, live traffic, three seeds):
+  latest runs m1–m5 each 3/3, but not on one frozen build (the batch before was m2 2/3,
+  m4 2/3, m5 1/3; m1 and m3 not rerun after the final edits); the driver still clips lamp
+  posts and sometimes people. Missions: accidents forgiven, looser timers, softer m4/m5
+  fights, free m4 respray, wider garage spot. Trains: ₹10 fare, prompts, arrival toast,
+  station icons. HUD shows the player prompt. Markers merged into one program. White chunks
+  after explosions were cash pickups washed out by emissive, now green. Not done: train horn,
+  "Out cold" screen nearly white after an explosion, `mission-*` scenarios not rerun after
+  the last edits. Added `G.missions.trains`, `G.audio.rolls`, `panOf`, mission `forgive`,
+  stage `quiet`. Requests relayed to LIFE (vendors in the road, Gateway jam, boardable train
+  with none visible). For integration or round 4: `F` should prefer the mission vehicle;
+  corner lamps near (221,-21) and (52,418) are repeatedly hit; `lightning` event carries no
+  position.
+- LIFE (121,367 tokens in its final notification; it ran 162 tool calls over 2.7 hours, so this is probably a restarted counter and understates): suite 32/32. Soaks 1/5 → 5/5; traffic hits on pedestrians
+  11 → 0 at CST; worst stuck 13.3 → 7.5 s; 85–96% moving; noon landmark frames now hold
+  17–59 moving vehicles and 69–145 people; AI step 0.45–0.62 ms; nearest pedestrian at spawn
+  1.84 m. Trains: Western and Central rides out and back seen working; `G.trains = {list,
+  nearestBoardable, board, alight, coachAt, FLOOR, aboard}`, events `train:arrived/departed/
+  boarded/alighted`; `alight()` only at the terminus. Vendors: 278 of 497 posts were in the
+  road, now moved or dropped. Gateway waits shorter; Regal roundabout still queues. Remaining:
+  some non-default seeds may exceed 8 s (causeway seed 4 reached 17.4 s, not retested);
+  pedestrians on the road near GPO. For integration: the sea plane (y −1.55) fills the −6 m
+  rail cutting and cuts through coaches; seven moored boats use live-vehicle slots.
+- Integration (orchestrator, idle machine): check-map 7,744 passed; smoke 4/4 and integ 6/6;
+  load about 6.5 s (first boot 13.9 s); 122–125 fps clear and 62.5 fps in rain, frame p95
+  16.0–16.4 ms (rain no longer misses 16.7); peak 328 draw calls after the warm-up frame;
+  up to 1.18 M triangles; 27 vehicles and 85–204 pedestrians alive. Fixes made here: sea
+  masked out inland (it flooded the rail cutting), lightning event carries `bearing, x, z`,
+  Flora Fountain keep-clear for street furniture. Seen in my own shots: promenade crowd and
+  vendors at dusk, four-lane Marine Drive at night with white lane lines, Churchgate
+  platforms with a white-and-purple local and passengers. Still wrong in my shots: a palm
+  grows through the statue plinth at Chowpatty; the taxi roof sign still glares white.

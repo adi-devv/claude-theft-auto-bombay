@@ -32,6 +32,7 @@ export function lanePath(net, stops, { lane = 0, grip = 7, vmax = 30 } = {}) {
     const nx = legs[k + 1];
     if (!nx || nx.road === road) return;
     const node = dir > 0 ? road.b : road.a;
+    if (net.nodes.get(node)?.kind === 'signal' && pts.length) pts[pts.length - 1].stop = { node, road }; // the stop line
     if ((nx.dir > 0 ? nx.road.a : nx.road.b) === node) for (const p of net.junctionPath(node, road, dir, ln, nx.road, nx.dir, Math.min(lane, nx.road.lanes - 1))) add(p.x, p.z);
   });
   for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
@@ -107,7 +108,12 @@ export function createDriver(G, vehicle, pts, { cruise = 14, start = 0, avoid = 
         if (w > 0.65) want = Math.min(want, Math.max(4, os));
       };
       for (const o of G.vehicles) if (o !== v) dodge(o, o.hx || 0.9);
-      for (const o of G.peds) if (o.health > 0) dodge(o, 0.4);
+      for (const o of G.peds) if (o.health > 0) {
+        dodge(o, 0.4);
+        // Slow to a crawl for somebody right in front: these drivers are crooks, not butchers.
+        const rx = o.pos.x - px, rz = o.pos.z - pz, f = rx * sh - rz * ch;
+        if (f > 0 && f < 5 + sp * 0.8 && Math.abs(rx * ch + rz * sh) < (v.hx || 0.9) + 0.6) want = Math.min(want, Math.max(1.9, (f - 4) * 0.9));
+      }
       push = clamp(push, -3.4, 3.4);
       d.side += clamp(push - d.side, -6 * dt, 6 * dt);
       tx += ch * d.side; tz += sh * d.side;

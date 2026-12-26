@@ -6,10 +6,12 @@ import { createShops } from './shops.js';
 import { buildYacht } from './yacht.js';
 import { createSave } from './save.js';
 import { createMarkerVisuals } from './markers.js';
+import { createTrainService } from './trains.js';
 import { KIND } from '../ui/glyphs.js';
 
 export default function create(G) {
-  let engine, story, side, shops, save, visuals, yacht, yachtShown = false, knockT = -9;
+  let engine, story, side, shops, save, visuals, yacht, trains, yachtShown = false, knockT = -9;
+  const heat = { t: -99, runT: -99, type: '', meant: false }; // crimes during the current job
   const done = new Set();
   let retry = null; // { def, t } — offer to restart after a failure
   let last = null, autosave = 0;
@@ -39,6 +41,7 @@ export default function create(G) {
     if (def === yacht.def && !yacht.available()) { G.ui?.toast?.('No yacht at the moorings tonight', 'info'); return false; }
     side.cancel();
     retry = null;
+    heat.meant = false; heat.type = '';
     engine.start(def);
     refresh();
     return true;
@@ -54,6 +57,27 @@ export default function create(G) {
     },
     failed(def) { retry = { def, t: 14 }; refresh(); },
   };
+
+  // In a driving job (`forgive`) an accident is an accident: running somebody over costs one
+  // beacon at most, and it goes out again after a few seconds. Guns, theft and fighting the
+  // police are meant, and from then on the law is on its own.
+  const ACCIDENT = new Set(['hitPed', 'killPed', 'hitCop']); // only together with a run-over, see below
+  function forgive() {
+    const run = engine.run;
+    if (!run) return;
+    // A `quiet` stage is out of the law's hearing altogether.
+    if (run.def.stages[run.i].quiet) { heat.type = ''; if (P.wanted) G.wantedSys?.clear?.(); return; }
+    if (!run.def.forgive) return;
+    if (heat.type) {
+      // F beside the job's own car, but a rider had pulled up closer: the wrong door, not a robbery.
+      const wrongDoor = heat.type === 'carjack' && run.c.vehicles.some((v) => v !== P.vehicle && Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 6);
+      if (!wrongDoor && (!ACCIDENT.has(heat.type) || Math.abs(heat.t - heat.runT) > 0.25)) heat.meant = true;
+      heat.type = '';
+    }
+    if (heat.meant || !P.wanted || G.combat?.down?.kind) return;
+    if (P.wanted > 1) G.wantedSys?.set?.(1);
+    if (G.time.t - Math.max(heat.t, heat.runT) > 2.5) { G.wantedSys?.clear?.(); G.ui?.toast?.('An accident. The constable waves you on', 'info'); }
+  }
 
   // What the player could do right here. The UI draws it; E and T act on it.
   const prompt = { key: '', text: '', action: null };
@@ -98,6 +122,7 @@ export default function create(G) {
       yacht = buildYacht(G, engine.kit);
       shops = createShops(G);
       shops.build();
+      trains = createTrainService(G);
       visuals = createMarkerVisuals(G);
       G.shops = shops;
       G.missions = {
@@ -108,7 +133,7 @@ export default function create(G) {
         get next() { return next()?.id || null; },
         get prompt() { return prompt; },
         get run() { return engine.run; },
-        side, engine, KIND,
+        side, engine, trains, KIND,
       };
       save = createSave(G, { done: G.missions.done, setDone: G.missions.setDone, abort: G.missions.abort });
       G.save = save;
@@ -119,14 +144,17 @@ export default function create(G) {
       ev.on('player:wasted', () => { engine.fail('You ended up in hospital'); side.cancel('You ended up in hospital'); refresh(); });
       ev.on('player:busted', () => { engine.fail('You were taken in'); side.cancel('You were taken in'); refresh(); });
       ev.on('player:respawn', () => { autosave = 1; });
+      ev.on('crime', ({ type, by }) => { if (by === 'player' || by === P) { heat.t = G.time.t; heat.type = type; } });
+      ev.on('ped:runover', ({ by }) => { if (by === 'player' || by === P) heat.runT = G.time.t; });
       ev.on('vehicle:collision', ({ a, b, impulse }) => {
         if (!engine.run?.def.onCollision || !P.vehicle || (a !== P.vehicle && b !== P.vehicle)) return;
         // One contact raises several events: a knock counts once, not once per step of the scrape.
         if (G.time.t - knockT < 1.2) return;
-        // Impulse units belong to DRIVE; judge the knock by the speed it happened at instead.
-        const k = Math.min(0.2, Math.abs(P.vehicle.speed || 0) * 0.0065 + Math.min(0.06, (impulse || 0) / 60000));
-        if (k > 0.03) knockT = G.time.t;
-        if (k > 0.03) engine.run.def.onCollision(engine.run.c, k);
+        // The jolt felt inside: the change of speed. Scrapes and parking nudges are free, and
+        // being run into while standing still is mostly the other driver's problem.
+        const dv = (impulse || 0) / (P.vehicle.spec?.mass || 1200), own = Math.abs(P.vehicle.speed || 0) > 2 || !(a && b);
+        const k = dv < 1.2 ? 0 : Math.min(0.15, 0.02 + (dv - 1.2) * 0.022) * (own ? 1 : 0.35);
+        if (k > 0) { knockT = G.time.t; engine.run.def.onCollision(engine.run.c, k); }
       });
     },
     update(dt) {
@@ -135,7 +163,9 @@ export default function create(G) {
       const wasBusy = side.busy;
       const act = engine.active;
       engine.update(dt);
+      forgive();
       side.update(dt);
+      trains.update(dt);
       if (act !== engine.active || wasBusy !== side.busy) refresh();
       else if (G.time.step % 120 === 0 && !engine.active && !side.busy && yachtShown !== yacht.available()) refresh();
       findPrompt();
@@ -154,7 +184,7 @@ export default function create(G) {
       return {
         active: G.missions.active, stage: r?.i ?? null, stages: r?.def.stages.length ?? null, timer: r?.c.timer ?? null, bars: G.mission.state.bars?.map((b) => [b.id, +b.value.toFixed(2)]) || [],
         done: [...done], next: next()?.id || null, prompt: prompt.text, shops: shops.list.length, races: side.routes.map((q) => ({ id: q.id, length: Math.round(q.length), checkpoints: q.cps.length })),
-        fare: side.fare?.stage || null, race: side.race ? { cp: side.race.cp, place: side.race.place } : null, save: save.enabled,
+        fare: side.fare?.stage || null, train: trains.ride.on ? { station: trains.ride.station?.id || null, speed: +trains.ride.speed.toFixed(1), paid: trains.ride.paid } : null, race: side.race ? { cp: side.race.cp, place: side.race.place } : null, save: save.enabled,
       };
     },
   };

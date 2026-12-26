@@ -1,90 +1,174 @@
-// Everything finer than the character mesh, drawn per pixel from the bind position: eyes,
-// brows, lips, beard shadow, hair strands, prints, plackets, creases.
-// Per-vertex alpha carries (slot × 16 + detail). Detail for skin: beard shadow 0–7, +8 made-up
-// eyes and lips. For cloth: a print from PRINT, +8 a buttoned front.
+// Everything finer than the character mesh, drawn per pixel from the bind position: eyes and
+// lids, brows, lips, hairline and strands, knuckles, folds, seams, prints, plackets, zips.
+// Per-vertex alpha carries (slot × 16 + detail) and, in its fraction, one smooth value (beard
+// density; "has real eyes" on the face). Detail for skin: beard shadow 0–7, +8 made-up eyes and
+// lips. For hair: how far it has receded 0–3, +8 a woman's hairline. For cloth: a print from
+// PRINT, +8 a buttoned front. The matrix of the 'aux' bone carries, per person: x how far they
+// are faded out of the camera's way, y how far the eyes are shut, z where they look.
 export const PRINT = { plain: 0, stripe: 1, check: 2, print: 3, denim: 4, drape: 5, band: 6, leather: 7 };
 
 const PARS = /* glsl */`#include <common>
-varying vec3 vBind;
+varying vec3 vBind; varying vec3 vAux;
 float cHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float cNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(cHash(i), cHash(i + vec3(1,0,0)), f.x), mix(cHash(i + vec3(0,1,0)), cHash(i + vec3(1,1,0)), f.x), f.y), mix(mix(cHash(i + vec3(0,0,1)), cHash(i + vec3(1,0,1)), f.x), mix(cHash(i + vec3(0,1,1)), cHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+vec4 cNd(vec3 p) { // value noise and its gradient
+  vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+  float a = cHash(i), b = cHash(i + vec3(1,0,0)), c = cHash(i + vec3(0,1,0)), d = cHash(i + vec3(1,1,0)), e = cHash(i + vec3(0,0,1)), g = cHash(i + vec3(1,0,1)), h = cHash(i + vec3(0,1,1)), k = cHash(i + vec3(1,1,1));
+  float k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d, k5 = a - c - e + h, k6 = a - b - e + g, k7 = -a + b + c - d + e - g - h + k;
+  return vec4(a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z,
+    du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x, k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y));
+}
+float cNoise(vec3 p) { return cNd(p).x; }
 float cBand(float d, float w, float aa) { return (1.0 - smoothstep(w - aa, w + aa, abs(d))) * min(1.0, 1.4 * w / aa); } // fades out when thinner than a pixel
 float cSm(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); } // also for a > b
-float cSq(float x) { return x * x; }`;
+float cSq(float x) { return x * x; }
+float cLine(float p, float w, float r) { // hairline height by azimuth: the same line as shape.js
+  float h = 1.6; // one exit: an early return trips the HLSL compiler's uninitialised warning
+  if (w > 0.5) h = p < 0.7 ? mix(1.7, 1.69, cSm(0.0, 0.7, p)) : p < 1.1 ? mix(1.69, 1.65, cSm(0.7, 1.1, p)) : p < 1.45 ? mix(1.65, 1.612, cSm(1.1, 1.45, p)) : p < 2.1 ? mix(1.612, 1.59, cSm(1.45, 2.1, p)) : mix(1.59, 1.555, cSm(2.1, 3.1416, p));
+  else {
+  float a = 1.706 + r * 0.03, b = 1.708 + r * 0.035, c = 1.678 + r * 0.02;
+  h = p < 0.5 ? mix(a, b, cSm(0.0, 0.5, p)) : p < 0.95 ? mix(b, c, cSm(0.5, 0.95, p)) : p < 1.2 ? mix(c, 1.655, cSm(0.95, 1.2, p)) : p < 1.35 ? mix(1.655, 1.628, cSm(1.2, 1.35, p)) : p < 1.62 ? mix(1.628, 1.655, cSm(1.35, 1.62, p)) : p < 2.1 ? mix(1.655, 1.6, cSm(1.62, 2.1, p)) : mix(1.6, 1.565, cSm(2.1, 3.1416, p));
+  }
+  return h;
+}`;
 const COLOR = /* glsl */`
-float cCode = floor(vColor.a * 65535.0 + 0.5), cSlot = floor(cCode / 16.0), cDet = cCode - cSlot * 16.0, cFlag = step(8.0, cDet), cPat = cDet - cFlag * 8.0;
-float cH = 0.0, cRough = 0.86, cNear = 1.0 - cSm(9.0, 22.0, vViewPosition.z), ax = abs(vBind.x), aaB = max(length(vec3(length(dFdx(vBind)), length(dFdy(vBind)), 0.0)) * 0.5, 1e-5);
-vec3 cCol = vColor.rgb; bool cArm = ax > 0.165 + 0.02 * cSm(1.4, 1.2, vBind.y) && vBind.y > 0.9;
+float cA = vColor.a * 65535.0 / 256.0, cCode = floor(cA), cFrac = clamp((cA - cCode - 0.1) / 0.8, 0.0, 1.0), cSlot = floor(cCode / 16.0), cDet = cCode - cSlot * 16.0, cFlag = step(8.0, cDet), cPat = cDet - cFlag * 8.0;
+if (vAux.x > 0.01 && vAux.x > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))))) discard;
+vec3 cG = vec3(0.0); // slope of the surface detail, in bind space
+float cRough = 0.86, cNear = 1.0 - cSm(9.0, 22.0, vViewPosition.z), ax = abs(vBind.x), aaB = max(length(vec3(length(dFdx(vBind)), length(dFdy(vBind)), 0.0)) * 0.5, 1e-5);
+vec3 cCol = vColor.rgb; bool cArm = cFrac > 0.5 && ((cSlot > 0.5 && cSlot < 1.5) || (cSlot > 7.5 && cSlot < 8.5));
 if (cSlot < 0.5) {
-  cRough = 0.56;
-  cCol *= 0.93 + 0.14 * cNoise(vBind * vec3(60.0, 45.0, 60.0));
-  if (vBind.y < 1.53) cCol *= mix(0.62, 1.0, clamp(cSm(1.535, 1.47, vBind.y), 0.0, 1.0));
+  cRough = 0.52;
+  vec4 mottle = cNd(vBind * 34.0), pore = cNd(vBind * 620.0); float fp = cSm(0.0011, 0.0004, aaB);
+  cCol *= 0.95 + 0.1 * mottle.x; cCol *= 1.0 + 0.10 * (pore.x - 0.5) * fp; cG += pore.yzw * 0.05 * fp;
+  if (vBind.y > 1.3 && vBind.y < 1.53) cCol *= mix(0.62, 1.0, clamp(cSm(1.538, 1.475, vBind.y), 0.0, 1.0));
+  if (vBind.y < 0.91 && ax > 0.16) { // hands: paler palm, creases over the knuckles
+    float t = (0.803 - vBind.y) / 0.07, back = cSm(0.219, 0.228, ax - 0.012 * clamp(t, 0.0, 1.0) * 0.0);
+    cCol = mix(mix(cCol, vec3(0.42, 0.22, 0.15), 0.35), cCol, back);
+    float kn = cBand(t - 0.02, 0.10, 0.08) * 0.8 + cBand(t - 0.48, 0.07, 0.06) + cBand(t - 0.76, 0.05, 0.05);
+    cCol *= 1.0 - 0.09 * kn * back; cG.y += kn * back * 0.12 * cos(vBind.y * 1900.0) * cSm(0.0008, 0.0003, aaB) * step(0.35, t);
+  }
+  if (vBind.y > 1.55) { float sc = clamp((cFrac > 0.5 ? cFrac - 0.58 : cFrac) / 0.42, 0.0, 1.0); cCol = mix(cCol, cCol * 0.2, sc * (0.75 + 0.5 * mix(0.5, pore.x, fp))); }
   if (vBind.y > 1.49 && vBind.z < -0.02 && ax < 0.08) {
     float y = vBind.y, wm = cFlag;
-    cCol *= 1.0 - 0.14 * cSm(0.02, 0.0, length(vec2(ax - 0.031, (y - 1.627) * 1.6)));
-    cCol = mix(cCol, cCol * vec3(1.1, 0.9, 0.86), 0.6 * cSm(0.03, 0.0, length(vec2(ax - 0.045, y - 1.6))) + 0.4 * cSm(0.018, 0.0, length(vec2(ax, y - 1.604))));
-    float hairy = step(5.5, cPat), st = max(cSm(1.592, 1.574, y - ax * 0.35), cBand(y - 1.585 + ax * 0.15, 0.007, 0.004) * cSm(0.036, 0.026, ax));
-    { float mx = clamp(ax / 0.031, 0.0, 1.0), mc = 1.5855 - 0.0065 * mx * mx, mw = 0.0052 * (1.0 - 0.55 * mx * mx) - 0.0016 * cSm(0.004, 0.0, ax), stache = hairy * cBand(y - mc, mw, max(aaB, 0.0012)) * cSm(0.033, 0.029, ax), gr = cNoise(vec3(ax * 900.0, y * 260.0, 3.0));
-      cCol = mix(cCol, vec3(0.017, 0.012, 0.010) * (0.6 + gr), stache * 0.94); cH += stache * (0.0012 + 0.0009 * gr) * cNear; cRough = mix(cRough, 0.6, stache); }
-    cCol = mix(cCol, cCol * vec3(0.5, 0.52, 0.56), st * (hairy > 0.5 ? 3.0 : cPat) / 7.0 * 0.75 * (0.8 + 0.4 * cNoise(vBind * 900.0) * cNear));
+    cCol *= 1.0 - 0.22 * cSm(0.021, 0.0, length(vec2(ax - 0.029, (y - 1.6305) * 1.5))) - 0.12 * cSm(0.012, 0.0, length(vec2(ax - 0.014, (y - 1.647) * 0.8)));
+    cCol = mix(cCol, cCol * vec3(1.07, 0.92, 0.89), 0.55 * cSm(0.034, 0.0, length(vec2(ax - 0.045, y - 1.6))) + 0.45 * cSm(0.018, 0.0, length(vec2(ax, y - 1.604))));
+    float hairy = step(5.5, cPat), st = max(cSm(1.592, 1.574, y - ax * 0.35), cBand(y - 1.585 + ax * 0.15, 0.007, 0.004) * cSm(0.036, 0.026, ax)) * cSm(0.078, 0.045, ax) * cSm(-0.02, -0.06, vBind.z);
+    { float mx = clamp(ax / 0.031, 0.0, 1.0), mc = 1.5862 - 0.0075 * mx * mx, mw = 0.0056 * (1.0 - 0.6 * mx * mx) - 0.0016 * cSm(0.004, 0.0, ax), fm = cSm(0.0016, 0.0006, aaB);
+      vec4 gr = cNd(vec3(vBind.x * 700.0 + (y - 1.58) * 500.0 * sign(vBind.x), y * 130.0, 3.0));
+      float stache = hairy * cSm(mw + 0.0012, mw - 0.0022, abs(y - mc) + (gr.x - 0.5) * 0.0035 * fm) * cSm(0.034, 0.028, ax);
+      cCol = mix(cCol, vec3(0.022, 0.016, 0.013) * (0.6 + gr.x), stache * 0.93); cG.x += stache * (gr.x - 0.5) * 0.8 * fm; cRough = mix(cRough, 0.62, stache); }
+    cCol = mix(cCol, cCol * vec3(0.55, 0.57, 0.6), st * (hairy > 0.5 ? 3.0 : cPat) / 7.0 * 0.7 * (0.75 + 0.5 * mix(0.5, pore.x, fp)));
     // Lips and the line between them.
-    float lw = 0.0235 - wm * 0.0015, cx = clamp(ax / lw, 0.0, 1.0), up = 1.5706 + 0.0076 * (1.0 - cx * cx) - 0.0016 * cSm(0.004, 0.0, ax), lo = 1.5706 - (0.0092 + wm * 0.001) * sqrt(max(0.0, 1.0 - cx * cx));
-    float lip = cSm(up + aaB, up - aaB - 0.0008, y) * cSm(lo - aaB, lo + aaB + 0.0008, y) * step(ax, lw);
-    cCol = mix(cCol, mix(cCol * vec3(0.86, 0.6, 0.56), vec3(0.3, 0.05, 0.06), wm * 0.55), lip * 0.85); cRough = mix(cRough, 0.4, lip);
-    cCol *= 1.0 - 0.72 * cBand(y - 1.5707 + 0.001 * cx, 0.0009, max(aaB, 0.0006)) * cSm(0.0255, 0.02, ax);
-    cCol *= 1.0 - 0.7 * cSm(0.0042, 0.0018, length(vec2(ax - 0.0085, (y - 1.5985) * 1.6)));
-    // Eyes: almond opening, iris, pupil, lid line, crease.
-    vec2 e = vec2(ax - 0.031, y - 1.6397); float u = clamp(e.x / 0.0142, -1.0, 1.0), top = 0.0053 * (1.0 - u * u) + 0.0009 * u, bot = -0.0042 * (1.0 - u * u) + 0.0009 * u;
+    float lw = 0.0235 - wm * 0.0015, cx = clamp(ax / lw, 0.0, 1.0), up = 1.5706 + 0.0074 * (1.0 - cx * cx) - 0.0014 * cSm(0.004, 0.0, ax), lo = 1.5706 - (0.0092 + wm * 0.001) * sqrt(max(0.0, 1.0 - cx * cx));
+    float soft = max(aaB, 0.0011), lip = cSm(up + soft, up - soft, y) * cSm(lo - soft, lo + soft, y) * cSm(lw + 0.001, lw - 0.004, ax);
+    cCol = mix(cCol, mix(cCol * vec3(0.92, 0.62, 0.58), vec3(0.27, 0.045, 0.05), wm * 0.45), lip * 0.8); cRough = mix(cRough, 0.36, lip); cG.x += lip * 0.12 * sin(vBind.x * 3800.0) * cSm(0.0008, 0.0003, aaB);
+    cCol *= 1.0 - 0.6 * cBand(y - 1.5707 + 0.001 * cx, 0.0009, max(aaB, 0.0007)) * cSm(0.0265, 0.018, ax);
+    cCol *= 1.0 - 0.65 * cSm(0.0044, 0.0014, length(vec2(ax - 0.0085, (y - 1.5985) * 1.6)));
+    // Eye opening: an almond between the lids. Close-up heads have eyeballs behind it.
+    vec2 e = vec2(ax - 0.031, y - 1.6397); float u = clamp(e.x / 0.0142, -1.0, 1.0), k = 1.0 - u * u, bot = -0.0033 * k + 0.0011 * u, top = mix(0.0046 * k * (1.0 + 0.14 * u) + 0.0011 * u, bot + 0.0002, vAux.y);
     float open = cSm(top + aaB * 0.6, top - aaB * 0.6, e.y) * cSm(bot - aaB * 0.6, bot + aaB * 0.6, e.y) * step(abs(e.x), 0.0142);
-    open *= min(1.0, 0.004 / aaB); float ir = length(vec2(e.x, e.y - 0.0007));
-    vec3 ball = vec3(0.60, 0.56, 0.52) * (1.0 - 0.45 * cSm(0.007, 0.0142, abs(e.x))) * (0.62 + 0.38 * cSm(top, top - 0.004, e.y));
-    ball = mix(ball, mix(vec3(0.075, 0.032, 0.014), vec3(0.012, 0.008, 0.006), cSm(0.0044, 0.0056, ir)), cSm(0.0058, 0.0050, ir)); ball = mix(ball, vec3(0.004), cSm(0.0027, 0.0021, ir));
-    ball += vec3(0.5) * cSm(0.0014, 0.0006, length(vec2(e.x * sign(vBind.x) - 0.0018, e.y - 0.0028)));
-    ball = mix(ball, vec3(0.10, 0.065, 0.05), cSm(0.0016, 0.004, aaB)); 
-    cCol = mix(cCol, ball, open); cRough = mix(cRough, 0.16, open);
-    float lash = cBand(e.y - top - 0.0004, 0.0009 + wm * 0.0007, max(aaB * 0.7, 0.0004)) * cSm(0.0165, 0.0135, abs(e.x));
-    cCol = mix(cCol, vec3(0.012, 0.008, 0.007), lash * 0.92); cCol *= 1.0 - (0.3 + 0.35 * wm) * cBand(e.y - bot + 0.0004, 0.0007, max(aaB * 0.7, 0.0005)) * cSm(0.0155, 0.012, abs(e.x));
-    cCol *= 1.0 - 0.3 * cBand(e.y - top - 0.0042, 0.0009, 0.0011) * cSm(0.015, 0.009, abs(e.x));
-    // Brows.
-    float bu = clamp((ax - 0.0125) / 0.037, 0.0, 1.0), by = 1.6575 + 0.0065 * sin(bu * 2.1) - 0.0015 * bu, bw = (0.0036 - wm * 0.0013) * (1.0 - 0.65 * bu * bu);
-    float brow = cBand(y - by, bw, max(aaB, 0.0011)) * cSm(0.0095, 0.0145, ax) * cSm(0.0515, 0.046, ax);
-    cCol = mix(cCol, vec3(0.018, 0.013, 0.011), brow * (0.78 + 0.2 * sin((ax * 1.3 + y) * 2600.0) * cNear));
+    if (cFrac > 0.5) { if (open > 0.5) discard; }
+    else {
+      open *= min(1.0, 0.006 / aaB); float ir = length(vec2(e.x - vAux.z * 0.004 * sign(vBind.x), e.y - 0.0007));
+      vec3 ball = vec3(0.50, 0.46, 0.42) * (1.0 - 0.45 * cSm(0.007, 0.0142, abs(e.x)));
+      ball = mix(ball, vec3(0.022, 0.012, 0.008), cSm(0.0062, 0.0048, ir)); ball = mix(ball, vec3(0.035, 0.022, 0.017), cSm(0.0014, 0.0032, aaB));
+      cCol = mix(cCol, ball, open); cRough = mix(cRough, 0.2, open);
+    }
+    float edge = cSm(0.0172, 0.0125, abs(e.x)), lash = cBand(e.y - top - 0.0005, 0.0006 + wm * 0.0006, max(aaB * 0.6, 0.0006)) * edge;
+    cCol = mix(cCol, vec3(0.02, 0.013, 0.011), lash * 0.85); cCol = mix(cCol, cCol * vec3(0.72, 0.56, 0.52), cBand(e.y - bot + 0.0005, 0.0008, max(aaB * 0.7, 0.0005)) * edge * (0.7 + wm * 0.3));
+    float cr = e.y - top - 0.0038 - 0.0012 * k; cCol *= 1.0 - 0.34 * cBand(cr, 0.0008, 0.0012) * edge; cG.y += 0.5 * cBand(cr, 0.0014, 0.0012) * sign(cr) * -edge;
+    // Brows: short hairs leaning outwards, thinner towards the temple, with soft edges.
+    float bu = clamp((ax - 0.0125) / 0.037, 0.0, 1.0), by = 1.6578 + 0.0062 * sin(bu * 2.1) - 0.0015 * bu, bw = (0.0040 - wm * 0.0015) * (1.0 - 0.6 * bu * bu), fb = cSm(0.0016, 0.0006, aaB);
+    float bh = cNoise(vec3((ax - (y - by) * 1.3) * 900.0, y * 90.0, 7.0)), brow = cSm(bw + 0.0018, bw - 0.0016, abs(y - by) + (bh - 0.5) * 0.003 * fb) * cSm(0.0085, 0.0165, ax) * cSm(0.0525, 0.044, ax);
+    cCol = mix(cCol, vec3(0.022, 0.016, 0.013), brow * mix(0.72, 0.5 + 0.55 * bh, fb));
     if (wm > 0.5) cCol = mix(cCol, vec3(0.42, 0.012, 0.02), cSm(0.0034, 0.0026, length(vec2(vBind.x, y - 1.668))));
   }
-} else if (cSlot > 3.5 && cSlot < 4.5) {
-  float a = atan(vBind.x, -vBind.z), s = cNoise(vec3(a * 38.0, vBind.y * 16.0, vBind.x * 90.0));
-  cH = (s - 0.5) * 0.0035 * cNear; cCol *= 0.72 + 0.75 * s; cRough = 0.52;
-} else if (cSlot > 2.5 && cSlot < 3.5) { cRough = 0.5; }
+} else if (cSlot > 10.5 && cSlot < 11.5) { // eyeball
+  vec2 e = vec2(ax - 0.031, vBind.y - 1.6397); float sg = sign(vBind.x), r = length(vec2(e.x - vAux.z * 0.0042 * sg, e.y - 0.0007)), an = atan(e.y, e.x);
+  cCol = vec3(0.52, 0.475, 0.435) * mix(vec3(1.0), vec3(0.95, 0.72, 0.66), cSm(0.006, 0.013, abs(e.x)));
+  float ir = cSm(0.0060, 0.0053, r); cCol = mix(cCol, mix(vec3(0.085, 0.036, 0.014), vec3(0.03, 0.013, 0.006), 0.5 + 0.5 * sin(an * 23.0)) * (0.6 + 0.8 * cSm(0.0052, 0.0028, r)), ir); cCol = mix(cCol, vec3(0.008), max(cBand(r - 0.0055, 0.0005, 0.0005) * 0.7, cSm(0.0025, 0.0020, r)));
+  cCol *= mix(0.38, 1.0, cSm(0.0058, 0.0012, e.y)) * mix(0.6, 1.0, cSm(0.0150, 0.0095, abs(e.x))) * mix(0.75, 1.0, cSm(-0.005, -0.002, e.y)); // the lids' shadow
+  cCol += vec3(0.55) * cSm(0.0013, 0.0006, length(vec2(e.x * sg - 0.0018, e.y - 0.0028))); cRough = 0.12;
+} else if (cSlot > 12.5) { cCol = mix(cCol * 1.25, vec3(0.5, 0.3, 0.25), 0.35); cRough = 0.32; // nails
+} else if ((cSlot > 3.5 && cSlot < 4.5) || (cSlot > 9.5 && cSlot < 10.5)) {
+  bool beard = cSlot > 9.0;
+  // Strands: combed back from the forehead, falling at the back and in anything that hangs.
+  float th = beard || cFrac > 0.5 ? 1.45 : mix(0.3, 1.5, cSm(-0.015, 0.07, vBind.z)); vec3 dir = vec3(0.0, -sin(th), cos(th)), per = vec3(0.0, cos(th), sin(th)), p = vBind - vec3(0.0, 1.63, 0.0);
+  float s1 = dot(p, per), s2 = dot(p, dir), wv = 0.004 * sin(s2 * 60.0 + s1 * 20.0);
+  vec4 n1 = cNd(vec3((p.x + wv) * 150.0, (s1 + wv) * 150.0, s2 * 8.0)), n0 = cNd(vec3((p.x + wv) * 52.0, (s1 + wv) * 52.0, s2 * 5.0 + 3.0)), n2 = cNd(vec3((p.x + wv) * 620.0, (s1 + wv) * 620.0, s2 * 30.0 + 9.0));
+  float f1 = cSm(0.0042, 0.0018, aaB), f2 = cSm(0.0013, 0.0005, aaB), h1 = mix(0.5, n1.x, f1), h2 = mix(0.5, n2.x, f2);
+  if (beard) { if (cFrac * 1.35 < 0.12 + 0.75 * mix(0.45, n2.x * 0.6 + n1.x * 0.4, max(f2, 0.3 * f1))) discard; cCol *= 0.55 + 0.45 * cFrac; }
+  else if (cFrac < 0.5) { float hh = vBind.y - cLine(abs(atan(vBind.x, -vBind.z - 0.004)), cFlag, cPat / 3.0); if (hh < (mix(0.5, n2.x * 0.55 + n1.x * 0.45, max(f2, 0.35 * f1)) - 0.62) * 0.012) discard; }
+  cG += ((n0.y * vec3(1, 0, 0) + n0.z * per) * 0.16 + (n1.y * vec3(1, 0, 0) + n1.z * per) * 0.34 * f1 + (n2.y * vec3(1, 0, 0) + n2.z * per) * 0.22 * f2);
+  cCol *= (0.7 + 0.6 * n0.x) * (0.4 + 1.2 * h1) * (0.62 + 0.76 * h2); cRough = 0.5;
+} else if (cSlot > 2.5 && cSlot < 3.5) { cRough = 0.5; if (vBind.y > 0.045) cCol *= 1.0 - 0.35 * cBand(vBind.z + 0.112, 0.0012, max(aaB, 0.0008)); }
 else if (cSlot > 6.5 && cSlot < 7.5) { cRough = 0.8; }
 else if (cSlot > 5.5 && cSlot < 6.5) { cRough = 0.42; }
 else {
-  // Creases: long soft folds, tighter at elbows, waist, knees and trouser hems.
-  float y = vBind.y; vec3 q = vBind;
-  float joint = cArm ? exp(-cSq((y - 1.13) / 0.055)) : exp(-cSq((y - 0.5) / 0.06)) * step(cSlot, 2.5) + 0.8 * exp(-cSq((y - 1.07) / 0.05)) + 0.9 * cSm(0.24, 0.1, y);
-  float n1 = cNoise(q * vec3(17.0, 7.0, 17.0) + 40.0), n2 = cNoise(q * vec3(26.0, 58.0, 26.0) + n1 * 2.0 + 90.0);
-  float fN2 = cSm(0.0045, 0.0018, aaB); n2 = mix(0.5, n2, 0.35 + 0.65 * fN2); cH = abs(n1 - 0.5) * 0.02 * cSm(0.007, 0.0028, aaB) + joint * (n2 - 0.5) * 0.0075 * fN2; cCol *= 0.84 + 0.26 * cSm(0.02, 0.3, abs(n1 - 0.5)) - 0.12 * joint * (1.0 - n2);
-  float fine = cNear * cSm(0.004, 0.0012, aaB);
-  float cu = cArm ? q.z + ax : atan(q.x, -q.z) * 0.13, soft = clamp(aaB * 60.0, 0.05, 0.5);
-  if (cPat > 6.5) { cRough = 0.6; }
+  // Cloth. Long hanging folds, drag lines at the armpit, bunching at elbows, waist, knees and hems.
+  float y = vBind.y; vec3 q = vBind; bool torso = !cArm && y > 0.84, legs = cSlot > 1.5 && cSlot < 2.5 && cPat < 4.5; float back = step(0.0, q.z);
+  float az = atan(ax, -q.z), jacket = cSlot < 1.5 && cPat > 6.5 ? 1.0 : 0.0, stiff = jacket > 0.5 ? 0.75 : 1.0;
+  float joint = cArm ? exp(-cSq((y - 1.13) / 0.06)) + 0.5 * exp(-cSq((y - 0.95) / 0.05)) : legs ? 0.8 * exp(-cSq((y - 0.5) / 0.06)) + 0.9 * cSm(0.26, 0.1, y) + 0.5 * cSm(0.8, 0.9, y) : 0.7 * exp(-cSq((y - 1.075) / 0.05));
+  vec4 w1 = cNd(q * vec3(13.0, 6.0, 13.0) + 40.0), w2 = cNd(q * vec3(23.0, 9.0, 23.0) + 11.0);
+  float fA = cSm(0.011, 0.004, aaB), fB = cSm(0.006, 0.0022, aaB);
+  vec3 kA = cArm ? vec3(16.0, 30.0, 26.0) : legs ? vec3(30.0, 7.0, 34.0) : vec3(34.0, mix(5.0, 24.0, cSm(1.18, 1.36, y)), 30.0), kB = vec3(18.0, 118.0, 34.0);
+  float pA = dot(vec3(ax, q.yz), kA) + 5.0 * w1.x, pB = dot(vec3(ax, q.yz), kB) + 6.0 * w2.x, lA = cos(pA), lB = cos(pB); vec3 sgx = vec3(sign(q.x), 1.0, 1.0);
+  float aA = (cSlot > 11.5 ? 0.24 : 0.17) * stiff * cSm(0.25, 0.75, w2.x) * fA, aB = 0.42 * stiff * joint * cSm(0.15, 0.6, w1.x) * fB;
+  cG += aA * lA * (kA * sgx + 5.0 * w1.yzw * vec3(13.0, 6.0, 13.0)) / length(kA) + aB * lB * (kB * sgx + 6.0 * w2.yzw * vec3(23.0, 9.0, 23.0)) / length(kB);
+  cCol *= 1.0 - 0.9 * aA * (0.5 - 0.5 * sin(pA)) - 0.55 * aB * (0.5 - 0.5 * sin(pB)); cRough = 0.9;
+  float fine = cSm(0.0016, 0.0005, aaB), cu = cArm ? q.z + ax : 0.15 * asin(clamp(q.x / 0.19, -1.0, 1.0)) * 1.15 + step(0.0, q.z) * 0.012, soft = clamp(aaB * 60.0, 0.05, 0.5), seam = max(aaB, 0.0007);
+  // Weave, up close.
+  { float wa = (q.x + q.z) * 2900.0, wb = y * 2900.0; cCol *= 1.0 + 0.09 * fine * sin(wa) * sin(wb); cG += 0.05 * fine * vec3(cos(wa), cos(wb), cos(wa)); }
+  if (cSlot > 11.5) { // a sari's end: trimmed to its band, with a woven border
+    float t = clamp((y - 1.0) / 0.47, 0.0, 1.0), fr = mix(0.1, 0.055, t) - abs((q.x - 0.135) * 0.894 + (y - 1.0) * 0.447), bk = 0.066 - abs(q.x + 0.098), d = cFrac > 0.5 ? min(bk, q.z * 2.0) : mix(fr, bk, cSm(-0.02, 0.04, q.z)); if (cFrac > 0.5) d = min(d, y - 0.64);
+    if (d < 0.0) discard;
+    vec3 gold = vec3(0.62, 0.40, 0.10), cloth = cCol; float bd = cSm(0.017 + aaB, 0.017 - aaB, d), m = 0.7 + 0.3 * sin((q.x + y + q.z) * 900.0) * cSm(0.003, 0.001, aaB);
+    float pl = sin((d + 0.004 * w1.x) * 210.0) * fB; cG += vec3(0.894, 0.447, 0.0) * 0.28 * pl; cloth *= 0.92 + 0.12 * pl;
+    cCol = mix(cloth, gold * m, bd * (1.0 - 0.8 * cBand(d - 0.0115, 0.0012, max(aaB, 0.0008)))); cRough = mix(0.62, 0.4, bd);
+  } else if (jacket > 0.5) { // zipped track top: tee in the opening, ribbed hem and cuffs, stripes
+    vec3 cream = vec3(0.80, 0.74, 0.62), rib = cCol * 0.5; cRough = 0.62;
+    float w = y < 1.1 ? mix(0.012, 0.02, cSm(0.93, 1.1, y)) : y < 1.3 ? mix(0.02, 0.034, cSm(1.1, 1.3, y)) : mix(0.034, 0.056, cSm(1.3, 1.47, y)), d = ax - w;
+    bool front = q.z < 0.0 && !cArm;
+    if (cArm) { cCol = mix(cCol, cream, (cBand(q.z - 0.003, 0.0055, max(aaB, 0.0006)) + cBand(q.z - 0.021, 0.0055, max(aaB, 0.0006))) * step(0.2, ax) * step(0.925, y)); if (y > 1.3) cCol *= 1.0 - 0.45 * cBand(ax - 0.187, 0.0010, seam); }
+    else { cCol = mix(cCol, cream, cBand(y - 1.318 - 0.25 * max(0.0, 0.1 - ax) * (1.0 - back), 0.011, max(aaB, 0.0007))); cCol *= 1.0 - 0.4 * cBand(y - 1.405, 0.0010, seam) * back; cCol *= 1.0 - 0.35 * cBand(ax - 0.128 - 0.02 * back, 0.0009, seam) * step(0.94, y) * step(y, 1.29); }
+    float r = cArm ? cSm(0.9265, 0.9255, y) : cSm(0.9455, 0.9445, y); float ru = (cArm ? atan(q.z, ax - 0.224) * 0.03 : atan(q.x, -q.z) * 0.15) * 1500.0; cCol = mix(cCol, rib * (0.75 + 0.35 * sin(ru) * cSm(0.0028, 0.001, aaB)), r); cG += r * 0.45 * cos(ru) * vec3(1.0, 0.0, 0.5) * cSm(0.0028, 0.001, aaB);
+    if (front) {
+      vec3 tee = vec3(0.70, 0.67, 0.61) * (1.0 - 0.10 * (0.5 - 0.5 * sin(pA))) * mix(0.42, 1.0, cSm(0.0, 0.014, -d)); tee *= 1.0 - 0.35 * cBand(length(vec2(q.x, (y - 1.53) * 0.95)) - 0.075, 0.0012, seam);
+      cCol = mix(cCol, vec3(0.42, 0.41, 0.39) * (0.6 + 0.6 * step(0.5, fract(y * 260.0)) * cSm(0.002, 0.0008, aaB) + 0.2), cBand(d - 0.0028, 0.0024, max(aaB, 0.0005)));
+      cCol = mix(cCol, tee, cSm(aaB, -aaB, d)); cG.x += sign(q.x) * 0.9 * cBand(d - 0.0005, 0.003, 0.003); cRough = mix(cRough, 0.9, step(d, 0.0)); cCol *= 1.0 - 0.35 * cBand(d - 0.008, 0.0008, seam);
+    }
+  }
   else if (cPat > 5.5) cCol = mix(cCol, cCol * 0.42, cSm(0.5 - soft, 0.5 + soft, abs(fract(y * 11.0) - 0.5) * 2.0));
-  else if (cPat > 4.5) { float a = atan(q.x, -q.z), pl = sin(a * 26.0 + 2.0 * n1) * cSm(1.02, 0.8, y) * (0.35 + 0.65 * cSm(1.1, 0.0, abs(a))); cH += pl * 0.0045; cCol *= 0.9 + 0.16 * pl; vec2 g = fract(vec2(a * 9.0, y * 20.0)) - 0.5; cCol = mix(cCol, cCol * 1.7 + 0.05, (1.0 - cSm(0.10, 0.16, length(g))) * 0.55); cRough = 0.6; }
-  else if (cPat > 3.5) { cCol *= 0.86 + 0.28 * cNoise(q * vec3(9.0, 5.0, 9.0)) + 0.1 * sin((q.x + q.y + q.z) * 1900.0) * fine; cCol = mix(cCol, cCol * 1.5, 0.45 * cSm(0.055, 0.0, abs(ax - 0.1)) * cSm(0.2, 0.0, abs(y - 0.68))); }
+  else if (cPat > 4.5) { float a = atan(q.x, -q.z), pl = sin(a * 26.0 + 2.0 * w1.x) * cSm(1.02, 0.8, y) * (0.35 + 0.65 * cSm(1.1, 0.0, abs(a))), dl = cos(a * 26.0 + 2.0 * w1.x) * cSm(1.02, 0.8, y) * (0.35 + 0.65 * cSm(1.1, 0.0, abs(a))); cG += 0.4 * dl * fB * vec3(cos(a), 0.0, sin(a)); cCol *= 0.9 + 0.16 * pl; vec2 g = fract(vec2(a * 9.0, y * 20.0)) - 0.5; cCol = mix(cCol, cCol * 1.7 + 0.05, (1.0 - cSm(0.10, 0.16, length(g))) * 0.55); cRough = 0.6; }
+  else if (cPat > 3.5) { // denim: faded thighs and knees, seams, pockets, fly
+    cCol *= 0.84 + 0.3 * cNoise(q * vec3(9.0, 5.0, 9.0)) + 0.16 * sin((q.x + q.y + q.z) * 2400.0) * fine; cCol = mix(cCol, cCol * 1.55 + 0.01, 0.5 * cSm(0.06, 0.0, abs(ax - 0.1)) * cSm(0.24, 0.0, abs(y - 0.68)) * (1.0 - back * 0.6)); cCol *= 1.0 + 0.5 * aB * lB;
+    float sd = cBand(q.z - 0.006, 0.0011, seam) * step(0.13, ax), hemL = cBand(y - 0.115, 0.0009, seam); cCol = mix(cCol, cCol * 0.45, sd); cCol = mix(cCol, vec3(0.42, 0.25, 0.09), 0.6 * max(cBand(q.z - 0.0105, 0.0006, seam) * step(0.13, ax), hemL));
+    vec2 pk = abs(vec2(ax - 0.082, y - 0.885)) - vec2(0.05, 0.055); float pd = max(pk.x, pk.y + 0.25 * abs(ax - 0.082)); if (back > 0.5) cCol = mix(cCol, vec3(0.36, 0.22, 0.09), 0.55 * cBand(pd, 0.0008, seam)); else cCol *= 1.0 - 0.45 * cBand(length(vec2(ax - 0.17, y - 0.99)) - 0.075, 0.0012, seam) * step(0.85, y);
+  }
   else if (cPat > 2.5) { vec2 g = vec2(cu * 34.0, y * 34.0); g.x += 0.5 * mod(floor(g.y), 2.0); float r = length(fract(g) - 0.5); cCol = mix(cCol, dot(cCol, vec3(0.33)) > 0.35 ? cCol * 0.35 : vec3(0.75, 0.70, 0.6), 1.0 - cSm(0.2 - soft * 0.4, 0.2 + soft * 0.4, r)); }
-  else if (cPat > 1.5) { float g = max(cSm(0.72 - soft, 0.72 + soft, abs(fract(cu * 26.0) - 0.5) * 2.0), cSm(0.72 - soft, 0.72 + soft, abs(fract(y * 26.0) - 0.5) * 2.0)); cCol = mix(cCol, cCol * 0.45, g * 0.8); }
+  else if (cPat > 1.5) { float g1 = cSm(0.72 - soft, 0.72 + soft, abs(fract(cu * 26.0) - 0.5) * 2.0), g2 = cSm(0.72 - soft, 0.72 + soft, abs(fract(y * 26.0) - 0.5) * 2.0), g3 = cSm(0.94 - soft, 0.94 + soft, abs(fract(cu * 26.0 + 0.5) - 0.5) * 2.0); cCol = mix(cCol, cCol * 0.42, 0.45 * (g1 + g2)); cCol = mix(cCol, vec3(0.75, 0.7, 0.62), 0.35 * g3); }
   else if (cPat > 0.5) cCol = mix(cCol, cCol * 0.5, 0.8 * cSm(0.7 - soft, 0.7 + soft, abs(fract(cu * 46.0) - 0.5) * 2.0));
+  else if (legs) { // pressed trousers: a crease down the front, slant pockets, side seam
+    float cd = ax - 0.1; cG.x += sign(q.x) * 0.35 * cBand(cd, 0.006, 0.006) * sign(cd) * (1.0 - back) * cSm(0.88, 0.75, y) * fB; cCol *= 1.0 - 0.4 * cBand(q.z - 0.006, 0.0009, seam) * step(0.13, ax);
+    cCol *= 1.0 - 0.45 * cBand((ax - 0.135) * 0.9 - (y - 0.93) * -0.35, 0.0010, seam) * step(0.86, y) * step(y, 1.0) * (1.0 - back); cCol *= 1.0 - 0.45 * cBand(y - 0.955, 0.0011, seam) * step(abs(ax - 0.075), 0.05) * back;
+  }
+  if (cSlot > 0.5 && cSlot < 1.5 && jacket < 0.5) { // armhole and yoke seams, sleeve hem
+    if (y > 1.28) cCol *= 1.0 - 0.32 * cBand(ax - 0.178 + 0.03 * cSm(1.36, 1.46, y), 0.0010, seam); if (cFlag > 0.5) cCol *= 1.0 - 0.25 * cBand(y - 1.41, 0.0009, seam) * back;
+  }
   if (cFlag > 0.5 && q.z < 0.0 && y > 0.85 && !cArm) { // placket, buttons, chest pocket
-    cCol *= 1.0 - 0.35 * cBand(abs(q.x - 0.002) - 0.0145, 0.0009, max(aaB, 0.0006)); vec2 bt = vec2(q.x, (fract(y * 11.5) - 0.5) / 11.5); cCol = mix(cCol, vec3(0.72, 0.7, 0.66), cSm(0.0058, 0.0044, length(bt)) * step(y, 1.46));
-    vec2 pk = abs(vec2(q.x + 0.075, y - 1.335)) - vec2(0.036, 0.042); float pd = max(pk.x, pk.y); cCol *= 1.0 - 0.3 * cBand(pd, 0.0009, max(aaB, 0.0006)); cH += cSm(0.001, -0.001, pd) * 0.001;
+    float pe = abs(q.x - 0.002) - 0.0145; cCol *= 1.0 - 0.38 * cBand(pe, 0.0009, seam) - 0.1 * cSm(0.006, 0.0, pe) * step(0.0, pe); cG.x += 0.35 * sign(q.x) * cBand(pe, 0.0016, 0.0012);
+    vec2 bt = vec2(q.x, (fract(y * 11.5) - 0.5) / 11.5); float br = length(bt); cCol = mix(cCol, cCol * 0.6, cSm(0.0075, 0.005, br) * step(y, 1.46)); cCol = mix(cCol, vec3(0.62, 0.6, 0.56) * (1.0 - 0.6 * cSm(0.0014, 0.0006, abs(br - 0.0014))), cSm(0.0052, 0.0044, br) * step(y, 1.46));
+    vec2 pk = abs(vec2(q.x + 0.075, y - 1.335)) - vec2(0.036, 0.042); float pd = max(pk.x, pk.y); cCol *= 1.0 - 0.35 * cBand(pd, 0.0009, seam) - 0.3 * cBand(y - 1.365, 0.0009, seam) * step(pk.x, 0.0); cG.y -= 0.5 * cBand(pd, 0.0016, 0.0012);
   }
 }
 diffuseColor.rgb = cCol;`;
 const BUMP = /* glsl */`#include <normal_fragment_maps>
-{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection;
-  normal = normalize(abs(det) * normal - sign(det) * (clamp(dFdx(cH), -0.004, 0.004) * r1 + clamp(dFdy(cH), -0.004, 0.004) * r2) + normal * 1e-9); }`;
+{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection, lim = 0.7 * max(length(sx), length(sy));
+  normal = normalize(abs(det) * normal - sign(det) * (clamp(dot(cG, dFdx(vBind)), -lim, lim) * r1 + clamp(dot(cG, dFdy(vBind)), -lim, lim) * r2) + normal * 1e-9);
+  if (cSlot < 0.5) normal = normalize(normal + viewMatrix[1].xyz * 0.32 - normalize(-vViewPosition) * 0.12); } // light bleeds round skin`;
 
 export function characterDetail(sh) {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind; varying vec3 vAux;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position; vAux = getBoneMatrix(21.0)[3].xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', PARS).replace('#include <color_fragment>', COLOR)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = cRough;').replace('#include <normal_fragment_maps>', BUMP);
 }

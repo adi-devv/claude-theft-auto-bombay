@@ -37,7 +37,7 @@ export function createNav(G) {
       p = { id: pathSeq++, node, st: nodeState.get(node.id), from, fd, fl, to, td, tl, pts, len: Math.max(0.5, pts[pts.length - 1].s), ring: node.kind === 'roundabout', vmax: 0 };
       p.right = wrap(pts[pts.length - 1].heading - pts[0].heading) > 0.6;
       p.left = wrap(pts[pts.length - 1].heading - pts[0].heading) < -0.6;
-      p.vmax = pathSpeed(pts, Math.min(from.speed, to.speed));
+      p.vmax = pathSpeed(pts, Math.min(from.speed, to.speed)) * (p.ring ? 1.18 : 1); // drivers take a circle briskly
       p.a0 = headingTo(pts[0].x - node.x, pts[0].z - node.z);
       p.a1 = headingTo(pts[pts.length - 1].x - node.x, pts[pts.length - 1].z - node.z);
       p.sweep = ((p.a1 - p.a0) % TAU + TAU) % TAU;
@@ -76,13 +76,13 @@ export function createNav(G) {
     const k = p.id < q.id ? p.id * 65536 + q.id : q.id * 65536 + p.id;
     let c = crossing.get(k);
     if (c === undefined) {
-      c = false; // or how far along each path the last shared ground is
-      let ep = -1, eq = -1;
+      c = false; // or where along each path the shared ground begins and ends
+      let ep = -1, eq = -1, bp = 1e9, bq = 1e9;
       for (const a of p.pts) for (const b of q.pts) {
         const dx = a.x - b.x, dz = a.z - b.z;
-        if (dx * dx + dz * dz < 2.7 * 2.7) { ep = Math.max(ep, a.s); eq = Math.max(eq, b.s); }
+        if (dx * dx + dz * dz < 2.7 * 2.7) { ep = Math.max(ep, a.s); eq = Math.max(eq, b.s); bp = Math.min(bp, a.s); bq = Math.min(bq, b.s); }
       }
-      if (ep >= 0) c = p.id < q.id ? [ep, eq] : [eq, ep];
+      if (ep >= 0) c = p.id < q.id ? [ep, eq, bp, bq] : [eq, ep, bq, bp];
       crossing.set(k, c);
     }
     return c;
@@ -92,6 +92,16 @@ export function createNav(G) {
   function cleared(p, q, u) {
     const c = conflicts(p, q);
     return !c || u > (p.id < q.id ? c[0] : c[1]) + 1.4;
+  }
+
+  // The ground p shares with q, measured along p: { from, to }.
+  const span = { from: 0, to: 0 };
+  function shared(p, q) {
+    const c = conflicts(p, q);
+    if (!c) return null;
+    const k = p.id < q.id ? 0 : 1;
+    span.to = c[k]; span.from = c[k + 2];
+    return span;
   }
 
   // All-pairs shortest road distance between nodes (Floyd–Warshall, 41 nodes).
@@ -137,5 +147,5 @@ export function createNav(G) {
     }
   }
 
-  return { net, path, nextGreen, samplePath, conflicts, cleared, laneY, endNode, nodeState, nodeDist, costVia, costFrom, stops, stopFor: (road, dir) => stopsOn.get(road.index * 2 + (dir > 0 ? 1 : 0)) || null };
+  return { net, path, nextGreen, samplePath, conflicts, cleared, shared, laneY, endNode, nodeState, nodeDist, costVia, costFrom, stops, stopFor: (road, dir) => stopsOn.get(road.index * 2 + (dir > 0 ? 1 : 0)) || null };
 }
