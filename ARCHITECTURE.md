@@ -752,3 +752,112 @@ Work your list top to bottom. Look at the screenshots the critic cites under
 - Token budget about 250k each. Report in at most 300 words: fixed and seen working, not
   done, API changes, requests.
 - Everything in 12.4 still holds.
+
+## 14. Round 4 brief (every builder reads this and `captures/round-3/CRITIC.md`)
+
+Round 3 scored 4 / 5 / 4 / 6 / 6 / 6 / 5 (mean 5.1). Round 4 is driven only by that critic's
+list, worst first. Six builders. Ownership is 12.1 with one change: **LOOK** owns what RENDER
+and LANDMARKS owned (`src/render/*`, `src/combat/fx.js`, `src/world/landmarks*.js`,
+`src/world/lm-*.js`, `render.json`, `landmarks.json`).
+
+### 14.1 Tasks by builder (numbers are the critic's defect numbers)
+
+**PLAY** (`src/combat/*` except fx.js, `src/missions/*`, `src/ui/*`, `src/audio/*`, `play.json`)
+1. (1) Mission 1 can never soft-lock: the mission taxi always exists and is reachable, traffic
+   and parked cars are kept out of the pickup ring (call `G.traffic?.keepClear?.(id, x, z, r)`
+   and `G.traffic?.release?.(id)`; LIFE builds them this round; also do your own check and
+   respawn the taxi if it is missing or blocked). Apply the same guard to every mission vehicle.
+2. (2) No arrest at a stand-still while a mission firefight is on or the car is pinned by
+   traffic; the finale passes on every seed. Use `G.wanted` hooks; ask LIFE through a guarded
+   call `G.police?.setArrestRule?.({ pinnedGraceS, missionCombat })` if you need one.
+3. All fifteen `driven-*` runs pass on seeds 1, 7 and 2026, three runs in a row. `F` prefers
+   the mission vehicle when one is within reach.
+4. HUD: "Nabbed" must not overprint the district label; at most one banner at the top-left
+   while driving; full map gets district and landmark labels that icons do not cover; the
+   "Out cold" screen is not white after an explosion.
+5. Shops: stock that reads as goods, not grey cubes (`wasted/hospital.png`, shop shots).
+6. Capture faults: `wanted-5` shot must show five stars; add `combat-cover` and `combat-punch`
+   scenarios that show cover and a punch landing (ask PEOPLE for poses through guarded calls).
+7. A helmet on mission riders if it is yours to give (else request PEOPLE).
+
+**PEOPLE** (`src/player/*`, `src/camera/*`, `src/ai/crowd.js`, `people.json`)
+1. (3) Characters at 1 m: modelled nose, brow, lips and ears rather than painted features; clean
+   hair and beard edges; no moiré or dotted banding on skin or cloth; arms bent in a real
+   two-handed or one-handed hold; fingers wrap the grip. The guns themselves need recognisable
+   pistol, shotgun and rifle silhouettes (if the gun mesh lives in `src/combat`, build the mesh
+   in your files and hand PLAY a guarded hook; say so in your report).
+2. (8) Aim camera: over-the-shoulder, player takes no more than a sixth of the frame, never an
+   unlit black figure (ask LOOK only if it is a lighting fault; try a rim/fill term in your
+   material first). Chase camera never buries itself in the bonnet at a roadblock or wall.
+3. (7) Train ride camera: inside the coach looking out of the open doorway or window with the
+   city passing; seated and hanging poses; never a view of the trench wall.
+4. Bust camera shows the arresting constable. Helmets for scooter and motorbike riders.
+5. Scenario framing: `people-lineup` without stray gun props on the pavement.
+
+**VEHICLES** (`src/vehicles/*`, `drive.json`)
+1. (4) Bodies close up: smooth shading with crisp crease lines (no flat-faceted panels),
+   modelled head and tail lamps, grille, bumpers, door seams, mirrors, round tyres with
+   rims and tread, a dashboard, steering wheel and seats visible through the glass. Taxi,
+   hatchback, sedan, sports car, scooter and autorickshaw first. Keep the LOD scheme: the near
+   model may cost more only within about 25 m.
+2. (6) Raise the live-vehicle hard cap from 28 to 64 and export it (`G.vehicleCap`), with a
+   cheap far LOD so 60 vehicles cost no more triangles than 27 do now. LIFE fills it.
+   Moored boats must not use live-vehicle slots.
+3. (9) Boat wake: a fading foam V, not three straight stripes.
+4. Handbrake: a sedan must not pivot inside a 3.4 m radius; handbrake turns slide wide.
+5. Taxi roof sign no longer glares white. Train coach has a roof seen from inside if the
+   coach mesh is yours (else say so; LIFE owns `src/ai/trains.js`).
+
+**CITY** (`src/world/*` except landmarks/lm-*/mapdata/roadnet, `world.json`)
+1. (5) Filler blocks: buildings aligned to their street frontage, with lanes, courtyards and
+   compound walls between them; no carpet of identical boxes at random angles. Vary height,
+   footprint and roof (water tanks, tiled, terraces). Must read as a city from
+   `c3-oval-top` and `view-map-overview`.
+2. (5) Coastline: no ruler-straight rectangles; curved bays, rocks, a beach at Chowpatty.
+3. (9) Sea: no tiled cellular pattern at dusk (`view-gateway/gateway-dusk.png`).
+4. (10) Trees with real foliage silhouettes; median planters that are not stumps; shopfronts
+   that differ along a street; junction aprons marked (stop lines, zebras, box junctions,
+   arrows); no lone tower in a bare plaza.
+5. (7) Rail corridor: ballast, sleepers, fencing, overhead masts; no bare asphalt.
+6. Leftovers: palm through the Chowpatty statue plinth; lamps at (221,−21) and (52,418) that
+   sit in the driving line; street furniture in front of Wellington Fountain, Kala Ghoda and
+   Churchgate; props always set `instanceColor`; open sea behind Horniman Circle hidden by
+   buildings; dock cranes not looming beside the Gateway.
+
+**LIFE** (`src/ai/*` except crowd.js, `life.json`)
+1. (6) Traffic three to four times denser near the player: read `G.vehicleCap` (fallback 28)
+   and fill to about 60 by day; queues at signals; nothing stopped skewed in a junction.
+   Simulate far vehicles cheaply. Soaks still pass (no run-overs, nothing stuck over 8 s).
+2. (1)(2) `G.traffic.keepClear(id, x, z, r)` / `release(id)`: no traffic, parked car or vendor
+   inside the zone. `G.police.setArrestRule(...)`: no arrest while the player's car is pinned
+   by traffic or within a few seconds of gunfire; an arrest needs a constable at the door.
+3. Traffic must not hit a player standing still on the promenade (`soak-marine-drive` lost 26
+   health); pedestrians must not line up against a wall (`soak-noon-ballard`); none on the
+   road near the GPO (290,−408).
+4. (7) Train coach: a roof and interior seen from inside, a horn, doors open at platforms.
+5. Regal roundabout queues; seeds that stick over 8 s (causeway seed 4).
+
+**LOOK** (`src/render/*`, `src/combat/fx.js`, landmark files, `render.json`, `landmarks.json`)
+1. (9) Rain and wet-road reflections smooth, not stair-stepped blocks; Flora Fountain and
+   headlights keep detail at night (no blow-out to white); tracers visible in `r-tracers`.
+2. (3)(8) No moiré on skin; the player is lit when aiming at night (a small fill or rim term).
+3. Landmarks the critic could name only from a label, in this order: High Court (the red
+   pyramid roof is wrong), Rajabai tower (squat; make it tall and slender), Gateway of India
+   (central dome must read), Nariman Point towers, Churchgate station, Ballard Estate, DN Road
+   arcades, Colaba Causeway, Chowpatty. Each must be recognisable from silhouette.
+4. First boot loads within 8 s (it took 14 s). Fix the `f_cLine` shader warning.
+5. Scenario framing: no stall roof or pillar filling the frame in `lm-gateway-plaza-day`,
+   `view-malabar-backdrop`; Kala Ghoda horse readable at night. (`views.json` is the
+   orchestrator's: send the new camera line in your report.)
+
+### 14.2 Rules this round
+
+- Everything in 12.4 and 13.2 holds: your own scratch folder `<scratchpad>/<BUILDER>/`, your
+  own `--out tmp-<builder>` capture folder, only your own scenarios, guarded cross-area calls,
+  never trust frame rates from your runs, do not commit, do not spawn subagents.
+- Budgets: ≤ 600 draw calls, ≤ 1.5 M triangles (round 3 peaked at 1.45 M: anything you add
+  must be paid for with LOD or removal), ≤ 40 shader programs, load ≤ 8 s.
+- Token budget about 250k each; stop and report when you reach it. Report in at most 300
+  words: fixed and seen working (name the screenshot), not done, API changes, requests.
+- A fix counts only when you have seen it in a screenshot or telemetry from the running game.
+- Never regress: rerun your own suite before reporting and say how many scenarios pass.

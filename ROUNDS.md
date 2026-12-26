@@ -588,3 +588,9 @@ and vehicles close up (faces, hands on a real gun model, smooth bodywork, interi
 city between landmarks and its traffic (street-aligned blocks, natural shoreline, three to
 four times the vehicles, a train ride with a view). Then: cameras that never block the view,
 water and wet-road effects, props and shopfronts, and the capture faults the critic listed.
+
+### Round 4 in progress (started 27 Dec 2026, weekly limit 60% at launch)
+
+Six Opus 5.6 builders launched from the brief in ARCHITECTURE.md section 14: PLAY, PEOPLE,
+VEHICLES, CITY, LIFE, LOOK (render and landmarks together). Reports are logged below as they
+arrive (unverified until integration).
