@@ -203,7 +203,7 @@ for (const z of MAP.ZONES) {
   const p = parseParams('?seed=42&pos=gateway&time=23:30&weather=rain&veh=taxi&cam=1,2,3,90,-10&manual=1');
   ok(p.seed === 42 && p.pos.place === 'gateway' && near(p.time, 23.5) && p.weather === 'rain' && p.veh === 'taxi' && p.manual, 'params parse');
   ok(near(p.cam.yaw, Math.PI / 2) && p.cam.fov === 55, 'cam parses');
-  ok(near(parseTime('2'), 26) && near(parseTime('17'), 17) && near(parseTime('12'), 17), 'time wraps past midnight and clamps to the night cycle');
+  ok(near(parseTime('2'), 26) && near(parseTime('17'), 17) && near(parseTime('12'), 12) && near(parseTime('4'), 28), 'time covers the full day and wraps past midnight');
   const q = parseParams('?pos=-100.5,20,90');
   ok(q.pos.x === -100.5 && q.pos.z === 20 && near(q.pos.heading, Math.PI / 2) && q.seed === 1947, 'numeric pos and defaults');
 }

@@ -560,3 +560,86 @@ handbrake-turn yaw rate, and roll angle in a slalom (autos must tip, buses must 
 
 A feature counts as done only when the harness has seen it working in the browser. A
 screenshot that looks wrong is re-captured with `manual=1` before it is called a defect.
+
+---
+
+## 12. Round 2 addendum (supersedes earlier sections where they differ)
+
+### 12.1 Ownership in round 2 (seven builders; nobody edits another builder's files)
+
+| Builder | Owns | Scenario file |
+|---|---|---|
+| RENDER | `src/render/*`, `src/combat/fx.js` | `harness/scenarios/render.json` |
+| CITY | `src/world/*` except `landmarks*.js`, `mapdata.js`, `roadnet.js` | `harness/scenarios/world.json` |
+| LANDMARKS | `src/world/landmarks*.js` (may add `src/world/lm-*.js`) | `harness/scenarios/landmarks.json` |
+| PEOPLE | `src/player/*`, `src/camera/*`, `src/ai/crowd.js` | `harness/scenarios/people.json` |
+| VEHICLES | `src/vehicles/*` | `harness/scenarios/drive.json` |
+| LIFE | `src/ai/*` except `crowd.js` | `harness/scenarios/life.json` |
+| PLAY | `src/combat/*` except `fx.js`, `src/missions/*`, `src/ui/*`, `src/audio/*` | `harness/scenarios/play.json` |
+
+Core (orchestrator) still owns `src/main.js`, `src/core/*`, `mapdata.js`, `roadnet.js`,
+`harness/*` except the scenario files above, `views.json`, `integ.json`, `smoke.json`, docs.
+A file's exported API may not change shape without the other side being told in your report.
+
+### 12.2 The clock is now a full day
+
+- `G.time.hours` runs **5 → 29** (05:00 to 05:00; 24–29 are 00:00–05:00) and wraps 29 → 5.
+  `G.time.clock = hours % 24`. `?time=` accepts 0–24 or `HH:MM`.
+- `G.time.night`: 1 at night, 0 by day; falls 05:15–06:45 (sunrise ≈ 06:15), rises
+  17:30–20:00 (sunset ≈ 18:45). Use it for lamps, window lights and headlights.
+- `G.time.phase`: `dawn` (< 06:45), `day` (< 16:45), `dusk`, `blue`, `night`, `late`.
+- Nothing may assume `hours >= 17`. Day must look as finished as night: sun arc east
+  (harbour side, +X) to west (Marine Drive sea, −X), crisp shadows that shorten at noon.
+- Weather (`clear|haze|rain|storm`) applies at any hour.
+
+### 12.3 New content and its seams
+
+- **Boats** (VEHICLES): new types `boat` (small motor launch) and `yacht`, `spec.water = true`.
+  They move only where `G.world.surface(x, z) === 'water'`; land and jetties stop them.
+  VEHICLES spawns one at each `G.world.spawnPoints.moorings[i]` (`{x, z, heading, shoreX,
+  shoreZ}`, provided by CITY: at least 4 by the Gateway / Apollo Bunder steps and 2 at
+  Chowpatty, each with a walkable jetty or steps reaching within 3 m of the boat).
+  Entering works like any vehicle (walk up, `F`); PEOPLE allows a 5 m reach for
+  `spec.water` and skips the door animation. Exiting a boat puts the player on the nearest
+  walkable point within 8 m (`shoreX/shoreZ` when moored), otherwise it is refused with
+  `G.ui.toast('Too far from shore')`. LIFE keeps ambient boats clear of moorings.
+  PLAY adds a yacht-theft job (`s_yacht`) that uses them and police response on water is
+  simply the wanted level (no police boats this round).
+- **Vada pav** (CITY draws, PLAY sells): CITY builds a recognisable vada pav stall prop with
+  a readable sign and lists every stall in `G.world.spawnPoints.stalls` (`{x, z, heading,
+  kind: 'vadapav' | 'chai' | 'bhel' | ...}`, at least 8 `vadapav`: promenade, Chowpatty,
+  Churchgate, CST, Flora, Causeway, Gateway, Crawford). PLAY turns each into a shop
+  (`E`: vada pav ₹20, +25 health; plays the `eat` clip if PEOPLE provides one).
+- **More cars** (VEHICLES): at least two more sedan and two more sports-car body styles with
+  their own silhouettes and specs (new type ids, e.g. `sedan2`, `sports2`). Every type gets
+  `spec.traffic` (relative weight in ambient traffic, 0 = never). LIFE reads
+  `G.vehicleSys.types[id].traffic` for its mix; autorickshaws and taxis dominate.
+- **Rideable trains** are planned for round 3, after CITY builds platforms and stations.
+- `v.repair()` and `v.respray(color)` (VEHICLES) replace PLAY poking damage fields.
+- Respawns (PLAY): the player must land on a footpath (`G.world.surface === 'footpath'`)
+  facing the street, never inside a block.
+
+### 12.4 Working rules this round
+
+- Read `captures/round-1/CRITIC.md` first. Your task list names the items that are yours.
+- Keep every exported API that other areas call. Guard every cross-area call
+  (`G.x?.y?.()`): the other side may not have landed its half yet.
+- Seven builders share one integrated GPU. Run only your own scenarios, with `--only` where
+  you can, and never trust frame-rate numbers from your runs; the orchestrator measures
+  performance on an idle machine afterwards. Draw-call, triangle and program counts are
+  trustworthy at any time.
+- Budgets still hold: ≤ 600 draw calls a frame, ≤ 40 shader programs, ≤ 1.5 M triangles,
+  load ≤ 8 s. Do not add a shader program without removing one.
+
+### 12.5 Added after the user's road and sitting requests (same day)
+
+- **Roads are wider.** Marine Drive is four lanes each way (`lanes: 4`, half-width 13.8 m);
+  Ballard Estate's Walchand Hirachand Marg, Shoorji Vallabhdas Marg and Ballard Pier Road are
+  two each way. The west coast moved 3.4 m seaward to keep the promenade. Everything derived
+  from `roadnet` follows automatically; anything that hard-coded the old widths must not.
+- **Sitting** (CITY tags, PEOPLE acts): CITY tags the Marine Drive and Apollo Bunder sea-wall
+  colliders `tag: 'parapet'` and bench colliders `tag: 'bench'` (each with `y1` = seat
+  height). On foot within 1.3 m of one, PEOPLE shows `E  Sit`; sitting faces the sea (or
+  away from the bench back), sets `G.player.sitting = true`, uses a relaxed sit clip and a
+  wider, lower camera; any movement key stands the player up. Health regenerates slowly
+  while seated.

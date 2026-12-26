@@ -1,0 +1,9 @@
+{
+  "suite": "daycheck",
+  "defaults": { "seed": 1947, "freeze": 1, "hud": 0 },
+  "scenarios": [
+    { "name": "day-noon-marine-drive", "about": "Marine Drive at noon, clear.", "params": { "pos": "marine-drive", "time": 12, "weather": "clear" }, "look": { "place": "marine-drive", "bearing": 200, "dist": 60, "height": 9, "fov": 60 }, "steps": [{ "shot": "noon" }] },
+    { "name": "day-morning-gateway", "about": "Gateway of India at 8 in the morning.", "params": { "pos": "gateway", "time": 8, "weather": "clear" }, "look": { "landmark": "gateway", "bearing": 150, "dist": 90, "height": 8, "fov": 55 }, "steps": [{ "shot": "morning" }] },
+    { "name": "day-dawn-flora", "about": "Flora Fountain at dawn (06:00).", "params": { "pos": "flora", "time": 6, "weather": "haze" }, "look": { "landmark": "flora_fountain", "bearing": 215, "dist": 60, "height": 7, "fov": 62 }, "steps": [{ "shot": "dawn" }] }
+  ]
+}

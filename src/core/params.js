@@ -2,7 +2,7 @@
 import { PLACES } from '../world/mapdata.js';
 
 export const WEATHERS = ['clear', 'haze', 'rain', 'storm'];
-export const DAY_START = 17, DAY_END = 29; // 17:00 → 05:00 next day
+export const DAY_START = 5, DAY_END = 29; // a full day: 05:00 → 05:00 next day (hours 24..29 are 00:00..05:00)
 
 const num = (v, d) => (v === null || v === '' || isNaN(+v) ? d : +v);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

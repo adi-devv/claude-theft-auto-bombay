@@ -65,10 +65,10 @@ export const NODES = {
 // via = intermediate centreline points; the centreline is smoothed through them.
 export const ROADS = [
   // ---- Marine Drive (Netaji Subhash Chandra Bose Road): the Queen's Necklace ----
-  { id: 'md1', name: 'Marine Drive', a: 'md_ncpa', b: 'md_airindia', via: [[-590, 340]], lanes: 3, kind: 'avenue', seaSide: 'left', promenade: 9 },
-  { id: 'md2', name: 'Marine Drive', a: 'md_airindia', b: 'md_vn', via: [[-492, 180], [-476, 30]], lanes: 3, kind: 'avenue', seaSide: 'left', promenade: 9 },
-  { id: 'md3', name: 'Marine Drive', a: 'md_vn', b: 'md_princess', via: [[-478, -300], [-480, -480]], lanes: 3, kind: 'avenue', seaSide: 'left', promenade: 9 },
-  { id: 'md4', name: 'Marine Drive', a: 'md_princess', b: 'md_chowpatty', via: [[-490, -740], [-555, -835]], lanes: 3, kind: 'avenue', seaSide: 'left', promenade: 9 },
+  { id: 'md1', name: 'Marine Drive', a: 'md_ncpa', b: 'md_airindia', via: [[-590, 340]], lanes: 4, kind: 'avenue', seaSide: 'left', promenade: 9 },
+  { id: 'md2', name: 'Marine Drive', a: 'md_airindia', b: 'md_vn', via: [[-492, 180], [-476, 30]], lanes: 4, kind: 'avenue', seaSide: 'left', promenade: 9 },
+  { id: 'md3', name: 'Marine Drive', a: 'md_vn', b: 'md_princess', via: [[-478, -300], [-480, -480]], lanes: 4, kind: 'avenue', seaSide: 'left', promenade: 9 },
+  { id: 'md4', name: 'Marine Drive', a: 'md_princess', b: 'md_chowpatty', via: [[-490, -740], [-555, -835]], lanes: 4, kind: 'avenue', seaSide: 'left', promenade: 9 },
   // ---- Nariman Point ----
   { id: 'np1', name: 'NCPA Marg', a: 'md_ncpa', b: 'np_w', lanes: 1, kind: 'street' },
   { id: 'np2', name: 'Free Press Journal Marg', a: 'np_w', b: 'np_mid', lanes: 1, kind: 'street' },
@@ -121,12 +121,12 @@ export const ROADS = [
   { id: 'sbs5', name: 'Shahid Bhagat Singh Road', a: 'sbs_pm', b: 'gpo', lanes: 2, kind: 'street' },
   // ---- Ballard Estate ----
   { id: 'wh1', name: 'Walchand Hirachand Marg', a: 'cst', b: 'gpo', lanes: 2, kind: 'street' },
-  { id: 'wh2', name: 'Walchand Hirachand Marg', a: 'gpo', b: 'be_n', lanes: 1, kind: 'street' },
-  { id: 'wh3', name: 'Walchand Hirachand Marg', a: 'be_n', b: 'be_ne', lanes: 1, kind: 'street' },
-  { id: 'sv1', name: 'Shoorji Vallabhdas Marg', a: 'sbs_ballard', b: 'be_s', lanes: 1, kind: 'street' },
-  { id: 'sv2', name: 'Shoorji Vallabhdas Marg', a: 'be_s', b: 'be_se', lanes: 1, kind: 'street' },
+  { id: 'wh2', name: 'Walchand Hirachand Marg', a: 'gpo', b: 'be_n', lanes: 2, kind: 'street' },
+  { id: 'wh3', name: 'Walchand Hirachand Marg', a: 'be_n', b: 'be_ne', lanes: 2, kind: 'street' },
+  { id: 'sv1', name: 'Shoorji Vallabhdas Marg', a: 'sbs_ballard', b: 'be_s', lanes: 2, kind: 'street' },
+  { id: 'sv2', name: 'Shoorji Vallabhdas Marg', a: 'be_s', b: 'be_se', lanes: 2, kind: 'street' },
   { id: 'rk1', name: 'R. Kamani Marg', a: 'be_n', b: 'be_s', via: [[364, -255]], lanes: 1, kind: 'lane' },
-  { id: 'bp1', name: 'Ballard Pier Road', a: 'be_ne', b: 'be_se', via: [[440, -240]], lanes: 1, kind: 'street' },
+  { id: 'bp1', name: 'Ballard Pier Road', a: 'be_ne', b: 'be_se', via: [[440, -240]], lanes: 2, kind: 'street' },
   // ---- Colaba ----
   { id: 'cc1', name: 'Colaba Causeway', a: 'regal', b: 'causeway_mid', via: [[40, 520]], lanes: 2, kind: 'street', arcade: true },
   { id: 'cc2', name: 'Colaba Causeway', a: 'causeway_mid', b: 'causeway_s', lanes: 2, kind: 'street', arcade: true },
@@ -140,17 +140,17 @@ export const ROADS = [
 ];
 
 // Land outline, clockwise from the north-west. The Back Bay (west) coast is generated
-// 26.5 m seaward of the Marine Drive centreline: carriageway, promenade, sea wall, tetrapods. Everything outside is the Arabian Sea /
+// 30 m seaward of the Marine Drive centreline (four lanes each way since round 2): carriageway, promenade, sea wall, tetrapods. Everything outside is the Arabian Sea /
 // Back Bay (west) or the harbour (east). Land north of the playable edge exists but is
 // walled off by city blocks.
 export const LAND = [
   [-830, -1100], [560, -1100], [560, -420], [478, -400], [476, -110], [340, -62], [336, 470],
   [218, 478], [224, 566], [180, 580], [176, 800], [176, 900], [-170, 900], [-170, 500],
-  [-400, 496], [-612, 500], [-702, 452], [-676, 384], [-648, 382], [-625, 341], [-583, 303],
-  [-542, 281], [-538, 264], [-527, 221], [-519, 179], [-512, 135], [-508, 91], [-504, 47],
-  [-501, 3], [-499, -42], [-498, -86], [-498, -149], [-500, -194], [-502, -239], [-504, -284],
-  [-505, -329], [-506, -374], [-507, -420], [-507, -465], [-505, -511], [-503, -556], [-500, -601],
-  [-497, -646], [-501, -676], [-509, -716], [-526, -751], [-548, -786], [-612, -792], [-690, -828],
+  [-400, 496], [-612, 500], [-702, 452], [-676, 384], [-651, 380], [-628, 339], [-585, 300],
+  [-545, 280], [-541, 263], [-530, 220], [-522, 178], [-515, 135], [-511, 90], [-507, 47],
+  [-504, 3], [-502, -42], [-501, -86], [-501, -149], [-503, -194], [-505, -239], [-507, -284],
+  [-508, -329], [-509, -374], [-510, -420], [-510, -465], [-508, -511], [-506, -556], [-503, -601],
+  [-500, -646], [-504, -675], [-512, -715], [-529, -749], [-551, -784], [-612, -792], [-690, -828],
   [-770, -898], [-815, -968], [-830, -1010],
 ];
 

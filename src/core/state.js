@@ -23,10 +23,11 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // 0 at golden hour, 1 in full night, easing back a little before dawn.
 export function nightFactor(hours) {
-  return smooth(17.5, 20, hours) * (1 - 0.15 * smooth(27.5, 29, hours));
+  // 1 through the night, 0 through the day; continuous across the 29 → 5 wrap.
+  return hours < 12 ? 1 - smooth(5.25, 6.75, hours) : smooth(17.5, 20, hours);
 }
 export function phaseOf(hours) {
-  return hours < 18.75 ? 'dusk' : hours < 20 ? 'blue' : hours < 25 ? 'night' : 'late';
+  return hours < 6.75 ? 'dawn' : hours < 16.75 ? 'day' : hours < 18.75 ? 'dusk' : hours < 20 ? 'blue' : hours < 25 ? 'night' : 'late';
 }
 
 export function createGameState(params, canvas = null) {
@@ -48,7 +49,7 @@ export function createGameState(params, canvas = null) {
 
     time: {
       t: 0, dt: STEP, frame: 0, step: 0,
-      hours: params.time,                 // 17 .. 29, continuous through midnight
+      hours: params.time,                 // 5 .. 29, continuous through midnight (24..29 = 00:00..05:00)
       clock: params.time % 24,            // 0 .. 24 for display
       scale: params.freeze ? 0 : 1,
       night: nightFactor(params.time),

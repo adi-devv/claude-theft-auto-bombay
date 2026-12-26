@@ -261,3 +261,9 @@ Part of the capture ran while a second copy of the game was open (see the packet
 **Top 3 for round 2.** Characters (faceted mannequins); façades, shopfronts and materials;
 reflections and night lighting.
 
+
+**User requests added for round 2 (26 Dec, after round 1's critic):** vada pav stalls you can
+buy from; more sedan and sports-car variants; more rickshaws; boats and yachts you can steal,
+with a job built on them; rideable local trains (moved to round 3 so the stations get built
+first). Usage check before round 2: weekly limit 55% used with seven rounds to go, so round 2
+uses 7 builders with a token budget each, and later rounds 3–4.
