@@ -643,3 +643,112 @@ A file's exported API may not change shape without the other side being told in 
   away from the bench back), sets `G.player.sitting = true`, uses a relaxed sit clip and a
   wider, lower camera; any movement key stands the player up. Health regenerates slowly
   while seated.
+
+---
+
+## 13. Round 3 brief (ownership as in 12.1; every builder reads this and `captures/round-2/CRITIC.md`)
+
+Round 2's critic scored the game 3.9/10 (graphics 3, driving 4, on-foot 3, city life 3,
+authenticity 5, performance 5, bugs 4). The numbered items below are that critic's defects.
+Work your list top to bottom. Look at the screenshots the critic cites under
+`captures/round-2/` before you start (PNGs of the `drive`, `life`, `play`, `world` and
+`people` suites exist on disk even though git ignores them).
+
+### 13.1 Tasks by builder
+
+**LIFE** (`src/ai/*` except `crowd.js`; `life.json`)
+1. Critic #1, empty city. Populate from the first frame: prewarm traffic and pedestrians
+   during `init()` and after any teleport, and centre the population on the *viewer* (the
+   active camera, including `G.debugCam` when set), not only the player. Any daytime frame at
+   a landmark must hold at least 12 moving vehicles and 30 pedestrians; Chowpatty beach and
+   the maidans need people by day. Marine Drive's eight lanes must look busy. Use instanced
+   far traffic beyond the 28 live vehicles.
+2. Critic #5: zero pedestrians run over by traffic in every soak (11 at CST), nothing stuck
+   beyond 8 s, over 80% moving. All four soaks must pass their asserts as written.
+3. Critic #8: no pedestrian within 1.5 m of the player at spawn, respawn or teleport.
+4. Rideable local trains (user request). Trains run Churchgate ↔ the north edge and CST ↔ the
+   north edge on `G.world.spawnPoints.rail`, stop at the platforms for 20 s with doors open.
+   Expose `G.trains = { list, nearestBoardable(x, z), board(train), alight() }`; while aboard
+   the player rides inside (`G.player.mode = 'train'`, position follows the coach). If the
+   train model is drawn in your files, make it a proper Mumbai local (cream and maroon or
+   white and purple livery, doors, window bands, pantographs), not a flat box (critic #9).
+
+**CITY** (`src/world/*` except landmarks, `lm-*`, mapdata, roadnet; `world.json`)
+1. Critic #3: giant polygonal asphalt cracks with lane-width cells at every junction. Replace
+   with fine wear (centimetre cracks, patches, oil, tyre polish) unreadable beyond 10 m.
+2. Critic #2: bare slabs. No un-propped paving wider than about 15 m anywhere: dress every
+   plaza, forecourt, platform and dock apron (bollards, railings, trees, planters, kiosks,
+   hoardings, parked two-wheelers, bus stops, signal boxes, handcarts), including the ground
+   around BMC, Churchgate, Ballard Estate and the landmarks' forecourts.
+3. Markings and widths: Indian road markings (white broken lane lines, no US double yellow,
+   zebra crossings, stop lines, black-and-yellow kerbs); Marine Drive must visibly read as
+   four lanes each side; Colaba Causeway must feel narrow and crowded with stalls.
+4. Critic #10 (yours): the sea and the maidan grass tile visibly from above; fix both.
+5. Docks (not recognisable): varied sheds, real gantry cranes, ships at berth.
+6. Budgets: 11 scenarios exceed 1.5 M triangles (max 1.96 M in `view-map-overview`); add LOD
+   or culling. Frame spikes of 72–82 ms at `lm-flora-day` and `lm-university-day`.
+7. Small: lighting seam across the CST plaza; a palm grows through the Regal fountain; a
+   lamp pole stands in front of the Kala Ghoda statue; vehicles park on the Eros plaza.
+   Train model if it is drawn in your files (see LIFE 4).
+
+**LANDMARKS** (`src/world/landmarks*.js`, `lm-*.js`; `landmarks.json`)
+1. Gateway of India is recognisable only with its label: wings too wide, dome too big. Fix
+   the proportions (central arch about 26 m high, four turrets, small central dome, side
+   halls).
+2. Wellington Fountain is a generic domed pavilion; Flora Fountain, Regal, Churchgate, Kala
+   Ghoda (unlit and invisible at night), Ballard Estate and Nariman Point are label-only.
+   Make each recognisable from silhouette.
+3. Fountain jets are solid white bars (critic #10): use `G.render.particles.emit` water
+   kinds or thin translucent arcs.
+4. Every scenario in `landmarks.json` must wait before its shot so the city is populated
+   (add `{ "wait": 1500 }` first; the harness will also wait for frozen scenarios).
+
+**PEOPLE** (`src/player/*`, `src/camera/*`, `src/ai/crowd.js`; `people.json`)
+1. Critic #4: painted faces, mitten hands, pixelated hair, a jacket that reads as bare skin.
+   An over-the-shoulder close-up must show separate fingers, a hairline, and cloth clearly
+   distinct from skin; poses must not be stiff.
+2. Critic #7: the camera loses the player (inside a car roof, behind NPCs) at mission ends,
+   busts and respawns. The player must be unobstructed in every such frame: collide against
+   vehicles and characters too, fade anything between camera and player.
+3. Trains: `E  Board` when `G.trains?.nearestBoardable` returns one within 3 m at a platform,
+   a seated or standing ride pose, an interior or over-the-coach camera, `E  Get off` at a
+   stop (see LIFE 4).
+4. Leftovers: sari drape clipping, bench sitting and seated healing, the "too far from
+   shore" refusal.
+
+**VEHICLES** (`src/vehicles/*`; `drive.json`)
+1. Critic #9: under-modelled vehicles. The police jeep is a white box; paint is noisy; seams
+   are painted. Every type needs modelled doors, windows, lamps, wheel arches, mirrors and
+   bumpers that hold up from the chase camera.
+2. The autorickshaw still reaches 81° of roll (`handling-auto`): cap it so it leans and
+   lifts a wheel but only goes over when provoked hard, and can be righted. The bus cannot
+   reach 60 km/h: give it a 70 km/h top speed.
+3. The player's headlights white out their own cabin; a taxi straddles the median after a
+   lane change (`play-drive-taxi-night`); a floating yellow bar appears in `pull-out`.
+4. Boat wake reads as popcorn: a trailing V-wake and soft spray.
+
+**RENDER** (`src/render/*`, `src/combat/fx.js`; `render.json`)
+1. Critic #10: tracers are screen-wide glowing bars (thin, short, fast); the explosion is
+   blown out to white (keep detail in the fireball); lightning renders as flat daylight
+   (a brief directional flash with shadows).
+2. Shader programs are 46 against a budget of 40: find them all and merge.
+3. Rain drops the frame rate to about 63 fps (p95 23 ms): make the wet-road path cheaper.
+4. Characters and cars read as last-generation: improve material response (skin, cloth,
+   car paint clear-coat, glass) and ambient occlusion where it is cheap.
+
+**PLAY** (`src/combat/*` except `fx.js`, `src/missions/*`, `src/ui/*`, `src/audio/*`; `play.json`)
+1. Critic #6: story missions fail when actually driven (`driven-m1` rear-ends a taxi and is
+   failed; `driven-m3` runs someone over and is busted). Make the missions fair for a human
+   (tolerances, timers, routes, fail states) and the scripted driver competent; add driven
+   versions of m2, m4 and m5; all five must pass three runs in a row.
+2. Trains: fare, prompt text, map icons for stations, a toast on arrival (see LIFE 4).
+3. Show `G.playerSys.prompt` in the HUD. Thunder positioned by the `lightning` event.
+4. Anything else in the critic's "smaller real bugs" list that is yours.
+
+### 13.2 Rules this round
+
+- Scratch files: use your own folder `<scratchpad>/<BUILDER>/`; two files were overwritten
+  between builders last round.
+- Token budget about 250k each. Report in at most 300 words: fixed and seen working, not
+  done, API changes, requests.
+- Everything in 12.4 still holds.

@@ -99,6 +99,8 @@ async function runScenario(browser, base, sc) {
     result.loadMs = Date.now() - t0;
     if (await page.evaluate(() => window.__game.failed)) throw new Error('boot failed: ' + (await page.evaluate(() => window.__game.failed)));
     await page.focus('#game');
+    // Frozen-clock views used to shoot on the first frame, before the streets had filled.
+    if (/freeze=1/.test(url) && !/manual=1/.test(url)) await new Promise((r) => setTimeout(r, 1500));
 
     for (const step of sc.steps) {
       if (step.wait !== undefined) await sleep(step.wait);
