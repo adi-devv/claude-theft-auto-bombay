@@ -129,6 +129,7 @@ time. The title stays "SoBo Nights" unless the user picks an original one.
 |---|---|---|---|---|---|---|---|---|
 | 0 | – | – | – | – | – | – | – | – |
 | 1 | 3 | 4 | 3 | 4 | 5 | 6 | 5 | 4.3 |
+| 2 | 3 | 4 | 3 | 3 | 5 | 5 | 4 | 3.9 |
 
 Round 0 has no game to judge, so no critic ran.
 
@@ -138,6 +139,7 @@ Round 0 has no game to judge, so no critic ran.
 |---|---|---|---|---|
 | 0 | 0 | 0 | 0 | 0 |
 | 1 | 4 (172,832 + 255,119 + 267,131 + 355,749 = 1,050,831) | 1 (309,013) | 1,359,844 | 1,359,844 |
+| 2 | 7 (301,779 + 331,589 + 323,616 + 348,984 + 322,720 + 351,170 + 304,417 = 2,284,275) | 1 (134,777) | 2,419,052 | 3,778,896 |
 
 Subagent token counts are the figures each subagent run reports back. The orchestrator
 (Fable 5.2) is not a subagent; its own spend is not metered per round by any tool it can
@@ -388,3 +390,50 @@ uses 7 builders with a token budget each, and later rounds 3–4.
   (first boot 9.6 s); 62–125 fps, p95 16–24 ms; peak 565 draw calls; up to 1.54 M triangles
   (boot view, over the 1.5 M budget); 46 programs (budget 40). Orchestrator fixes: `regal` →
   `regal_cinema` floodlight id; harness `viewport` step; manual rows no longer show fps.
+
+---
+
+## Round 2 — the critic's list, a full day, and the user's additions
+
+**Result: the scores did not improve.** Mean 3.9 against 4.3 in round 1 (graphics 3→3,
+driving 4→4, on-foot 3→3, city life 4→3, authenticity 5→5, performance 6→5, bugs 5→4). Each
+round's critic is a fresh one with no memory of the last, so a point either way is within
+their disagreement, but the round cannot claim to have closed the gap. What moved the scores
+down is concrete: this packet had twice the scenarios, and the new ones exposed failures the
+round-1 packet could not (missions that fail when actually driven, a camera that loses the
+player, empty first frames by day, budgets missed). Full report:
+[captures/round-2/CRITIC.md](captures/round-2/CRITIC.md).
+
+**Built** (seven Opus 5.6 builders; their own reports are in the notes above): soft
+reflections, night fill, full day sky and soft effects (RENDER); shopfronts, façades,
+arcades, green maidans, railway, docks, moorings, stalls (CITY); Malabar headland, Flora
+Fountain, Churchgate, Regal, Wankhede and others (LANDMARKS); new figures, on-foot momentum,
+camera collision, sitting (PEOPLE); weight transfer, four new cars, boat and yacht
+(VEHICLES); traffic flow, lethal police, day rhythm (LIFE); respawns, UI fixes, vada pav,
+yacht job, driven missions (PLAY). Orchestrator: 24-hour clock, four-lane Marine Drive and
+two-lane Ballard Estate with the coast moved, round 2 contract (ARCHITECTURE.md §12),
+harness `viewport` step, floodlight id fix.
+
+**Seen working.** `npm run check` 7,744 passed. Capture: 196/202 scenarios pass, zero
+console errors. Six assertion misses: four traffic soaks (stuck 10–13 s against 8 s; CST
+under 80% moving and touching pedestrians) and two missions driven by key presses. Idle
+numbers: frame p95 16 ms median, 98% of real-time rows ≤ 16.7 ms, load 5.4 s median, peak
+565 draw calls. Misses: 46 programs (40), up to 1.96 M triangles (1.5 M).
+
+**Usage.** 7 builders on Opus 5.6: 2,284,275 (each ran 300–350k against a ~200k budget).
+1 critic on Fable 5.2: 134,777. Round total 2,419,052; project total 3,778,896. Weekly
+limit moved 55% → about 59% over the round.
+
+**Decisions made without asking.**
+- Rideable trains were moved to round 3 so stations and platforms existed first.
+- From round 2 on only the showcase suites' screenshots (views, integ, landmarks, render) are
+  committed; the full packet (~190 MB a round) stays on disk.
+- The four soak asserts stay at the critic's targets and fail visibly rather than being
+  loosened.
+- The game keeps its own title; the user's two requests to name it after an existing game
+  series were declined.
+
+**Top 3 for round 3.** A city that is populated from the first frame and wherever the camera
+is; plazas and junctions (bare slabs, giant asphalt cracks, wrong markings); traffic and
+missions that survive real driving (run-overs, stuck vehicles, driven missions, camera).
+
