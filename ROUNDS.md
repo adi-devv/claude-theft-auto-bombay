@@ -33,6 +33,15 @@ design calls made without asking.
   or critic reports back, and before each critic. At 70% or more: launch nothing new, stop
   running subagents, leave the last committed build as the working build, report and wait.
   It was 55% when round 2's seven builders launched.
+- **POWER OFF AT THE END (user, 26 Dec 2026, asked twice and confirmed): "shutdown, when 70%
+  (save everything) or when u done before hitting 70%."** When the 70% stop triggers, or
+  round 8 is finished, whichever is first: (1) stop running subagents; (2) if the working
+  tree is mid-round and not verified, do not commit it to `main` — stash it on a branch
+  `wip/round-N` and push that, so nothing is lost and `main` stays a working build;
+  (3) write the final report here in ROUNDS.md (the user will not be at the screen), commit,
+  push; (4) stop the preview server; (5) run `shutdown /s /t 300` (five-minute countdown,
+  cancel with `shutdown /a`). This saves the project only; it cannot save unsaved work in
+  the user's other apps, and the user was told so.
 - The user wants the round-by-round task list re-posted with every reply (call
   `update_plan` with the full list in every turn).
 - Subagent token counts come from the `<usage><subagent_tokens>` figure in each completion
