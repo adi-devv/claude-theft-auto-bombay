@@ -114,6 +114,7 @@ time. The title stays "SoBo Nights" unless the user picks an original one.
 | Round | Graphics | Driving | On-foot | City life | Authenticity | Performance | Bugs | Mean |
 |---|---|---|---|---|---|---|---|---|
 | 0 | – | – | – | – | – | – | – | – |
+| 1 | 3 | 4 | 3 | 4 | 5 | 6 | 5 | 4.3 |
 
 Round 0 has no game to judge, so no critic ran.
 
@@ -122,6 +123,7 @@ Round 0 has no game to judge, so no critic ran.
 | Round | Builders (Opus 5.6) | Critic (Fable 5.2) | Subagent tokens | Running total |
 |---|---|---|---|---|
 | 0 | 0 | 0 | 0 | 0 |
+| 1 | 4 (172,832 + 255,119 + 267,131 + 355,749 = 1,050,831) | 1 (309,013) | 1,359,844 | 1,359,844 |
 
 Subagent token counts are the figures each subagent run reports back. The orchestrator
 (Fable 5.2) is not a subagent; its own spend is not metered per round by any tool it can
@@ -208,3 +210,54 @@ are acute too; traffic AI should slow for them.
    pedestrians and crowds, vendors, cricket, boats, trains, police and the wanted system.
 4. PLAY — weapons, cover and aiming, pickups, shops, respawns, five story missions, side
    jobs, HUD and minimap with road names, pause menu, save, audio and procedural radio.
+
+---
+
+## Round 1 — first playable build
+
+**Built.** Four Opus 5.6 builders, one per area, in parallel:
+- WORLD: HDR renderer (three shadow cascades, sky, fog, bloom, tone mapping, rain, wet
+  roads), the road surface and blocks of the whole map, 35 landmarks, props, sea, trains.
+- DRIVE: eleven vehicle types with their own handling, damage, fire and explosions; the
+  player on foot; enter, exit, carjack and bail-out animation; five cameras.
+- LIFE: lane-following traffic with signals and clockwise roundabouts, pedestrians, crowds,
+  vendors, cricket, boats, police and a five-star wanted level.
+- PLAY: four weapons, pickups, respawns, five story missions, fares, three races, eleven
+  shops, save/load, HUD, minimap, full map, menus, synthesised audio and five radio stations.
+
+**Integration (orchestrator).** Fixed: a NaN in the vehicle glow shader that drew black
+lines on roads; an oversized siren glow up close; people sitting sunk into the Marine Drive
+wall; the default start inside the median planter (now the promenade on foot, a lane when
+`veh=` is given); two landmark views with blocked cameras; the loading overlay showing in
+captures; a harness crash on circular `eval` results. Added `harness/scenarios/integ.json`
+(the game as played, HUD on) and a NOTES.md in the capture packet.
+
+**Seen working.** `npm run check`: 7,762 passed. Full capture: 103/103 scenarios pass the
+gates (no console errors, no disabled systems, ≤ 600 draw calls). Idle-machine numbers:
+72–143 fps, frame p95 14–21 ms, 210–562 draw calls, up to 1.24 M triangles, load 7.5 s
+median (first boot 18–25 s).
+
+**Critic (Fable 5.2, saw only `captures/round-1`).** Graphics 3, Driving 4, On-foot 3,
+City life 4, Authenticity 5, Performance 6, Bugs 5 — mean 4.3. Full report with the top 10
+and landmark roll-call: [captures/round-1/CRITIC.md](captures/round-1/CRITIC.md).
+
+**Usage.** 4 builders on Opus 5.6: PLAY 172,832; DRIVE 255,119; WORLD 267,131; LIFE
+355,749 (1,050,831). 1 critic on Fable 5.2: 309,013. Round total 1,359,844 subagent tokens;
+project total 1,359,844. Orchestrator (Fable 5.2) not metered per round.
+
+**Known misses carried forward.** Shader programs 41–48 (budget 40); first boot 18–25 s
+(budget 8); 40–90 ms hitches; first frame ~556 draw calls; missions only tested by
+teleporting autopilot; audio never heard; the title screen text overlaps in a narrow window.
+Part of the capture ran while a second copy of the game was open (see the packet's NOTES.md).
+
+**Decisions made without asking.**
+- Autorickshaws are in the game because the brief asks for them, although they do not run
+  in real South Bombay.
+- The capture packet carries a NOTES.md telling the critic which numbers to trust; it says
+  nothing about how the game was built.
+- Round 2 uses up to 8 builders (the user raised the cap) and adds the user's request for a
+  full 24-hour day on top of the critic's list.
+
+**Top 3 for round 2.** Characters (faceted mannequins); façades, shopfronts and materials;
+reflections and night lighting.
+
