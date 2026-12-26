@@ -276,7 +276,7 @@ export const LANDMARKS = [
 
 // Named start positions for the ?pos= URL parameter and for respawns. heading in degrees.
 export const PLACES = {
-  'marine-drive':   { x: -474, z: -210, heading: 0, name: 'Marine Drive' },
+  'marine-drive':   { x: -480, z: -210, heading: 0, name: 'Marine Drive' },
   'promenade':      { x: -494, z: -260, heading: 0, name: 'Marine Drive Promenade' },
   'nariman-point':  { x: -590, z: 344, heading: 50, name: 'Nariman Point' },
   'chowpatty':      { x: -622, z: -878, heading: 310, name: 'Girgaon Chowpatty' },

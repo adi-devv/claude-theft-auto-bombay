@@ -1,0 +1,650 @@
+{
+ "suite": "life",
+ "about": "Traffic, pedestrians, wanted level, police and ambient life. Every scenario first installs window.L, a few probes used by the steps.",
+ "before": [
+  {
+   "eval": "(() => {\n  const g = __game, G = g.G, L = window.L = {};\n  L.ai = () => g.telemetry().systems.ai;\n  L.soak = (n, k = 60) => { // n samples, k steps apart\n    const o = { moving: 0, bodies: 0, speed: 0, off: 0, wrong: 0, stuck: [], maxStuck: 0, vehicles: 0, chars: 0, road: 0, wall: 0, water: 0, ms: 0 };\n    for (let i = 0; i < n; i++) {\n      g.step(k);\n      const a = L.ai(), t = a.traffic, p = a.peds;\n      o.moving += t.bodiesMoving; o.bodies += t.bodies; o.speed += t.allMeanSpeed / n; o.off = Math.max(o.off, t.offRoad); o.wrong = Math.max(o.wrong, t.wrongWay);\n      o.stuck.push(t.stuck); o.maxStuck = Math.max(o.maxStuck, t.maxStuck); o.vehicles = Math.max(o.vehicles, G.vehicles.length); o.chars = Math.max(o.chars, p.characters);\n      o.road = Math.max(o.road, p.strayOnRoad); o.wall = Math.max(o.wall, p.inWall); o.water = Math.max(o.water, p.water);\n    }\n    const a = L.ai(), t = a.traffic;\n    Object.assign(o, { redRuns: t.redRuns, collisions: t.collisions, resolved: t.jamsResolved, honks: t.honks, peds: a.peds.total, ms: a.ms, parts: a.stepParts, byType: t.byType });\n    o.movingShare = o.moving / Math.max(1, o.bodies); o.lateStuck = Math.max(...o.stuck.slice(-10)); delete o.stuck;\n    return (L.last = o);\n  };\n  L.events = (names) => { L.log = []; for (const n of names) G.events.on(n, (e) => { L.log.push([n, +G.time.t.toFixed(1), e && e.stars]); }); };\n  L.had = (n) => L.log.some((e) => e[0] === n);\n  return 'ready';\n})()"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "soak-marine-drive",
+   "about": "Sixty simulated seconds of streets at marine-drive: traffic flows, nobody leaves the road, no jam grows, people keep to the footpaths.",
+   "params": {
+    "manual": 1,
+    "pos": "marine-drive",
+    "time": 18.2
+   },
+   "steps": [
+    {
+     "eval": "L.soak(60)",
+     "as": "soak"
+    },
+    {
+     "assert": "L.last.movingShare > 0.3 && L.last.speed > 2",
+     "msg": "traffic keeps moving"
+    },
+    {
+     "assert": "L.last.off <= 1 && L.last.wrong === 0",
+     "msg": "nobody off the road or on the wrong side"
+    },
+    {
+     "assert": "L.last.lateStuck <= 6 && L.last.maxStuck < 50",
+     "msg": "no growing jam"
+    },
+    {
+     "assert": "L.last.redRuns === 0",
+     "msg": "nobody runs a red light"
+    },
+    {
+     "assert": "L.last.collisions <= 3",
+     "msg": "traffic does not drive into itself"
+    },
+    {
+     "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
+     "msg": "vehicle and character budgets hold"
+    },
+    {
+     "assert": "L.last.peds >= 25 && L.last.wall <= 2 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about, nobody lives in a wall or in the sea"
+    },
+    {
+     "eval": "(() => { __game.debug.cam(-476,2.4,-190,4,-4,60); __game.step(2); })()"
+    },
+    {
+     "shot": "marine-drive",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "soak-cst",
+   "about": "Sixty simulated seconds of streets at cst: traffic flows, nobody leaves the road, no jam grows, people keep to the footpaths.",
+   "params": {
+    "manual": 1,
+    "pos": "cst",
+    "time": 19
+   },
+   "steps": [
+    {
+     "eval": "L.soak(60)",
+     "as": "soak"
+    },
+    {
+     "assert": "L.last.movingShare > 0.3 && L.last.speed > 2",
+     "msg": "traffic keeps moving"
+    },
+    {
+     "assert": "L.last.off <= 1 && L.last.wrong === 0",
+     "msg": "nobody off the road or on the wrong side"
+    },
+    {
+     "assert": "L.last.lateStuck <= 6 && L.last.maxStuck < 50",
+     "msg": "no growing jam"
+    },
+    {
+     "assert": "L.last.redRuns === 0",
+     "msg": "nobody runs a red light"
+    },
+    {
+     "assert": "L.last.collisions <= 3",
+     "msg": "traffic does not drive into itself"
+    },
+    {
+     "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
+     "msg": "vehicle and character budgets hold"
+    },
+    {
+     "assert": "L.last.peds >= 25 && L.last.wall <= 2 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about, nobody lives in a wall or in the sea"
+    },
+    {
+     "eval": "(() => { __game.debug.cam(168,3,-392,20,-5,60); __game.step(2); })()"
+    },
+    {
+     "shot": "cst",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "soak-causeway",
+   "about": "Sixty simulated seconds of streets at causeway: traffic flows, nobody leaves the road, no jam grows, people keep to the footpaths.",
+   "params": {
+    "manual": 1,
+    "pos": "causeway",
+    "time": 18.6
+   },
+   "steps": [
+    {
+     "eval": "L.soak(60)",
+     "as": "soak"
+    },
+    {
+     "assert": "L.last.movingShare > 0.3 && L.last.speed > 2",
+     "msg": "traffic keeps moving"
+    },
+    {
+     "assert": "L.last.off <= 1 && L.last.wrong === 0",
+     "msg": "nobody off the road or on the wrong side"
+    },
+    {
+     "assert": "L.last.lateStuck <= 6 && L.last.maxStuck < 50",
+     "msg": "no growing jam"
+    },
+    {
+     "assert": "L.last.redRuns === 0",
+     "msg": "nobody runs a red light"
+    },
+    {
+     "assert": "L.last.collisions <= 3",
+     "msg": "traffic does not drive into itself"
+    },
+    {
+     "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
+     "msg": "vehicle and character budgets hold"
+    },
+    {
+     "assert": "L.last.peds >= 25 && L.last.wall <= 2 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about, nobody lives in a wall or in the sea"
+    },
+    {
+     "eval": "(() => { __game.debug.cam(44,2.4,560,175,-3,60); __game.step(2); })()"
+    },
+    {
+     "shot": "causeway",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "soak-regal",
+   "about": "Sixty simulated seconds of streets at regal: traffic flows, nobody leaves the road, no jam grows, people keep to the footpaths.",
+   "params": {
+    "manual": 1,
+    "pos": "regal",
+    "time": 12
+   },
+   "steps": [
+    {
+     "eval": "L.soak(60)",
+     "as": "soak"
+    },
+    {
+     "assert": "L.last.movingShare > 0.3 && L.last.speed > 2",
+     "msg": "traffic keeps moving"
+    },
+    {
+     "assert": "L.last.off <= 1 && L.last.wrong === 0",
+     "msg": "nobody off the road or on the wrong side"
+    },
+    {
+     "assert": "L.last.lateStuck <= 6 && L.last.maxStuck < 50",
+     "msg": "no growing jam"
+    },
+    {
+     "assert": "L.last.redRuns === 0",
+     "msg": "nobody runs a red light"
+    },
+    {
+     "assert": "L.last.collisions <= 3",
+     "msg": "traffic does not drive into itself"
+    },
+    {
+     "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
+     "msg": "vehicle and character budgets hold"
+    },
+    {
+     "assert": "L.last.peds >= 25 && L.last.wall <= 2 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about, nobody lives in a wall or in the sea"
+    },
+    {
+     "eval": "(() => { __game.debug.cam(30,26,430,0,-32,60); __game.step(2); })()"
+    },
+    {
+     "shot": "regal",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "signals",
+   "about": "At a signal junction vehicles stop for red and go on green.",
+   "params": {
+    "manual": 1,
+    "pos": "cst",
+    "time": 15
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n    const G = __game.G, seen = { red: 0, green: 0, crossedRed: 0 }, prev = new Map();\n    for (let i = 0; i < 360; i++) {\n      __game.step(10);\n      for (const a of G.traffic.agents) {\n        if (a.why === 'red' && a.v < 0.4) seen.red++;\n        const j = a.legs[0].path, was = prev.get(a.id);\n        if (j && was === false && j.node.kind === 'signal' && a.role === 'traffic') { if (G.world.roadnet.signal(j.node.id, j.from, G.time.t - 0.2) === 'red') seen.crossedRed++; else seen.green++; }\n        prev.set(a.id, !!j);\n      }\n    }\n    seen.redRuns = G.traffic.telemetry().redRuns;\n    return (window.S = seen);\n  })()",
+     "as": "signal"
+    },
+    {
+     "assert": "S.red > 100 && S.green > 15",
+     "msg": "vehicles queue at red and cross on green"
+    },
+    {
+     "assert": "S.redRuns === 0 && S.crossedRed <= S.green * 0.12",
+     "msg": "next to nobody enters against a red (late amber excepted)"
+    }
+   ]
+  },
+  {
+   "name": "roundabout",
+   "about": "Flora Fountain: traffic circulates clockwise and leaves again.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 16
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n    const G = __game.G, n = G.world.roadnet.nodes.get('flora'), r = { cw: 0, ccw: 0, through: 0 }, ids = new Set();\n    for (let i = 0; i < 360; i++) {\n      __game.step(10);\n      for (const a of G.traffic.agents) {\n        const p = a.legs[0].path;\n        if (!p || p.node.id !== 'flora' || a.v < 1) continue;\n        ids.add(a.id);\n        if (a.u < p.len * 0.3 || a.u > p.len * 0.7) continue;\n        if (-(a.x - n.x) * Math.cos(a.heading) - (a.z - n.z) * Math.sin(a.heading) > 0) r.cw++; else r.ccw++;\n      }\n    }\n    r.through = ids.size;\n    return (window.R = r);\n  })()",
+     "as": "ring"
+    },
+    {
+     "assert": "R.through >= 20",
+     "msg": "at least twenty vehicles went round in a minute"
+    },
+    {
+     "assert": "R.cw > 50 && R.ccw <= 0.03 * R.cw",
+     "msg": "all of them clockwise"
+    }
+   ]
+  },
+  {
+   "name": "peds-flee",
+   "about": "Gunfire in a crowd: people run or cower, pigeons scatter, one star.",
+   "params": {
+    "manual": 1,
+    "pos": "gateway",
+    "time": 17.5
+   },
+   "steps": [
+    {
+     "step": 300
+    },
+    {
+     "eval": "(() => {\n    const G = __game.G, p = G.player, s0 = L.ai().peds.byState;\n    for (let i = 0; i < 4; i++) { G.events.emit('weapon:fired', { by: 'player', weapon: 'pistol', x: p.pos.x, y: 1.4, z: p.pos.z, dir: { x: 1, y: 0, z: 0 } }); __game.step(20); }\n    const s = L.ai().peds.byState;\n    return (window.F = { before: s0.flee || 0, flee: s.flee || 0, cower: s.cower || 0, birds: L.ai().ambient.scattered, wanted: G.player.wanted, s });\n  })()",
+     "as": "flee"
+    },
+    {
+     "assert": "F.before === 0 && F.flee + F.cower >= 8",
+     "msg": "people flee or cower"
+    },
+    {
+     "assert": "F.birds >= 1",
+     "msg": "pigeons take off"
+    },
+    {
+     "assert": "F.wanted >= 1",
+     "msg": "shots fired in public bring a star"
+    },
+    {
+     "shot": "panic",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "ped-hurt",
+   "about": "Hitting and killing a pedestrian: reactions and events; a driver dragged out of a car reacts.",
+   "params": {
+    "manual": 1,
+    "pos": "causeway",
+    "time": 17
+   },
+   "steps": [
+    {
+     "step": 240
+    },
+    {
+     "eval": "L.events(['ped:hit', 'ped:killed', 'crime'])"
+    },
+    {
+     "eval": "(() => {\n    const G = __game.G, P = G.player.pos, a = G.pedSys.spawn('civilian', P.x + 3, P.z + 2, 0);\n    __game.step(5); a.damage(10, { by: 'player', weapon: 'fist', dirX: 1, dirZ: 0 }); __game.step(30);\n    const s1 = a.state;\n    a.damage(500, { by: 'player', weapon: 'pistol', dirX: 1, dirZ: 0 }); __game.step(30);\n    const d = G.pedSys.spawn('driver', P.x - 3, P.z, 0, { state: 'pulledOut' }), d0 = d.state;\n    __game.step(240);\n    return (window.K = { s1, s2: a.state, d0, d1: d.state, log: L.log.map((e) => e[0]).join() });\n  })()",
+     "as": "hurt"
+    },
+    {
+     "assert": "K.s2 === 'dead' && L.had('ped:hit') && L.had('ped:killed')",
+     "msg": "hit, then killed, with events"
+    },
+    {
+     "assert": "K.d0 === 'pulledOut' && K.d1 !== 'pulledOut'",
+     "msg": "a driver pulled out of a car gets up and reacts"
+    }
+   ]
+  },
+  {
+   "name": "wanted-arrest",
+   "about": "One star: constables on foot come and arrest a player who stands still.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 17
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "L.events(['wanted:changed', 'player:busted'])"
+    },
+    {
+     "eval": "__game.debug.setWanted(1)"
+    },
+    {
+     "eval": "(() => { let n = 0, near = 999, cars = 0; for (let i = 0; i < 45 && !L.had('player:busted'); i++) { __game.step(60); const p = L.ai().police; n = Math.max(n, p.officers); cars = Math.max(cars, p.cars); near = Math.min(near, p.nearestOfficer); } return (window.W = { n, near, cars, log: L.log }); })()",
+     "as": "arrest"
+    },
+    {
+     "assert": "W.n >= 1 && W.cars === 0",
+     "msg": "officers on foot, no cars at one star"
+    },
+    {
+     "assert": "L.had('wanted:changed') && L.had('player:busted')",
+     "msg": "the player is arrested"
+    },
+    {
+     "shot": "arrest",
+     "settle": 0
+    },
+    {
+     "step": 900
+    },
+    {
+     "assert": "__game.G.player.wanted === 0 && L.ai().police.officers === 0",
+     "msg": "the slate is clean afterwards"
+    }
+   ]
+  },
+  {
+   "name": "wanted-escape",
+   "about": "Out of sight, the search winds down.",
+   "params": {
+    "manual": 1,
+    "pos": "oval",
+    "time": 15
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "__game.debug.setWanted(1)"
+    },
+    {
+     "step": 240
+    },
+    {
+     "eval": "__game.debug.place('crawford')"
+    },
+    {
+     "eval": "(() => { let s = false; for (let i = 0; i < 60 && __game.G.player.wanted; i++) { __game.step(60); s = s || __game.G.wantedSys.searching; } return (window.X = { s, stars: __game.G.player.wanted, t: __game.G.time.t }); })()",
+     "as": "escape"
+    },
+    {
+     "assert": "X.s && X.stars === 0",
+     "msg": "searching, then clear"
+    }
+   ]
+  },
+  {
+   "name": "wanted-3",
+   "about": "Standing one's ground at 3 stars: who comes, and that they shoot.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 19
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "L.events(['weapon:fired', 'player:damaged'])"
+    },
+    {
+     "eval": "__game.debug.setWanted(3)"
+    },
+    {
+     "eval": "(() => { const m = { cars: 0, off: 0, types: {}, near: 999, elite: 0 }; for (let i = 0; i < 30; i++) { __game.G.player.health = 100; __game.step(60); const p = L.ai().police; m.cars = Math.max(m.cars, p.cars); m.off = Math.max(m.off, p.officers); p.carTypes.forEach((t) => (m.types[t] = 1)); m.near = Math.min(m.near, p.nearestCar); m.elite = Math.max(m.elite, __game.G.peds.filter((q) => q.elite).length); } m.veh = __game.G.vehicles.length; return (window.M = m); })()",
+     "as": "force"
+    },
+    {
+     "assert": "M.cars >= 3 && M.near < 30",
+     "msg": "patrol vehicles arrive"
+    },
+    {
+     "assert": "M.off >= 2 && L.had('weapon:fired') && L.had('player:damaged')",
+     "msg": "officers get out and shoot"
+    },
+    {
+     "assert": "M.types.police",
+     "msg": "the right units for the level"
+    },
+    {
+     "assert": "M.veh <= 28",
+     "msg": "vehicle budget holds"
+    },
+    {
+     "shot": "stars-3",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "wanted-5",
+   "about": "Standing one's ground at 5 stars: who comes, and that they shoot.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 19
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "L.events(['weapon:fired', 'player:damaged'])"
+    },
+    {
+     "eval": "__game.debug.setWanted(5)"
+    },
+    {
+     "eval": "(() => { const m = { cars: 0, off: 0, types: {}, near: 999, elite: 0 }; for (let i = 0; i < 30; i++) { __game.G.player.health = 100; __game.step(60); const p = L.ai().police; m.cars = Math.max(m.cars, p.cars); m.off = Math.max(m.off, p.officers); p.carTypes.forEach((t) => (m.types[t] = 1)); m.near = Math.min(m.near, p.nearestCar); m.elite = Math.max(m.elite, __game.G.peds.filter((q) => q.elite).length); } m.veh = __game.G.vehicles.length; return (window.M = m); })()",
+     "as": "force"
+    },
+    {
+     "assert": "M.cars >= 4 && M.near < 30",
+     "msg": "patrol vehicles arrive"
+    },
+    {
+     "assert": "M.off >= 2 && L.had('weapon:fired') && L.had('player:damaged')",
+     "msg": "officers get out and shoot"
+    },
+    {
+     "assert": "M.types.suv && M.elite >= 2",
+     "msg": "the right units for the level"
+    },
+    {
+     "assert": "M.veh <= 28",
+     "msg": "vehicle budget holds"
+    },
+    {
+     "shot": "stars-5",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "wanted-chase",
+   "about": "Four stars at the wheel: pursuit, an armed van and a roadblock ahead.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 19
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(async () => {\n  const m = await import('/src/missions/driver.js'), G = __game.G;\n  __game.debug.spawnVehicle('sedan', true);\n  const v = G.player.vehicle, raw = { ...v.ctrl }; let on = false;\n  v.ctrl = new Proxy(raw, { set(t, k, x) { if (on || !['throttle', 'brake', 'steer', 'handbrake'].includes(k)) t[k] = x; return true; } });\n  const st = ['flora', 'cst', 'crawford', 'ballard', 'regal'].map((k) => G.world.map.PLACES[k]);\n  const D = m.createDriver(G, v, m.lanePath(G.world.roadnet, st, { lane: 0 }), { cruise: 17 });\n  window.go = (n) => { for (let i = 0; i < n; i++) { on = true; D.update(1 / 60); on = false; __game.step(1); G.player.health = 100; v.health = Math.max(v.health, 900); } };\n  return v.type;\n})()",
+     "as": "car"
+    },
+    {
+     "eval": "go(120)"
+    },
+    {
+     "eval": "__game.debug.setWanted(4)"
+    },
+    {
+     "eval": "(() => { const m = { near: 999, direct: 0, types: {} }; for (let i = 0; i < 40; i++) { go(60); const p = L.ai().police; m.near = Math.min(m.near, p.nearestCar); m.direct = Math.max(m.direct, p.carsDirect); p.carTypes.forEach((t) => (m.types[t] = 1)); m.total = p.total; } return (window.C = m); })()",
+     "as": "chase"
+    },
+    {
+     "assert": "C.total.roadblocks >= 1",
+     "msg": "a roadblock is set up ahead"
+    },
+    {
+     "assert": "C.near < 25 && C.direct >= 1",
+     "msg": "patrol cars close in and pursue"
+    },
+    {
+     "assert": "C.types.van",
+     "msg": "the armed van is out"
+    },
+    {
+     "shot": "chase",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "cricket",
+   "about": "Cricket on the Oval: bowler, batter and fielders play balls.",
+   "params": {
+    "manual": 1,
+    "pos": "oval",
+    "time": 16,
+    "cam": "-120,3,150,290,-5,50"
+   },
+   "steps": [
+    {
+     "step": 1500
+    },
+    {
+     "eval": "L.ai().peds.matches",
+     "as": "matches"
+    },
+    {
+     "assert": "L.ai().peds.matches.some((m) => m.live && m.players >= 8 && m.balls >= 2)",
+     "msg": "a match is being played"
+    },
+    {
+     "shot": "oval",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "gateway",
+   "about": "The plaza, the boats and the launch.",
+   "params": {
+    "manual": 1,
+    "time": 17.5,
+    "pos": "gateway",
+    "cam": "210,7,520,95,-8,60"
+   },
+   "steps": [
+    {
+     "step": 600
+    },
+    {
+     "eval": "L.ai().ambient",
+     "as": "ambient"
+    },
+    {
+     "assert": "L.ai().ambient.boats >= 14 && L.ai().ambient.launches >= 2",
+     "msg": "boats off the Gateway"
+    },
+    {
+     "shot": "harbour",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "trains",
+   "about": "Local trains come in, wait and leave at both termini.",
+   "params": {
+    "manual": 1,
+    "pos": "churchgate",
+    "time": 17,
+    "cam": "-275,9,-190,340,-14,60"
+   },
+   "steps": [
+    {
+     "eval": "(() => { let lo = 99, hi = 0; for (let i = 0; i < 30; i++) { __game.step(300); const n = L.ai().ambient.trainsAtPlatform; lo = Math.min(lo, n); hi = Math.max(hi, n); } return (window.T = { lo, hi, coaches: L.ai().ambient.coaches }); })()",
+     "as": "trains"
+    },
+    {
+     "assert": "T.hi > T.lo && T.hi >= 2",
+     "msg": "trains arrive and depart"
+    },
+    {
+     "shot": "churchgate",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "determinism-a",
+   "about": "The same seed gives the same streets: the hash must equal that of the twin scenario.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 17,
+    "seed": 11
+   },
+   "steps": [
+    {
+     "step": 1200
+    },
+    {
+     "eval": "(() => { let h = 0; const G = __game.G; for (const a of G.traffic.agents) h = (h * 31 + Math.round(a.x * 100) + Math.round(a.z * 100) * 7) | 0; for (const p of G.peds) h = (h * 31 + Math.round(p.pos.x * 100) + Math.round(p.pos.z * 100) * 7) | 0; return h + '/' + G.traffic.agents.length + '/' + G.peds.length; })()",
+     "as": "street-hash-seed-11"
+    },
+    {
+     "assert": "__game.G.traffic.agents.length > 40",
+     "msg": "streets are populated"
+    }
+   ]
+  },
+  {
+   "name": "determinism-b",
+   "about": "The same seed gives the same streets: the hash must equal that of the twin scenario.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 17,
+    "seed": 11
+   },
+   "steps": [
+    {
+     "step": 1200
+    },
+    {
+     "eval": "(() => { let h = 0; const G = __game.G; for (const a of G.traffic.agents) h = (h * 31 + Math.round(a.x * 100) + Math.round(a.z * 100) * 7) | 0; for (const p of G.peds) h = (h * 31 + Math.round(p.pos.x * 100) + Math.round(p.pos.z * 100) * 7) | 0; return h + '/' + G.traffic.agents.length + '/' + G.peds.length; })()",
+     "as": "street-hash-seed-11"
+    },
+    {
+     "assert": "__game.G.traffic.agents.length > 40",
+     "msg": "streets are populated"
+    }
+   ]
+  }
+ ]
+}

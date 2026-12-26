@@ -117,7 +117,7 @@ async function runScenario(browser, base, sc) {
         if (m.up) await page.mouse.up({ button: m.up });
         if (m.click) await page.mouse.click(m.click[0], m.click[1], { button: m.button || 'left' });
       } else if (step.eval) {
-        const v = await page.evaluate((code) => { const r = (0, eval)(code); return r === undefined ? null : JSON.parse(JSON.stringify(r)); }, step.eval);
+        const v = await page.evaluate((code) => { const r = (0, eval)(code); if (r === undefined) return null; try { return JSON.parse(JSON.stringify(r)); } catch { return null; } }, step.eval);
         if (step.as) result.telemetry.push({ label: step.as, value: v });
       } else if (step.shot) {
         if (step.settle !== 0) await sleep(step.settle ?? 150);
@@ -189,7 +189,7 @@ function writeIndex(results, meta) {
   L.push('## Summary', '', '| Scenario | Suite | Draw calls (peak) | Triangles | fps | Frame p95 ms | Sim step ms | Vehicles | Peds | Console errors | Gate |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of results) {
     const t = r.telemetry.find((x) => x.label === 'perf') || r.final || {};
-    L.push(`| ${r.name} | ${r.suite} | ${r.peakDrawCalls} | ${r.peakTriangles} | ${t.fps ?? '–'} | ${t.frameMs?.p95 ?? '–'} | ${t.stepMs ?? '–'} | ${t.counts?.vehicles ?? '–'} | ${t.counts?.peds ?? '–'} | ${r.console.filter((c) => c.type === 'error').length} | ${r.failures.length ? 'FAIL' : 'pass'} |`);
+    L.push(`| ${r.name} | ${r.suite} | ${r.peakDrawCalls} | ${r.peakTriangles} | ${/manual=1/.test(r.url) ? 'stepped' : (t.fps ?? '–')} | ${/manual=1/.test(r.url) ? '–' : (t.frameMs?.p95 ?? '–')} | ${t.stepMs ?? '–'} | ${t.counts?.vehicles ?? '–'} | ${t.counts?.peds ?? '–'} | ${r.console.filter((c) => c.type === 'error').length} | ${r.failures.length ? 'FAIL' : 'pass'} |`);
   }
   const traces = results.flatMap((r) => r.traces.map((t) => ({ scenario: r.name, ...t })));
   if (traces.length) {

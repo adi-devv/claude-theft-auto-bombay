@@ -1,0 +1,241 @@
+// Procedural geometry builder for vehicles. Collects triangles with per-vertex colour and
+// material data, then computes creased normals and welds identical vertices.
+//
+// Vertex attributes produced:
+//   color  vec3   base colour (linear)
+//   aMat   vec4   paint mask (0..1), roughness, metalness, part id (PART)
+//   aDoor  vec3   hinge x, hinge z, 1 if the vertex belongs to the hinged driver door
+import * as THREE from 'three';
+
+export const PART = {
+  NONE: 0, HEAD: 1, TAIL: 2, IND_L: 3, IND_R: 4, REVERSE: 5, SIREN_A: 6, SIREN_B: 7, INTERIOR: 8,
+  DRIVER: 9, PASSENGER: 10, BUMPER_F: 11, BUMPER_R: 12, CLOTH: 13, HANDLEBAR: 14,
+};
+
+const _c = new THREE.Color();
+export const lin = (hex) => { _c.setHex(hex); return [_c.r, _c.g, _c.b]; };
+
+// Material presets: [colour, paint, roughness, metalness, part]
+export const M = {
+  paint: { c: lin(0xffffff), p: 1, r: 0.32, m: 0.0 },
+  black: { c: lin(0x0b0b0d), p: 0, r: 0.55, m: 0 },
+  rubber: { c: lin(0x141414), p: 0, r: 0.85, m: 0 },
+  trim: { c: lin(0x1b1c1f), p: 0, r: 0.6, m: 0.1 },
+  interior: { c: lin(0x1d1a18), p: 0, r: 0.9, m: 0 },
+  seat: { c: lin(0x4a3528), p: 0, r: 0.75, m: 0 },
+  chrome: { c: lin(0xd8dade), p: 0, r: 0.14, m: 1 },
+  steel: { c: lin(0x8c8f94), p: 0, r: 0.38, m: 0.9 },
+  engine: { c: lin(0x4a4c50), p: 0, r: 0.45, m: 0.85 },
+  head: { c: lin(0xf2f4f8), p: 0, r: 0.12, m: 0.1, part: 1 },
+  tail: { c: lin(0x8e0d10), p: 0, r: 0.2, m: 0, part: 2 },
+  indL: { c: lin(0xc8690e), p: 0, r: 0.25, m: 0, part: 3 },
+  indR: { c: lin(0xc8690e), p: 0, r: 0.25, m: 0, part: 4 },
+  rev: { c: lin(0xc9ccd0), p: 0, r: 0.25, m: 0, part: 5 },
+};
+export const mat = (hex, r = 0.5, m = 0, p = 0, part = 0) => ({ c: lin(hex), p, r, m, part });
+export const withPart = (mt, part) => ({ ...mt, part });
+
+export class Builder {
+  constructor() {
+    this.p = []; this.c = []; this.m = []; this.d = [];
+    this.warp = null;       // optional fn([x,y,z]) → [x,y,z] applied to every point
+    this.door = null;       // [hx, hz] while building door parts
+    this.mt = M.paint;
+    this.xf = null;         // optional Matrix4
+  }
+
+  use(mt) { this.mt = mt; return this; }
+
+  _v(q) {
+    let x = q[0], y = q[1], z = q[2];
+    if (this.xf) { const e = this.xf.elements; const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; x = X; y = Y; z = Z; }
+    if (this.warp) { const w = this.warp(x, y, z); x = w[0]; y = w[1]; z = w[2]; }
+    this.p.push(x, y, z);
+    const t = this.mt;
+    this.c.push(t.c[0], t.c[1], t.c[2]);
+    this.m.push(t.p || 0, t.r, t.m, t.part || 0);
+    if (this.door) this.d.push(this.door[0], this.door[1], 1); else this.d.push(0, 0, 0);
+  }
+
+  tri(a, b, c) { this._v(a); this._v(b); this._v(c); return this; }
+  quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); return this; }
+
+  // rows of points; faces between consecutive rows. `pick(i,j)` may return a material or null to skip.
+  grid(rows, { wrap = false, pick = null } = {}) {
+    for (let i = 0; i < rows.length - 1; i++) {
+      const A = rows[i], B = rows[i + 1], n = A.length;
+      for (let j = 0; j < (wrap ? n : n - 1); j++) {
+        const k = (j + 1) % n;
+        if (pick) { const mt = pick(i, j); if (!mt) continue; if (mt !== true) this.mt = mt; }
+        this.quad(A[j], A[k], B[k], B[j]);
+      }
+    }
+    return this;
+  }
+
+  // Box, optionally subdivided (so that the body warp bends it) and rotated.
+  box(cx, cy, cz, sx, sy, sz, { nx = 1, ny = 1, nz = 1, rx = 0, ry = 0, rz = 0, taperTop = 1, taperFront = 1 } = {}) {
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const rot = rx || ry || rz ? new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)) : null;
+    const v = new THREE.Vector3();
+    const pt = (u, w, t) => { // u,w,t in -1..1
+      const k = 1 - (1 - taperTop) * (w + 1) / 2, f = 1 - (1 - taperFront) * (1 - t) / 2;
+      v.set(u * hx * k * f, w * hy, t * hz * k);
+      if (rot) v.applyMatrix4(rot);
+      return [cx + v.x, cy + v.y, cz + v.z];
+    };
+    const face = (f, a, b) => {
+      for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) {
+        const u0 = -1 + (2 * i) / a, u1 = -1 + (2 * (i + 1)) / a, w0 = -1 + (2 * j) / b, w1 = -1 + (2 * (j + 1)) / b;
+        this.quad(f(u0, w0), f(u1, w0), f(u1, w1), f(u0, w1));
+      }
+    };
+    face((a, b) => pt(-a, b, -1), nx, ny); // front (−Z)
+    face((a, b) => pt(a, b, 1), nx, ny);
+    face((a, b) => pt(1, b, -a), nz, ny);
+    face((a, b) => pt(-1, b, a), nz, ny);
+    face((a, b) => pt(a, 1, -b), nx, nz);
+    face((a, b) => pt(a, -1, b), nx, nz);
+    return this;
+  }
+
+  // Superellipse loft along any path. sections: [{ x,y,z, w, h, e (exponent), nx,ny,nz? }] cross-section in XY plane by
+  // default (path along Z), or in XZ when `axis:'y'`.
+  loft(sections, { seg = 14, axis = 'z', cap = true, pick = null } = {}) {
+    const rows = sections.map((s) => {
+      const row = [];
+      const e = 2 / (s.e || 2);
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const u = Math.sign(ca) * Math.abs(ca) ** e * s.w, v = Math.sign(sa) * Math.abs(sa) ** e * s.h;
+        if (axis === 'z') row.push([s.x + u, s.y + v, s.z + (s.shear || 0) * v]);
+        else row.push([s.x + u, s.y + (s.shear || 0) * v, s.z + v]);
+      }
+      return row;
+    });
+    this.grid(rows, { wrap: true, pick });
+    if (cap) for (const [ri, s] of [[0, sections[0]], [rows.length - 1, sections[sections.length - 1]]]) {
+      const r = rows[ri], c = [s.x, s.y, s.z];
+      for (let i = 0; i < seg; i++) this.tri(c, r[i], r[(i + 1) % seg]);
+    }
+    return this;
+  }
+
+  // Tube through points.
+  tube(points, r, seg = 6, cap = true) {
+    const P = points.map((q) => new THREE.Vector3(...q));
+    const rows = [];
+    const up = new THREE.Vector3(0, 1, 0), t = new THREE.Vector3(), n = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let i = 0; i < P.length; i++) {
+      t.copy(P[Math.min(i + 1, P.length - 1)]).sub(P[Math.max(i - 1, 0)]).normalize();
+      if (i === 0 || Math.abs(t.dot(n)) > 0.95) { n.copy(Math.abs(t.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up).cross(t).normalize(); }
+      else n.addScaledVector(t, -n.dot(t)).normalize();
+      b.copy(t).cross(n);
+      const rr = Array.isArray(r) ? r[i] : r, row = [];
+      for (let k = 0; k < seg; k++) { const a = (k / seg) * Math.PI * 2, x = Math.cos(a) * rr, y = Math.sin(a) * rr; row.push([P[i].x + n.x * x + b.x * y, P[i].y + n.y * x + b.y * y, P[i].z + n.z * x + b.z * y]); }
+      rows.push(row);
+    }
+    this.grid(rows, { wrap: true });
+    if (cap) for (const [row, q] of [[rows[0], points[0]], [rows[rows.length - 1], points[points.length - 1]]]) for (let k = 0; k < seg; k++) this.tri(q, row[k], row[(k + 1) % seg]);
+    return this;
+  }
+
+  sphere(cx, cy, cz, rx, ry = rx, rz = rx, a = 10, b = 7, v0 = 0, v1 = 1) {
+    const rows = [];
+    for (let i = 0; i <= b; i++) {
+      const v = (v0 + (v1 - v0) * (i / b)) * Math.PI, row = [];
+      for (let j = 0; j < a; j++) { const u = (j / a) * Math.PI * 2; row.push([cx + Math.sin(v) * Math.cos(u) * rx, cy + Math.cos(v) * ry, cz + Math.sin(v) * Math.sin(u) * rz]); }
+      rows.push(row);
+    }
+    return this.grid(rows, { wrap: true });
+  }
+
+  // Disc / dome facing −Z (dir = −1) or +Z (dir = 1): round lamps, badges.
+  lampDisc(x, y, z, r, bulge, dir = -1, seg = 14) {
+    const c = [x, y, z + dir * bulge], ring = (k, d) => Array.from({ length: seg }, (_, i) => { const a = (i / seg) * Math.PI * 2; return [x + Math.cos(a) * r * k, y + Math.sin(a) * r * k, z + dir * d]; });
+    const r1 = ring(0.6, bulge * 0.75), r2 = ring(1, 0);
+    for (let i = 0; i < seg; i++) this.tri(c, r1[i], r1[(i + 1) % seg]);
+    return this.grid([r1, r2], { wrap: true });
+  }
+
+  // Torus-like ring in the XY plane.
+  ring(x, y, z, r, t, seg = 16, k = 6) {
+    const rows = [];
+    for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2, row = []; for (let j = 0; j < k; j++) { const b = (j / k) * Math.PI * 2, rr = r + Math.cos(b) * t; row.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + Math.sin(b) * t]); } rows.push(row); }
+    return this.grid(rows, { wrap: true });
+  }
+
+  mirrorX(fn) { fn(1); fn(-1); return this; }
+
+  build(creaseDeg = 36) {
+    const n = this.p.length / 3, P = this.p, cosC = Math.cos((creaseDeg * Math.PI) / 180);
+    const nF = n / 3, fn = new Float32Array(nF * 3), fa = new Float32Array(nF);
+    for (let f = 0; f < nF; f++) {
+      const i = f * 9;
+      const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2];
+      let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
+      const l = Math.hypot(x, y, z); fa[f] = l;
+      if (l > 1e-10) { x /= l; y /= l; z /= l; }
+      fn[f * 3] = x; fn[f * 3 + 1] = y; fn[f * 3 + 2] = z;
+    }
+    const at = new Map(), keyOf = (i) => `${Math.round(P[i * 3] * 2000)},${Math.round(P[i * 3 + 1] * 2000)},${Math.round(P[i * 3 + 2] * 2000)}`;
+    const keys = new Array(n);
+    for (let i = 0; i < n; i++) { const k = (keys[i] = keyOf(i)), f = (i / 3) | 0; if (fa[f] < 1e-10) continue; let a = at.get(k); if (!a) at.set(k, (a = [])); a.push(f); }
+    const pos = [], nor = [], col = [], ma = [], dr = [], index = [], weld = new Map();
+    for (let f = 0; f < nF; f++) {
+      if (fa[f] < 1e-10) continue;
+      const fx = fn[f * 3], fy = fn[f * 3 + 1], fz = fn[f * 3 + 2];
+      for (let q = 0; q < 3; q++) {
+        const i = f * 3 + q;
+        let x = 0, y = 0, z = 0;
+        for (const g of at.get(keys[i])) {
+          const gx = fn[g * 3], gy = fn[g * 3 + 1], gz = fn[g * 3 + 2];
+          let d = gx * fx + gy * fy + gz * fz, s = 1;
+          if (d < -cosC) { d = -d; s = -1; } // tolerate mixed winding between patches
+          if (d >= cosC) { const w = fa[g] * s; x += gx * w; y += gy * w; z += gz * w; }
+        }
+        const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+        const C = this.c, MM = this.m, D = this.d;
+        const k = `${keys[i]}|${Math.round(x * 50)},${Math.round(y * 50)},${Math.round(z * 50)}|${C[i * 3].toFixed(3)},${C[i * 3 + 1].toFixed(3)},${C[i * 3 + 2].toFixed(3)}|${MM[i * 4]},${MM[i * 4 + 1]},${MM[i * 4 + 2]},${MM[i * 4 + 3]}|${D[i * 3 + 2]}`;
+        let id = weld.get(k);
+        if (id === undefined) {
+          id = pos.length / 3; weld.set(k, id);
+          pos.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nor.push(x, y, z);
+          col.push(C[i * 3], C[i * 3 + 1], C[i * 3 + 2]);
+          ma.push(MM[i * 4], MM[i * 4 + 1], MM[i * 4 + 2], MM[i * 4 + 3]);
+          dr.push(D[i * 3], D[i * 3 + 1], D[i * 3 + 2]);
+        }
+        index.push(id);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('aMat', new THREE.Float32BufferAttribute(ma, 4));
+    g.setAttribute('aDoor', new THREE.Float32BufferAttribute(dr, 3));
+    g.setIndex(index);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+// Piecewise smooth interpolation through key points [[z, v], ...] (monotone cubic-ish).
+export function curve(keys) {
+  return (z) => {
+    if (z <= keys[0][0]) return keys[0][1];
+    for (let i = 1; i < keys.length; i++) {
+      if (z <= keys[i][0]) {
+        const [z0, v0] = keys[i - 1], [z1, v1] = keys[i], t = (z - z0) / (z1 - z0), h = z1 - z0;
+        const m = (a, b, c) => { if (!a || !c) { const s = !a ? (c[1] - b[1]) / (c[0] - b[0]) : (b[1] - a[1]) / (b[0] - a[0]); return s; } const s0 = (b[1] - a[1]) / (b[0] - a[0]), s1 = (c[1] - b[1]) / (c[0] - b[0]); return s0 * s1 <= 0 ? 0 : (2 * s0 * s1) / (s0 + s1); };
+        const m0 = m(keys[i - 2], keys[i - 1], keys[i]) * h, m1 = m(keys[i - 1], keys[i], keys[i + 1]) * h;
+        const t2 = t * t, t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * m1;
+      }
+    }
+    return keys[keys.length - 1][1];
+  };
+}
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

@@ -1,0 +1,433 @@
+// City materials: MeshStandardMaterial with procedural world-space shading injected.
+import * as THREE from 'three';
+import { noiseTex, ssr, REFLECT_GLSL } from '../render/shared.js';
+import { LAYERS } from './textures.js';
+
+const noise = { uNoise: { value: noiseTex } };
+
+// Builds a patched standard material. Snippets see: vWp (world position), sbWn (geometric world
+// normal), and write sbRough, sbMetal, sbEmis, sbN (world-space shading normal), diffuseColor.
+function std(key, { vPars = '', vMain = '', pars = '', color, normal = '', end = '', uniforms = {}, defines = {}, ...params }) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...params });
+  Object.assign(m.defines ??= {}, defines);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, noise, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWp; varying vec3 vGn;\n${vPars}`)
+      .replace('#include <project_vertex>', `${vMain}
+        #include <project_vertex>
+        #ifdef USE_INSTANCING
+          vWp = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz; vGn = mat3( modelMatrix ) * mat3( instanceMatrix ) * objectNormal;
+        #else
+          vWp = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vGn = mat3( modelMatrix ) * objectNormal;
+        #endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\nuniform sampler2D uNoise; varying vec3 vWp; varying vec3 vGn;\n${pars}`)
+      .replace('#include <map_fragment>', `float sbRough = roughness, sbMetal = metalness; vec3 sbEmis = vec3( 0.0 );
+        vec3 sbWn = normalize( vGn ) * ( gl_FrontFacing ? 1.0 : -1.0 ); vec3 sbN = sbWn; vec3 sbV = normalize( vWp - cameraPosition ); float sbD = distance( vWp, cameraPosition );
+        ${color}`)
+      .replace('#include <color_fragment>', '')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( sbRough, 0.035, 1.0 );')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sbMetal;')
+      .replace('#include <normal_fragment_maps>', `${normal}\n normal = normalize( ( viewMatrix * vec4( sbN, 0.0 ) ).xyz );`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += sbEmis;')
+      .replace('#include <opaque_fragment>', `${end}\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+
+const WET_END = /* glsl */`
+  if ( sbWetMask > 0.01 ) {
+    float ndv = clamp( dot( - sbV, sbN ), 0.0, 1.0 );
+    float F = ( 0.025 + 0.975 * pow( 1.0 - ndv, 5.0 ) ) * sbWetMask;
+    float g = sbIGN( gl_FragCoord.xy + 3.0 ) * 2.0 - 1.0;
+    vec3 Nr = normalize( sbN + normalize( vec3( sbV.x, 0.0, sbV.z ) + 1e-5 ) * g * sbRough * 0.20 );
+    vec3 R = reflect( sbV, Nr ); R.y = max( R.y, 0.015 );
+    vec4 hit = sbTrace( vWp + vec3( 0.0, 0.04, 0.0 ), R, sbRough );
+    vec3 st = sbLampStreak( vWp, sbV, normalize( sbN + vec3( 0.0, 1.2, 0.0 ) ), sbRough * 0.55 + 0.09 );
+    vec3 sp = reflectedLight.indirectSpecular;
+    outgoingLight += mix( st * F, hit.rgb * F * 1.15 - sp * 0.9, hit.a );
+  }
+`;
+const SSR_DEF = { SSR_STEPS: 18 };
+
+// ---------- road ----------
+// aRa = lateral offset, distance past end A, distance to end B, half width
+// aRb = lanes, median, signal at A, signal at B (0/1; 2 = no markings at all)
+export function roadMaterial() {
+  return std('sb-road', {
+    uniforms: ssr, defines: SSR_DEF,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    vPars: 'attribute vec4 aRa, aRb; varying vec4 vRa, vRb;', vMain: 'vRa = aRa; vRb = aRb;',
+    pars: /* glsl */`
+      varying vec4 vRa, vRb;
+      uniform vec4 uVehA[ 10 ]; uniform vec4 uVehB[ 10 ];
+      ${REFLECT_GLSL}
+      float sbLine( float x, float w, float fw ) { return smoothstep( w * 0.5 + fw, w * 0.5 - fw * 0.5, abs( x ) ); }
+      float sbWetMask;`,
+    color: /* glsl */`
+      vec2 p = vWp.xz;
+      vec4 n0 = texture2D( uNoise, p * 0.011 ), n1 = texture2D( uNoise, p * 0.083 + 0.31 ), n2 = texture2D( uNoise, p * 0.71 );
+      float base = 0.066 + ( n0.r - 0.5 ) * 0.040 + ( n1.g - 0.5 ) * 0.030;
+      float det = smoothstep( 60.0, 8.0, sbD );
+      base *= 1.0 + ( n2.a - 0.5 ) * 0.9 * det + ( n2.g - 0.5 ) * 0.35;
+      vec3 col = vec3( base ) * vec3( 1.0, 0.985, 0.95 );
+      // Tar patches and utility cuts.
+      vec2 pc = floor( p / vec2( 7.0, 5.0 ) ); float ph = fract( sin( dot( pc, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+      vec2 pf = fract( p / vec2( 7.0, 5.0 ) ); float patchM = step( 0.86, ph ) * step( 0.12, pf.x ) * step( pf.x, 0.55 + ph * 0.3 ) * step( 0.2, pf.y ) * step( pf.y, 0.75 );
+      col = mix( col, vec3( 0.040 ), patchM * 0.45 * ( 1.0 - 0.6 * uWet ) );
+      float crack = smoothstep( 0.055, 0.0, texture2D( uNoise, p * 0.037 ).b ) * smoothstep( 0.42, 0.7, n0.g );
+      col *= 1.0 - crack * 0.6 * det;
+      sbRough = 0.93 - n1.r * 0.12;
+      // Lane geometry.
+      float lat = vRa.x, al = abs( lat ), hw = vRa.w, fw = max( fwidth( lat ), 0.004 ), fs = max( fwidth( vRa.y ), 0.004 );
+      float sA = vRa.y, sB = vRa.z, on = step( 0.0, sA ) * step( 0.0, sB ) * step( vRb.z, 1.5 );
+      float inner = vRb.y * 0.5, laneP = ( al - inner ) / 3.3;
+      // Tyre polish and oil down each lane.
+      float lx = fract( laneP ) - 0.5;
+      col *= 1.0 + on * ( 0.18 * exp( - pow( ( abs( lx ) - 0.24 ) * 9.0, 2.0 ) ) - 0.22 * exp( - lx * lx * 90.0 ) * n0.g );
+      float paint = 0.0; float yellow = 0.0;
+      float endOff = 6.6;
+      float body = step( vRb.z > 0.5 ? endOff : 1.0, sA ) * step( vRb.w > 0.5 ? endOff : 1.0, sB );
+      for ( int i = 1; i < 3; i ++ ) {
+        if ( float( i ) >= vRb.x ) break;
+        paint = max( paint, sbLine( al - inner - float( i ) * 3.3, 0.13, fw ) * step( fract( sA / 6.0 ), 0.5 ) * body );
+      }
+      paint = max( paint, sbLine( al - hw + 0.28, 0.11, fw ) * body );
+      if ( vRb.y > 0.0 ) yellow = sbLine( al - inner - 0.16, 0.13, fw ) * body;
+      else if ( vRb.x > 1.5 ) yellow = max( sbLine( al - 0.14, 0.12, fw ), 0.0 ) * body;
+      else paint = max( paint, sbLine( al, 0.13, fw ) * step( fract( sA / 5.0 ), 0.55 ) * body );
+      // Stop lines and zebras at signals. Left-hand traffic: arriving lanes are on the left.
+      float zeb = step( 0.32, fract( ( lat + 0.2 ) / 1.05 ) );
+      float zfw = 1.0 - smoothstep( 0.25, 0.9, fw );
+      zeb = mix( 0.66, zeb, zfw );
+      float nearHw = step( al, hw - 0.35 ) * step( inner, al );
+      if ( vRb.z > 0.5 ) { paint = max( paint, zeb * nearHw * step( 1.0, sA ) * step( sA, 4.2 ) ); paint = max( paint, sbLine( sA - 5.6, 0.45, fs ) * step( 0.0, lat ) * nearHw ); }
+      if ( vRb.w > 0.5 ) { paint = max( paint, zeb * nearHw * step( 1.0, sB ) * step( sB, 4.2 ) ); paint = max( paint, sbLine( sB - 5.6, 0.45, fs ) * step( lat, 0.0 ) * nearHw ); }
+      float wear = smoothstep( 0.18, 0.62, n1.g * 0.6 + n2.g * 0.5 ) * 0.9;
+      col = mix( col, vec3( 0.60, 0.59, 0.56 ), paint * on * wear );
+      col = mix( col, vec3( 0.62, 0.42, 0.07 ), yellow * on * wear );
+      sbRough = mix( sbRough, 0.65, max( paint, yellow ) * on );
+      // Grit collects at the kerb.
+      float gut = on * smoothstep( 1.1, 0.0, hw - al );
+      col = mix( col, vec3( 0.085, 0.074, 0.058 ), gut * 0.55 );
+      // Water.
+      float pud = smoothstep( 0.50, 0.70, n0.r * 0.75 + n1.r * 0.32 + gut * 0.18 );
+      pud = clamp( pud * uWet * 1.35, 0.0, 1.0 );
+      col *= mix( 1.0, 0.42, uWet * ( 0.75 + 0.25 * pud ) );
+      sbRough = mix( sbRough, 0.30 - n1.r * 0.08, uWet ); sbRough = mix( sbRough, 0.05, pud );
+      sbWetMask = uWet * mix( 0.62, 1.0, pud );
+      diffuseColor.rgb = col;
+      float bump = mix( 0.10, 0.012, uWet ) * det;
+      vec2 e = vec2( 0.035, 0.0 );
+      vec2 gr = vec2( texture2D( uNoise, ( p + e.xy ) * 0.71 ).g - n2.g, texture2D( uNoise, ( p + e.yx ) * 0.71 ).g - n2.g );
+      // Raindrop ripples in standing water.
+      if ( uRain > 0.02 ) {
+        for ( int k = 0; k < 2; k ++ ) {
+          vec2 q = p * ( 1.6 + float( k ) * 0.7 ) + float( k ) * 3.7, c = floor( q ), f = fract( q ) - 0.5;
+          float r = fract( sin( dot( c, vec2( 41.3, 289.1 ) ) ) * 4758.54 ), t = fract( uTime * 1.4 + r ), d = length( f );
+          gr += f / ( d + 0.02 ) * sin( ( d - t * 0.5 ) * 46.0 ) * smoothstep( 0.07, 0.0, abs( d - t * 0.5 ) ) * ( 1.0 - t ) * 0.20 * uRain * smoothstep( 26.0, 4.0, sbD ) / max( bump * 9.0, 0.12 );
+        }
+      }
+      sbN = normalize( vec3( - gr.x * bump * 2.6, 1.0, - gr.y * bump * 2.6 ) );`,
+    end: /* glsl */`
+      // Headlight pools and brake-light glow of the nearest vehicles.
+      vec3 hl = vec3( 0.0 );
+      for ( int i = 0; i < 10; i ++ ) {
+        vec4 B = uVehB[ i ];
+        vec2 rel = vWp.xz - uVehA[ i ].xy, dr = uVehA[ i ].zw;
+        float f = dot( rel, dr ) - B.x, s = dot( rel, vec2( - dr.y, dr.x ) ), fp = clamp( f, 0.0, 60.0 );
+        float wd = 0.75 + fp * 0.24, q = clamp( ( abs( s ) - B.y * 0.4 ) / wd, 0.0, 5.0 );
+        hl += vec3( 1.0, 0.85, 0.60 ) * B.z * smoothstep( 0.4, 5.0, fp ) * exp( - fp * 0.085 ) * exp( - q * q * 1.6 ) * 0.38;
+        float bk = clamp( - f - 2.0 * B.x, -0.2, 12.0 ), s2 = clamp( s * s, 0.0, 40.0 );
+        hl += vec3( 1.0, 0.05, 0.02 ) * B.z * step( - 0.19, bk ) * exp( - max( bk, 0.0 ) * 0.75 ) * exp( - s2 * 0.45 ) * 0.42 * B.w;
+      }
+      outgoingLight += hl * ( diffuseColor.rgb + 0.02 * uWet ) * mix( 0.25, 1.0, uLamp );
+      ${WET_END}`,
+  });
+}
+
+// ---------- footpaths and kerbs. aKerb = distance from kerb edge, station along the road ----------
+export function footpathMaterial() {
+  return std('sb-foot', {
+    uniforms: ssr, defines: SSR_DEF,
+    vPars: 'attribute vec2 aKerb; varying vec2 vKb;', vMain: 'vKb = aKerb;',
+    pars: `varying vec2 vKb; ${REFLECT_GLSL} float sbWetMask;`,
+    color: /* glsl */`
+      vec2 p = vWp.xz;
+      vec4 n0 = texture2D( uNoise, p * 0.017 ), n1 = texture2D( uNoise, p * 0.19 );
+      // Interlocking paviours, slightly mismatched where they were relaid.
+      vec2 q = p / vec2( 0.42, 0.21 ); q.x += 0.5 * mod( floor( q.y ), 2.0 );
+      vec2 c = floor( q ), f = fract( q ); float r = fract( sin( dot( c, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+      float fwq = max( fwidth( q.y ), fwidth( q.x ) ), det = 1.0 - smoothstep( 0.35, 1.1, fwq );
+      float joint = 1.0 - smoothstep( 0.0, 0.10, min( min( f.x, 1.0 - f.x ) * 2.0, min( f.y, 1.0 - f.y ) ) );
+      vec3 grey = vec3( 0.235, 0.225, 0.205 ), red = vec3( 0.245, 0.115, 0.080 );
+      float band = step( 0.5, texture2D( uNoise, floor( p / 24.0 ) * 0.37 + 0.11 ).a );
+      vec3 col = mix( grey, red, band * step( 0.62, fract( ( c.y + c.x * 0.0 ) / 8.0 ) ) );
+      col *= 0.80 + 0.35 * n0.r + ( r - 0.5 ) * 0.24 * det;
+      col *= 1.0 - joint * 0.55 * det;
+      // Paan stains, damp, dust.
+      col = mix( col, vec3( 0.12, 0.035, 0.022 ), smoothstep( 0.80, 0.93, n1.r ) * 0.35 );
+      col *= 1.0 - 0.35 * smoothstep( 0.55, 0.8, n0.g );
+      sbRough = 0.86;
+      // Kerb stones, painted in black and yellow blocks.
+      float kerb = step( vKb.x, 0.24 );
+      if ( kerb > 0.5 ) {
+        float s = vKb.y / 1.0, fs = fwidth( s ), alt = mix( 0.5, step( 0.5, fract( s * 0.5 ) ), 1.0 - smoothstep( 0.3, 1.0, fs ) );
+        col = mix( vec3( 0.032 ), vec3( 0.55, 0.40, 0.07 ), alt ) * ( 0.72 + 0.4 * n1.r );
+        col = mix( col, vec3( 0.20, 0.19, 0.17 ), smoothstep( 0.42, 0.72, n1.g ) * 0.75 );
+        col *= 1.0 - 0.5 * ( 1.0 - smoothstep( 0.0, 0.03, min( fract( s ), 1.0 - fract( s ) ) ) ) * ( 1.0 - smoothstep( 0.1, 0.4, fs ) );
+        sbRough = 0.7;
+      }
+      float pud = smoothstep( 0.55, 0.72, n0.r * 0.8 + n1.r * 0.25 ) * uWet;
+      col *= mix( 1.0, 0.52, uWet );
+      sbRough = mix( sbRough, 0.36, uWet ); sbRough = mix( sbRough, 0.08, pud );
+      sbWetMask = step( 0.5, sbWn.y ) * uWet * mix( 0.38, 0.95, pud );
+      diffuseColor.rgb = col;
+      if ( sbWn.y > 0.5 ) {
+        vec2 g = vec2( f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0 ) * joint * 0.22 * det * ( 1.0 - kerb ) + ( n1.rg - 0.5 ) * 0.05 * ( 1.0 - pud );
+        sbN = normalize( vec3( g.x, 1.0, g.y ) );
+      }`,
+    end: WET_END,
+  });
+}
+
+// ---------- everything else underfoot, chosen by a top-down splat map ----------
+export function groundMaterial(splat, rect) {
+  return std('sb-ground', {
+    uniforms: { ...ssr, uSplat: { value: splat }, uSplatRect: { value: rect } }, defines: SSR_DEF,
+    pars: `uniform sampler2D uSplat; uniform vec4 uSplatRect; ${REFLECT_GLSL} float sbWetMask;`,
+    color: /* glsl */`
+      vec2 p = vWp.xz;
+      vec4 n0 = texture2D( uNoise, p * 0.009 ), n1 = texture2D( uNoise, p * 0.07 + 0.2 ), n2 = texture2D( uNoise, p * 0.62 );
+      vec2 suv = ( p - uSplatRect.xy ) * uSplatRect.zw;
+      vec4 S = texture2D( uSplat, suv + ( n1.rg - 0.5 ) * 0.0010 );
+      float det = smoothstep( 90.0, 12.0, sbD );
+      // Concrete forecourts.
+      vec2 sl = p / 2.4; vec2 sf = fract( sl ); float sj = ( 1.0 - smoothstep( 0.0, 0.012, min( min( sf.x, 1.0 - sf.x ), min( sf.y, 1.0 - sf.y ) ) ) ) * det;
+      vec3 col = vec3( 0.185, 0.172, 0.150 ) * ( 0.72 + n0.r * 0.45 + ( n1.g - 0.5 ) * 0.3 ) * ( 1.0 - sj * 0.4 );
+      sbRough = 0.92;
+      // Plaza: polished basalt and sandstone slabs.
+      vec2 pl = p / 1.5; vec2 pc = floor( pl ), pf = fract( pl ); float pr = fract( sin( dot( pc, vec2( 12.99, 78.23 ) ) ) * 43758.5 );
+      float pj = ( 1.0 - smoothstep( 0.0, 0.016, min( min( pf.x, 1.0 - pf.x ), min( pf.y, 1.0 - pf.y ) ) ) ) * det;
+      vec3 plaza = mix( vec3( 0.25, 0.225, 0.185 ), vec3( 0.145, 0.142, 0.140 ), step( 0.5, fract( ( pc.x + pc.y ) * 0.5 ) ) * 0.7 ) * ( 0.8 + 0.3 * n0.r + ( pr - 0.5 ) * 0.15 ) * ( 1.0 - pj * 0.5 );
+      col = mix( col, plaza, S.b ); sbRough = mix( sbRough, 0.72, S.b );
+      // Maidan: green in the wet season, worn to red earth where people play.
+      float worn = smoothstep( 0.50, 0.74, n0.r * 0.7 + n1.r * 0.42 );
+      vec3 grass = mix( vec3( 0.056, 0.086, 0.022 ), vec3( 0.115, 0.118, 0.040 ), n1.g ) * ( 0.72 + 0.6 * n2.g * det + 0.25 * ( 1.0 - det ) );
+      grass = mix( grass, vec3( 0.205, 0.130, 0.076 ) * ( 0.8 + 0.35 * n2.r ), worn * 0.72 );
+      float gm = smoothstep( 0.35, 0.65, S.r + ( n2.g - 0.5 ) * 0.35 );
+      col = mix( col, grass, gm ); sbRough = mix( sbRough, 0.97, gm );
+      // Sand and beaten pitches.
+      vec3 sand = vec3( 0.36, 0.275, 0.175 ) * ( 0.78 + 0.3 * n1.r + 0.24 * ( n2.a - 0.5 ) * det );
+      float sm = smoothstep( 0.2, 0.8, S.g );
+      float wetSand = smoothstep( 0.05, -0.9, vWp.y );
+      sand *= mix( 1.0, 0.42, wetSand );
+      col = mix( col, sand, sm ); sbRough = mix( sbRough, mix( 0.98, 0.25, wetSand ), sm );
+      // Track ballast.
+      vec3 bal = vec3( 0.105, 0.092, 0.078 ) * ( 0.45 + 1.1 * n2.a * det + 0.5 * ( 1.0 - det ) );
+      col = mix( col, bal, 1.0 - S.a );
+      float soft = max( max( gm, sm ), 1.0 - S.a );
+      float pud = smoothstep( 0.56, 0.72, n0.r * 0.8 + n1.r * 0.28 ) * uWet * ( 1.0 - soft * 0.55 );
+      col *= mix( 1.0, 0.55, uWet );
+      sbRough = mix( sbRough, mix( 0.38, 0.8, soft ), uWet ); sbRough = mix( sbRough, 0.07, pud );
+      sbWetMask = uWet * mix( 0.35 * ( 1.0 - soft ), 0.95, pud );
+      diffuseColor.rgb = col;
+      vec2 e = vec2( 0.04, 0.0 );
+      vec2 gr = vec2( texture2D( uNoise, ( p + e.xy ) * 0.62 ).g - n2.g, texture2D( uNoise, ( p + e.yx ) * 0.62 ).g - n2.g ) * mix( 0.6, 2.6, max( gm, 1.0 - S.a ) ) * det * ( 1.0 - pud );
+      sbN = normalize( sbWn + vec3( - gr.x, 0.0, - gr.y ) );`,
+    end: WET_END,
+  });
+}
+
+// ---------- the sea ----------
+export function seaMaterial(coast, rect) {
+  return std('sb-sea', {
+    uniforms: { ...ssr, uCoast: { value: coast }, uCoastRect: { value: rect } }, defines: SSR_DEF,
+    pars: `uniform sampler2D uCoast; uniform vec4 uCoastRect; ${REFLECT_GLSL}
+      vec2 sbWave( vec2 p, float t ) {
+        vec2 a = texture2D( uNoise, p * 0.0105 + vec2( t * 0.0045, t * 0.0021 ) ).rg - 0.5;
+        vec2 b = texture2D( uNoise, p * 0.037 + vec2( - t * 0.010, t * 0.0075 ) ).gr - 0.5;
+        vec2 c = texture2D( uNoise, p * 0.16 + vec2( t * 0.031, - t * 0.022 ) ).rg - 0.5;
+        return a * 0.55 + b * 0.55 + c * 0.42;
+      }`,
+    color: /* glsl */`
+      vec2 p = vWp.xz;
+      float shore = texture2D( uCoast, ( p - uCoastRect.xy ) * uCoastRect.zw ).r * 60.0; // metres from land
+      float far = smoothstep( 40.0, 900.0, sbD );
+      float calm = mix( 1.0, 0.6, far ) * ( 0.8 + uRain * 0.7 );
+      vec2 w = sbWave( p, uTime ) * 0.30 * calm;
+      sbN = normalize( vec3( w.x, 1.0, w.y ) );
+      vec3 deep = vec3( 0.010, 0.024, 0.026 ), shallow = vec3( 0.060, 0.074, 0.056 );
+      vec3 col = mix( shallow, deep, smoothstep( 0.0, 45.0, shore ) );
+      // Foam: lapping bands at the wall and the beach.
+      float fn = texture2D( uNoise, p * 0.11 + uTime * 0.012 ).r * 0.65 + texture2D( uNoise, p * 0.42 - uTime * 0.02 ).g * 0.5;
+      float lap = 3.2 + 2.0 * sin( uTime * 0.7 + p.x * 0.07 + p.y * 0.05 );
+      float foam = smoothstep( lap + 2.5, 0.0, shore ) * smoothstep( 0.42, 0.72, fn );
+      foam += smoothstep( 0.80, 0.93, fn ) * 0.18 * ( 1.0 - far ) * ( 0.4 + uRain );
+      col = mix( col, vec3( 0.52, 0.55, 0.54 ), clamp( foam, 0.0, 0.85 ) );
+      diffuseColor.rgb = col;
+      sbRough = mix( 0.10, 0.26, far ) + foam * 0.5;`,
+    end: /* glsl */`
+      {
+        float ndv = clamp( dot( - sbV, sbN ), 0.0, 1.0 ), F = 0.02 + 0.98 * pow( 1.0 - ndv, 5.0 );
+        F = min( F, 0.72 );
+        vec3 st = sbLampStreak( vWp, sbV, normalize( sbN + vec3( 0.0, 1.2, 0.0 ) ), mix( 0.16, 0.10, far ) );
+        outgoingLight += st * F * 1.25;
+        if ( sbD < 260.0 ) {
+          vec3 R = reflect( sbV, normalize( sbN + vec3( 0.0, 1.6, 0.0 ) ) ); R.y = max( R.y, 0.02 );
+          vec4 hit = sbTrace( vWp + vec3( 0.0, 0.1, 0.0 ), R, 0.12 );
+          outgoingLight = mix( outgoingLight, outgoingLight - reflectedLight.indirectSpecular * 0.9 + hit.rgb * F, hit.a * smoothstep( 260.0, 120.0, sbD ) );
+        }
+      }`,
+  });
+}
+
+// ---------- buildings and landmarks ----------
+// uv = bays × floors. aData = layer, seed, lit chance (0-255), flood (colour 3 bits | level 5 bits)
+export function cityMaterial(facA, facB) {
+  return std('sb-city', {
+    uniforms: { uFacA: { value: facA }, uFacB: { value: facB } }, vertexColors: true, defines: { L_PANEL: `${LAYERS.panel}.0`, L_CLOCK: `${LAYERS.clock}.0`, L_SHOP: `${LAYERS.shop}.0`, L_ROOF: `${LAYERS.roof}.0` },
+    vPars: 'attribute vec2 uv2f; attribute vec4 aData; varying vec2 vFu; varying vec4 vDt;', vMain: 'vFu = uv2f; vDt = aData;',
+    pars: /* glsl */`
+      uniform highp sampler2DArray uFacA, uFacB; varying vec2 vFu; varying vec4 vDt;
+      float h21( vec2 p, float s ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) + s * 0.0713 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+      vec3 sbFlood( float id ) {
+        return id < 0.5 ? vec3( 1.0, 0.60, 0.26 ) : id < 1.5 ? vec3( 1.0, 0.86, 0.66 ) : id < 2.5 ? vec3( 1.0, 0.42, 0.16 ) : id < 3.5 ? vec3( 0.36, 0.52, 1.0 ) : id < 4.5 ? vec3( 0.95, 0.30, 0.62 ) : id < 5.5 ? vec3( 0.30, 0.95, 0.62 ) : id < 6.5 ? vec3( 1.0, 0.82, 0.56 ) : vec3( 0.85, 0.92, 1.0 );
+      }`,
+    color: /* glsl */`
+      float layer = floor( vDt.x + 0.5 ), seed = vDt.y, lit = vDt.z / 255.0;
+      float fl = floor( vDt.w + 0.5 ), flId = floor( fl / 32.0 ), flLv = ( fl - flId * 32.0 ) / 31.0;
+      vec4 ta = texture( uFacA, vec3( vFu, layer ) ), tb = texture( uFacB, vec3( vFu, layer ) );
+      float glass = tb.a;
+      vec3 tint = vColor.rgb;
+      // Fifty monsoons: soot streaks from ledges, damp at the base, sun-bleached patches.
+      float wall = 1.0 - smoothstep( 0.55, 0.85, abs( sbWn.y ) );
+      vec2 wu = vec2( vWp.x * 0.7 + vWp.z * 0.7, vWp.y );
+      float st = texture2D( uNoise, vec2( ( vWp.x + vWp.z ) * 0.115 + ( vWp.x - vWp.z ) * 0.021, vWp.y * 0.013 + seed * 0.13 ) ).g;
+      float bl = texture2D( uNoise, wu * 0.021 + seed * 0.071 ).r, fi = texture2D( uNoise, wu * 0.23 ).r;
+      float dirt = wall * ( smoothstep( 0.48, 0.80, st ) * 0.42 + smoothstep( 0.52, 0.82, bl ) * 0.26 );
+      dirt += wall * exp( - max( vWp.y, 0.0 ) * 0.75 ) * 0.42 * ( 0.5 + fi );
+      dirt *= ( 1.0 - ta.a ) * ( 1.0 - 0.55 * step( 0.72, max( max( tint.r, tint.g ), tint.b ) * 0.98 ) + 0.25 );
+      vec3 col = ta.rgb * mix( tint, vec3( 1.0 ), ta.a );
+      col *= mix( vec3( 1.0 ), vec3( 0.42, 0.38, 0.33 ), clamp( dirt, 0.0, 0.85 ) );
+      if ( sbWn.y > 0.6 ) col *= 0.75 + 0.45 * fi;
+      sbRough = tb.b;
+      vec3 T = abs( sbWn.y ) > 0.97 ? vec3( 1.0, 0.0, 0.0 ) : normalize( cross( vec3( 0.0, 1.0, 0.0 ), sbWn ) );
+      vec3 Bt = cross( sbWn, T );
+      vec2 nx = tb.xy * 2.0 - 1.0;
+      sbN = normalize( T * nx.x + Bt * nx.y + sbWn * sqrt( max( 0.05, 1.0 - dot( nx, nx ) ) ) );
+      vec2 cell = floor( vFu ), cf = fract( vFu );
+      float fwu = max( fwidth( vFu.x ), fwidth( vFu.y ) );
+      if ( glass > 0.02 ) {
+        float on, id = h21( cell, seed );
+        float bright;
+        vec3 lc;
+        if ( layer == L_PANEL ) { sbEmis = tint * glass * ( 0.25 + 2.6 * uLamp ); col = tint * 0.6; }
+        else if ( layer == L_CLOCK ) { sbEmis = vec3( 1.0, 0.86, 0.58 ) * glass * 0.95 * uLamp; }
+        else {
+          // Which rooms are lit, and by what: tungsten, tube light, a television.
+          float lvl = lit * uWindows;
+          bool shop = layer > L_SHOP - 0.5 && layer < L_SHOP + 3.5;
+          on = step( id, lvl );
+          float k = h21( cell + 17.0, seed );
+          lc = k < 0.64 ? vec3( 1.0, 0.60, 0.27 ) : k < 0.86 ? vec3( 0.88, 0.95, 0.84 ) : k < 0.95 ? vec3( 1.0, 0.76, 0.46 ) : vec3( 0.42, 0.62, 1.0 );
+          float kb = h21( cell + 31.0, seed ); bright = 0.10 + 0.62 * kb * kb + ( shop ? 0.42 : 0.0 );
+          // Interior: ray through the pane into a room box, plus curtains.
+          float shade = 0.8;
+          float near = 1.0 - smoothstep( 0.10, 0.45, fwu );
+          if ( near > 0.0 && ! shop ) {
+            vec3 v = vec3( dot( sbV, T ), dot( sbV, Bt ), - dot( sbV, sbWn ) ); v.z = max( v.z, 0.06 );
+            vec3 o = vec3( cf, 0.0 );
+            vec3 tm = vec3( v.x > 0.0 ? ( 1.0 - o.x ) / v.x : - o.x / min( v.x, -1e-3 ), v.y > 0.0 ? ( 1.0 - o.y ) / v.y : - o.y / min( v.y, -1e-3 ), 0.9 / v.z );
+            float tt = min( tm.x, min( tm.y, tm.z ) );
+            vec3 hit = o + v * tt;
+            float bw = tt == tm.z ? 1.0 : 0.72, ceilW = ( tt == tm.y && v.y > 0.0 ) ? 1.5 : 1.0;
+            float room = bw * ceilW * ( 0.45 + 0.75 * smoothstep( 0.0, 1.0, hit.y ) );
+            if ( tt == tm.z ) room *= 1.0 - 0.55 * step( hit.y, 0.22 + 0.32 * h21( floor( vec2( hit.x * 4.0, 1.0 ) ) + cell * 7.0, seed ) );
+            float cur = step( 0.45, h21( cell + 5.0, seed ) ) * step( abs( cf.x - 0.5 ) , 0.5 ) * step( 0.30 - 0.22 * h21( cell + 9.0, seed ), abs( cf.x - 0.5 ) );
+            room = mix( room, 0.55 + 0.12 * sin( cf.x * 90.0 ), cur );
+            shade = mix( 0.8, room, near );
+          }
+          vec3 em = lc * bright * shade * on;
+          // Past the point where rooms resolve, use the average so towers do not sparkle.
+          vec3 avg = vec3( 1.0, 0.72, 0.42 ) * 0.36 * lvl;
+          em = mix( em, avg, smoothstep( 0.55, 1.6, fwu ) );
+          if ( shop ) em *= ta.rgb * 2.4 + 0.08;
+          sbEmis = em * glass * 1.25;
+        }
+        sbRough = mix( sbRough, 0.07, step( 0.6, glass ) );
+        sbMetal = 0.0;
+      }
+      // Floodlighting from below: strongest near the lamps, warm on stone.
+      if ( flLv > 0.0 ) {
+        float up = 0.62 - 0.38 * sbN.y, sh = 0.75 + 0.5 * dot( sbN, sbWn ) - 0.45;
+        sbEmis += col * sbFlood( flId ) * flLv * uLamp * up * sh * ( 1.0 - glass * 0.85 ) * 1.05;
+      }
+      col *= mix( 1.0, 0.72, uWet * ( 1.0 - glass ) );
+      sbRough = mix( sbRough, sbRough * 0.62, uWet * ( 1.0 - glass ) );
+      diffuseColor.rgb = col;`,
+    end: /* glsl */`
+      // Glass gets a stronger sky reflection than a bare dielectric so facades read at dusk.
+      outgoingLight += reflectedLight.indirectSpecular * smoothstep( 0.6, 0.95, tb.a ) * ( layer == L_PANEL ? 0.0 : 1.6 );`,
+  });
+}
+
+// ---------- props: vertex colour, aMat = roughness, metal, emissive, street-lit switch ----------
+export function propMaterial() {
+  return std('sb-prop', {
+    vertexColors: true,
+    vPars: 'attribute vec4 aMat; varying vec4 vMt;', vMain: 'vMt = aMat;',
+    pars: 'varying vec4 vMt;',
+    color: /* glsl */`
+      float n = texture2D( uNoise, vWp.xz * 0.31 + vWp.y * 0.17 ).r;
+      vec3 vc = vColor.rgb;
+      diffuseColor.rgb = vc * ( 0.78 + 0.4 * n ) * mix( 1.0, 0.7, uWet );
+      sbRough = mix( vMt.x, vMt.x * 0.55, uWet ); sbMetal = vMt.y;
+      sbEmis = vc * vMt.z * 14.0 * mix( 1.0, uLamp, vMt.w );`,
+  });
+}
+
+export function foliageMaterial(tex) {
+  const m = std('sb-leaf', {
+    side: THREE.DoubleSide, vertexColors: true, map: tex, alphaTest: 0.42,
+    vPars: 'attribute vec4 aMat; varying vec4 vMt;',
+    vMain: /* glsl */`vMt = aMat;
+      #ifdef USE_INSTANCING
+        vec3 ip = ( instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+        float sw = sin( sbTime.x * 1.3 + ip.x * 0.37 + ip.z * 0.21 + transformed.y * 0.35 ) * ( 0.25 + sbTime.y );
+        transformed.xz += sw * aMat.x * 0.11 * vec2( 1.0, 0.6 );
+      #endif`,
+    pars: 'varying vec4 vMt;',
+    color: /* glsl */`
+      if ( vMt.y > 0.5 ) { vec4 tx = texture2D( map, vMapUv ); diffuseColor.rgb = tx.rgb * vColor.rgb; diffuseColor.a = tx.a; }
+      else { float n = texture2D( uNoise, vWp.xy * 0.6 + vWp.z ).g; diffuseColor.rgb = vColor.rgb * ( 0.6 + 0.8 * n ); }
+      sbRough = 0.82; sbN = vMt.y > 0.5 ? normalize( vGn ) : sbWn;`,
+    end: /* glsl */`
+      // Light through the leaves.
+      #if NUM_DIR_LIGHTS > 0
+      if ( vMt.y > 0.5 ) outgoingLight += diffuseColor.rgb * vec3( 1.1, 1.0, 0.5 ) * directionalLights[ 0 ].color * pow( max( dot( normalize( - vViewPosition ), directionalLights[ 0 ].direction ), 0.0 ), 3.0 ) * 0.22;
+      #endif`,
+  });
+  const time = { value: new THREE.Vector2() };
+  const obc = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { obc(sh, r); sh.uniforms.sbTime = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 sbTime;\n#include <common>'); };
+  m.userData.time = time;
+  return m;
+}
+
+// Signboards: an atlas cell per instance, back-lit at night.
+export function signMaterial(tex, key = 'sb-sign') {
+  return std(key, {
+    vPars: 'attribute vec4 aCell; attribute vec2 uv2f; varying vec2 vSu; varying float vSf;', vMain: 'vSu = aCell.xy + uv2f * aCell.zw; vSf = normal.z;',
+    uniforms: { uSign: { value: tex } },
+    pars: 'uniform sampler2D uSign; varying vec2 vSu; varying float vSf;',
+    color: /* glsl */`
+      vec3 tx = texture2D( uSign, vSu ).rgb;
+      float face = step( 0.5, abs( vSf ) );
+      diffuseColor.rgb = mix( vec3( 0.10 ), tx * 0.8, face );
+      sbRough = 0.45;
+      sbEmis = tx * face * uLamp * 0.62;`,
+  });
+}

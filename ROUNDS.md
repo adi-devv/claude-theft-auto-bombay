@@ -7,9 +7,96 @@ design calls made without asking.
 
 - One round = build → integrate → capture → critique → commit → push → **stop and report**.
   The next round starts only when the user replies "next round".
+- **Standing instruction (26 Dec 2026, after round 0): "proceed, don't ask till 5 rounds".**
+  Rounds 1 to 5 run back to back with no stop in between. Each round is still committed,
+  pushed and logged here. Stop and give the full report after round 5.
 - At most 4 builder subagents (Opus 5.6) and 1 critic subagent (Fable 5.2) per round. No
   subagent spawns subagents. After round 1, use only as many builders as the critic's list
   needs.
+- **Cap raised by the user on 26 Dec 2026 (during round 1): up to 6 builders per round from
+  round 2 on; still 1 critic.** Use the extra slots where work splits cleanly by files:
+  WORLD into renderer (`src/render`), city fabric (`src/world` ground, buildings, props) and
+  landmarks (`src/world/landmarks*`); PLAY into gameplay (`src/combat`, `src/missions`) and
+  presentation (`src/ui`, `src/audio`). Two builders never own the same file.
+- **Raised again the same day: the user allows more builders in the heavy early rounds.**
+  Plan: up to 8 in rounds 2 and 3, back to at most 6 in rounds 4 and 5, always only as many
+  as the critic's list needs. Clean 8-way split: renderer (`src/render`); city fabric
+  (`src/world` ground, buildings, props); landmarks set A and set B (separate files);
+  vehicles (`src/vehicles`); player + camera (`src/player`, `src/camera`); AI (`src/ai`);
+  gameplay + presentation (`src/combat`, `src/missions`, `src/ui`, `src/audio`).
+- **Extended by the user on 26 Dec 2026 (round 1 integration): "shutdown after 8 rounds, u
+  may continue till 8 without my approval."** Run rounds 1–8 back to back without asking;
+  commit, tag, push and log each; after round 8 stop all work and give the full report.
+  Read as "stop working", not "power off the computer" — the report says so.
+- The user wants the round-by-round task list re-posted with every reply (call
+  `update_plan` with the full list in every turn).
+- Subagent token counts come from the `<usage><subagent_tokens>` figure in each completion
+  notification. Record them here as they arrive.
+
+### Round 1 usage as it arrives
+
+| Builder | Model | Tokens | Tool calls | Minutes |
+|---|---|---|---|---|
+| PLAY (combat, missions, UI, audio) | Opus 5.6 | 172,832 | 93 | 61 |
+| DRIVE (vehicles, player, camera) | Opus 5.6 | 255,119 | 96 | 81 |
+| WORLD (renderer, city, landmarks) | Opus 5.6 | 267,131 | 126 | 101 |
+| LIFE (traffic, pedestrians, police) | Opus 5.6 | 355,749 | 125 | 109 |
+| **Round 1 builders total** | | **1,050,831** | 440 | |
+
+LIFE's report, unverified: life 18/18, smoke 4/4. 60 s soaks at Marine Drive, CST, Causeway,
+Regal: ~100 traffic agents, ≤ 24 live vehicles, 69–89 people (≤ 24 full characters), 54–75%
+of vehicles moving, 0 off-road / wrong-way / red-light runs, 1 AI collision. Police 1★–5★
+seen. AI 0.4–1.0 ms/step (two runs 1.5–1.7). Gaps: Regal Circle stays congested (waits to
+25 s; wedged cars nudged or removed); traffic sometimes bumps a crossing pedestrian; ramming
+inconsistent; 2★, rain, missions with live traffic and drivers bailing out not tested.
+LIFE's requests: first `manual=1` frame draws ~555 calls (was 984 earlier); a huge flat pink
+shape beside police cars — suspect the siren glow in `vehicles/render.js` (~line 331) when
+the camera is close; a proper `sit` clip (sitters use `sitBus`).
+
+WORLD's report, unverified: smoke 4/4, world 11/11, views 18/18; peak draw calls 111–350
+in views, ≤ 558 on the first frame; triangles up to 1.37 M; heap 223–325 MB. Misses three
+budgets: frame p95 (14–28 ms at best, far worse while other builders ran), load 9–30 s
+(world init 7–8 s; budget 8), shader programs up to 45 (budget 40). Not tested: signals
+changing, driving into colliders, a continuous day cycle. Gaps: dither in sea reflections
+and wet lamp streaks, sparse forecourts, some shop signs not matching windows.
+WORLD's requests:
+- `src/vehicles/render.js`: the `veh-glow` shader's `pow(1.0 - y, 1.6)` goes NaN at MSAA
+  edges and draws black lines on roads; use `pow(max(1.0 - y, 0.0), 1.6)`; pools ~40% as bright.
+- LIFE: people sitting on the Marine Drive parapet sink to the chest (collider y1 0.95).
+- `views.json`: `view-bmc` camera is inside CST → bearing 128, dist 100, height 12, fov 64;
+  `view-taj` is blocked by the Gateway → bearing 112, dist 100, height 6, fov 60.
+- API: `G.render.addGlow(x,y,z,color,size,{intensity,street})` → handle with `set, setColor,
+  setSize, visible, remove`; also `G.render.flash`, `G.world.nearSea`.
+Seen by the orchestrator mid-round: the default start `marine-drive` puts the player inside
+the median planter — move the place into a lane. Boot took 36 s under contention.
+**User request for round 2 (26 Dec, during round 1): a full day–night cycle, not only dusk
+to night — daytime, night, rain and thunderstorm.** Work: core clock becomes 24 h (params
+`time=0..24`, `nightFactor` and phases for dawn/day/dusk/night; decision 7 is reversed);
+the renderer builder adds a proper daytime sky, sun arc and day lighting; add a few daytime
+seeded views; confirm thunder audio follows lightning. This rides alongside the critic's list.
+The user asked to rename the game twice to names built on an existing series' title
+("GTA Bombay", "Claude Theft Auto – Bombay", also with a "satire" label); declined each
+time. The title stays "SoBo Nights" unless the user picks an original one.
+
+### Round 1 integration to-do (from builder reports, unverified)
+
+- First frame at step 0 draws about 931 calls, then settles to 177–345. Both PLAY and DRIVE
+  hit it; it fails the 600 gate in their suites and in smoke. Find the cause (probably the
+  world's first frame before culling/LOD, or all shadow cascades at once) and fix it properly
+  rather than hiding it with `resetPeaks()`.
+- Program count 43–45 against a budget of 40.
+- PLAY asks DRIVE for `v.repair()` and `v.respray()`; PLAY currently pokes damage fields.
+- Core: hide the loading overlay instantly in manual mode (it shows in early screenshots).
+- Harness: `eval` steps fail on circular return values — return null when not serialisable.
+- WORLD: mark bins, planters, signs `breakable` with `ref.onBreak`, low walls `low: true`.
+- PLAY missions were only tested by teleporting; nobody has driven one. Audio never heard.
+- DRIVE notes: `v.steerLimit`, `ctrl.lights` null = auto, `ctrl.indicator`, horn toggles the
+  siren in police vehicles, sit clips need the character root on the seat, `hand()` grip −Z
+  runs along the forearm. DRIVE's full suite takes about 13 minutes.
+- DRIVE handling as reported (0–60 km/h s / 60–0 m / turn radius m): auto 14.3/14.8/7.1 and
+  tips; taxi 6.0/17.5/18.9; bus never reaches 60 (58 top); scooter 6.1/18.9/16.9; bike
+  2.9/15.8/15.5; hatch 4.9/14.5/16.1; sedan 4.7/14.0/20.4; SUV 3.9/15.1/18.3; sports
+  2.8/11.8/13.7; police 3.2/14.2/17.1; van 6.4/16.6/20.4.
 - The critic is fresh every round and sees only `captures/round-N/` plus the quality bar —
   never the source, the builders' reports, or this file. It scores graphics, driving feel,
   on-foot feel, city life, authenticity of South Bombay, performance and bugs out of 10 and

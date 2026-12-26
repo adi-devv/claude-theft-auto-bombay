@@ -28,7 +28,7 @@ export function parsePos(v) {
 
 export function parseParams(search) {
   const q = new URLSearchParams(search);
-  const pos = parsePos(q.get('pos'));
+  const pos = parsePos(q.get('pos') || (q.get('veh') ? 'marine-drive' : 'promenade')); // on foot you start on the promenade, in a vehicle in a lane
   const cam = q.get('cam') ? q.get('cam').split(',').map(Number) : null;
   const weather = WEATHERS.includes(q.get('weather')) ? q.get('weather') : 'haze';
   return {

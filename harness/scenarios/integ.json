@@ -1,0 +1,87 @@
+{
+  "suite": "integ",
+  "about": "Whole-game checks owned by the orchestrator: what a player sees with every system running, as played (HUD on, real-time loop, no frozen clock).",
+  "defaults": { "seed": 1947 },
+  "scenarios": [
+    {
+      "name": "play-default-start",
+      "about": "What a new player sees on opening the game: on foot on the Marine Drive promenade at dusk, HUD on.",
+      "params": {},
+      "steps": [
+        { "wait": 2500 },
+        { "assert": "__game.G.player.mode === 'foot' && ['footpath','plaza'].includes(__game.telemetry().player.surface)", "msg": "default start is on foot on a walkable surface" },
+        { "shot": "default-start", "note": "Unmodified default boot, HUD visible." },
+        { "perf": 4000, "label": "default start, as played" }
+      ]
+    },
+    {
+      "name": "play-walk-promenade",
+      "about": "Walking north along the promenade past the people sitting on the sea wall.",
+      "params": { "pos": "promenade", "time": 18.4, "weather": "clear" },
+      "steps": [
+        { "wait": 1500 },
+        { "down": ["KeyW"] },
+        { "wait": 3500 },
+        { "shot": "walking", "note": "Mid-stride, third-person camera." },
+        { "wait": 3500 },
+        { "up": ["KeyW"] },
+        { "wait": 600 },
+        { "shot": "stopped-by-sea-wall" }
+      ]
+    },
+    {
+      "name": "play-drive-taxi-night",
+      "about": "Driving a kaali-peeli north on Marine Drive at night with traffic: chase camera, headlights, HUD.",
+      "params": { "pos": "marine-drive", "veh": "taxi", "time": 21, "weather": "clear" },
+      "steps": [
+        { "wait": 1200 },
+        { "down": ["KeyW"] },
+        { "wait": 5000 },
+        { "shot": "taxi-at-speed", "note": "About 5 s of full throttle from rest." },
+        { "wait": 2500 },
+        { "down": ["KeyA"] },
+        { "wait": 500 },
+        { "up": ["KeyA"] },
+        { "shot": "taxi-after-lane-change" },
+        { "up": ["KeyW"] },
+        { "perf": 4000, "label": "driving at night, as played" }
+      ]
+    },
+    {
+      "name": "play-drive-rain",
+      "about": "Driving a sedan through Flora Fountain in monsoon rain at night: wet-road reflections, wipers of light.",
+      "params": { "pos": "flora", "veh": "sedan", "time": 20.5, "weather": "rain" },
+      "steps": [
+        { "wait": 1200 },
+        { "down": ["KeyW"] },
+        { "wait": 3500 },
+        { "up": ["KeyW"] },
+        { "shot": "sedan-in-rain" },
+        { "perf": 3000, "label": "rain at Flora, as played" }
+      ]
+    },
+    {
+      "name": "play-police-siren",
+      "about": "Sitting in a police car at night with the siren on, camera close: light bar and ground glow.",
+      "params": { "pos": "marine-drive", "veh": "police", "time": 22, "weather": "clear" },
+      "steps": [
+        { "wait": 1200 },
+        { "hold": "KeyH", "ms": 150 },
+        { "wait": 900 },
+        { "shot": "siren-a" },
+        { "wait": 170 },
+        { "shot": "siren-b", "note": "A fraction later, to catch the other flash colour." }
+      ]
+    },
+    {
+      "name": "play-storm-causeway",
+      "about": "On foot on Colaba Causeway in a thunderstorm at night.",
+      "params": { "pos": "causeway", "time": 23, "weather": "storm" },
+      "steps": [
+        { "wait": 2500 },
+        { "shot": "storm-on-foot" },
+        { "perf": 3000, "label": "storm on Causeway, as played" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+// Mission runner: a mission is a list of stages; each stage has an objective, optional
+// marker/timer, enter(c) and step(c, dt) → true (next) | { fail: 'why' } | nothing. Owner: PLAY.
+import { lanePath, pathHeading, ghost, createDriver } from './driver.js';
+
+export function createEngine(G, hooks) {
+  const net = G.world.roadnet;
+  let run = null, mk = 0;
+  const cleanup = []; // mission vehicles left behind, removed once out of sight
+
+  // ---------- places ----------
+  const kit = {
+    // A point on the footpath (side +1 right of A→B, −1 left), facing the road.
+    kerb(roadId, f, side, inset = 1.3) {
+      const r = net.road(roadId), s = r.sA + (r.sB - r.sA) * f, p = net.offsetPoint(r, s, side * (r.half + inset));
+      return { x: p.x, z: p.z, heading: p.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2) };
+    },
+    // A point in a lane; lane 0 is kerbside.
+    lane(roadId, f, dir = 1, lane = 0) { const r = net.road(roadId); return net.lane(r, dir, Math.min(lane, r.lanes - 1), r.sA + (r.sB - r.sA) * f); },
+    node(id) { const n = net.nodes.get(id); return { x: n.x, z: n.z }; },
+    path: (stops, o) => lanePath(net, stops, o),
+    roadDist(a, b) { const r = net.route(a.x, a.z, b.x, b.z); return r ? r.length : Math.hypot(a.x - b.x, a.z - b.z); },
+  };
+
+  // ---------- per-run context handed to stages ----------
+  function context(def) {
+    const c = {
+      G, kit, def, t: 0, total: 0, data: {}, timer: null, vehicles: [], peds: [], markers: [], bars: [], objective: '', drivers: [],
+      get player() { return G.player; },
+      dist: (p) => Math.hypot((p.pos || p).x - G.player.pos.x, (p.pos || p).z - G.player.pos.z),
+      at: (p, r = 6) => c.dist(p) < r,
+      get real() { return !!G.vehicleSys?.spawn; },
+      // True when the player sits in a vehicle (of a type), or when there are no vehicles to sit in.
+      riding(type) { const v = G.player.vehicle; return v ? !type || v.type === type : !c.real; },
+      get slow() { return Math.abs(G.player.vehicle ? G.player.vehicle.speed || 0 : 0) < 2.2; },
+      say: (who, text, dur) => G.ui?.subtitle?.(who, text, dur),
+      toast: (t, k) => G.ui?.toast?.(t, k),
+      objectiveText(text) { if (c.objective !== text) { c.objective = text; G.mission.objective = text; G.ui?.objective?.(text); } },
+      mark(p, o = {}) {
+        const m = { id: `obj:${++mk}`, kind: 'objective', x: (p.pos || p).x, z: (p.pos || p).z, label: o.label || def.title, blip: true, beam: true, radius: 3, route: true, ...o };
+        c.markers.push(m); G.markers.push(m);
+        return m;
+      },
+      unmark(m) { const drop = (a, q) => { const i = a.indexOf(q); if (i >= 0) a.splice(i, 1); }; for (const q of m ? [m] : [...c.markers]) { drop(c.markers, q); drop(G.markers, q); } },
+      countdown(sec) { c.timer = sec; },
+      bar(id, label, value, tone = 'lamp') {
+        let b = c.bars.find((q) => q.id === id);
+        if (!b) c.bars.push((b = { id, label, value, tone }));
+        b.label = label; b.value = Math.min(1, Math.max(0, value)); b.tone = tone;
+      },
+      nobar(id) { c.bars = c.bars.filter((b) => id && b.id !== id); G.mission.state.bars = c.bars; },
+      vehicle(type, p, heading = p.heading || 0, o = {}) {
+        let v = null;
+        try { G.traffic?.clearAround?.(p.x, p.z, 9); v = G.vehicleSys?.spawn?.(type, p.x, p.z, heading, { driver: o.driver || null, color: o.color, parked: !o.driver, tags: ['mission'] }); } catch { v = null; }
+        if (!v) v = ghost(type, p.x, p.z, heading);
+        v.tags?.add?.('mission');
+        if (o.driver) v.driver = o.driver;
+        c.vehicles.push(v);
+        return v;
+      },
+      drive(v, pts, o) { const d = createDriver(G, v, pts, o); c.drivers.push(d); return d; },
+      person(role, p, o = {}) {
+        let q = null;
+        try { q = G.pedSys?.spawn?.(role, p.x, p.z, p.heading || 0, { mission: true, persistent: true, ...o }); } catch { q = null; }
+        if (!q && o.dummy !== false) q = G.combat?.spawnDummy?.(p.x, p.z, { role, heading: p.heading, ...o });
+        if (q) { if (o.hostile) { q.hostile = true; q.armed = q.armed || o.armed; } c.peds.push(q); }
+        return q || null;
+      },
+      alive: (q) => q && q.health > 0 && (G.peds.includes(q) || (G.combat?.dummies || []).includes(q)),
+      wanted(n) { if (G.wantedSys?.set) G.wantedSys.set(n); else { const prev = G.player.wanted; G.player.wanted = n; G.events.emit('wanted:changed', { stars: n, prev }); } },
+      give(id, ammo) { G.combat?.give?.(id, ammo, true); },
+    };
+    return c;
+  }
+
+  function enterStage(i) {
+    const c = run.c, st = run.def.stages[i];
+    run.i = i; c.t = 0; c.timer = null; c.unmark(); c.bars = [];
+    G.mission.stage = i; G.mission.stages = run.def.stages.length; G.mission.state.bars = c.bars;
+    if (st.timer) c.timer = typeof st.timer === 'function' ? st.timer(c) : st.timer;
+    c.objective = '';
+    st.enter?.(c);
+    if (!c.objective) c.objectiveText(typeof st.goal === 'function' ? st.goal(c) : st.goal);
+    G.mission.state.bars = c.bars;
+    G.events.emit('mission:stage', { id: run.def.id, stage: i, objective: c.objective });
+    if (i > 0) G.audio?.play?.('stage', { gain: 0.7 });
+  }
+
+  function finish() {
+    const { c, def } = run;
+    c.unmark();
+    for (const d of c.drivers) { const v = d.vehicle; if (v.ctrl) { v.ctrl.throttle = 0; v.ctrl.brake = 1; } if (v.driver === 'mission') v.driver = null; }
+    for (const v of c.vehicles) if (!v.ghost) cleanup.push({ v, t: 0 });
+    for (const p of c.peds) { if (p.dummy) p.remove = true; else { p.persistent = false; p.mission = false; } }
+    run = null;
+    Object.assign(G.mission, { id: null, stage: 0, objective: '', timer: 0, state: {} });
+    G.ui?.objective?.('');
+    return def;
+  }
+
+  return {
+    kit, context,
+    get active() { return run?.def.id || null; },
+    get run() { return run; },
+    start(def) {
+      if (run) return false;
+      run = { def, i: 0, c: context(def) };
+      Object.assign(G.mission, { id: def.id, title: def.title, stage: 0, objective: '', timer: 0, state: {} });
+      G.events.emit('mission:started', { id: def.id, title: def.title });
+      for (const [who, text] of def.brief || []) run.c.say(who, text);
+      enterStage(0);
+      return true;
+    },
+    fail(reason) {
+      if (!run) return;
+      G.ui?.clearSubtitles?.();
+      const def = finish();
+      G.stats.missionsFailed = (G.stats.missionsFailed || 0) + 1;
+      G.events.emit('mission:failed', { id: def.id, title: def.title, reason });
+      hooks.failed(def, reason);
+    },
+    pass() {
+      if (!run) return;
+      const bonus = run.c.data.bonus || 0;
+      G.ui?.clearSubtitles?.();
+      for (const [who, text] of run.def.outro || []) run.c.say(who, text);
+      const def = finish();
+      hooks.passed(def, def.reward + bonus);
+      G.events.emit('mission:passed', { id: def.id, title: def.title, reward: def.reward, bonus });
+    },
+    abort() { if (run) finish(); },
+    update(dt) {
+      for (let i = cleanup.length - 1; i >= 0; i--) {
+        const { v } = cleanup[i];
+        if (!G.vehicles.includes(v)) { cleanup.splice(i, 1); continue; }
+        if (v === G.player.vehicle) { cleanup[i].t = 0; continue; }
+        cleanup[i].t += dt;
+        const d = Math.hypot(v.pos.x - G.player.pos.x, v.pos.z - G.player.pos.z);
+        if (d > 140 || (d > 60 && cleanup[i].t > 60)) { G.vehicleSys?.despawn?.(v); cleanup.splice(i, 1); }
+      }
+      if (!run) return;
+      const c = run.c, st = run.def.stages[run.i];
+      c.t += dt; c.total += dt;
+      if (c.timer !== null) { c.timer -= dt; if (c.timer <= 0) { c.timer = 0; if (!st.overtime) return this.fail(st.late || 'Out of time'); } }
+      for (const d of c.drivers) d.update(dt);
+      const r = st.step?.(c, dt);
+      if (!run) return; // the stage ended the mission itself
+      G.mission.timer = c.timer === null ? 0 : c.timer;
+      G.mission.state.bars = c.bars;
+      G.mission.state.hasTimer = c.timer !== null;
+      if (r && r.fail) return this.fail(r.fail);
+      if (r === true) { if (run.i + 1 < run.def.stages.length) enterStage(run.i + 1); else this.pass(); }
+    },
+    pathHeading,
+  };
+}

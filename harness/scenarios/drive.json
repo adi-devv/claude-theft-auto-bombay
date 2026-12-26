@@ -1,0 +1,1668 @@
+{
+  "suite": "drive",
+  "about": "DRIVE area: vehicle models, handling traces per type, enter/exit sequences, cameras, characters.",
+  "defaults": {
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0,
+    "freeze": 1
+  },
+  "scenarios": [
+    {
+      "name": "garage-day",
+      "about": "All eleven vehicle types lined up, front and rear.",
+      "params": {
+        "pos": "oval",
+        "time": 17.4,
+        "weather": "clear",
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; const x0 = -150, z0 = 100; ['auto','taxi','hatch','sedan','suv','sports','police','van','scooter','bike','bus'].forEach((t, i) => G.vehicleSys.spawn(t, x0 + (i % 6) * 3.6, z0 + Math.floor(i / 6) * 9, 0.5, { driver: i % 2 ? 'ai' : null })); for (const v of G.vehicles) v.driver && (v.ctrl.brake = 1); __game.debug.cam(-143, 3.2, 88, 187, -11, 62); })()"
+        },
+        {
+          "step": 30
+        },
+        {
+          "shot": "front"
+        },
+        {
+          "eval": "__game.debug.cam(-134, 3.6, 118, -38, -12, 62)"
+        },
+        {
+          "step": 5
+        },
+        {
+          "shot": "rear"
+        }
+      ]
+    },
+    {
+      "name": "handling-auto",
+      "about": "Standard handling test for the auto on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('auto', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 20000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(55)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(25); cruise = { v: 25, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn25",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(40); cruise = { v: 40, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "window.tippedOnce",
+          "msg": "the auto tips over in a hard slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-taxi",
+      "about": "Standard handling test for the taxi on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('taxi', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 12000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-bus",
+      "about": "Standard handling test for the bus on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('bus', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 20000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(55)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-scooter",
+      "about": "Standard handling test for the scooter on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('scooter', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 12000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-bike",
+      "about": "Standard handling test for the bike on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('bike', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 12000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-hatch",
+      "about": "Standard handling test for the hatch on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('hatch', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 12000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-sedan",
+      "about": "Standard handling test for the sedan on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 12000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-suv",
+      "about": "Standard handling test for the suv on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('suv', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 12000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-sports",
+      "about": "Standard handling test for the sports on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sports', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 12000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-police",
+      "about": "Standard handling test for the police on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('police', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 12000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "handling-van",
+      "about": "Standard handling test for the van on a flat pad: 0-60 and top speed, 60-0, turning circle at 40 km/h, slalom, handbrake turn.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('van', 5000, -9000, 0), true); 0"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "trace": {
+            "label": "accel",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 20000,
+            "analyze": "accel"
+          }
+        },
+        {
+          "eval": "put(60)"
+        },
+        {
+          "trace": {
+            "label": "brake",
+            "hold": [
+              "KeyS"
+            ],
+            "ms": 3500,
+            "every": 50,
+            "analyze": "brake"
+          }
+        },
+        {
+          "eval": "put(40); cruise = { v: 40, steer: 1 }"
+        },
+        {
+          "trace": {
+            "label": "turn40",
+            "ms": 5000,
+            "analyze": "turn"
+          }
+        },
+        {
+          "eval": "stopCruise(); put(45); cruise = { v: 45, slalom: 1, t: __game.G.time.t }"
+        },
+        {
+          "trace": {
+            "label": "slalom",
+            "ms": 7000,
+            "every": 50,
+            "analyze": "slalom"
+          }
+        },
+        {
+          "shot": "slalom"
+        },
+        {
+          "assert": "!__game.G.player.vehicle.tipped",
+          "msg": "stays upright in the slalom"
+        },
+        {
+          "eval": "stopCruise(); put(60)"
+        },
+        {
+          "trace": {
+            "label": "handbrake",
+            "hold": [
+              "KeyD",
+              "Space"
+            ],
+            "ms": 1500,
+            "every": 50,
+            "analyze": "turn"
+          }
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ok && __game.telemetry().systems.player.ok && __game.telemetry().systems.camera.ok",
+          "msg": "drive systems healthy"
+        }
+      ]
+    },
+    {
+      "name": "enter-exit",
+      "about": "Walk to a parked car, open the door, sit, drive off, stop, get out.",
+      "params": {
+        "pos": "-476,-120,0",
+        "time": 17,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0,
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "__game.debug.teleport(-476, -120, 0); window.V = __game.G.vehicleSys.spawn('sedan', -477.5, -124, 0, {}); 0"
+        },
+        {
+          "step": 20
+        },
+        {
+          "shot": "before"
+        },
+        {
+          "down": "KeyF"
+        },
+        {
+          "step": 4
+        },
+        {
+          "up": "KeyF"
+        },
+        {
+          "assert": "__game.telemetry().player.mode === 'entering'",
+          "msg": "F starts the entry sequence"
+        },
+        {
+          "step": 60
+        },
+        {
+          "shot": "door"
+        },
+        {
+          "step": 110
+        },
+        {
+          "assert": "__game.telemetry().player.mode === 'driving'",
+          "msg": "seated and driving within 3 s"
+        },
+        {
+          "shot": "seated"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 120
+        },
+        {
+          "up": "KeyW"
+        },
+        {
+          "shot": "driving"
+        },
+        {
+          "assert": "__game.telemetry().player.speed > 6",
+          "msg": "drives off"
+        },
+        {
+          "down": "KeyS"
+        },
+        {
+          "step": 75
+        },
+        {
+          "up": "KeyS"
+        },
+        {
+          "down": "KeyF"
+        },
+        {
+          "step": 4
+        },
+        {
+          "up": "KeyF"
+        },
+        {
+          "assert": "__game.telemetry().player.mode === 'exiting'",
+          "msg": "F starts the exit"
+        },
+        {
+          "step": 26
+        },
+        {
+          "shot": "getting-out"
+        },
+        {
+          "step": 110
+        },
+        {
+          "assert": "__game.telemetry().player.mode === 'foot'",
+          "msg": "back on foot"
+        },
+        {
+          "shot": "after"
+        },
+        {
+          "assert": "__game.G.player.vehicle === null && V.driver === null",
+          "msg": "the car is empty"
+        }
+      ]
+    },
+    {
+      "name": "pull-out",
+      "about": "Carjack an occupied taxi: door, driver dragged out, drive off.",
+      "params": {
+        "pos": "-476,-120,0",
+        "time": 17,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0,
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "window.EV = []; for (const n of ['crime', 'vehicle:stolen', 'player:enterVehicle']) __game.G.events.on(n, () => EV.push(n)); __game.debug.teleport(-474.4, -120, 0); window.V = __game.G.vehicleSys.spawn('taxi', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; 0"
+        },
+        {
+          "step": 10
+        },
+        {
+          "down": "KeyF"
+        },
+        {
+          "step": 4
+        },
+        {
+          "up": "KeyF"
+        },
+        {
+          "step": 42
+        },
+        {
+          "shot": "reach"
+        },
+        {
+          "step": 30
+        },
+        {
+          "shot": "pull"
+        },
+        {
+          "step": 22
+        },
+        {
+          "shot": "pulled-out"
+        },
+        {
+          "step": 90
+        },
+        {
+          "assert": "__game.telemetry().player.mode === 'driving'",
+          "msg": "took the taxi"
+        },
+        {
+          "shot": "seated"
+        },
+        {
+          "assert": "EV.includes('crime') && EV.includes('vehicle:stolen') && EV.includes('player:enterVehicle')",
+          "msg": "carjack events emitted"
+        }
+      ]
+    },
+    {
+      "name": "bail-out",
+      "about": "Leave a moving car: roll, get up, the car carries on.",
+      "params": {
+        "pos": "-476,-120,0",
+        "time": 17,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0,
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "__game.debug.teleport(-476, -120, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('hatch', -476, -120, 0), true); 0"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 150
+        },
+        {
+          "up": "KeyW"
+        },
+        {
+          "eval": "window.V = __game.G.player.vehicle; 0"
+        },
+        {
+          "down": "KeyF"
+        },
+        {
+          "step": 4
+        },
+        {
+          "up": "KeyF"
+        },
+        {
+          "assert": "__game.telemetry().player.mode === 'exiting'",
+          "msg": "bailing"
+        },
+        {
+          "step": 14
+        },
+        {
+          "shot": "roll"
+        },
+        {
+          "step": 80
+        },
+        {
+          "assert": "__game.telemetry().player.mode === 'foot'",
+          "msg": "back on foot"
+        },
+        {
+          "shot": "up"
+        },
+        {
+          "assert": "__game.telemetry().systems.player.bails === 1 && __game.G.player.health > 40",
+          "msg": "bail counted and survivable"
+        },
+        {
+          "assert": "Math.hypot(V.pos.x - __game.G.player.pos.x, V.pos.z - __game.G.player.pos.z) > 5",
+          "msg": "the car rolled on"
+        }
+      ]
+    },
+    {
+      "name": "on-foot",
+      "about": "Run and sprint traces, jump.",
+      "params": {
+        "pos": "-476,-120,0",
+        "time": 17,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0,
+        "manual": 0
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0)"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "trace": {
+            "label": "run",
+            "hold": [
+              "KeyW"
+            ],
+            "ms": 2500,
+            "every": 50,
+            "analyze": "walk"
+          }
+        },
+        {
+          "trace": {
+            "label": "sprint",
+            "hold": [
+              "KeyW",
+              "ShiftLeft"
+            ],
+            "ms": 3000,
+            "every": 50,
+            "analyze": "walk"
+          }
+        },
+        {
+          "down": [
+            "KeyW",
+            "ShiftLeft"
+          ]
+        },
+        {
+          "wait": 900
+        },
+        {
+          "shot": "sprint"
+        },
+        {
+          "key": "Space"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "shot": "jump"
+        },
+        {
+          "up": [
+            "KeyW",
+            "ShiftLeft"
+          ]
+        },
+        {
+          "wait": 900
+        },
+        {
+          "assert": "__game.telemetry().player.mode === 'foot'",
+          "msg": "still on foot"
+        },
+        {
+          "eval": "window.Y0 = __game.G.cameraSys.yaw; 0"
+        },
+        {
+          "mouse": {
+            "move": [
+              300,
+              0
+            ]
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "assert": "Math.abs(__game.G.cameraSys.yaw - Y0) > 0.4",
+          "msg": "the mouse turns the camera"
+        }
+      ]
+    },
+    {
+      "name": "crash-and-burn",
+      "about": "Head-on into a wall, then smoke, fire, explosion, wreck.",
+      "params": {
+        "pos": "-476,-120,0",
+        "time": 17,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0,
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan', 5000, -9000, 0), true); window.V = __game.G.player.vehicle; put(75); __game.G.world.colliders.addBox(5000, -9040, 12, 1, 0, { y0: 0, y1: 3, tag: 'test' }); 0"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 112
+        },
+        {
+          "shot": "impact"
+        },
+        {
+          "up": "KeyW"
+        },
+        {
+          "step": 40
+        },
+        {
+          "eval": "__game.debug.cam(V.pos.x + 4.5, 1.7, V.pos.z - 0.5, -90, -8, 60); 0"
+        },
+        {
+          "step": 1
+        },
+        {
+          "shot": "crumpled"
+        },
+        {
+          "assert": "V.health < 950 && V.dent[0] > 0.2",
+          "msg": "the nose is crumpled"
+        },
+        {
+          "eval": "__game.debug.cam(); V.damage(V.health - 120, { kind: 'bullet' }); 0"
+        },
+        {
+          "step": 50
+        },
+        {
+          "shot": "fire"
+        },
+        {
+          "down": "KeyF"
+        },
+        {
+          "step": 4
+        },
+        {
+          "up": "KeyF"
+        },
+        {
+          "step": 80
+        },
+        {
+          "down": [
+            "KeyS"
+          ]
+        },
+        {
+          "step": 110
+        },
+        {
+          "up": [
+            "KeyS"
+          ]
+        },
+        {
+          "eval": "V.damage(9999, {}); 0"
+        },
+        {
+          "step": 30
+        },
+        {
+          "step": 4
+        },
+        {
+          "step": 4
+        },
+        {
+          "shot": "explosion"
+        },
+        {
+          "step": 40
+        },
+        {
+          "step": 40
+        },
+        {
+          "step": 70
+        },
+        {
+          "step": 5
+        },
+        {
+          "shot": "wreck"
+        },
+        {
+          "assert": "V.destroyed",
+          "msg": "the car is a wreck"
+        }
+      ]
+    },
+    {
+      "name": "breakable",
+      "about": "A breakable street prop gives way instead of stopping the car.",
+      "params": {
+        "pos": "-476,-120,0",
+        "time": 17,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0,
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('taxi', 5000, -9000, 0), true); put(50); window.HIT = 0; __game.G.world.colliders.addCircle(5000, -9015, 0.3, { y0: 0, y1: 1.2, breakable: true, tag: 'test', ref: { onBreak: () => HIT++ } }); 0"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 90
+        },
+        {
+          "up": "KeyW"
+        },
+        {
+          "assert": "HIT === 1",
+          "msg": "onBreak called once"
+        },
+        {
+          "assert": "__game.telemetry().player.speed > 9",
+          "msg": "the car carries on"
+        }
+      ]
+    },
+    {
+      "name": "chase-cams",
+      "about": "Chase camera framing by type, by night and in rain.",
+      "params": {
+        "traffic": 0,
+        "peds": 0,
+        "pos": "-470,-120,0",
+        "time": 18.6,
+        "weather": "clear",
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } __game.debug.teleport(-470, -120, 0); G.playerSys.enterVehicle(G.vehicleSys.spawn('taxi', -470, -120, 0), true); __game.debug.setTime(17.6);  })()"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 110
+        },
+        {
+          "shot": "chase-taxi"
+        },
+        {
+          "up": "KeyW"
+        },
+        {
+          "eval": "(() => { const G = __game.G; if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } __game.debug.teleport(-470, -120, 0); G.playerSys.enterVehicle(G.vehicleSys.spawn('bike', -470, -120, 0), true); __game.debug.setTime(18.2);  })()"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 110
+        },
+        {
+          "shot": "chase-bike"
+        },
+        {
+          "up": "KeyW"
+        },
+        {
+          "eval": "(() => { const G = __game.G; if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } __game.debug.teleport(-470, -120, 0); G.playerSys.enterVehicle(G.vehicleSys.spawn('bus', -470, -120, 0), true); __game.debug.setTime(19.4);  })()"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 110
+        },
+        {
+          "shot": "chase-bus"
+        },
+        {
+          "up": "KeyW"
+        },
+        {
+          "eval": "(() => { const G = __game.G; if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } __game.debug.teleport(-470, -120, 0); G.playerSys.enterVehicle(G.vehicleSys.spawn('auto', -470, -120, 0), true); __game.debug.setTime(21);  })()"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 110
+        },
+        {
+          "shot": "chase-auto"
+        },
+        {
+          "up": "KeyW"
+        },
+        {
+          "eval": "(() => { const G = __game.G; if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } __game.debug.teleport(-470, -120, 0); G.playerSys.enterVehicle(G.vehicleSys.spawn('sports', -470, -120, 0), true); __game.debug.setTime(22); __game.debug.setWeather('rain'); })()"
+        },
+        {
+          "down": "KeyW"
+        },
+        {
+          "step": 170
+        },
+        {
+          "shot": "chase-sports"
+        },
+        {
+          "up": "KeyW"
+        }
+      ]
+    },
+    {
+      "name": "fleet-perf",
+      "about": "28 vehicles driving around the player: simulation cost and draw calls.",
+      "params": {
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "weather": "clear"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+        },
+        {
+          "eval": "(() => { const G = __game.G; __game.debug.teleport(5000, -9000, 0); const T = ['taxi','hatch','sedan','suv','van','auto','bus','police','bike','scooter','sports']; window.F = []; for (let i = 0; i < 28; i++) F.push(G.vehicleSys.spawn(T[i % 11], 4980 + (i % 7) * 7, -9010 - Math.floor(i / 7) * 14, 0, { driver: 'ai' })); setInterval(() => F.forEach((v, i) => { v.ctrl.throttle = v.speed < 9 ? 0.6 : 0; v.ctrl.steer = 0.5 + 0.2 * (i % 3); }), 50); })()"
+        },
+        {
+          "wait": 2500
+        },
+        {
+          "perf": 3000,
+          "label": "28 vehicles"
+        },
+        {
+          "shot": "fleet"
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.ms < 1.5",
+          "msg": "vehicles cost under 1.5 ms per step"
+        },
+        {
+          "assert": "__game.telemetry().systems.vehicles.drawCalls <= 90",
+          "msg": "at most 90 draw calls"
+        }
+      ]
+    }
+  ]
+}

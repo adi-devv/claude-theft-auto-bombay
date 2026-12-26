@@ -1,0 +1,119 @@
+// Drivable navigation built on roadnet: cached junction paths, which paths cross each other,
+// junction reservations, node-to-node distances and bus stops. Owner: LIFE.
+import { headingTo, TAU, wrap, clamp } from './util.js';
+
+export const STOP_GAP = 4.5; // vehicles stop this far short of the junction, clear of the zebra
+
+export function createNav(G) {
+  const net = G.world.roadnet;
+  const paths = new Map(), crossing = new Map();
+  let pathSeq = 0;
+  const nodeState = new Map(); // id → { holders: [{ a, path }], waiters: [] }
+  for (const n of net.nodes.values()) nodeState.set(n.id, { node: n, holders: [], waiters: [] });
+
+  const laneY = (road, lane) => -Math.abs(net.laneOffset(road, 1, lane)); // travel frame, + right
+  const endNode = (road, dir) => net.nodes.get(dir > 0 ? road.b : road.a);
+
+  // Minimum turn radius along a polyline, ignoring single-sample noise.
+  function pathSpeed(pts, limit) {
+    let minR = 1e9;
+    for (let i = 2; i < pts.length - 2; i++) {
+      const dh = Math.abs(wrap(pts[i + 2].heading - pts[i - 2].heading)), ds = pts[i + 2].s - pts[i - 2].s;
+      if (dh > 0.03) minR = Math.min(minR, ds / dh);
+    }
+    if (pts.length < 5) {
+      const dh = Math.abs(wrap(pts[pts.length - 1].heading - pts[0].heading));
+      if (dh > 0.05) minR = pts[pts.length - 1].s / dh;
+    }
+    return clamp(Math.sqrt(2.7 * minR), 3.2, limit);
+  }
+
+  function path(from, fd, fl, to, td, tl) {
+    const key = ((from.index * 2 + (fd > 0 ? 1 : 0)) * 3 + fl) * 1000 + (to.index * 2 + (td > 0 ? 1 : 0)) * 3 + tl;
+    let p = paths.get(key);
+    if (!p) {
+      const node = endNode(from, fd);
+      const pts = net.junctionPath(node.id, from, fd, fl, to, td, tl);
+      p = { id: pathSeq++, node, st: nodeState.get(node.id), from, fd, fl, to, td, tl, pts, len: Math.max(0.5, pts[pts.length - 1].s), ring: node.kind === 'roundabout', vmax: 0 };
+      p.right = wrap(pts[pts.length - 1].heading - pts[0].heading) > 0.6;
+      p.vmax = pathSpeed(pts, Math.min(from.speed, to.speed));
+      p.a0 = headingTo(pts[0].x - node.x, pts[0].z - node.z);
+      p.a1 = headingTo(pts[pts.length - 1].x - node.x, pts[pts.length - 1].z - node.z);
+      p.sweep = ((p.a1 - p.a0) % TAU + TAU) % TAU;
+      if (p.sweep < 0.2) p.sweep += TAU;
+      paths.set(key, p);
+    }
+    return p;
+  }
+
+  function samplePath(p, u, out) {
+    const pts = p.pts;
+    u = clamp(u, 0, p.len);
+    let i = 1;
+    while (i < pts.length - 1 && pts[i].s < u) i++;
+    const a = pts[i - 1], b = pts[i], t = b.s > a.s ? (u - a.s) / (b.s - a.s) : 0;
+    out.x = a.x + (b.x - a.x) * t; out.z = a.z + (b.z - a.z) * t;
+    out.heading = a.heading + wrap(b.heading - a.heading) * t;
+    return out;
+  }
+
+  function conflicts(p, q) {
+    if (p === q || (p.from === q.from && p.fd === q.fd && p.fl === q.fl)) return false;
+    const k = p.id < q.id ? p.id * 65536 + q.id : q.id * 65536 + p.id;
+    let c = crossing.get(k);
+    if (c === undefined) {
+      c = false;
+      outer: for (const a of p.pts) for (const b of q.pts) {
+        const dx = a.x - b.x, dz = a.z - b.z;
+        if (dx * dx + dz * dz < 2.7 * 2.7) { c = true; break outer; }
+      }
+      crossing.set(k, c);
+    }
+    return c;
+  }
+
+  // All-pairs shortest road distance between nodes (Floyd–Warshall, 41 nodes).
+  const ids = [...net.nodes.keys()], idx = new Map(ids.map((id, i) => [id, i])), N = ids.length;
+  const D = new Float32Array(N * N).fill(1e9);
+  for (let i = 0; i < N; i++) D[i * N + i] = 0;
+  for (const r of net.roads) {
+    const a = idx.get(r.a), b = idx.get(r.b);
+    D[a * N + b] = Math.min(D[a * N + b], r.length); D[b * N + a] = Math.min(D[b * N + a], r.length);
+  }
+  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const d = D[i * N + k] + D[k * N + j];
+    if (d < D[i * N + j]) D[i * N + j] = d;
+  }
+  const nodeDist = (a, b) => D[idx.get(a) * N + idx.get(b)];
+
+  // Driving distance to a goal { road, s } when entering `road` in direction `dir`.
+  function costVia(road, dir, goal) {
+    if (road === goal.road) return dir > 0 ? goal.s : road.length - goal.s;
+    const far = dir > 0 ? road.b : road.a;
+    return road.length + Math.min(nodeDist(far, goal.road.a) + goal.s, nodeDist(far, goal.road.b) + goal.road.length - goal.s);
+  }
+
+  // The same from station s on the road: a goal behind us means going right round.
+  function costFrom(road, dir, s, goal) {
+    const d = costVia(road, dir, goal) - (dir > 0 ? s : road.length - s);
+    return d >= -3 ? d : 90 - 2 * d;
+  }
+
+  // Bus stops: one per direction on the longer multi-lane roads, on the approach side.
+  const stops = [];
+  const stopsOn = new Map();
+  for (const r of net.roads) {
+    if (r.lanes < 2 || r.sB - r.sA < 110) continue;
+    for (const dir of [1, -1]) {
+      const len = r.sB - r.sA, u = len * (r.length > 260 ? 0.36 : 0.45);
+      const s = dir > 0 ? r.sA + u : r.sB - u;
+      const side = -dir * (r.half + (dir > 0 ? r.footL : r.footR) * 0.5);
+      const p = net.offsetPoint(r, s, side);
+      const stop = { road: r, dir, u, x: p.x, z: p.z, heading: wrap(p.heading + (dir > 0 ? Math.PI / 2 : -Math.PI / 2)) };
+      stops.push(stop);
+      stopsOn.set(r.index * 2 + (dir > 0 ? 1 : 0), stop);
+    }
+  }
+
+  return { net, path, samplePath, conflicts, laneY, endNode, nodeState, nodeDist, costVia, costFrom, stops, stopFor: (road, dir) => stopsOn.get(road.index * 2 + (dir > 0 ? 1 : 0)) || null };
+}

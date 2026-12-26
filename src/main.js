@@ -77,6 +77,7 @@ async function boot() {
   } catch (err) { fail('scene params', err); }
 
   loading.classList.add('done');
+  if (params.manual || params.freeze) loading.style.display = 'none'; // captures must not catch the fade
   T.step = manualStep;
   renderFrame(0, STEP);
   T.ready = true;

@@ -1,0 +1,353 @@
+// Carriageways, footpaths with kerbs, land, sea, sea wall, quays and the railway.
+import * as THREE from 'three';
+import { RECT, CELL, NX, NZ } from './field.js';
+import { roadMaterial, footpathMaterial, groundMaterial, seaMaterial } from './materials.js';
+
+const KERB = 0.15;
+export const SEA_Y = -1.55;
+const CH = 380; // ground chunk size
+
+// Accumulates triangles per chunk and turns them into meshes.
+class Chunks {
+  constructor(attrs) { this.attrs = attrs; this.m = new Map(); }
+  get(x, z) {
+    const k = `${Math.floor(x / CH)},${Math.floor(z / CH)}`;
+    let c = this.m.get(k);
+    if (!c) { c = { n: 0, idx: [], pos: [], nor: [] }; for (const a in this.attrs) c[a] = []; this.m.set(k, c); }
+    return c;
+  }
+  meshes(material, group, name) {
+    for (const c of this.m.values()) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(c.nor), 4, true));
+      for (const a in this.attrs) g.setAttribute(a, new THREE.Float32BufferAttribute(c[a], this.attrs[a]));
+      g.setIndex(c.n > 65535 ? new THREE.Uint32BufferAttribute(c.idx, 1) : new THREE.Uint16BufferAttribute(c.idx, 1));
+      const m = new THREE.Mesh(g, material);
+      m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name;
+      group.add(m);
+    }
+  }
+}
+
+export function buildRoads(G, group) {
+  const { roadnet } = G.world, C = new Chunks({ aRa: 4, aRb: 4 });
+  const push = (c, x, z, a, b) => { c.pos.push(x, 0, z); c.nor.push(0, 127, 0, 0); c.aRa.push(...a); c.aRb.push(...b); return c.n++; };
+  for (const r of roadnet.roads) {
+    const na = roadnet.nodes.get(r.a), nb = roadnet.nodes.get(r.b), E = 0.5;
+    const b = [r.lanes, r.median, na.kind === 'signal' ? 1 : 0, nb.kind === 'signal' ? 1 : 0];
+    const n = Math.max(2, Math.ceil(r.length / 5));
+    let prev = null, pc = null;
+    for (let i = 0; i <= n; i++) {
+      const s = (r.length * i) / n, p = roadnet.sample(r, s), cx = Math.cos(p.heading), cz = Math.sin(p.heading), w = r.half + E;
+      const row = [-w, w].map((o) => [p.x + cx * o, p.z + cz * o, [o, s - r.sA, r.sB - s, r.half]]);
+      if (prev) {
+        const c = pc, k = [push(c, prev[0][0], prev[0][1], prev[0][2], b), push(c, prev[1][0], prev[1][1], prev[1][2], b), push(c, row[1][0], row[1][1], row[1][2], b), push(c, row[0][0], row[0][1], row[0][2], b)];
+        c.idx.push(k[0], k[1], k[2], k[0], k[2], k[3]);
+      }
+      prev = row; pc = C.get(p.x, p.z);
+    }
+  }
+  for (const nd of roadnet.nodes.values()) {
+    const c = C.get(nd.x, nd.z), R = nd.radius + 0.5, A = [0, -100, -100, 99], B = [0, 0, 2, 2], o = push(c, nd.x, nd.z, A, B), N = 36;
+    for (let i = 0; i <= N; i++) { const t = (i / N) * Math.PI * 2; push(c, nd.x + Math.sin(t) * R, nd.z + Math.cos(t) * R, A, B); }
+    for (let i = 0; i < N; i++) c.idx.push(o, o + 1 + i, o + 2 + i);
+  }
+  const mat = roadMaterial();
+  C.meshes(mat, group, 'road');
+  return mat;
+}
+
+export function buildFootpaths(G, group, F) {
+  const { roadnet } = G.world, C = new Chunks({ aKerb: 2 });
+  const put = (c, x, y, z, nx, ny, nz, k, s) => { c.pos.push(x, y, z); c.nor.push(nx * 127, ny * 127, nz * 127, 0); c.aKerb.push(k, s); return c.n++; };
+  const station = (x, z) => { // running length for the kerb paint
+    const nd = roadnet.nodeAt(x, z, 3);
+    if (nd) return Math.atan2(x - nd.x, -(z - nd.z)) * nd.radius + 500;
+    const k = F.seg[F.cellAt(x, z)]; if (!(k >= 0)) return 0;
+    const r = roadnet.roads[k >> 10], p = r.pts[k & 1023], q = r.pts[(k & 1023) + 1], dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1;
+    return p.s + ((x - p.x) * dx + (z - p.z) * dz) / l;
+  };
+  // Clip a polygon of [x, z, kerbDist, outerDist] keeping val >= 0.
+  const clip = (poly, f, cut) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+      if (fa >= 0) out.push(a);
+      if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb), p = a.map((v, k) => v + (b[k] - v) * t); out.push(p); if (cut) cut.push(p); }
+    }
+    return out;
+  };
+  const flat = (c, poly) => {
+    const i0 = c.n; for (const p of poly) put(c, p[0], KERB, p[1], 0, 1, 0, Math.min(p[2], 2.2), p[2] < 1.6 ? station(p[0], p[1]) : 0);
+    for (let i = 1; i < poly.length - 1; i++) c.idx.push(i0, i0 + i + 1, i0 + i);
+  };
+  for (let j = 0; j < NZ - 1; j++) {
+    let run = null;
+    const flush = () => { if (!run) return; const z0 = RECT.z0 + j * CELL, z1 = z0 + CELL, c = C.get((run[0] + run[1]) / 2, z0); flat(c, [[run[0], z0, 2.2], [run[1], z0, 2.2], [run[1], z1, 2.2], [run[0], z1, 2.2]]); run = null; };
+    for (let i = 0; i < NX - 1; i++) {
+      const n = j * NX + i, r = [F.road[n], F.road[n + 1], F.road[n + 1 + NX], F.road[n + NX]], o = [F.outer[n], F.outer[n + 1], F.outer[n + 1 + NX], F.outer[n + NX]];
+      const rmin = Math.min(...r), rmax = Math.max(...r), omin = Math.min(...o), omax = Math.max(...o);
+      if (rmax <= 0 || omin >= 0) { flush(); continue; }
+      const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
+      if (rmin > 1.7 && omax < 0) { if (run && run[1] === x0 && run[1] - run[0] < 40) run[1] = x1; else { flush(); run = [x0, x1]; } continue; }
+      flush();
+      let poly = [[x0, z0, r[0], o[0]], [x1, z0, r[1], o[1]], [x1, z1, r[2], o[2]], [x0, z1, r[3], o[3]]];
+      const cut = [];
+      if (rmin < 0) poly = clip(poly, (p) => p[2], cut);
+      if (omax > 0) poly = clip(poly, (p) => -p[3]);
+      if (poly.length < 3) continue;
+      const c = C.get(x0, z0);
+      flat(c, poly);
+      if (cut.length === 2 && (cut[0][3] + cut[1][3]) / 2 < 0) { // kerb face towards the carriageway
+        let [a, b] = cut; const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+        if (l > 0.01) {
+          let nx = -dz / l, nz = dx / l;
+          const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+          if (F.roadDist(mx + nx * 0.4, mz + nz * 0.4) > F.roadDist(mx - nx * 0.4, mz - nz * 0.4)) { [a, b] = [b, a]; nx = -nx; nz = -nz; }
+          const sa = station(a[0], a[1]), sb = station(b[0], b[1]);
+          const k = [put(c, a[0], -0.02, a[1], nx, 0, nz, 0, sa), put(c, b[0], -0.02, b[1], nx, 0, nz, 0, sb), put(c, b[0], KERB, b[1], nx, 0, nz, 0, sb), put(c, a[0], KERB, a[1], nx, 0, nz, 0, sa)];
+          c.idx.push(k[0], k[1], k[2], k[0], k[2], k[3]);
+        }
+      }
+    }
+    flush();
+  }
+  C.meshes(footpathMaterial(), group, 'footpath');
+}
+
+// Top-down surface map: r grass, g sand / beaten earth, b plaza, a = 1 − rail ballast.
+export function buildSplat(G, pitches) {
+  const { map } = G.world, W = 1024, H = 1434, sx = W / (RECT.x1 - RECT.x0), sz = H / (RECT.z1 - RECT.z0);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const path = (poly) => { x.beginPath(); poly.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a - RECT.x0) * sx, (b - RECT.z0) * sz)); x.closePath(); };
+  const layer = (surface, extra) => {
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.strokeStyle = '#fff';
+    for (const z of map.ZONES) if (z.surface === surface) { if (z.poly) path(z.poly); else { x.beginPath(); x.ellipse((z.circle.x - RECT.x0) * sx, (z.circle.z - RECT.z0) * sz, z.circle.r * sx, z.circle.r * sz, 0, 0, 7); } x.fill(); }
+    extra?.();
+    return x.getImageData(0, 0, W, H).data;
+  };
+  const grass = layer('grass').slice();
+  const sand = layer('sand', () => {
+    // The beach slopes into the bay beyond the land outline.
+    path([[-560, -770], [-612, -740], [-720, -800], [-840, -900], [-880, -1010], [-740, -1010], [-690, -920], [-640, -868], [-580, -815]]); x.fill();
+    for (const p of pitches) { x.save(); x.translate((p.x - RECT.x0) * sx, (p.z - RECT.z0) * sz); x.rotate(p.heading); x.globalAlpha = 0.72; x.fillRect(-1.6 * sx, -11.5 * sz, 3.2 * sx, 23 * sz); x.restore(); }
+  }).slice();
+  const plaza = layer('plaza').slice();
+  const rail = layer('rail', () => { for (const r of map.RAIL) { x.beginPath(); r.pts.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a - RECT.x0) * sx, (b - RECT.z0) * sz)); x.lineWidth = (r.tracks * r.gauge + 2) * sx; x.stroke(); } }).slice();
+  const out = new Uint8Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) { out[i * 4] = grass[i * 4]; out[i * 4 + 1] = sand[i * 4]; out[i * 4 + 2] = plaza[i * 4]; out[i * 4 + 3] = 255 - rail[i * 4]; }
+  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat);
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
+const inSandSlope = (x, z) => x < -545 && z < -735 && z > -1012;
+export function beachY(G, x, z) { // sand level outside the land outline
+  const L = G.world.map.LAND; let d = 1e9;
+  for (let i = 0, j = L.length - 1; i < L.length; j = i++) {
+    const ax = L[j][0], az = L[j][1], dx = L[i][0] - ax, dz = L[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return 0.05 - d * 0.062;
+}
+
+export function buildLand(G, group, F, splat) {
+  const { map, roadnet } = G.world, C = new Chunks({});
+  const S = 3, nx = Math.floor((RECT.x1 - RECT.x0) / S), nz = Math.floor((RECT.z1 - RECT.z0) / S), use = new Uint8Array(nx * nz);
+  // Beyond the sea wall there is no land mesh: the water comes in under the tetrapods.
+  const wall = roadnet.roads.filter((r) => r.id.startsWith('md'));
+  const shore = (x, z) => {
+    const k = F.seg[F.cellAt(x, z)]; if (!(k >= 0)) return false; const r = roadnet.roads[k >> 10]; if (!wall.includes(r)) return false;
+    const p = r.pts[k & 1023], q = r.pts[(k & 1023) + 1], side = (x - p.x) * -(q.z - p.z) + (z - p.z) * (q.x - p.x);
+    return side < 0 && F.outerDist(x, z) > 0.3 && !(x < -545 && z < -735) && !map.zoneAt(x, z);
+  };
+  const c2 = [[0, 0], [S, 0], [0, S], [S, S]];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = RECT.x0 + i * S, z = RECT.z0 + j * S;
+    let land = 0, cover = true, hole = false;
+    for (const [a, b] of c2) { if (F.isLand(x + a, z + b)) land++; if (F.outerDist(x + a, z + b) > -1.0) cover = false; if (F.roadDist(x + a, z + b) < 0.35) hole = true; }
+    if (!land || cover || shore(x + S / 2, z + S / 2)) continue;
+    if (hole) { use[j * nx + i] = 2; continue; }
+    const r = F.railAt(x + S / 2, z + S / 2);
+    if (r && r.y < -0.02 && r.d < r.half + S * 0.75) { if (r.d < r.half - 0.2) continue; use[j * nx + i] = 2; continue; }
+    use[j * nx + i] = land === 4 ? 1 : 2;
+  }
+  const put = (c, x, y, z) => { c.pos.push(x, y, z); c.nor.push(0, 127, 0, 0); return c.n++; };
+  const quad = (x0, z0, x1, z1, y = 0.13) => { const c = C.get((x0 + x1) / 2, (z0 + z1) / 2), a = put(c, x0, y, z0), b = put(c, x1, y, z0), d = put(c, x1, y, z1), e = put(c, x0, y, z1); c.idx.push(a, d, b, a, e, d); };
+  // Greedy rectangles over full cells.
+  const done = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    if (use[j * nx + i] !== 1 || done[j * nx + i]) continue;
+    let w = 1; while (i + w < nx && w < 48 && use[j * nx + i + w] === 1 && !done[j * nx + i + w]) w++;
+    let h = 1; grow: while (j + h < nz && h < 48) { for (let k = 0; k < w; k++) if (use[(j + h) * nx + i + k] !== 1 || done[(j + h) * nx + i + k]) break grow; h++; }
+    for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) done[(j + a) * nx + i + b] = 1;
+    quad(RECT.x0 + i * S, RECT.z0 + j * S, RECT.x0 + (i + w) * S, RECT.z0 + (j + h) * S);
+  }
+  // Edge cells at quarter resolution: under footpaths, along the coast and the cutting.
+  const q = S / 4;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    if (use[j * nx + i] !== 2) continue;
+    for (let b = 0; b < 4; b++) {
+      let run = -1;
+      for (let a = 0; a <= 4; a++) {
+        const x = RECT.x0 + i * S + (a + 0.5) * q, z = RECT.z0 + j * S + (b + 0.5) * q;
+        let ok = a < 4 && !shore(x, z) && map.isLand(x, z) && F.roadDist(x, z) > 0.75;
+        if (ok) { const r = F.railAt(x, z); if (r && r.y < -0.02 && r.d < r.half - 0.1) ok = false; }
+        if (ok && run < 0) run = a;
+        if (!ok && run >= 0) { quad(RECT.x0 + i * S + run * q, z - q / 2, RECT.x0 + i * S + a * q, z + q / 2); run = -1; }
+      }
+    }
+  }
+  // Beach slope.
+  {
+    const st = 8;
+    for (let x = -884; x < -545; x += st) for (let z = -1012; z < -735; z += st) {
+      const cs = [[x, z], [x + st, z], [x + st, z + st], [x, z + st]];
+      if (cs.every(([a, b]) => map.isLand(a, b)) || !cs.some(([a, b]) => inSandSlope(a, b))) continue;
+      const ys = cs.map(([a, b]) => (map.isLand(a, b) ? 0.07 : beachY(G, a, b)));
+      if (Math.max(...ys) < -3) continue;
+      const c = C.get(x, z), k = cs.map(([a, b], n) => put(c, a, ys[n], b)); c.idx.push(k[0], k[2], k[1], k[0], k[3], k[2]);
+    }
+  }
+  // City north and south of the playable edge.
+  for (const [x0, z0, x1, z1] of [[-830, -1500, 560, -1098], [-170, 898, 176, 1250]]) for (let x = x0; x < x1; x += 200) for (let z = z0; z < z1; z += 200) quad(x, z, Math.min(x + 200, x1), Math.min(z + 200, z1));
+  const rect = new THREE.Vector4(RECT.x0, RECT.z0, 1 / (RECT.x1 - RECT.x0), 1 / (RECT.z1 - RECT.z0));
+  C.meshes(groundMaterial(splat, rect), group, 'land');
+}
+
+export function buildSea(G, group) {
+  const { map } = G.world, W = 384, H = 538, d8 = new Uint8Array(W * H), L = map.LAND;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = RECT.x0 + ((i + 0.5) / W) * (RECT.x1 - RECT.x0), z = RECT.z0 + ((j + 0.5) / H) * (RECT.z1 - RECT.z0);
+    if (map.isLand(x, z)) continue;
+    let d = 3600;
+    for (let a = 0, b = L.length - 1; a < L.length; b = a++) {
+      const ax = L[b][0], az = L[b][1], dx = L[a][0] - ax, dz = L[a][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ex = x - ax - dx * t, ez = z - az - dz * t;
+      d = Math.min(d, ex * ex + ez * ez);
+    }
+    d = Math.sqrt(d); if (inSandSlope(x, z)) d = Math.max(0, d - 26);
+    d8[j * W + i] = Math.min(255, (d / 60) * 255);
+  }
+  const t = new THREE.DataTexture(d8, W, H, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  const g = new THREE.PlaneGeometry(9000, 9000, 12, 12); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, seaMaterial(t, new THREE.Vector4(RECT.x0, RECT.z0, 1 / (RECT.x1 - RECT.x0), 1 / (RECT.z1 - RECT.z0))));
+  m.position.set(-300, SEA_Y, -100); m.receiveShadow = true; m.name = 'sea'; m.renderOrder = 5;
+  m.updateMatrix(); m.matrixAutoUpdate = false;
+  group.add(m);
+  return m;
+}
+
+// ---------- walls at the water, quays, railway: written into the merged city geometry ----------
+export function buildEdges(G, chunkGeo, F, out) {
+  const { map, roadnet, colliders } = G.world;
+  const heading = (dx, dz) => Math.atan2(dx, -dz);
+  // Marine Drive and Apollo Bunder parapet, with tetrapods below it on the bay side.
+  for (const r of roadnet.roads.filter((q) => q.seaSide)) {
+    const off = -(r.half + r.footL), line = roadnet.offsetLine(r, off, 0, r.length, 5), bay = r.id.startsWith('md');
+    for (let i = 0; i < line.length - 1; i++) {
+      const a = line[i], b = line[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), h = heading(dx, dz), mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+      const ox = -Math.cos(h), oz = -Math.sin(h); // seaward
+      const zone = map.zoneAt(mx + ox * 4, mz + oz * 4);
+      if (zone && (zone.surface === 'sand' || zone.id === 'gateway_plaza')) continue;
+      if (bay && inSandSlope(mx + ox * 12, mz + oz * 12) && mz < -790) continue;
+      const g = chunkGeo(mx, mz);
+      g.at(mx, 0, mz, h).flood(0).mat('concrete', '#b9b2a2', { seed: 9 });
+      g.box(-0.75, -3, -l / 2 - 0.05, 0, KERB + 0.62, l / 2 + 0.05, 3, { front: false, back: false });
+      g.mat('plain', '#cfc8b6').box(-0.86, KERB + 0.62, -l / 2 - 0.05, 0.08, KERB + 0.78, l / 2 + 0.05, 3, { front: false, back: false, bottom: true });
+      colliders.addBox(mx + ox * 0.4, mz + oz * 0.4, 0.42, l / 2 + 0.1, h, { y0: -3, y1: 0.95, tag: 'seawall', low: true });
+      colliders.addBox(mx + ox * 2.6, mz + oz * 2.6, 0.9, l / 2 + 0.3, h, { y0: -5, y1: 2.6, tag: 'sea', low: true });
+      if (bay) {
+        const R = G.rng.at('tetra', a.x, a.z);
+        for (let k = 0; k < l / 1.7; k++) for (let row = 0; row < 5; row++) {
+          const u = (k + R.next()) / (l / 1.7) - 0.5, o = 1.5 + row * 1.5 + R.range(-0.4, 0.4);
+          out.tetrapods.push({ x: mx + dx * u + ox * o, y: -0.1 - row * 0.38 + R.range(-0.3, 0.2), z: mz + dz * u + oz * o, rx: R.range(0, 6.28), ry: R.range(0, 6.28), rz: R.range(0, 6.28), s: R.range(0.85, 1.15) });
+        }
+      }
+    }
+  }
+  // Quay walls along the rest of the coast.
+  const L = map.LAND;
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i], b = L[(i + 1) % L.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (a[1] <= -1010 && b[1] <= -1010 && !(a[0] > 500)) continue;
+    const n = Math.max(1, Math.round(len / 24)), h = heading(b[0] - a[0], b[1] - a[1]);
+    for (let k = 0; k < n; k++) {
+      const x = a[0] + ((b[0] - a[0]) * (k + 0.5)) / n, z = a[1] + ((b[1] - a[1]) * (k + 0.5)) / n, l = len / n / 2 + 0.2;
+      if (inSandSlope(x, z)) continue;
+      const near = roadnet.nearest(x, z, 34);
+      if (near && near.road.id.startsWith('md')) continue;
+      const g = chunkGeo(x, z);
+      g.at(x, 0, z, h).flood(0).mat('rustic', '#7d766a', { seed: k & 7 }).box(-1.0, -4, -l, 0.6, 0.22, l, 2.4, { front: false, back: false });
+      g.mat('ashlar', '#a39a88').box(-1.05, 0.22, -l, -0.55, 0.6, l, 2.4, { front: false, back: false });
+      colliders.addBox(x, z, 0.9, l, h, { y0: -4, y1: 0.7, tag: 'quay', low: true });
+      const ox = -Math.cos(h), oz = -Math.sin(h);
+      colliders.addBox(x + ox * 3, z + oz * 3, 1.2, l, h, { y0: -5, y1: 2.6, tag: 'sea', low: true });
+    }
+  }
+}
+
+export function buildRail(G, chunkGeo, F, out) {
+  const { map, colliders, spawnPoints } = G.world;
+  const at = (r, s) => { // point on a polyline by length
+    let i = 0; const P = r.pts; while (i < P.length - 2 && s > Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])) { s -= Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); i++; }
+    const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(1, s / l);
+    return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, y: a[2] + (b[2] - a[2]) * t, h: Math.atan2(b[0] - a[0], -(b[1] - a[1])) };
+  };
+  for (const r of F.rails) {
+    let len = 0; for (let i = 1; i < r.pts.length; i++) len += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
+    const st = 6, off = (k) => (k - (r.tracks - 1) / 2) * r.gauge;
+    for (let k = 0; k < r.tracks; k++) spawnPoints.rail.push({ line: r.id, track: k, pts: Array.from({ length: Math.floor(len / 12) + 1 }, (_, i) => { const p = at(r, i * 12); return { x: p.x + Math.cos(p.h) * off(k), y: p.y + 0.42, z: p.z + Math.sin(p.h) * off(k), heading: p.h }; }), x: at(r, 30).x + off(k), z: at(r, 30).z, heading: at(r, 30).h });
+    for (let s = 0; s < len; s += st) {
+      const p = at(r, s), q = at(r, Math.min(len, s + st)), l = Math.hypot(q.x - p.x, q.z - p.z); if (l < 0.5) continue;
+      const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, h = Math.atan2(q.x - p.x, -(q.z - p.z)), g = chunkGeo(mx, mz), y0 = p.y + 0.13, y1 = q.y + 0.13, e = l / 2 + 0.05;
+      const strip = (x0, x1, dy, layer, col, tile = 4) => { g.mat(layer, col, { seed: 4 }); g.quad([x0, y0 + dy, e], [x1, y0 + dy, e], [x1, y1 + dy, -e], [x0, y1 + dy, -e], 0, 0, (x1 - x0) / tile, l / tile); };
+      g.at(mx, 0, mz, h).flood(0);
+      const cut = Math.min(p.y, q.y) < -0.02;
+      if (cut) strip(-r.half, r.half, 0, 'plain', '#5b5148', 2.5);
+      for (let k = 0; k < r.tracks; k++) {
+        for (let u = 0; u < 5; u++) { const z = e - (u + 0.5) * (l / 5), y = y0 + (y1 - y0) * ((u + 0.5) / 5) + 0.07; g.mat('concrete', '#77706a'); g.floor(off(k) - 1.25, z - 0.14, off(k) + 1.25, z + 0.14, y, 3); }
+        for (const x of [-0.8, 0.8]) { strip(off(k) + x - 0.05, off(k) + x + 0.05, 0.22, 'metal', '#8f8a84'); g.mat('plain', '#4a3628'); g.quad([off(k) + x + 0.05, y0 + 0.05, e], [off(k) + x + 0.05, y1 + 0.05, -e], [off(k) + x + 0.05, y1 + 0.22, -e], [off(k) + x + 0.05, y0 + 0.22, e]); g.quad([off(k) + x - 0.05, y1 + 0.05, -e], [off(k) + x - 0.05, y0 + 0.05, e], [off(k) + x - 0.05, y0 + 0.22, e], [off(k) + x - 0.05, y1 + 0.22, -e]); }
+      }
+      // Retaining walls and parapet of the cutting; a plain boundary wall on the flat.
+      for (const sd of [-1, 1]) {
+        const x = sd * r.half, wx = mx + Math.cos(h) * x, wz = mz + Math.sin(h) * x;
+        if (F.outerDist(wx, wz) < 0.2) { // a road bridge crosses here: deck side and parapet
+          if (F.roadDist(wx, wz) > 0.2) { g.mat('concrete', '#8d877b').box(x - 0.3, -2.0, -e, x + 0.3, KERB, e, 3); }
+          continue;
+        }
+        g.mat('rustic', '#6b645a', { seed: 5 });
+        const lo = Math.min(y0, y1) - 0.2;
+        g.box(x - 0.28, lo, -e, x + 0.28, 2.1, e, 3, { front: false, back: false });
+        g.mat('plain', '#9a9384').box(x - 0.36, 2.1, -e, x + 0.36, 2.26, e, 3, { front: false, back: false, bottom: true });
+        if (s > (r.platform?.from ?? 0) + 6 || r.id !== 'western') colliders.addBox(wx, wz, 0.35, e, h, { y0: -7, y1: 2.3, tag: 'railwall' });
+      }
+      // Overhead line: portal every 42 m, contact and messenger wires.
+      const W = r.half - 0.6;
+      if (Math.round(s / st) % 7 === 3) {
+        g.mat('metal', '#6d6f70');
+        for (const x of [-W, W]) g.box(x - 0.16, y0, -0.16, x + 0.16, y0 + 7.4, 0.16, 2);
+        g.box(-W, y0 + 6.9, -0.14, W, y0 + 7.35, 0.14, 1.2, { bottom: true });
+        for (let k = 0; k < r.tracks; k++) g.box(off(k) - 0.05, y0 + 5.7, -0.05, off(k) + 0.05, y0 + 6.9, 0.05, 2);
+      }
+      for (let k = 0; k < r.tracks; k++) for (const dy of [5.65, 6.7]) { g.mat('plain', '#26221f'); const o = off(k), t = 0.018; g.quad([o - t, y0 + dy, e], [o + t, y0 + dy, e], [o + t, y1 + dy, -e], [o - t, y1 + dy, -e]); g.quad([o, y0 + dy - t, e], [o, y1 + dy - t, -e], [o, y1 + dy + t, -e], [o, y0 + dy + t, e]); g.quad([o, y1 + dy - t, -e], [o, y0 + dy - t, e], [o, y0 + dy + t, e], [o, y1 + dy + t, -e]); }
+      // Platforms between pairs of tracks, with steel-and-sheet canopies.
+      if (r.platform && s >= r.platform.from + 6 && s < r.platform.to && !cut) {
+        for (let k = 0; k < r.tracks - 1; k += 2) {
+          const c = (off(k) + off(k + 1)) / 2, w = r.gauge / 2 - 1.32;
+          g.mat('concrete', '#a29b8c').box(c - w, y0, -e, c + w, y0 + 0.92, e, 3, { front: false, back: false });
+          g.mat('plain', '#c9a227').floor(c - w, -e, c - w + 0.2, e, y0 + 0.925); g.floor(c + w - 0.2, -e, c + w, e, y0 + 0.925);
+          if (r.id === 'western' || s > 90) {
+            if (Math.round(s / st) % 2 === 0) { g.mat('metal', '#5f6a70'); g.box(c - 0.12, y0 + 0.9, -0.12, c + 0.12, y0 + 4.6, 0.12, 2); }
+            g.mat('metal', '#8e9598'); g.quad([c - 2.1, y0 + 5.0, -e], [c - 2.1, y0 + 5.0, e], [c, y0 + 4.6, e], [c, y0 + 4.6, -e]); g.quad([c, y0 + 4.6, -e], [c, y0 + 4.6, e], [c + 2.1, y0 + 5.0, e], [c + 2.1, y0 + 5.0, -e]);
+            g.quad([c, y0 + 4.58, e], [c - 2.1, y0 + 4.98, e], [c - 2.1, y0 + 4.98, -e], [c, y0 + 4.58, -e]); g.quad([c + 2.1, y0 + 4.98, e], [c, y0 + 4.58, e], [c, y0 + 4.58, -e], [c + 2.1, y0 + 4.98, -e]);
+            g.mat('panel', '#e8f2ff', { lit: 1 }).box(c - 0.08, y0 + 4.44, -1.0, c + 0.08, y0 + 4.52, 1.0, 1, { top: false, bottom: true });
+          }
+        }
+      }
+    }
+    // End of the line beyond the map: a dark portal.
+  }
+}

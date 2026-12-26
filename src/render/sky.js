@@ -1,0 +1,197 @@
+// Sky dome, day cycle and the environment map derived from it.
+import * as THREE from 'three';
+import { S, noiseTex, globalUniforms, GLOBAL_GLSL } from './shared.js';
+
+const V3 = THREE.Vector3;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+// hours, zenith, mid sky (~25°), horizon, sun-side glow, exposure
+const KEYS = [
+  [17.0, [0.105, 0.215, 0.44], [0.33, 0.44, 0.58], [0.86, 0.68, 0.47], [0.95, 0.50, 0.18], 0.92],
+  [17.7, [0.085, 0.165, 0.36], [0.36, 0.37, 0.45], [0.92, 0.55, 0.30], [1.15, 0.45, 0.12], 1.04],
+  [18.3, [0.048, 0.092, 0.235], [0.27, 0.205, 0.28], [0.80, 0.34, 0.17], [1.25, 0.34, 0.08], 1.28],
+  [18.7, [0.026, 0.052, 0.155], [0.135, 0.115, 0.215], [0.50, 0.205, 0.16], [0.80, 0.19, 0.06], 1.62],
+  [19.1, [0.013, 0.028, 0.095], [0.060, 0.066, 0.150], [0.215, 0.110, 0.125], [0.30, 0.080, 0.035], 2.05],
+  [19.6, [0.0062, 0.0125, 0.046], [0.024, 0.030, 0.072], [0.080, 0.052, 0.066], [0.06, 0.020, 0.012], 2.4],
+  [20.4, [0.0030, 0.0054, 0.0175], [0.0095, 0.0115, 0.0265], [0.042, 0.030, 0.031], [0, 0, 0], 2.65],
+  [27.5, [0.0028, 0.0050, 0.0165], [0.0085, 0.0105, 0.0245], [0.038, 0.028, 0.030], [0, 0, 0], 2.65],
+  [29.0, [0.0050, 0.0095, 0.0330], [0.018, 0.022, 0.050], [0.064, 0.046, 0.056], [0, 0, 0], 2.2],
+];
+
+export function createSky(G, renderer) {
+  const dayUniforms = {
+    ...globalUniforms(),
+    uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHor: { value: new THREE.Color() },
+    uGlow: { value: new THREE.Color() }, uSun: { value: new V3() }, uMoon: { value: new V3() },
+    uSunCol: { value: new THREE.Color() }, uCloud: { value: 0 }, uGrey: { value: 0 }, uNoise: { value: noiseTex },
+  };
+  const make = (env) => new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, depthTest: !env, fog: false, toneMapped: false,
+    defines: env ? { ENVMAP: 1 } : {},
+    uniforms: dayUniforms,
+    vertexShader: /* glsl */`
+      varying vec3 vDir;
+      void main() {
+        vDir = position;
+        vec4 p = projectionMatrix * mat4( mat3( modelViewMatrix ) ) * vec4( position, 1.0 );
+        gl_Position = p;
+        #ifndef ENVMAP
+          #ifdef USE_REVERSED_DEPTH_BUFFER
+          gl_Position.z = 0.0;
+          #else
+          gl_Position.z = gl_Position.w * 0.9999999;
+          #endif
+        #endif
+      }`,
+    fragmentShader: GLOBAL_GLSL + /* glsl */`
+      uniform vec3 uZen, uMid, uHor, uGlow, uSun, uMoon, uSunCol; uniform float uCloud, uGrey; uniform sampler2D uNoise;
+      varying vec3 vDir;
+      float hash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+      void main() {
+        vec3 d = normalize( vDir );
+        float h = max( d.y, 0.0 );
+        float mu = dot( d, uSun ), sunSide = 0.5 + 0.5 * dot( normalize( d.xz + 1e-5 ), normalize( uSun.xz ) );
+        vec3 col = mix( uHor, uMid, smoothstep( 0.0, 0.26, h ) );
+        col = mix( col, uZen, smoothstep( 0.10, 0.85, h ) );
+        // Opposite the sun the horizon is cooler and dustier.
+        float band = exp( - h * 7.0 );
+        col = mix( col, mix( uMid, uZen, 0.25 ) * 1.05 + vec3( 0.02, 0.006, 0.012 ) * uGlow.r, band * ( 1.0 - sunSide ) * 0.62 );
+        // Sun-side scatter, stretched along the horizon.
+        vec3 sd = normalize( vec3( d.x, d.y * 2.1, d.z ) );
+        float m2 = max( dot( sd, normalize( vec3( uSun.x, uSun.y * 2.1, uSun.z ) ) ), 0.0 );
+        col += uGlow * ( pow( m2, 5.0 ) * 0.42 + pow( m2, 28.0 ) * 0.65 );
+        col = mix( col, vec3( dot( col, vec3( 0.33 ) ) ) * vec3( 0.86, 0.95, 1.08 ), uGrey );
+        #ifndef ENVMAP
+          // Stars, thinned by the city glow.
+          if ( uNight > 0.5 && h > 0.05 ) {
+            vec3 g = floor( d * 190.0 ); float r = hash( g );
+            vec3 f = fract( d * 190.0 ) - 0.5;
+            col += vec3( 0.75, 0.85, 1.0 ) * step( 0.9965, r ) * smoothstep( 0.32, 0.05, length( f ) ) * ( uNight - 0.5 ) * 0.5 * smoothstep( 0.05, 0.5, h ) * ( 1.0 - uGrey ) * ( 0.3 + r * fract( r * 991.0 ) );
+          }
+          // Moon.
+          float mm = dot( d, uMoon );
+          float disc = smoothstep( 0.99984, 0.99989, mm );
+          vec2 mc = ( d - uMoon * mm ).xz * 90.0;
+          float mare = texture2D( uNoise, mc * 0.24 + 0.3 ).r;
+          float mv = smoothstep( 0.25, 0.8, uNight ) * ( 1.0 - uGrey );
+          col += ( disc * ( 0.75 + 0.45 * mare ) * vec3( 0.95, 0.93, 0.86 ) * 1.1 + pow( max( mm, 0.0 ), 900.0 ) * vec3( 0.10, 0.12, 0.16 ) + pow( max( mm, 0.0 ), 40.0 ) * vec3( 0.010, 0.013, 0.020 ) ) * mv;
+          // Sun disc.
+          float sdisc = smoothstep( 0.99979, 0.99992, dot( d, uSun ) );
+          col += uSunCol * sdisc * 14.0 * smoothstep( -0.012, 0.004, d.y ) * ( 1.0 - uGrey );
+        #endif
+        // Clouds: two octaves of one tiling noise on a curved ceiling, lit from the sun side.
+        if ( h > 0.004 ) {
+          vec2 uv = d.xz / ( h + 0.16 );
+          vec2 drift = vec2( uTime * 0.0011, uTime * 0.0005 );
+          float n = texture2D( uNoise, uv * 0.075 + drift ).r * 0.62 + texture2D( uNoise, uv * 0.23 + drift * 2.2 ).r * 0.26 + texture2D( uNoise, uv * 0.8 - drift ).g * 0.14;
+          float cov = mix( 0.60, 0.30, uCloud );
+          float c = smoothstep( cov, cov + 0.26, n );
+          float n2 = texture2D( uNoise, uv * 0.075 + drift + normalize( uSun.xz ) * 0.018 ).r;
+          float edge = clamp( ( n - n2 ) * 3.2 + 0.45, 0.0, 1.0 );
+          vec3 lit = uGlow * ( 0.35 + 0.85 * pow( max( m2, 0.0 ), 2.0 ) ) + uHor * 0.62 + uMid * 0.35;
+          vec3 dark = mix( uMid, uZen, 0.35 ) * 0.75 + uHor * 0.16;
+          lit = mix( lit, vec3( dot( lit, vec3( 0.33 ) ) ) * vec3( 0.92, 0.97, 1.05 ), uGrey );
+          dark = mix( dark, vec3( dot( dark, vec3( 0.33 ) ) ) * vec3( 0.88, 0.95, 1.08 ), uGrey );
+          vec3 cc = mix( dark, lit, edge * mix( 0.9, 0.35, uGrey ) );
+          cc += vec3( 0.030, 0.019, 0.012 ) * uNight * ( 0.35 + 0.65 * exp( - h * 4.0 ) ); // sodium glow under the cloud base
+          col = mix( col, cc, c * mix( 0.72, 0.95, uCloud ) * smoothstep( 0.004, 0.10, h ) );
+        }
+        col += vec3( 0.7, 0.8, 1.0 ) * uFlash * ( 0.35 + 0.9 * texture2D( uNoise, d.xz * 0.2 ).r );
+        #ifdef ENVMAP
+          // What the city itself contributes to reflections: dark street below, a warm lit band at the horizon.
+          vec3 ground = mix( uHor * 0.17 + uMid * 0.07, vec3( 0.022, 0.016, 0.011 ), uNight );
+          float az = atan( d.x, d.z );
+          float sky = smoothstep( -0.02, 0.05, d.y - 0.10 - 0.07 * sin( az * 5.0 ) * sin( az * 3.0 + 1.0 ) );
+          vec3 blocks = mix( uMid * 0.30 + uHor * 0.10, vec3( 0.014, 0.012, 0.013 ), uNight );
+          float win = step( 0.72, hash( vec3( floor( az * 22.0 ), floor( d.y * 46.0 ), 3.0 ) ) );
+          blocks += vec3( 1.0, 0.62, 0.30 ) * win * uWindows * 0.55 * smoothstep( -0.03, 0.03, d.y );
+          col = mix( mix( ground, blocks, smoothstep( -0.06, 0.02, d.y ) ), col, sky );
+        #else
+          // Below the horizon: the haze colour, so gaps in the sea never show a seam.
+          col = mix( col, col * 0.7, smoothstep( 0.0, -0.1, d.y ) );
+        #endif
+        gl_FragColor = vec4( col, 1.0 );
+      }`,
+  });
+
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), make(false));
+  dome.frustumCulled = false;
+  dome.renderOrder = 900; // after the opaque city: hidden sky costs nothing
+  dome.matrixAutoUpdate = false;
+  G.scene.add(dome);
+
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), make(true)));
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let envRT = null, envKey = null;
+
+  const sky = {
+    sunDir: new V3(), moonDir: new V3(), lightDir: new V3(), lightColor: new THREE.Color(), lightIntensity: 0,
+    exposure: 1, horizon: new THREE.Color(), envMap: null, hemiSky: new THREE.Color(), hemiGround: new THREE.Color(),
+    update,
+    // Rebuilds the environment map when the sky has changed enough to see. Returns true if it did.
+    refreshEnv(force = false) {
+      const key = `${Math.round(G.time.hours * 6)}|${Math.round(G.weather.haze * 5)}|${Math.round(G.weather.rain * 4)}`;
+      if (!force && key === envKey) return false;
+      envKey = key;
+      const flash = S.b[1]; S.b[1] = 0;
+      const next = pmrem.fromScene(envScene, 0, 0.1, 100, { size: 128 });
+      S.b[1] = flash;
+      envRT?.dispose();
+      envRT = next;
+      sky.envMap = next.texture;
+      G.scene.environment = next.texture;
+      if (G.render) G.render.envMap = next.texture;
+      return true;
+    },
+  };
+  const u = dayUniforms;
+  const setCol = (c, a, b, t) => c.setRGB(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t));
+  const setDir = (v, azDeg, elDeg) => {
+    const a = (azDeg * Math.PI) / 180, e = (elDeg * Math.PI) / 180;
+    return v.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+  };
+
+  function update() {
+    const h = G.time.hours, W = G.weather;
+    let i = 0;
+    while (i < KEYS.length - 2 && h >= KEYS[i + 1][0]) i++;
+    const A = KEYS[i], B = KEYS[i + 1], t = clamp01((h - A[0]) / (B[0] - A[0]));
+    setCol(u.uZen.value, A[1], B[1], t); setCol(u.uMid.value, A[2], B[2], t);
+    setCol(u.uHor.value, A[3], B[3], t); setCol(u.uGlow.value, A[4], B[4], t);
+    sky.exposure = lerp(A[5], B[5], t);
+    // The sun sets into the Back Bay, a little south of west, at about 18:40.
+    setDir(sky.sunDir, 252 + (h - 17) * 7, 21 - (h - 17) * 13);
+    setDir(sky.moonDir, 128 + (h - 19) * 9, 34 + 14 * Math.sin((h - 19) * 0.3));
+    u.uSun.value.copy(sky.sunDir); u.uMoon.value.copy(sky.moonDir);
+    const grey = clamp01(W.rain * 0.95), cloud = clamp01(0.25 + W.haze * 0.35 + W.rain * 0.75);
+    u.uGrey.value = grey * 0.85; u.uCloud.value = cloud;
+    const el = sky.sunDir.y;
+    const sunUp = smooth(-0.012, 0.10, el);
+    u.uSunCol.value.setRGB(1, lerp(0.34, 0.74, smooth(0, 0.3, el)), lerp(0.07, 0.42, smooth(0, 0.3, el)));
+    // One shadowed light: the sun until it is down, then the moon.
+    if (h < 18.95) {
+      const s = sky.sunDir;
+      sky.lightDir.set(s.x, Math.max(s.y, 0.085), s.z).normalize();
+      sky.lightColor.copy(u.uSunCol.value);
+      sky.lightIntensity = 6.4 * sunUp * (1 - grey * 0.9) * (1 - W.haze * 0.25);
+    } else {
+      sky.lightDir.copy(sky.moonDir);
+      sky.lightColor.setRGB(0.50, 0.66, 1.0);
+      sky.lightIntensity = 0.16 * smooth(19.0, 20.0, h) * (1 - grey * 0.7);
+    }
+    // Haze takes the horizon colour; the in-scatter term gives it the sun's side.
+    const hor = sky.horizon.copy(u.uHor.value).lerp(u.uMid.value, 0.45);
+    if (grey > 0) { const l = (hor.r + hor.g + hor.b) / 3; hor.lerp(new THREE.Color(l * 0.86, l * 0.95, l * 1.08), grey * 0.85); }
+    S.c[0] = u.uGlow.value.r * (1 - grey); S.c[1] = u.uGlow.value.g * (1 - grey); S.c[2] = u.uGlow.value.b * (1 - grey);
+    S.c[3] = smooth(17.9, 19.4, h) * (1 - 0.55 * smooth(24.5, 27, h));
+    S.b[0] = 0.00022 + W.haze * W.haze * 0.0021 + W.rain * 0.0010;
+    S.b[2] = smooth(18.15, 18.75, h);
+    S.b[3] = W.haze;
+    sky.hemiSky.copy(u.uMid.value); sky.hemiGround.copy(u.uHor.value).multiplyScalar(0.35);
+  }
+  update();
+  return sky;
+}

@@ -5,9 +5,11 @@ Marine Drive to the Gateway of India, Churchgate to Crawford Market — running 
 browser on Three.js/WebGL. Every model, texture, sound and animation is generated in code;
 nothing is downloaded at runtime.
 
-> **Status: round 0.** The architecture, the shared contracts, the map data and the capture
-> harness exist. There is no game yet: what loads is a flat diagnostic view of the map.
-> Progress, scores and usage per round are in [ROUNDS.md](ROUNDS.md).
+> **Status: round 1.** The whole game exists in a first playable form: the city and its
+> landmarks, eleven vehicle types, on-foot movement and combat, traffic, pedestrians, police
+> and a five-star wanted level, five story missions, fares, races, shops, HUD, map, radio and
+> saving. It is rough. Each round an independent critic scores it and the next round fixes
+> that critic's list; scores and usage per round are in [ROUNDS.md](ROUNDS.md).
 
 ## Run it
 

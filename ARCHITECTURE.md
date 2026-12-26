@@ -65,6 +65,8 @@ Ownership rules:
 
 1. A builder edits files only inside its own directories. Each directory has an `index.js`
    entry that `src/main.js` already imports; builders add any number of files beside it.
+   One exception: each area also owns `harness/scenarios/<area>.json` (suite name = area),
+   for its own play tests.
 2. `core` files are frozen while builders run. A builder that needs a core change does not
    make it; it works around it locally and lists the request under **REQUESTS** in its final
    report. The orchestrator applies requests between rounds.
@@ -286,7 +288,8 @@ Character = {
   hand(side) → Object3D,                // attach point for weapons and props
   setPose(x, y, z, heading), dispose(),
 }
-G.playerSys.teleport(x, z, heading), .enterVehicle(v, instant = false), .exitVehicle(instant = false)
+G.playerSys.teleport(x, z, heading), .enterVehicle(v, instant = false), .exitVehicle(instant = false),
+           .respawn(x, z, heading)
 G.cameraSys.shake(amount), .setMode('chase'|'foot'|'aim'|'cinematic'|'free'), .aimRay(out) → { origin, dir }
 ```
 
@@ -305,7 +308,8 @@ G.police.units                                            // live police vehicle
 **PLAY → everyone**
 
 ```js
-G.combat.fire(shooter, weaponId, origin, dir) , .explode(x, y, z, radius, by) , .weapons
+G.combat.fire(shooter, weaponId, origin, dir) , .explode(x, y, z, radius, by) , .weapons,
+        .damagePlayer(amount, { by, kind })
 G.missions.start(id), .active, .list       // 'm1_delivery','m2_chase','m3_tail','m4_heist','m5_finale'
 G.shops.list                               // [{ id, kind: 'arms'|'food'|'garage', x, z, name }]
 G.save.save(), .load(), .reset()
@@ -324,6 +328,30 @@ G.world.landmarks                                 // built landmark records with
 G.world.spawnPoints                               // { hospitals: [], policeStations: [], shops: [], parking: [], vendors: [], cricket: [], boats: [], rail: [] }
 ```
 
+### 4.4 Seams — who does what where two areas meet
+
+Every cross-area call is written defensively (`G.pedSys?.spawn?.(...)`) and has a fallback,
+because areas are built in parallel and any one of them may be a stub or disabled.
+
+| Seam | Rule |
+|---|---|
+| Player damage | Everyone calls `G.combat.damagePlayer(amount, { by, kind })` (PLAY). Fallback if absent: subtract from `G.player.health`. PLAY ignores it when `G.player.god`. `kind`: `bullet, melee, crash, runover, fire, explosion, fall`. |
+| Wasted | PLAY emits `player:wasted` at health ≤ 0. DRIVE listens: ejects the player, sets `mode = 'dead'`, plays `dead`. After its fade PLAY calls `G.playerSys.respawn(x, z, heading)` (DRIVE: back to `mode = 'foot'`, standing) at the nearest hospital and restores health. |
+| Busted | LIFE decides and emits `player:busted`. DRIVE sets `mode = 'busted'` and plays `handsUp`. PLAY fades, takes weapons and a fine, and calls `G.playerSys.respawn` at the nearest police station. LIFE clears the wanted level on `player:respawn`. |
+| Aim, fire, punch | DRIVE owns the pose: it sets `G.player.aiming` (aim held, a gun selected, on foot), `G.player.inCover` (cover key beside a `low` collider) and plays the aim / fire / punch / reload animations. PLAY owns the effect: weapon selection, ammo, the shot itself via `G.cameraSys.aimRay()`, melee hits, damage. PLAY builds the weapon meshes and parents the current one to `G.player.character.hand('right')`. |
+| Hit detection | PLAY resolves shots against `G.peds` (upright capsule, `ped.radius` × 1.8 m), `G.vehicles` (box `hx × hz × spec.height` at `heading`), the player, and `G.world.colliders.raycast`. It then calls `ped.damage`, `vehicle.damage` or `damagePlayer`. Armed peds and police shoot by calling `G.combat.fire(ped, weaponId, origin, dir)`. |
+| AI driving | LIFE writes `vehicle.ctrl` each step for vehicles whose `driver` is `'ai'` or `'police'`; DRIVE integrates every vehicle. When the player takes a vehicle DRIVE sets `driver = 'player'` and LIFE must let go. LIFE honks by setting `ctrl.horn` and emitting `vehicle:horn`. |
+| Pulling a driver out | DRIVE plays `pullOut` on the player, then calls `G.pedSys.spawn('driver', x, z, heading, { state: 'pulledOut' })` beside the door and emits `vehicle:stolen` and `crime { type: 'carjack' }`. LIFE owns that ped from then on (flee or fight back). Drivers seen through the glass are part of the vehicle's own mesh. |
+| Running people over | DRIVE detects vehicle↔ped contact, calls `ped.damage(amount, { by, weapon: 'vehicle', ... })` and emits `ped:runover`. LIFE reacts (fall, die, crowd flees, crime). |
+| Exploding vehicles | DRIVE sets `destroyed`, swaps to the wreck look and calls `G.combat.explode(x, y, z, radius, by)`; PLAY applies blast damage and asks WORLD for fire, smoke and a scorch decal. Fallback: DRIVE emits `explosion` itself. |
+| Characters | DRIVE's `G.characters.create()` builds every person: the player, pedestrians, police, drivers. LIFE falls back to a simple capsule figure if it is absent. Beyond 40 m LIFE draws pedestrians as one `InstancedMesh` crowd. |
+| Parked cars, vendors, cricket, boats, trains | WORLD publishes positions in `G.world.spawnPoints` (`parking`, `vendors`, `cricket`, `boats`, `rail`: each `{ x, z, heading, ... }`) and builds the static parts (bays, stalls, pitches, jetties, track, platforms). LIFE populates them: parked vehicles (tag `parked`), vendor and cricketer peds, moving boats, trains. LIFE derives its own points from `mapdata` if a list is empty. |
+| Markers and shops | PLAY writes `G.markers` and draws them in the world and on the minimap. PLAY places shops on footpaths with `roadnet` and builds their signs. |
+| Effects | Anyone may call `G.render.particles.emit`, `G.render.addGlow`, `G.render.decal` (WORLD). All are no-ops in the stub. |
+| Engine audio | DRIVE exposes `vehicle.rpm` (0..1), `vehicle.gear`, `vehicle.slip` (0..1 tyre slip) and `vehicle.roll` (radians); PLAY's audio reads them. |
+| Pause | PLAY toggles `G.time.paused` on the `pause` action and owns the menu. |
+| Pointer lock | DRIVE's camera requests it on canvas click while unpaused; PLAY releases it when a menu opens. Cameras must also work unlocked (auto-follow) — the harness has no pointer lock. |
+
 ## 5. Events
 
 `G.events.emit(type, payload)`; listeners are synchronous. Listed with their emitter.
@@ -336,6 +364,7 @@ G.world.spawnPoints                               // { hospitals: [], policeStat
 | `vehicle:collision` | `{ a, b, impulse, x, z }` (`b` null for statics) | DRIVE |
 | `vehicle:destroyed` | `{ vehicle, by }` | DRIVE |
 | `vehicle:stolen` | `{ vehicle, victim }` | DRIVE |
+| `vehicle:horn` | `{ vehicle }` | LIFE (AI), DRIVE (player) |
 | `ped:hit` / `ped:killed` / `ped:runover` | `{ ped, by, weapon, amount }` | LIFE, DRIVE (runover) |
 | `weapon:fired` / `weapon:impact` | `{ by, weapon, x, y, z, dir }` / `{ x, y, z, surface }` | PLAY |
 | `explosion` | `{ x, y, z, radius, by }` | PLAY |

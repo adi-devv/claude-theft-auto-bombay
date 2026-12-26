@@ -1,40 +1,216 @@
-// ROUND-0 STUB. The WORLD builder replaces this file in round 1 with the real renderer:
-// PBR lighting, cascaded shadows, sky, fog, weather, bloom and tone mapping.
+// Renderer: HDR pipeline, day cycle lighting, three fitted shadow cascades, weather, effects.
 // Contract: ARCHITECTURE.md sections 3, 4.3 (WORLD → everyone) and 8.
 import * as THREE from 'three';
+import { S, ssr } from './shared.js';
+import { createSky } from './sky.js';
+import { createPost } from './post.js';
+import { createGlows, createParticles, createDecals, createRain } from './effects.js';
+
+// Layer 1 holds the merged static shadow casters: the sun sees them, the camera never does.
+export const SHADOW_LAYER = 1;
+
+const CASCADES = [
+  { r: 24, ahead: 17, size: 2048, back: 420, every: 1, soft: 1.6, bias: -0.00004, nbias: 0.035 },
+  { r: 96, ahead: 74, size: 2048, back: 480, every: 2, soft: 1.4, bias: -0.00008, nbias: 0.14 },
+  { r: 420, ahead: 330, size: 2048, back: 560, every: 0, soft: 1.3, bias: -0.00016, nbias: 0.55 },
+];
+
+// Cascade 1 skips people and small props; cascade 2 only sees layer 1.
+class SizeFrustum extends THREE.Frustum {
+  constructor(min) { super(); this.min = min; }
+  intersectsObject(o) {
+    if (this.min > 0 && o.layers.mask !== 2) {
+      if (o.isInstancedMesh || o.isSkinnedMesh) return false;
+      const g = o.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (g.boundingSphere.radius < this.min) return false;
+    }
+    return super.intersectsObject(o);
+  }
+}
 
 export default function create(G) {
-  let renderer;
+  let renderer, sky, post, glows, particles, decals, rain, frameNo = 0;
+  const suns = [];
+  const q = G.params.q;
+  const dprCap = { low: 1, med: 1.25, high: 1.5 }[q];
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.25);
+  const head = new THREE.SpotLight(0xfff0d8, 0, 60, 0.52, 0.75, 1.6);
+  const flash = new THREE.PointLight(0xffa050, 0, 45, 1.8);
+  const flashState = { t: 0, dur: 1, power: 0 };
+  const ambient = new THREE.Color();
+  const v = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+  const bolt = { next: 3, t: 9, power: 0 };
+  const lastFar = { x: 1e9, z: 1e9, d: new THREE.Vector3(), f: new THREE.Vector3(), age: 0 };
+
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+    renderer.setSize(w, h, false);
+    G.camera.aspect = w / h;
+    G.camera.updateProjectionMatrix();
+    post.resize(renderer.domElement.width, renderer.domElement.height);
+  }
+
+  function fitCascade(i) {
+    const c = CASCADES[i], L = suns[i], cam = L.shadow.camera, d = sky.lightDir;
+    G.camera.getWorldDirection(fwd);
+    fwd.y *= 0.35; if (fwd.lengthSq() < 0.01) fwd.set(0, 0, -1); fwd.normalize();
+    // Looking down from high up, the ground being looked at is what needs the shadow.
+    v.copy(G.camera.position).addScaledVector(fwd, c.ahead);
+    v.y = Math.min(v.y, c.r * 0.45);
+    // Snap to whole texels in light space so edges do not crawl.
+    right.crossVectors(THREE.Object3D.DEFAULT_UP, d).normalize(); up.crossVectors(d, right);
+    const texel = (c.r * 2) / c.size, a = v.dot(right), b = v.dot(up);
+    v.addScaledVector(right, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);
+    L.target.position.copy(v);
+    L.position.copy(v).addScaledVector(d, c.back);
+    cam.left = -c.r; cam.right = c.r; cam.top = c.r; cam.bottom = -c.r; cam.near = 1; cam.far = c.back + c.r * 1.6;
+    cam.updateProjectionMatrix();
+    L.updateMatrixWorld(); L.target.updateMatrixWorld();
+    L.shadow.needsUpdate = true;
+  }
+
+  function updateShadows() {
+    for (let i = 0; i < 3; i++) {
+      suns[i].intensity = i === 0 ? sky.lightIntensity : 0;
+      suns[i].color.copy(sky.lightColor);
+    }
+    suns[0].position.copy(suns[0].target.position).addScaledVector(sky.lightDir, CASCADES[0].back);
+    fitCascade(0);
+    if (frameNo % 2 === 0) fitCascade(1); // the three maps take turns, also at boot
+    G.camera.getWorldDirection(fwd);
+    const p = G.camera.position, L = lastFar;
+    const moved = Math.hypot(p.x - L.x, p.z - L.z) > 30 || L.d.dot(sky.lightDir) < 0.99995 || L.f.dot(fwd) < 0.93;
+    if (moved && frameNo % 2 === 1 && frameNo > 1) {
+      fitCascade(2); G.camera.getWorldDirection(fwd);
+      L.x = p.x; L.z = p.z; L.d.copy(sky.lightDir); L.f.copy(fwd);
+    }
+  }
+
+  // Headlights: a real spot for the player's vehicle; the road shader draws the nearest ten.
+  const near = [];
+  function updateHeadlights() {
+    const A = ssr.uVehA.value, B = ssr.uVehB.value, cp = G.camera.position;
+    const pv = G.player.vehicle, dark = S.b[2] > 0.3 || G.weather.rain > 0.3;
+    near.length = 0;
+    for (const ve of G.vehicles) {
+      if (!ve.pos || ve.destroyed) continue;
+      const lit = ve.ctrl?.lights ?? (dark && ve.driver);
+      if (!lit) continue;
+      ve._d2 = (ve.pos.x - cp.x) ** 2 + (ve.pos.z - cp.z) ** 2;
+      if (ve._d2 < 12000) near.push(ve);
+    }
+    near.sort((a, b) => a._d2 - b._d2);
+    for (let i = 0; i < 10; i++) {
+      const ve = near[i];
+      if (!ve) { B[i].z = 0; continue; }
+      const h = ve.heading;
+      A[i].set(ve.pos.x, ve.pos.z, Math.sin(h), -Math.cos(h));
+      B[i].set(ve.hz ?? ve.spec?.length / 2 ?? 2, ve.hx ?? 0.8, 1, ve.ctrl?.brake > 0.05 ? 2.2 : 1);
+    }
+    const on = pv && !pv.destroyed && (pv.ctrl?.lights ?? dark);
+    head.intensity = on ? 260 * Math.max(0.12, S.b[2]) : 0;
+    if (on) {
+      const h = pv.heading, sx = Math.sin(h), sz = -Math.cos(h), l = pv.hz ?? 2;
+      head.position.set(pv.pos.x + sx * l, pv.pos.y + 0.75, pv.pos.z + sz * l);
+      head.target.position.set(pv.pos.x + sx * (l + 14), pv.pos.y - 0.15, pv.pos.z + sz * (l + 14));
+      head.target.updateMatrixWorld();
+    }
+  }
+
   return {
     name: 'render',
-    stub: true,
     async init() {
-      renderer = new THREE.WebGLRenderer({ canvas: G.canvas, antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-      const resize = () => {
-        const w = window.innerWidth, h = window.innerHeight;
-        renderer.setSize(w, h, false);
-        G.camera.aspect = w / h;
-        G.camera.updateProjectionMatrix();
+      renderer = new THREE.WebGLRenderer({ canvas: G.canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, stencil: false });
+      renderer.toneMapping = THREE.NoToneMapping; // the composite pass does it
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.setClearColor(0x000000, 1);
+      renderer.autoClear = true;
+      sky = createSky(G, renderer);
+      post = createPost(renderer, q);
+      glows = createGlows(G);
+      particles = createParticles(G);
+      decals = createDecals(G);
+      rain = createRain(G, q);
+      G.scene.fog = new THREE.FogExp2(0x888888, 0.001);
+      G.scene.background = null;
+
+      CASCADES.forEach((c, i) => {
+        const L = new THREE.DirectionalLight(0xffffff, 1);
+        L.castShadow = true;
+        const size = q === 'low' ? c.size / 2 : c.size;
+        c.size = size;
+        L.shadow.mapSize.set(size, size);
+        L.shadow.bias = c.bias; L.shadow.normalBias = c.nbias; L.shadow.radius = c.soft;
+        L.shadow.autoUpdate = false;
+        L.shadow._frustum = new SizeFrustum(i === 1 ? 1.25 : 0);
+        L.shadow.camera.layers.mask = i === 2 ? 2 : 3;
+        G.scene.add(L, L.target);
+        suns.push(L);
+      });
+      G.scene.add(hemi, head, head.target, flash);
+
+      G.render = {
+        renderer, quality: q, envMap: null, sky, SHADOW_LAYER,
+        render,
+        info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, glows: glows.count, particles: particles.count }),
+        addGlow: (x, y, z, color, size, opts) => glows.add(x, y, z, color, size, opts),
+        particles: { emit: (kind, x, y, z, opts) => particles.emit(kind, x, y, z, opts) },
+        decal: (kind, x, z, rot, size, len) => decals.add(kind, x, z, rot, size, len),
+        // A brief real light: explosions, muzzle flashes. One pooled lamp, strongest wins.
+        flash(x, y, z, color = 0xffa050, power = 300, dur = 0.25) {
+          const f = flashState;
+          if (f.t < f.dur && f.power * (1 - f.t / f.dur) > power) return;
+          flash.position.set(x, y, z); flash.color.set(color); Object.assign(f, { t: 0, dur, power });
+        },
       };
       window.addEventListener('resize', resize);
       resize();
-      G.scene.background = new THREE.Color(0x1a2233);
-      G.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x30281c, 1.6));
-      const sun = new THREE.DirectionalLight(0xffd2a0, 2.2);
-      sun.position.set(-300, 220, 120);
-      G.scene.add(sun);
-      G.render = {
-        renderer,
-        quality: G.params.q,
-        envMap: null,
-        render: () => renderer.render(G.scene, G.camera),
-        info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-        addGlow: () => null,
-        particles: { emit() {} },
-        decal: () => null,
-      };
+      sky.refreshEnv(true);
+      G.events.on('explosion', (e) => { G.render.flash(e.x, (e.y ?? 0) + 2, e.z, 0xff8a3a, 2400, 0.6); });
     },
-    update() {},
+
+    update(dt) {
+      // Lightning is part of the simulation clock so a seed replays it.
+      bolt.t += dt;
+      if (G.weather.kind === 'storm' && G.weather.rain > 0.7) {
+        bolt.next -= dt;
+        if (bolt.next <= 0) {
+          const r = G.rng.stream('lightning');
+          bolt.next = r.range(5, 16); bolt.t = 0; bolt.power = r.range(0.4, 1);
+          G.events.emit('lightning', { power: bolt.power, delay: r.range(0.6, 3.5) });
+        }
+      }
+    },
+
+    telemetry: () => (renderer ? { quality: q, glows: glows.count, particles: particles.count, exposure: +sky.exposure.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
   };
+
+  function render(frameDt) {
+    const W = G.weather, cam = G.camera;
+    frameNo++;
+    sky.update();
+    S.a[0] = G.time.t % 3600; S.a[1] = G.time.night; S.a[2] = W.wetness; S.a[3] = W.rain;
+    const b = bolt.t;
+    S.b[1] = b < 0.7 ? bolt.power * 2.2 * (Math.exp(-b * 9) + (b > 0.14 ? 0.8 * Math.exp(-(b - 0.14) * 7) : 0)) : 0;
+    G.scene.fog.color.copy(sky.horizon); G.scene.fog.density = S.b[0];
+    hemi.color.copy(sky.hemiSky); hemi.groundColor.copy(sky.hemiGround); hemi.intensity = 0.9;
+    ambient.copy(sky.hemiSky).multiplyScalar(1.6).lerp(sky.horizon, 0.3);
+    ambient.r += sky.lightColor.r * sky.lightIntensity * 0.12; ambient.g += sky.lightColor.g * sky.lightIntensity * 0.12; ambient.b += sky.lightColor.b * sky.lightIntensity * 0.12;
+    const f = flashState;
+    if (f.t < f.dur) { f.t += frameDt; flash.intensity = f.power * Math.max(0, 1 - f.t / f.dur) ** 2; } else flash.intensity = 0;
+    const paused = G.time.paused;
+    glows.frame(cam, renderer.domElement.height);
+    particles.frame(paused ? 0 : Math.min(frameDt, 0.1), ambient);
+    decals.frame();
+    rain.frame(ambient);
+    updateHeadlights();
+    cam.updateMatrixWorld();
+    updateShadows();
+    cam.layers.disable(SHADOW_LAYER);
+    if (G.scene.environment !== sky.envMap || frameNo % 30 === 0) sky.refreshEnv();
+    post.render(G.scene, cam, { exposure: sky.exposure, wet: W.wetness, night: G.time.night, time: G.time.t, ssrOn: q !== 'low' && (W.wetness > 0.05 || !!G.world.nearSea) });
+  }
 }
