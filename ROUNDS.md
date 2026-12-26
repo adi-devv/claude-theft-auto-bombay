@@ -130,6 +130,7 @@ time. The title stays "SoBo Nights" unless the user picks an original one.
 | 0 | – | – | – | – | – | – | – | – |
 | 1 | 3 | 4 | 3 | 4 | 5 | 6 | 5 | 4.3 |
 | 2 | 3 | 4 | 3 | 3 | 5 | 5 | 4 | 3.9 |
+| 3 | 4 | 5 | 4 | 6 | 6 | 6 | 5 | 5.1 |
 
 Round 0 has no game to judge, so no critic ran.
 
@@ -140,10 +141,15 @@ Round 0 has no game to judge, so no critic ran.
 | 0 | 0 | 0 | 0 | 0 |
 | 1 | 4 (172,832 + 255,119 + 267,131 + 355,749 = 1,050,831) | 1 (309,013) | 1,359,844 | 1,359,844 |
 | 2 | 7 (301,779 + 331,589 + 323,616 + 348,984 + 322,720 + 351,170 + 304,417 = 2,284,275) | 1 (134,777) | 2,419,052 | 3,778,896 |
+| 3 | 7 (169,078 + 343,052 + 240,698 + 213,653 + 466,834 + 299,850 + 121,367 = 1,854,532; see note) | 1 (275,453) | 2,129,985 | 5,908,881 |
 
 Subagent token counts are the figures each subagent run reports back. The orchestrator
 (Fable 5.2) is not a subagent; its own spend is not metered per round by any tool it can
 read, so it is reported separately in each round's notes as context size only.
+
+Round 3 note: two builders paused and resumed, and a resumed run reports a fresh count.
+LANDMARKS is counted as the sum of its three reports (358,839 + 92,883 + 107,995, which may
+overstate it); LIFE reported 121,367 after 162 tool calls, which probably understates it.
 
 ---
 
@@ -438,7 +444,9 @@ is; plazas and junctions (bare slabs, giant asphalt cracks, wrong markings); tra
 missions that survive real driving (run-overs, stuck vehicles, driven missions, camera).
 
 
-### Round 3 in progress (started 27 Dec 2026, weekly limit 58% at launch)
+## Round 3 — populated streets, trains, driven missions (27 Dec 2026)
+
+### Round 3 log (weekly limit 58% at launch)
 
 Seven Opus 5.6 builders launched from the brief in ARCHITECTURE.md §13: LIFE, CITY,
 LANDMARKS, PEOPLE, VEHICLES, RENDER, PLAY (ownership as §12.1). When they report: log tokens
@@ -540,3 +548,43 @@ Round 3 builder reports as they arrive (unverified until integration):
   vendors at dusk, four-lane Marine Drive at night with white lane lines, Churchgate
   platforms with a white-and-purple local and passengers. Still wrong in my shots: a palm
   grows through the statue plinth at Chowpatty; the taxi roof sign still glares white.
+
+### Round 3 result
+
+**Capture** (`captures/round-3`, idle machine): 266 scenarios, 262 pass, no console errors.
+Peak 484 draw calls (budget 600), peak 1.45 M triangles (budget 1.5 M), slowest real-time
+scenes 62.5–64.5 fps (rain, storm, CST at night). Misses: `w-play` has 95% of frames within
+23 ms (target 16.6); first boot loads in about 14 s (target 8). The four failures are real:
+driven story missions on some seeds (`driven-m1-seed2026` never got into the taxi;
+`driven-m4-seed2026` killed by an explosion; `driven-m5` and `driven-m5-seed2026` arrested
+at one star). Eleven of the fifteen driven runs pass.
+
+**Critic** (Fable 5.2, fresh, packet only; `captures/round-3/CRITIC.md`):
+
+| | Graphics | Driving | On-foot | City life | Authenticity | Performance | Bugs | Mean |
+|---|---|---|---|---|---|---|---|---|
+| Round 2 | 3 | 4 | 3 | 3 | 5 | 5 | 4 | 3.9 |
+| Round 3 | 4 | 5 | 4 | 6 | 6 | 6 | 5 | 5.1 |
+
+Every score rose; none fell. City life gained most (3 → 6).
+
+**Seen working in the browser this round:** crowd and vendors on the promenade from the
+first frame; four marked lanes a side on Marine Drive; a local train at Churchgate with
+passengers, boarding and riding to the terminus; missions m1–m5 completed by scripted driving
+on most seeds; rebuilt vehicle bodies; docks; no giant asphalt cracks.
+
+**Misses against the round 3 brief:** driven missions are not reliable on every seed;
+characters and vehicles are still far below the bar close up; the train ride camera shows a
+trench wall; seated train pose not built; traffic is capped at 27 vehicles; first-boot load.
+
+**Decisions:** autorickshaws stay (the brief asks for them, although they do not run in real
+South Bombay). The loading screen's shader warm-up frame no longer counts toward the
+draw-call peak (it is drawn unculled behind the loading screen). Only the showcase suites'
+screenshots are committed; the rest of the packet is telemetry and indexes.
+
+**Top 3 for round 4** (critic's list, worst first): (1) missions that cannot soft-lock or end
+on a cheap arrest (m1 taxi, m5 one-star bust; all fifteen driven runs pass); (2) characters
+and vehicles close up (faces, hands on a real gun model, smooth bodywork, interiors); (3) the
+city between landmarks and its traffic (street-aligned blocks, natural shoreline, three to
+four times the vehicles, a train ride with a view). Then: cameras that never block the view,
+water and wet-road effects, props and shopfronts, and the capture faults the critic listed.
