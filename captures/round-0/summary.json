@@ -1,0 +1,5284 @@
+{
+ "meta": {
+  "label": "captures/round-0",
+  "when": "2026-12-26T14:32:26.630Z",
+  "gl": {
+   "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (AMD)",
+   "software": false
+  }
+ },
+ "budget": {
+  "drawCalls": 600,
+  "triangles": 1500000,
+  "programs": 40
+ },
+ "results": [
+  {
+   "name": "boot-default",
+   "suite": "smoke",
+   "about": "Default URL. Every system initialises, the loop runs, the budget holds.",
+   "url": "/?mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "boot",
+     "file": "boot-default/boot.png",
+     "note": "",
+     "draw": 25,
+     "tris": 9320,
+     "clock": 18.3,
+     "weather": "haze"
+    }
+   ],
+   "traces": [],
+   "asserts": [
+    {
+     "expr": "Object.values(__game.telemetry().systems).every(s => s.ok)",
+     "msg": "every system initialised",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "__game.telemetry().time.step > 60",
+     "msg": "the simulation is stepping",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "__game.telemetry().fps > 20",
+     "msg": "the frame loop is running above 20 fps",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "__game.telemetry().player.road === 'Marine Drive'",
+     "msg": "the default start is on Marine Drive",
+     "pass": true,
+     "detail": ""
+    }
+   ],
+   "console": [],
+   "failures": [],
+   "loadMs": 1085,
+   "peakDrawCalls": 25,
+   "peakTriangles": 9320,
+   "ms": 3941,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.5
+    },
+    "cpuMs": {
+     "p50": 0.5,
+     "p95": 0.7
+    },
+    "stepMs": 0.029,
+    "draw": {
+     "calls": 25,
+     "triangles": 9320,
+     "lines": 10,
+     "points": 0,
+     "geometries": 25,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 25
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 10.6,
+    "player": {
+     "mode": "foot",
+     "x": -474,
+     "y": 0,
+     "z": -210,
+     "heading": 0,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Marine Drive"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 2.63,
+     "step": 158,
+     "frame": 371,
+     "clock": 18.29,
+     "hours": 18.29,
+     "night": 0.24,
+     "phase": "dusk",
+     "paused": false
+    },
+    "weather": {
+     "kind": "haze",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.6
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -474,
+    "y": 0,
+    "z": -210,
+    "heading": 0,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Marine Drive"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.009
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.005
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "seeded-url",
+   "suite": "smoke",
+   "about": "The seeded URL scheme reproduces a scene: place, time, weather and seed all take effect.",
+   "url": "/?seed=42&pos=gateway&time=23:30&weather=storm&freeze=1&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "gateway-storm",
+     "file": "seeded-url/gateway-storm.png",
+     "note": "",
+     "draw": 41,
+     "tris": 9804,
+     "clock": 23.5,
+     "weather": "storm"
+    }
+   ],
+   "traces": [],
+   "asserts": [
+    {
+     "expr": "(() => { const t = __game.telemetry(); return Math.hypot(t.player.x - 174, t.player.z - 522) < 3; })()",
+     "msg": "pos=gateway puts the player at the Gateway of India",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "Math.abs(__game.telemetry().time.hours - 23.5) < 0.001",
+     "msg": "time=23:30 with freeze=1 holds the clock at 23:30",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "__game.telemetry().weather.kind === 'storm' && __game.telemetry().weather.wetness === 1",
+     "msg": "weather=storm starts raining with wet roads",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "__game.telemetry().params.seed === 42 && __game.G.rng.seed === 42",
+     "msg": "seed=42 is applied",
+     "pass": true,
+     "detail": ""
+    }
+   ],
+   "console": [],
+   "failures": [],
+   "loadMs": 388,
+   "peakDrawCalls": 41,
+   "peakTriangles": 9804,
+   "ms": 1169,
+   "perf": null,
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 174,
+    "y": 0,
+    "z": 522,
+    "heading": 1.745,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "plaza",
+    "road": "P. J. Ramchandani Marg"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.009
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.009
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "manual-determinism",
+   "suite": "smoke",
+   "about": "manual=1: the harness owns time. 600 steps is exactly 10 simulated seconds and 10 game minutes.",
+   "url": "/?seed=7&pos=flora&time=19&manual=1&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "flora-manual",
+     "file": "manual-determinism/flora-manual.png",
+     "note": "",
+     "draw": 53,
+     "tris": 10100,
+     "clock": 19.17,
+     "weather": "haze"
+    }
+   ],
+   "traces": [],
+   "asserts": [
+    {
+     "expr": "__game.telemetry().time.step === 0",
+     "msg": "no time passes before the first step",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "__game.telemetry().time.step === 600 && Math.abs(__game.telemetry().time.t - 10) < 1e-6",
+     "msg": "600 steps = 10.000 s",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "Math.abs(__game.G.time.hours - (19 + 10/60)) < 1e-9",
+     "msg": "the clock advanced exactly 10 game minutes",
+     "pass": true,
+     "detail": ""
+    }
+   ],
+   "console": [],
+   "failures": [],
+   "loadMs": 441,
+   "peakDrawCalls": 53,
+   "peakTriangles": 10100,
+   "ms": 751,
+   "perf": null,
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -30,
+    "y": 0,
+    "z": 1,
+    "heading": 1.222,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "footpath",
+    "road": "Veer Nariman Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "input-path",
+   "suite": "smoke",
+   "about": "Real keyboard events reach the action map through the per-step sampler.",
+   "url": "/?pos=oval&mute=1&nosave=1",
+   "shots": [],
+   "traces": [],
+   "asserts": [
+    {
+     "expr": "__game.G.input.down('forward') && __game.G.input.down('right') && __game.G.input.axis('steer') === 1 && __game.G.input.axis('throttle') === 1",
+     "msg": "W + D held → forward and right down, steer +1, throttle +1",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "!__game.G.input.down('forward') && !__game.G.input.down('right')",
+     "msg": "keys released",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "expr": "__game.telemetry().player.surface === 'road' && Math.abs(__game.telemetry().player.x + 470) < 0.01",
+     "msg": "debug.teleport moves the player",
+     "pass": true,
+     "detail": ""
+    }
+   ],
+   "console": [],
+   "failures": [],
+   "loadMs": 301,
+   "peakDrawCalls": 51,
+   "peakTriangles": 9348,
+   "ms": 1323,
+   "perf": null,
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -470,
+    "y": 0,
+    "z": -120,
+    "heading": 1.571,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Marine Drive"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.008,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.01
+    }
+   }
+  },
+  {
+   "name": "view-map-overview",
+   "suite": "views",
+   "about": "The whole map from above, north up.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=flora&time=18&weather=clear&cam=-170,1750,-110,0,-89.9,62&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "overview",
+     "file": "view-map-overview/overview.png",
+     "note": "",
+     "draw": 137,
+     "tris": 11936,
+     "clock": 18,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 306,
+   "peakDrawCalls": 137,
+   "peakTriangles": 11936,
+   "ms": 2109,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.5
+    },
+    "cpuMs": {
+     "p50": 1.1,
+     "p95": 1.9
+    },
+    "stepMs": 0.024,
+    "draw": {
+     "calls": 137,
+     "triangles": 11936,
+     "lines": 10,
+     "points": 0,
+     "geometries": 137,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 137
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 10.9,
+    "player": {
+     "mode": "foot",
+     "x": -30,
+     "y": 0,
+     "z": 1,
+     "heading": 1.222,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "footpath",
+     "road": "Veer Nariman Road"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.62,
+     "step": 97,
+     "frame": 225,
+     "clock": 18,
+     "hours": 18,
+     "night": 0.1,
+     "phase": "dusk",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.003,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.005
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -30,
+    "y": 0,
+    "z": 1,
+    "heading": 1.222,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "footpath",
+    "road": "Veer Nariman Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.005
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-marine-drive-necklace",
+   "suite": "views",
+   "about": "Queen's Necklace: from above Nariman Point looking north along the curve of Marine Drive at night.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=nariman-point&time=21&weather=clear&cam=-640,70,330,22,-9,55&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "necklace",
+     "file": "view-marine-drive-necklace/necklace.png",
+     "note": "",
+     "draw": 73,
+     "tris": 10494,
+     "clock": 21,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 314,
+   "peakDrawCalls": 73,
+   "peakTriangles": 10494,
+   "ms": 2118,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.2
+    },
+    "cpuMs": {
+     "p50": 0.9,
+     "p95": 1.4
+    },
+    "stepMs": 0.058,
+    "draw": {
+     "calls": 73,
+     "triangles": 10494,
+     "lines": 10,
+     "points": 0,
+     "geometries": 74,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 73
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 11.9,
+    "player": {
+     "mode": "foot",
+     "x": -590,
+     "y": 0,
+     "z": 344,
+     "heading": 0.873,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Marine Drive"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.58,
+     "step": 95,
+     "frame": 224,
+     "clock": 21,
+     "hours": 21,
+     "night": 1,
+     "phase": "night",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.003,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.007
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.003
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -590,
+    "y": 0,
+    "z": 344,
+    "heading": 0.873,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Marine Drive"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.005,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.005
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.006
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-marine-drive-street",
+   "suite": "views",
+   "about": "Street level on the Marine Drive promenade at dusk, looking north: sea wall, tetrapods, lamps, Art Deco frontage.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=promenade&time=18.4&weather=haze&cam=-494,2.2,-180,2,2,60&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "promenade-dusk",
+     "file": "view-marine-drive-street/promenade-dusk.png",
+     "note": "",
+     "draw": 29,
+     "tris": 9574,
+     "clock": 18.4,
+     "weather": "haze"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 285,
+   "peakDrawCalls": 29,
+   "peakTriangles": 9574,
+   "ms": 2058,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 8.4
+    },
+    "cpuMs": {
+     "p50": 0.6,
+     "p95": 0.9
+    },
+    "stepMs": 0.026,
+    "draw": {
+     "calls": 29,
+     "triangles": 9574,
+     "lines": 10,
+     "points": 0,
+     "geometries": 29,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 29
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 9.9,
+    "player": {
+     "mode": "foot",
+     "x": -494,
+     "y": 0,
+     "z": -260,
+     "heading": 0,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "footpath",
+     "road": "Marine Drive"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 222,
+     "clock": 18.4,
+     "hours": 18.4,
+     "night": 0.3,
+     "phase": "dusk",
+     "paused": false
+    },
+    "weather": {
+     "kind": "haze",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.6
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.009
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -494,
+    "y": 0,
+    "z": -260,
+    "heading": 0,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "footpath",
+    "road": "Marine Drive"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.005,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-marine-drive-rain",
+   "suite": "views",
+   "about": "Marine Drive carriageway in monsoon rain at night: wet reflective road.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=marine-drive&time=22&weather=rain&cam=-474,1.6,-60,0,1,62&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "rain-night",
+     "file": "view-marine-drive-rain/rain-night.png",
+     "note": "",
+     "draw": 36,
+     "tris": 9688,
+     "clock": 22,
+     "weather": "rain"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 384,
+   "peakDrawCalls": 36,
+   "peakTriangles": 9688,
+   "ms": 2171,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7.1,
+     "max": 7.7
+    },
+    "cpuMs": {
+     "p50": 0.6,
+     "p95": 1.1
+    },
+    "stepMs": 0.041,
+    "draw": {
+     "calls": 36,
+     "triangles": 9688,
+     "lines": 10,
+     "points": 0,
+     "geometries": 36,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 36
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 9.9,
+    "player": {
+     "mode": "foot",
+     "x": -474,
+     "y": 0,
+     "z": -210,
+     "heading": 0,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Marine Drive"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.6,
+     "step": 96,
+     "frame": 224,
+     "clock": 22,
+     "hours": 22,
+     "night": 1,
+     "phase": "night",
+     "paused": false
+    },
+    "weather": {
+     "kind": "rain",
+     "rain": 0.6,
+     "wetness": 1,
+     "haze": 0.5
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.006,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -474,
+    "y": 0,
+    "z": -210,
+    "heading": 0,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Marine Drive"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.007,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-gateway",
+   "suite": "views",
+   "about": "Gateway of India from the harbour side with the Taj behind it, at dusk.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=gateway&time=18.2&weather=clear&cam=320.2,9,517.2,260,1.3,55&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "gateway-dusk",
+     "file": "view-gateway/gateway-dusk.png",
+     "note": "",
+     "draw": 50,
+     "tris": 10044,
+     "clock": 18.2,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 300,
+   "peakDrawCalls": 50,
+   "peakTriangles": 10044,
+   "ms": 2072,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7.1,
+     "max": 7.1
+    },
+    "cpuMs": {
+     "p50": 0.6,
+     "p95": 0.9
+    },
+    "stepMs": 0.02,
+    "draw": {
+     "calls": 50,
+     "triangles": 10044,
+     "lines": 0,
+     "points": 0,
+     "geometries": 50,
+     "textures": 0,
+     "programs": 3,
+     "maxCalls": 50
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 10.5,
+    "player": {
+     "mode": "foot",
+     "x": 174,
+     "y": 0,
+     "z": 522,
+     "heading": 1.745,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "plaza",
+     "road": "P. J. Ramchandani Marg"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 223,
+     "clock": 18.2,
+     "hours": 18.2,
+     "night": 0.19,
+     "phase": "dusk",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.005
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 174,
+    "y": 0,
+    "z": 522,
+    "heading": 1.745,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "plaza",
+    "road": "P. J. Ramchandani Marg"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.006
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-taj",
+   "suite": "views",
+   "about": "Taj Mahal Palace seafront at night from across the road.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=taj&time=20.5&weather=clear&cam=229.6,14,554.4,255,0.6,55&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "taj-night",
+     "file": "view-taj/taj-night.png",
+     "note": "",
+     "draw": 39,
+     "tris": 9725,
+     "clock": 20.5,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 284,
+   "peakDrawCalls": 39,
+   "peakTriangles": 9725,
+   "ms": 2054,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.2
+    },
+    "cpuMs": {
+     "p50": 0.5,
+     "p95": 0.8
+    },
+    "stepMs": 0.019,
+    "draw": {
+     "calls": 39,
+     "triangles": 9725,
+     "lines": 0,
+     "points": 0,
+     "geometries": 39,
+     "textures": 0,
+     "programs": 3,
+     "maxCalls": 39
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 9.7,
+    "player": {
+     "mode": "foot",
+     "x": 160,
+     "y": 0,
+     "z": 610,
+     "heading": 5.236,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "P. J. Ramchandani Marg"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 223,
+     "clock": 20.5,
+     "hours": 20.5,
+     "night": 1,
+     "phase": "night",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 160,
+    "y": 0,
+    "z": 610,
+    "heading": 5.236,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "P. J. Ramchandani Marg"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-cst",
+   "suite": "views",
+   "about": "CST's facade and dome from the junction, lit at night.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=cst&time=20&weather=haze&cam=161.7,12,-383.7,48,0.6,55&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "cst-night",
+     "file": "view-cst/cst-night.png",
+     "note": "",
+     "draw": 20,
+     "tris": 9288,
+     "clock": 20,
+     "weather": "haze"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 291,
+   "peakDrawCalls": 20,
+   "peakTriangles": 9288,
+   "ms": 2060,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.1
+    },
+    "cpuMs": {
+     "p50": 0.4,
+     "p95": 0.8
+    },
+    "stepMs": 0.041,
+    "draw": {
+     "calls": 20,
+     "triangles": 9288,
+     "lines": 3,
+     "points": 0,
+     "geometries": 20,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 20
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 12.3,
+    "player": {
+     "mode": "foot",
+     "x": 176,
+     "y": 0,
+     "z": -408,
+     "heading": 0.785,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "footpath",
+     "road": "Dadabhai Naoroji Road"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 223,
+     "clock": 20,
+     "hours": 20,
+     "night": 1,
+     "phase": "night",
+     "paused": false
+    },
+    "weather": {
+     "kind": "haze",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.6
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.003
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.003
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 176,
+    "y": 0,
+    "z": -408,
+    "heading": 0.785,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "footpath",
+    "road": "Dadabhai Naoroji Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-bmc",
+   "suite": "views",
+   "about": "BMC headquarters tower seen from CST's forecourt at dusk.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=cst&time=18.5&weather=clear&cam=229.4,10,-476.4,290,1.8,55&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "bmc-dusk",
+     "file": "view-bmc/bmc-dusk.png",
+     "note": "",
+     "draw": 33,
+     "tris": 9600,
+     "clock": 18.5,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 298,
+   "peakDrawCalls": 33,
+   "peakTriangles": 9600,
+   "ms": 2086,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7.1,
+     "max": 10.2
+    },
+    "cpuMs": {
+     "p50": 0.6,
+     "p95": 0.9
+    },
+    "stepMs": 0.03,
+    "draw": {
+     "calls": 33,
+     "triangles": 9600,
+     "lines": 10,
+     "points": 0,
+     "geometries": 33,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 33
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 9.7,
+    "player": {
+     "mode": "foot",
+     "x": 176,
+     "y": 0,
+     "z": -408,
+     "heading": 0.785,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "footpath",
+     "road": "Dadabhai Naoroji Road"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 224,
+     "clock": 18.5,
+     "hours": 18.5,
+     "night": 0.35,
+     "phase": "dusk",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.005
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 176,
+    "y": 0,
+    "z": -408,
+    "heading": 0.785,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "footpath",
+    "road": "Dadabhai Naoroji Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.007
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    }
+   }
+  },
+  {
+   "name": "view-flora",
+   "suite": "views",
+   "about": "Flora Fountain junction looking up D. N. Road's arcades.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=flora&time=19&weather=haze&cam=-34.4,7,49.1,35,-2.4,62&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "flora-evening",
+     "file": "view-flora/flora-evening.png",
+     "note": "",
+     "draw": 56,
+     "tris": 10228,
+     "clock": 19,
+     "weather": "haze"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 300,
+   "peakDrawCalls": 56,
+   "peakTriangles": 10228,
+   "ms": 2077,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 9.6
+    },
+    "cpuMs": {
+     "p50": 0.7,
+     "p95": 0.9
+    },
+    "stepMs": 0.039,
+    "draw": {
+     "calls": 56,
+     "triangles": 10228,
+     "lines": 10,
+     "points": 0,
+     "geometries": 56,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 56
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 10.9,
+    "player": {
+     "mode": "foot",
+     "x": -30,
+     "y": 0,
+     "z": 1,
+     "heading": 1.222,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "footpath",
+     "road": "Veer Nariman Road"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 222,
+     "clock": 19,
+     "hours": 19,
+     "night": 0.65,
+     "phase": "blue",
+     "paused": false
+    },
+    "weather": {
+     "kind": "haze",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.6
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.003,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.003
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -30,
+    "y": 0,
+    "z": 1,
+    "heading": 1.222,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "footpath",
+    "road": "Veer Nariman Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-rajabai",
+   "suite": "views",
+   "about": "Rajabai Tower, the University and the High Court across the Oval Maidan at golden hour.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=oval&time=17.6&weather=clear&cam=-224.5,6,172.9,82,12.1,58&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "rajabai-golden",
+     "file": "view-rajabai/rajabai-golden.png",
+     "note": "",
+     "draw": 61,
+     "tris": 10242,
+     "clock": 17.6,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 295,
+   "peakDrawCalls": 61,
+   "peakTriangles": 10242,
+   "ms": 2078,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 9.8
+    },
+    "cpuMs": {
+     "p50": 0.7,
+     "p95": 1.1
+    },
+    "stepMs": 0.04,
+    "draw": {
+     "calls": 61,
+     "triangles": 10242,
+     "lines": 3,
+     "points": 0,
+     "geometries": 61,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 61
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 11.2,
+    "player": {
+     "mode": "foot",
+     "x": -178,
+     "y": 0,
+     "z": 120,
+     "heading": 1.571,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "grass",
+     "road": null
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.58,
+     "step": 95,
+     "frame": 224,
+     "clock": 17.6,
+     "hours": 17.6,
+     "night": 0,
+     "phase": "dusk",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.006,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.005
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -178,
+    "y": 0,
+    "z": 120,
+    "heading": 1.571,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "grass",
+    "road": null
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-horniman",
+   "suite": "views",
+   "about": "Horniman Circle and the Town Hall steps.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=horniman&time=18.8&weather=clear&cam=166.1,8,16.2,88,0.9,58&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "townhall",
+     "file": "view-horniman/townhall.png",
+     "note": "",
+     "draw": 14,
+     "tris": 9380,
+     "clock": 18.8,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 302,
+   "peakDrawCalls": 14,
+   "peakTriangles": 9380,
+   "ms": 2070,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.5
+    },
+    "cpuMs": {
+     "p50": 0.5,
+     "p95": 0.8
+    },
+    "stepMs": 0.052,
+    "draw": {
+     "calls": 14,
+     "triangles": 9380,
+     "lines": 0,
+     "points": 0,
+     "geometries": 14,
+     "textures": 0,
+     "programs": 3,
+     "maxCalls": 14
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 11.5,
+    "player": {
+     "mode": "foot",
+     "x": 150,
+     "y": 0,
+     "z": 10,
+     "heading": 1.571,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Veer Nariman Road"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 223,
+     "clock": 18.8,
+     "hours": 18.8,
+     "night": 0.53,
+     "phase": "blue",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.007,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.005
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 150,
+    "y": 0,
+    "z": 10,
+    "heading": 1.571,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Veer Nariman Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-kala-ghoda",
+   "suite": "views",
+   "about": "Kala Ghoda street level in the rain.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=kala-ghoda&time=21.5&weather=rain&cam=36,1.7,150,172,2,62&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "kala-ghoda-rain",
+     "file": "view-kala-ghoda/kala-ghoda-rain.png",
+     "note": "",
+     "draw": 39,
+     "tris": 9842,
+     "clock": 21.5,
+     "weather": "rain"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 344,
+   "peakDrawCalls": 39,
+   "peakTriangles": 9842,
+   "ms": 2141,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.5
+    },
+    "cpuMs": {
+     "p50": 0.7,
+     "p95": 1
+    },
+    "stepMs": 0.049,
+    "draw": {
+     "calls": 39,
+     "triangles": 9842,
+     "lines": 0,
+     "points": 0,
+     "geometries": 39,
+     "textures": 0,
+     "programs": 3,
+     "maxCalls": 39
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 12.7,
+    "player": {
+     "mode": "foot",
+     "x": 38,
+     "y": 0,
+     "z": 190,
+     "heading": 2.967,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Mahatma Gandhi Road"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.58,
+     "step": 95,
+     "frame": 224,
+     "clock": 21.5,
+     "hours": 21.5,
+     "night": 1,
+     "phase": "night",
+     "paused": false
+    },
+    "weather": {
+     "kind": "rain",
+     "rain": 0.6,
+     "wetness": 1,
+     "haze": 0.5
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.007,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.006
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 38,
+    "y": 0,
+    "z": 190,
+    "heading": 2.967,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Mahatma Gandhi Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-churchgate",
+   "suite": "views",
+   "about": "Churchgate: Eros corner, the station and the Western Railway headquarters.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=churchgate&time=19.5&weather=haze&cam=-193.2,12,-36.6,255,-1.3,60&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "churchgate",
+     "file": "view-churchgate/churchgate.png",
+     "note": "",
+     "draw": 32,
+     "tris": 9538,
+     "clock": 19.5,
+     "weather": "haze"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 305,
+   "peakDrawCalls": 32,
+   "peakTriangles": 9538,
+   "ms": 2079,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 8.1
+    },
+    "cpuMs": {
+     "p50": 0.5,
+     "p95": 1.1
+    },
+    "stepMs": 0.028,
+    "draw": {
+     "calls": 32,
+     "triangles": 9538,
+     "lines": 7,
+     "points": 0,
+     "geometries": 32,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 32
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 9.7,
+    "player": {
+     "mode": "foot",
+     "x": -268,
+     "y": 0,
+     "z": -72,
+     "heading": 0.349,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Veer Nariman Road"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 222,
+     "clock": 19.5,
+     "hours": 19.5,
+     "night": 0.9,
+     "phase": "blue",
+     "paused": false
+    },
+    "weather": {
+     "kind": "haze",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.6
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.005
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -268,
+    "y": 0,
+    "z": -72,
+    "heading": 0.349,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Veer Nariman Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.003
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-crawford",
+   "suite": "views",
+   "about": "Crawford Market and its clock tower from D. N. Road.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=crawford&time=18.3&weather=haze&cam=162,9,-669.4,330,-1,58&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "crawford",
+     "file": "view-crawford/crawford.png",
+     "note": "",
+     "draw": 20,
+     "tris": 9416,
+     "clock": 18.3,
+     "weather": "haze"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 290,
+   "peakDrawCalls": 20,
+   "peakTriangles": 9416,
+   "ms": 2082,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 8.7
+    },
+    "cpuMs": {
+     "p50": 0.5,
+     "p95": 0.8
+    },
+    "stepMs": 0.035,
+    "draw": {
+     "calls": 20,
+     "triangles": 9416,
+     "lines": 10,
+     "points": 0,
+     "geometries": 20,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 20
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 12,
+    "player": {
+     "mode": "foot",
+     "x": 156,
+     "y": 0,
+     "z": -672,
+     "heading": 6.109,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Dadabhai Naoroji Road"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.58,
+     "step": 95,
+     "frame": 224,
+     "clock": 18.3,
+     "hours": 18.3,
+     "night": 0.24,
+     "phase": "dusk",
+     "paused": false
+    },
+    "weather": {
+     "kind": "haze",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.6
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 156,
+    "y": 0,
+    "z": -672,
+    "heading": 6.109,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Dadabhai Naoroji Road"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.005
+    }
+   }
+  },
+  {
+   "name": "view-causeway",
+   "suite": "views",
+   "about": "Colaba Causeway at street level at night: arcades, stalls, signage.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=causeway&time=20.8&weather=clear&cam=42,1.7,500,176,1,62&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "causeway-night",
+     "file": "view-causeway/causeway-night.png",
+     "note": "",
+     "draw": 16,
+     "tris": 9338,
+     "clock": 20.8,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 295,
+   "peakDrawCalls": 16,
+   "peakTriangles": 9338,
+   "ms": 2072,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.3
+    },
+    "cpuMs": {
+     "p50": 0.5,
+     "p95": 0.9
+    },
+    "stepMs": 0.044,
+    "draw": {
+     "calls": 16,
+     "triangles": 9338,
+     "lines": 0,
+     "points": 0,
+     "geometries": 16,
+     "textures": 0,
+     "programs": 3,
+     "maxCalls": 16
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 11.8,
+    "player": {
+     "mode": "foot",
+     "x": 44,
+     "y": 0,
+     "z": 560,
+     "heading": 3.054,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Colaba Causeway"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 223,
+     "clock": 20.8,
+     "hours": 20.8,
+     "night": 1,
+     "phase": "night",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 44,
+    "y": 0,
+    "z": 560,
+    "heading": 3.054,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Colaba Causeway"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.005
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    }
+   }
+  },
+  {
+   "name": "view-ballard",
+   "suite": "views",
+   "about": "Ballard Estate's Edwardian street grid at dusk.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=ballard&time=18.6&weather=clear&cam=364,1.8,-170,358,3,60&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "ballard",
+     "file": "view-ballard/ballard.png",
+     "note": "",
+     "draw": 35,
+     "tris": 9556,
+     "clock": 18.6,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 288,
+   "peakDrawCalls": 35,
+   "peakTriangles": 9556,
+   "ms": 2068,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 10.8
+    },
+    "cpuMs": {
+     "p50": 0.6,
+     "p95": 1
+    },
+    "stepMs": 0.042,
+    "draw": {
+     "calls": 35,
+     "triangles": 9556,
+     "lines": 10,
+     "points": 0,
+     "geometries": 35,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 35
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 9.9,
+    "player": {
+     "mode": "foot",
+     "x": 364,
+     "y": 0,
+     "z": -240,
+     "heading": 0,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "R. Kamani Marg"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.58,
+     "step": 95,
+     "frame": 224,
+     "clock": 18.6,
+     "hours": 18.6,
+     "night": 0.41,
+     "phase": "dusk",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.003,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": 364,
+    "y": 0,
+    "z": -240,
+    "heading": 0,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "R. Kamani Marg"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-chowpatty",
+   "suite": "views",
+   "about": "Girgaon Chowpatty beach looking back along the bay toward Nariman Point's towers, with Malabar Hill behind the camera.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=chowpatty&time=19.2&weather=haze&cam=-700,5,-900,138,0,60&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "chowpatty",
+     "file": "view-chowpatty/chowpatty.png",
+     "note": "",
+     "draw": 135,
+     "tris": 11912,
+     "clock": 19.2,
+     "weather": "haze"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 320,
+   "peakDrawCalls": 135,
+   "peakTriangles": 11912,
+   "ms": 2113,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7.1,
+     "max": 9.6
+    },
+    "cpuMs": {
+     "p50": 1.1,
+     "p95": 1.8
+    },
+    "stepMs": 0.024,
+    "draw": {
+     "calls": 135,
+     "triangles": 11912,
+     "lines": 10,
+     "points": 0,
+     "geometries": 135,
+     "textures": 0,
+     "programs": 4,
+     "maxCalls": 135
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 10.9,
+    "player": {
+     "mode": "foot",
+     "x": -622,
+     "y": 0,
+     "z": -878,
+     "heading": 5.411,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "road",
+     "road": "Marine Drive"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.62,
+     "step": 97,
+     "frame": 225,
+     "clock": 19.2,
+     "hours": 19.2,
+     "night": 0.76,
+     "phase": "blue",
+     "paused": false
+    },
+    "weather": {
+     "kind": "haze",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.6
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.004
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -622,
+    "y": 0,
+    "z": -878,
+    "heading": 5.411,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "road",
+    "road": "Marine Drive"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.004
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  },
+  {
+   "name": "view-malabar-backdrop",
+   "suite": "views",
+   "about": "Malabar Hill lit across the bay, seen from the Marine Drive promenade at night.",
+   "url": "/?seed=1947&freeze=1&hud=0&pos=promenade&time=22.5&weather=clear&cam=-496,2.2,-300,300,2,50&mute=1&nosave=1",
+   "shots": [
+    {
+     "name": "malabar",
+     "file": "view-malabar-backdrop/malabar.png",
+     "note": "",
+     "draw": 9,
+     "tris": 9126,
+     "clock": 22.5,
+     "weather": "clear"
+    }
+   ],
+   "traces": [],
+   "asserts": [],
+   "console": [],
+   "failures": [],
+   "loadMs": 293,
+   "peakDrawCalls": 9,
+   "peakTriangles": 9126,
+   "ms": 2071,
+   "perf": {
+    "label": "perf",
+    "ready": true,
+    "fps": 144.9,
+    "frameMs": {
+     "p50": 6.9,
+     "p95": 7,
+     "max": 7.6
+    },
+    "cpuMs": {
+     "p50": 0.4,
+     "p95": 0.6
+    },
+    "stepMs": 0.05,
+    "draw": {
+     "calls": 9,
+     "triangles": 9126,
+     "lines": 7,
+     "points": 0,
+     "geometries": 9,
+     "textures": 0,
+     "programs": 3,
+     "maxCalls": 9
+    },
+    "gl": {
+     "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+     "vendor": "Google Inc. (AMD)",
+     "software": false
+    },
+    "heapMB": 11.1,
+    "player": {
+     "mode": "foot",
+     "x": -494,
+     "y": 0,
+     "z": -260,
+     "heading": 0,
+     "speed": 0,
+     "speedKmh": 0,
+     "health": 100,
+     "armour": 0,
+     "cash": 500,
+     "wanted": 0,
+     "weapon": "fist",
+     "vehicle": null,
+     "surface": "footpath",
+     "road": "Marine Drive"
+    },
+    "counts": {
+     "vehicles": 0,
+     "peds": 0,
+     "pickups": 0,
+     "markers": 0,
+     "police": 0,
+     "colliders": 0
+    },
+    "time": {
+     "t": 1.57,
+     "step": 94,
+     "frame": 223,
+     "clock": 22.5,
+     "hours": 22.5,
+     "night": 1,
+     "phase": "night",
+     "paused": false
+    },
+    "weather": {
+     "kind": "clear",
+     "rain": 0,
+     "wetness": 0,
+     "haze": 0.15
+    },
+    "mission": {
+     "id": null,
+     "stage": 0,
+     "objective": ""
+    },
+    "systems": {
+     "render": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.005
+     },
+     "world": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002,
+      "roads": 61,
+      "nodes": 41,
+      "roadKm": 11.83
+     },
+     "vehicles": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "player": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "camera": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     },
+     "ai": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "combat": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.001
+     },
+     "missions": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.008
+     },
+     "audio": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0.002
+     },
+     "ui": {
+      "ok": true,
+      "stub": true,
+      "error": null,
+      "ms": 0
+     }
+    },
+    "events": [],
+    "errors": [],
+    "params": {
+     "seed": 1947,
+     "q": "high",
+     "manual": false
+    }
+   },
+   "finalPlayer": {
+    "mode": "foot",
+    "x": -494,
+    "y": 0,
+    "z": -260,
+    "heading": 0,
+    "speed": 0,
+    "speedKmh": 0,
+    "health": 100,
+    "armour": 0,
+    "cash": 500,
+    "wanted": 0,
+    "weapon": "fist",
+    "vehicle": null,
+    "surface": "footpath",
+    "road": "Marine Drive"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.002
+    },
+    "world": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001,
+     "roads": 61,
+     "nodes": 41,
+     "roadKm": 11.83
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "player": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "ai": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    },
+    "combat": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "missions": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.007
+    },
+    "audio": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0.001
+    },
+    "ui": {
+     "ok": true,
+     "stub": true,
+     "error": null,
+     "ms": 0
+    }
+   }
+  }
+ ]
+}

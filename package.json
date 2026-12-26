@@ -1,0 +1,17 @@
+{
+  "name": "sobo-nights",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Original open-world driving and crime-action game set in South Bombay. Runs entirely in the browser.",
+  "scripts": {
+    "start": "node server.mjs",
+    "vendor": "node tools/vendor.mjs",
+    "harness": "node harness/run.mjs",
+    "check": "node harness/check-map.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0",
+    "three": "^0.188.0"
+  }
+}

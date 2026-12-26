@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SoBo Nights</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f2ead8; }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+    #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; }
+    #ui > * { pointer-events: auto; }
+    #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center;
+      background: radial-gradient(ellipse at 50% 60%, #2a1c2e 0%, #0b0d12 70%); transition: opacity .5s; z-index: 10; }
+    #loading.done { opacity: 0; pointer-events: none; }
+    #loading h1 { margin: 0; font-size: 44px; letter-spacing: .32em; font-weight: 800; color: #f6c453; }
+    #loading p { margin: 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+    #loading .track { width: 280px; height: 3px; background: #ffffff22; margin: 6px auto 0; }
+    #loading-bar { height: 100%; width: 0; background: #f6c453; transition: width .2s; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game" tabindex="0"></canvas>
+  <div id="ui"></div>
+  <div id="loading">
+    <h1>SOBO NIGHTS</h1>
+    <p id="loading-text">Loading…</p>
+    <div class="track"><div id="loading-bar"></div></div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

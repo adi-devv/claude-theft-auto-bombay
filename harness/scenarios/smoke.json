@@ -1,0 +1,62 @@
+{
+  "suite": "smoke",
+  "about": "Must pass before every commit: the game boots, the contract holds, no console errors, draw calls within budget.",
+  "scenarios": [
+    {
+      "name": "boot-default",
+      "about": "Default URL. Every system initialises, the loop runs, the budget holds.",
+      "params": {},
+      "steps": [
+        { "perf": 2500 },
+        { "shot": "boot" },
+        { "assert": "Object.values(__game.telemetry().systems).every(s => s.ok)", "msg": "every system initialised" },
+        { "assert": "__game.telemetry().time.step > 60", "msg": "the simulation is stepping" },
+        { "assert": "__game.telemetry().fps > 20", "msg": "the frame loop is running above 20 fps" },
+        { "assert": "__game.telemetry().player.road === 'Marine Drive'", "msg": "the default start is on Marine Drive" }
+      ]
+    },
+    {
+      "name": "seeded-url",
+      "about": "The seeded URL scheme reproduces a scene: place, time, weather and seed all take effect.",
+      "params": { "seed": 42, "pos": "gateway", "time": "23:30", "weather": "storm", "freeze": 1 },
+      "steps": [
+        { "wait": 500 },
+        { "shot": "gateway-storm" },
+        { "assert": "(() => { const t = __game.telemetry(); return Math.hypot(t.player.x - 174, t.player.z - 522) < 3; })()", "msg": "pos=gateway puts the player at the Gateway of India" },
+        { "assert": "Math.abs(__game.telemetry().time.hours - 23.5) < 0.001", "msg": "time=23:30 with freeze=1 holds the clock at 23:30" },
+        { "assert": "__game.telemetry().weather.kind === 'storm' && __game.telemetry().weather.wetness === 1", "msg": "weather=storm starts raining with wet roads" },
+        { "assert": "__game.telemetry().params.seed === 42 && __game.G.rng.seed === 42", "msg": "seed=42 is applied" }
+      ]
+    },
+    {
+      "name": "manual-determinism",
+      "about": "manual=1: the harness owns time. 600 steps is exactly 10 simulated seconds and 10 game minutes.",
+      "params": { "seed": 7, "pos": "flora", "time": 19, "manual": 1 },
+      "steps": [
+        { "assert": "__game.telemetry().time.step === 0", "msg": "no time passes before the first step" },
+        { "step": 600 },
+        { "assert": "__game.telemetry().time.step === 600 && Math.abs(__game.telemetry().time.t - 10) < 1e-6", "msg": "600 steps = 10.000 s" },
+        { "assert": "Math.abs(__game.G.time.hours - (19 + 10/60)) < 1e-9", "msg": "the clock advanced exactly 10 game minutes" },
+        { "eval": "(() => { const r = __game.G.rng.stream('probe'); return [r.next(), r.next(), r.next()].map(v => v.toFixed(12)).join(','); })()", "as": "rng-probe-seed-7" },
+        { "shot": "flora-manual", "settle": 0 }
+      ]
+    },
+    {
+      "name": "input-path",
+      "about": "Real keyboard events reach the action map through the per-step sampler.",
+      "params": { "pos": "oval" },
+      "steps": [
+        { "down": ["KeyW", "KeyD"] },
+        { "wait": 250 },
+        { "assert": "__game.G.input.down('forward') && __game.G.input.down('right') && __game.G.input.axis('steer') === 1 && __game.G.input.axis('throttle') === 1", "msg": "W + D held → forward and right down, steer +1, throttle +1" },
+        { "up": ["KeyW", "KeyD"] },
+        { "wait": 250 },
+        { "assert": "!__game.G.input.down('forward') && !__game.G.input.down('right')", "msg": "keys released" },
+        { "hold": "Space", "ms": 200 },
+        { "eval": "__game.debug.teleport(-470, -120, 90)" },
+        { "wait": 200 },
+        { "assert": "__game.telemetry().player.surface === 'road' && Math.abs(__game.telemetry().player.x + 470) < 0.01", "msg": "debug.teleport moves the player" }
+      ]
+    }
+  ]
+}

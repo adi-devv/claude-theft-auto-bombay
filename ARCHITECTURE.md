@@ -1,0 +1,533 @@
+# SoBo Nights — Architecture
+
+An original open-world, third-person driving and crime-action game set only in South Bombay.
+Runs entirely in the browser (Three.js r188 / WebGL2, desktop Chrome, 60 fps on a mid-range
+laptop). Everything — models, textures, audio, animation — is generated in code. Nothing is
+downloaded at runtime: three.js is vendored in `vendor/three`.
+
+"SoBo Nights" is a working title. No name, character, mission, UI or music from any existing
+game is used. Public landmarks and roads carry their real names; every business, person and
+radio station in the game is fictional.
+
+This document is the contract between the orchestrator and the builder subagents. If code
+and this document disagree, fix one of them in the same commit.
+
+---
+
+## 1. Conventions (everyone must follow these)
+
+| Thing | Rule |
+|---|---|
+| Units | metres, seconds, radians, kg. Speeds in m/s in code, km/h only in UI. |
+| Axes | `+X` east, `+Z` south, `+Y` up. North is `−Z`. Ground at road level is `y = 0`. |
+| Heading | radians, `0` = facing north (`−Z`), increasing clockwise seen from above (east = `+π/2`). Forward = `(sin h, 0, −cos h)`. Right = `(cos h, 0, sin h)`. For a mesh: `rotation.y = −heading`. |
+| Model space | Models face `−Z`, right is `+X`. Right-hand drive: the driver sits at `+X`. |
+| Traffic | Left-hand traffic. On a road from A to B the A→B lanes are left of the centreline. Roundabouts circulate clockwise. |
+| Randomness | Simulation code never calls `Math.random()` or reads the wall clock. Use `G.rng.stream('name')`. Cosmetic-only effects (particles) may use `G.rng.fx`. |
+| Time step | Fixed 60 Hz simulation step (`dt = 1/60`), up to 4 steps per rendered frame. |
+| Modules | Plain ES modules, no bundler, no TypeScript. `import * as THREE from 'three'` and `three/addons/...` resolve through the import map in `index.html`. |
+| Assets | Procedural only: geometry in code, `CanvasTexture`/`DataTexture`, WebAudio synthesis. No `fetch` of images, models, fonts or sounds. System font stack only. |
+| Globals | None, except `window.__game` (debug + harness API, owned by core). |
+| Errors | A system that throws in `init`/`update` is disabled and reported in telemetry; it must not blank the game. Zero console errors is a release gate. |
+
+## 2. Repository layout and file ownership
+
+```
+index.html            boot page: import map, canvas, #ui overlay root          core
+server.mjs            zero-dependency static server (npm start)                core
+vendor/three/         vendored three.js build + addons                         core (npm run vendor)
+src/main.js           boot sequence, system list and order                     core
+src/core/             params, rng, events, state, loop, input, collision,      core
+                      telemetry, math helpers
+src/world/mapdata.js  the South Bombay map: nodes, roads, landmarks, zones     core
+src/world/roadnet.js  derived road geometry, lanes, routing, surface queries   core
+src/world/            terrain, roads, buildings, landmarks, props, sea         WORLD
+src/render/           renderer, lighting, shadows, sky, weather, post          WORLD
+src/vehicles/         vehicle types, models, handling, damage, wheels          DRIVE
+src/player/           character rig + animation, on-foot control, enter/exit   DRIVE
+src/camera/           chase / on-foot / aim / cinematic cameras                DRIVE
+src/ai/               traffic, pedestrians, police, wanted, ambient life       LIFE
+src/combat/           weapons, hit detection, cover, explosions, pickups       PLAY
+src/missions/         story missions, side jobs, shops, respawn, save          PLAY
+src/ui/               HUD, minimap, menus, toasts                              PLAY
+src/audio/            engine/tyre/weapon/ambient synthesis, procedural radio   PLAY
+harness/              headless capture + telemetry harness                     core
+captures/round-N/     the capture packet of each round (committed)             core
+captures/latest/      scratch harness output (git-ignored)                     core
+ARCHITECTURE.md ROUNDS.md README.md                                           core
+```
+
+Owners: **core** = the orchestrator. **WORLD**, **DRIVE**, **LIFE**, **PLAY** = the four
+builder areas (round 1 runs one builder per area; later rounds only the areas the critic's
+list needs).
+
+Ownership rules:
+
+1. A builder edits files only inside its own directories. Each directory has an `index.js`
+   entry that `src/main.js` already imports; builders add any number of files beside it.
+2. `core` files are frozen while builders run. A builder that needs a core change does not
+   make it; it works around it locally and lists the request under **REQUESTS** in its final
+   report. The orchestrator applies requests between rounds.
+3. Builders never import from another area's directory, with two exceptions that are stable
+   APIs: `src/core/*` and `src/world/{mapdata,roadnet}.js`. Everything else crosses areas
+   through `G` (section 4) or events (section 5).
+4. Subagents never spawn subagents and never commit; the orchestrator integrates and commits.
+
+## 3. Boot and frame
+
+`src/main.js`:
+
+1. `parseParams(location.search)` → `G.params` (section 7).
+2. `createGameState(params)` → `G`; core creates `G.scene`, `G.camera`, `G.input`,
+   `G.world.colliders`, `G.world.roadnet`.
+3. Systems are created and initialised **in this order**; each `init` may be async:
+
+   | # | Entry | Area | Provides on `G` |
+   |---|---|---|---|
+   | 1 | `src/render/index.js` | WORLD | `G.render` (renderer, env map, quality, `render()`) |
+   | 2 | `src/world/index.js` | WORLD | static city, colliders filled, `G.world.*` queries |
+   | 3 | `src/vehicles/index.js` | DRIVE | `G.vehicleSys` |
+   | 4 | `src/player/index.js` | DRIVE | `G.playerSys`, `G.characters` |
+   | 5 | `src/camera/index.js` | DRIVE | `G.cameraSys` |
+   | 6 | `src/ai/index.js` | LIFE | `G.traffic`, `G.pedSys`, `G.police`, `G.wantedSys` |
+   | 7 | `src/combat/index.js` | PLAY | `G.combat` |
+   | 8 | `src/missions/index.js` | PLAY | `G.missions`, `G.shops`, `G.save` |
+   | 9 | `src/audio/index.js` | PLAY | `G.audio` |
+   | 10 | `src/ui/index.js` | PLAY | `G.ui` |
+
+4. Per simulation step, `update(dt)` runs in this order: input sample → clock and weather
+   (core) → missions → ai → player → vehicles → combat → world → camera → audio → ui →
+   render. Then once per rendered frame: every system's optional `frame(alpha, frameDt)`,
+   the seeded free camera override if one is set, and finally `G.render.render(frameDt)`.
+   While `G.time.paused` is true only `audio` and `ui` update, and the clock stands still.
+5. Core measures draw calls itself (it resets `renderer.info` before the render call and
+   reads it after), so `G.render.render()` must issue every GL draw of the frame — shadow
+   passes and post-processing included — on `G.render.renderer`.
+
+System contract (the default export of every `index.js`):
+
+```js
+export default function create(G) {
+  return {
+    name: 'vehicles',
+    async init() {},          // build meshes, register services on G
+    update(dt) {},            // fixed step, deterministic
+    frame(alpha, frameDt) {}, // optional, per rendered frame (visual smoothing only)
+    telemetry() { return {}; }, // optional, merged into window.__game.telemetry()
+    dispose() {},             // optional
+  };
+}
+```
+
+## 4. Shared game state — the `G` contract
+
+One object, created in `src/core/state.js`, passed to every system. Fields marked *(owner)*
+are written only by that owner; everyone may read everything.
+
+```js
+G = {
+  params,                       // core — parsed URL (section 7)
+  rng,                          // core — rng.stream(name) → { next(), range(a,b), int(a,b), pick(arr), chance(p) }
+  events,                       // core — on(type, fn) → off, emit(type, payload)
+  input,                        // core — section 6
+  scene, camera,                // core creates; WORLD renders; DRIVE moves the camera
+
+  time: {                       // core
+    t, dt, frame, step,         // sim seconds, fixed dt, rendered frames, sim steps
+    hours,                      // 17 .. 29, continuous through midnight (29 = 05:00), then wraps to 17
+    clock,                      // hours % 24, for display; advances 1 game-minute per real second
+    phase,                      // 'dusk' | 'blue' | 'night' | 'late'
+    scale,                      // clock rate multiplier (0 freezes the clock)
+    night,                      // 0 (17:00 golden hour) .. 1 (full night), derived
+    paused,
+  },
+  weather: {                    // core — WORLD only reads these and draws them
+    kind,                       // 'clear' | 'haze' | 'rain' | 'storm' (the target)
+    rain, wetness, haze, wind,  // 0..1 each, smoothed by core; wetness lags rain and dries slowly
+  },
+
+  player: {                     // DRIVE writes pose/mode; PLAY writes health/cash/weapons; LIFE writes wanted
+    mode,                       // 'foot' | 'entering' | 'driving' | 'exiting' | 'dead' | 'busted' | 'cutscene'
+    pos: Vector3, heading, vel: Vector3, speed,
+    vehicle,                    // Vehicle | null
+    health, maxHealth, armour,  // 0..100
+    cash,                       // rupees
+    weapons: { fist, pistol, shotgun, rifle }, // each { owned, ammo, clip }
+    weapon,                     // current weapon id
+    aiming, inCover, sprinting,
+    wanted,                     // 0..5 stars
+    god,                        // debug invulnerability
+    character,                  // Character (section 4.3)
+  },
+
+  vehicles: [],                 // DRIVE — every live Vehicle (parked, traffic, police, player's)
+  peds: [],                     // LIFE  — every live Ped
+  pickups: [],                  // PLAY
+  markers: [],                  // PLAY  — { id, kind, x, z, y?, label, color, blip, radius } (world + minimap)
+
+  world: {                      // core creates; WORLD extends
+    map,                        // mapdata module
+    roadnet,                    // section 4.1
+    colliders,                  // section 4.2
+    groundY(x, z),              // 0 on roads, kerb height on footpaths, etc.
+    surface(x, z),              // 'road'|'footpath'|'plaza'|'grass'|'sand'|'rail'|'water'|'block'
+                                //   ('block' = un-zoned land: building plots and their forecourts)
+    bounds,                     // playable rectangle { minX, maxX, minZ, maxZ }
+    landmark(id),               // → landmark record from mapdata
+  },
+
+  mission: { id, stage, objective, timer, state },   // PLAY
+  stats: {},                    // PLAY — saved counters
+  systems: {},                  // core — by name: { ok, stub, error, instance }
+  errors: [],                   // core — everything that went wrong, surfaced in telemetry
+  debugCam,                     // core — seeded free camera { x, y, z, yaw, pitch, fov } | null
+}
+```
+
+### 4.1 Road network — `G.world.roadnet` (core)
+
+Derived once from `mapdata.js`; the single source of truth for where roads, lanes and
+junctions are. WORLD builds road meshes from it, LIFE drives traffic on it, PLAY draws the
+minimap and GPS route from it. Nobody re-derives lane positions on their own.
+
+```js
+roadnet.nodes        // Map id → { id, x, z, kind, radius, name, links: [{ road, end }] }
+roadnet.nodes        // Map id → { id, x, z, kind, radius, island, name, links: [{ road, end }], phases }
+roadnet.roads        // [{ id, name, a, b, kind, lanes, speed (m/s), speedKmh, width, half, median,
+                     //    footpath, footL, footR, arcade, seaSide, bridge,
+                     //    pts: [{x,z,s,heading}], length, sA, sB }]
+roadnet.road(id)                     // → road
+roadnet.sample(road, s)              // → { x, z, heading } on the centreline (heading is A→B)
+roadnet.lane(road, dir, lane, s)     // dir +1 (A→B) | −1 (B→A); lane 0 = kerbside. → { x, z, heading }
+roadnet.laneOffset(road, dir, lane)  // signed lateral offset from the centreline (+ = right of A→B)
+roadnet.offsetPoint(road, s, off)    // → { x, z, heading } at a lateral offset
+roadnet.offsetLine(road, off, from = sA, to = sB, step = 6)  // polyline for kerbs, markings, lamp rows
+roadnet.nearest(x, z, maxDist = 60)  // → { road, s, dist, side, x, z, heading } | null
+roadnet.nodeAt(x, z, pad = 0)        // junction area containing the point, or null
+roadnet.armHeading(node, link)       // heading pointing away from the node along a linked road
+roadnet.exits(nodeId, fromRoad)      // → [{ road, dir, turn, angle }]; turn: 'left'|'straight'|'right'|'uturn'
+roadnet.junctionPath(nodeId, fromRoad, fromDir, fromLane, toRoad, toDir, toLane)
+                                     // → [{ x, z, heading, s }] through the junction; roundabouts go clockwise
+roadnet.signal(nodeId, road, t)      // 'green' | 'amber' | 'red' for traffic arriving on `road` at sim time t.
+                                     //   WORLD lights the signal heads from this, LIFE obeys it: one clock.
+roadnet.route(x0, z0, x1, z1)        // → { roads: [{road, dir}], points: [{x,z}], length } shortest path
+roadnet.surface(x, z)                // 'road' | 'footpath' | 'plaza' (roundabout island) | null
+roadnet.randomLanePoint(rng, { x, z, min, max }?)  // → { road, dir, lane, s, x, z, heading } spawn helper
+```
+
+Lane width 3.3 m. Road half-width = lanes × 3.3 (+ 0.6 with a median). Footpaths sit
+outside that, raised 0.15 m; `footL`/`footR` are their widths on the left and right of A→B
+(the sea side of Marine Drive is a 9 m promenade). `sA`/`sB` are where the carriageway
+meets the junction areas at its ends; between them the road is a clean ribbon, outside them
+it is junction surface (a disc of `node.radius`; roundabouts have a central `island`).
+The graph has 41 nodes, 61 road segments and 11.8 km of road; every node has at least two
+links, so traffic never dead-ends.
+
+### 4.2 Static collision — `G.world.colliders` (core)
+
+2D shapes in the XZ plane with a vertical extent, in a 16 m spatial hash. WORLD adds every
+building footprint, wall, tree trunk, lamp post and sea-wall segment. Everyone else queries.
+
+```js
+colliders.addBox(x, z, hx, hz, rot, { y0 = 0, y1 = 30, tag, low = false, breakable = false, ref }) → handle
+                                             // rot is a heading; hx = half-width across it, hz = half-depth along it
+colliders.addCircle(x, z, r, { ...same })                                                         → handle
+colliders.remove(handle)
+colliders.query(x, z, r, out = [])           // shapes overlapping a circle
+colliders.resolveCircle(x, z, r, y = 0.5)    // → { x, z, hit, nx, nz, depth, shape } pushed out of statics
+colliders.raycast(ox, oy, oz, dx, dy, dz, max, filter?) // → { dist, x, y, z, nx, nz, shape } | null
+colliders.blocked(x, z, r)                   // boolean
+```
+
+`low: true` marks things a bullet passes over but a car hits and a person can take cover
+behind (parapets, parked-car-height walls). `breakable` props (stalls, bins, signs) are
+removed by DRIVE on impact via `ref.onBreak?.(vehicle)`.
+
+Dynamic bodies are not in this structure: vehicle↔vehicle and vehicle↔ped contacts are
+resolved by DRIVE from `G.vehicles` / `G.peds`.
+
+### 4.3 Cross-area services
+
+Builders code against these signatures even while the other side is still being written.
+
+**DRIVE → everyone**
+
+```js
+G.vehicleSys.types                      // { auto, taxi, bus, scooter, bike, hatch, sedan, suv, sports, police, van }
+                                        //   each: { id, name, length, width, height, mass, seats, topSpeed, wheels, twoWheeler }
+G.vehicleSys.spawn(typeId, x, z, heading, { driver = null, color, parked = false, tags = [] }) → Vehicle
+G.vehicleSys.despawn(vehicle)
+G.vehicleSys.nearest(x, z, maxDist, filter?) → Vehicle | null
+
+Vehicle = {
+  id, type, spec, mesh,                 // mesh: Object3D already in G.scene
+  pos: Vector3, heading, vel: Vector3,
+  speed,                                // signed forward speed, m/s
+  ctrl: { throttle, brake, steer, handbrake, horn, siren, lights },  // −1..1 / 0..1 / booleans — the DRIVER writes this
+  driver,                               // null | 'player' | 'ai' | 'police'
+  occupants,                            // number of people inside (for pull-out animation)
+  health,                               // 1000 → 0. <350 smokes, <150 burns, 0 explodes
+  destroyed, onFire, tipped,
+  radius, hx, hz,                       // bounding circle and half-extents
+  ai: {},                               // scratch space owned by LIFE
+  tags: Set,                            // 'traffic' | 'parked' | 'police' | 'mission' | 'fare' ...
+  damage(amount, { by, x, z, kind }),   // PLAY and LIFE call this
+  seatWorld(i, out) → Vector3, doorWorld(i, out) → Vector3,
+}
+
+G.characters.create({ seed, role = 'civilian', build, palette }) → Character
+Character = {
+  root,                                 // Object3D (≤ 2 draw calls, shadow caster)
+  play(name, { fade = 0.15, loop, speed }) , // 'idle','walk','run','sprint','jump','punch','hit','fall','dead',
+                                        // 'aimPistol','aimLong','firePistol','fireLong','reload','cover','cower',
+                                        // 'flee','handsUp','talk','sitCar','sitBike','sitBus','enterCar','exitCar',
+                                        // 'pullOut','pulledOut','bail','bat','bowl','field','vend','phone'
+  update(dt, speed),                    // advances the animation
+  hand(side) → Object3D,                // attach point for weapons and props
+  setPose(x, y, z, heading), dispose(),
+}
+G.playerSys.teleport(x, z, heading), .enterVehicle(v, instant = false), .exitVehicle(instant = false)
+G.cameraSys.shake(amount), .setMode('chase'|'foot'|'aim'|'cinematic'|'free'), .aimRay(out) → { origin, dir }
+```
+
+**LIFE → everyone**
+
+```js
+G.pedSys.spawn(role, x, z, heading, opts) → Ped
+Ped = { id, role, pos: Vector3, heading, vel, state, health, character, hostile, armed,
+        damage(amount, { by, weapon, x, z, dirX, dirZ }), flee(fromX, fromZ), radius }
+        // role: 'civilian'|'vendor'|'cricketer'|'cop'|'driver'|'thug'|'mission'
+G.traffic.density, .setDensity(0..1), .clearAround(x, z, r)
+G.wantedSys.add(heat, reason), .set(stars), .clear()      // also listens to 'crime' events
+G.police.units                                            // live police vehicles and officers
+```
+
+**PLAY → everyone**
+
+```js
+G.combat.fire(shooter, weaponId, origin, dir) , .explode(x, y, z, radius, by) , .weapons
+G.missions.start(id), .active, .list       // 'm1_delivery','m2_chase','m3_tail','m4_heist','m5_finale'
+G.shops.list                               // [{ id, kind: 'arms'|'food'|'garage', x, z, name }]
+G.save.save(), .load(), .reset()
+G.audio.play(name, { x, z, gain, pitch }), .radio.next(), .radio.off()
+G.ui.toast(text, kind), .objective(text), .subtitle(speaker, text), .setHudVisible(bool)
+```
+
+**WORLD → everyone**
+
+```js
+G.render.renderer, .quality ('low'|'med'|'high'), .envMap, .info() → { calls, triangles, ... }
+G.render.addGlow(x, y, z, color, size) → handle   // pooled additive sprites: lamps, headlight pools, muzzle flash
+G.render.particles.emit(kind, x, y, z, opts)      // 'smoke','fire','sparks','dust','spray','debris','blood','rain-splash'
+G.render.decal(kind, x, z, rot, size)             // skid marks, scorch, bullet holes (pooled, capped)
+G.world.landmarks                                 // built landmark records with world-space anchors
+G.world.spawnPoints                               // { hospitals: [], policeStations: [], shops: [], parking: [], vendors: [], cricket: [], boats: [], rail: [] }
+```
+
+## 5. Events
+
+`G.events.emit(type, payload)`; listeners are synchronous. Listed with their emitter.
+
+| Event | Payload | Emitter |
+|---|---|---|
+| `player:enterVehicle`, `player:exitVehicle` | `{ vehicle, bailed }` | DRIVE |
+| `player:damaged` / `player:wasted` / `player:busted` / `player:respawn` | `{ amount, by }` / `{}` / `{}` / `{ x, z, kind }` | PLAY (health), LIFE (busted) |
+| `vehicle:spawn` / `vehicle:despawn` | `{ vehicle }` | DRIVE |
+| `vehicle:collision` | `{ a, b, impulse, x, z }` (`b` null for statics) | DRIVE |
+| `vehicle:destroyed` | `{ vehicle, by }` | DRIVE |
+| `vehicle:stolen` | `{ vehicle, victim }` | DRIVE |
+| `ped:hit` / `ped:killed` / `ped:runover` | `{ ped, by, weapon, amount }` | LIFE, DRIVE (runover) |
+| `weapon:fired` / `weapon:impact` | `{ by, weapon, x, y, z, dir }` / `{ x, y, z, surface }` | PLAY |
+| `explosion` | `{ x, y, z, radius, by }` | PLAY |
+| `crime` | `{ type, severity, x, z, by }` — `hitPed, killPed, carjack, gunfire, hitCop, killCop, ramCop, explosion, theft` | whoever detects it |
+| `wanted:changed` | `{ stars, prev }` | LIFE |
+| `cash:changed` | `{ cash, delta, reason }` | PLAY |
+| `mission:started` / `mission:stage` / `mission:passed` / `mission:failed` | `{ id, stage, reward, reason }` | PLAY |
+| `time:phase` | `{ phase }` — `dusk, blue, night, late` | core |
+| `weather:changed` | `{ kind }` | core |
+| `game:paused` / `game:resumed` / `game:saved` / `game:loaded` | `{}` | core, PLAY |
+
+## 6. Input (core, `src/core/input.js`)
+
+Keyboard + mouse with pointer lock, sampled once per simulation step so every system sees
+the same edges. The harness injects through the same path.
+
+```js
+G.input.down(action)      // held
+G.input.pressed(action)   // went down this step
+G.input.released(action)
+G.input.axis('moveX'|'moveY'|'steer'|'throttle')   // −1..1
+G.input.look              // { dx, dy } mouse delta this step (pointer-locked)
+G.input.inject(action, isDown)                     // harness / touch / tests
+```
+
+| Action | Keys | Action | Keys |
+|---|---|---|---|
+| forward / back | W / S, ↑ / ↓ | fire / punch | left mouse, Ctrl |
+| left / right | A / D, ← / → | aim | right mouse |
+| sprint | Shift | reload / radio | R |
+| jump / handbrake | Space | weapon 1–4 | 1 2 3 4, wheel |
+| enterExit | F | cover | Q |
+| interact | E | horn | H |
+| sideJob | T | camera | C |
+| lookBack | B | map | M |
+| pause | Esc, P | headlights | L |
+
+## 7. Seeded URL scheme
+
+Any scene can be reproduced from its URL. `G.params` holds the parsed result.
+
+```
+/?seed=1947&pos=gateway&time=19.5&weather=rain
+```
+
+| Param | Values | Default | Meaning |
+|---|---|---|---|
+| `seed` | integer | `1947` | Seeds every RNG stream: city dressing, traffic, pedestrians, weather drift. |
+| `pos` | `x,z` or `x,z,headingDeg` or a place id from `mapdata.PLACES` (`gateway`, `marine-drive`, `cst`, `flora`, `churchgate`, …) | `marine-drive` | Player start. |
+| `time` | hours `17`–`29` (29 = 05:00), or `HH:MM` | `18.25` | Game clock at start. The cycle runs 17:00 → 05:00 and wraps. |
+| `weather` | `clear` `haze` `rain` `storm` | `haze` | Starting weather; pinned unless `drift=1`. |
+| `veh` | a vehicle type id | — | Start seated in this vehicle. |
+| `cam` | `x,y,z,yawDeg,pitchDeg[,fov]` | — | Free camera for landmark and beauty shots; the player is still simulated. |
+| `freeze` | `1` | `0` | Clock and weather do not advance (`time.scale = 0`). |
+| `traffic`, `peds` | `0`–`1` | `1` | Density multipliers. |
+| `wanted` | `0`–`5` | `0` | Starting wanted level. |
+| `mission` | mission id | — | Start this mission immediately. |
+| `hud` | `0`/`1` | `1` | Hide the HUD for beauty shots. |
+| `q` | `low` `med` `high` | `high` | Render quality preset. |
+| `manual` | `1` | `0` | No rAF loop: the harness advances time with `__game.step(n)`. Fully deterministic. |
+| `mute` | `1` | `0` | No audio context (the harness always sets it). |
+| `nosave` | `1` | `0` | Ignore and do not write localStorage (the harness always sets it). |
+| `debug` | `1` | `0` | On-screen stats and collider/lane overlays. |
+
+Determinism: with the same URL and `manual=1`, the same sequence of `step`/input calls
+produces the same world state. Without `manual`, the scene is the same but timing follows
+the display.
+
+## 8. Performance budget
+
+Target: 60 fps at 1280×720 (device pixel ratio capped at 1.5) on a mid-range laptop with an
+integrated GPU. Measured by the harness at every seeded viewpoint, in every round.
+
+| Metric | Budget | Notes |
+|---|---|---|
+| Draw calls per frame, **total** | **≤ 600** | `renderer.info.render.calls` summed over the whole frame: main pass + all shadow cascades + post. |
+| — static city, main pass | ≤ 150 | Buildings merged per 128 m chunk per material; one shared facade atlas; distant chunks swap to a single low-LOD mesh. |
+| — landmarks | ≤ 40 | Each landmark ≤ 4 materials; far LOD ≤ 1. |
+| — props (lamps, trees, stalls, tetrapods, signs) | ≤ 40 | `InstancedMesh` only, one per prop kind. |
+| — vehicles | ≤ 90 | ≤ 3 calls per vehicle (body, glass, lights); all wheels in one `InstancedMesh`; ≤ 28 live vehicles. |
+| — characters | ≤ 60 | ≤ 2 calls per near character; beyond 40 m an instanced impostor crowd. |
+| — sea, sky, rain, particles, glows, decals | ≤ 25 | Pooled and instanced; one call per effect kind. |
+| — shadow passes | ≤ 150 | 3 cascades; only cascade 0 renders characters and props; far cascade is static city only. |
+| — post-processing | ≤ 25 | Bloom mip chain + composite + tone map/output. |
+| — headroom | 20 | |
+| Triangles per frame | ≤ 1.5 M | Including shadow passes. |
+| Real lights | ≤ 6, constant count | 1 sun/moon (shadowed) + hemisphere + ≤ 4 pooled spot/point lights. Street lamps and other headlights are emissive + additive glow sprites. Light count never changes at runtime (no shader recompiles). |
+| Shader programs | ≤ 40 | Share materials; no per-object material clones. |
+| Textures | ≤ 96 MB GPU | Canvas atlases ≤ 2048². |
+| Simulation step (CPU) | ≤ 4 ms | All systems, 28 vehicles + 60 pedestrians. |
+| Frame time | p50 ≤ 12 ms, p95 ≤ 16.6 ms | On a real GPU. The harness reports the GL renderer string so software rendering is never mistaken for the target. |
+| JS heap | ≤ 400 MB | No per-frame allocations in hot loops; pool vectors. |
+| Load to first playable frame | ≤ 8 s | City generation is chunked across frames with a loading bar. |
+
+Rules that make the budget hold: no per-object materials, no real light per street lamp, no
+`Reflector`/planar reflection pass (wet roads use the environment map, roughness and a
+streak term in the road shader), nothing transparent that needs sorting except glass,
+particles and rain, and every repeated object goes through `InstancedMesh` or a merged
+chunk.
+
+A round fails its gate if any seeded viewpoint exceeds 600 draw calls or any scenario logs a
+console error.
+
+## 9. The map
+
+`src/world/mapdata.js` is a compressed (about 0.5×) but topologically faithful South Bombay,
+roughly 1.3 km east–west by 1.9 km north–south, origin at Flora Fountain. Roads keep their
+real names and real connections; block depths are shortened, road widths are not.
+
+- **West — Back Bay**: Marine Drive (Netaji Subhash Chandra Bose Road) from NCPA at Nariman
+  Point, north past the Veer Nariman Road and Princess Street junctions, curving north-west
+  to Girgaon Chowpatty. Sea wall with tetrapods, promenade, Queen's Necklace lamps, Art Deco
+  frontage. Malabar Hill is a lit, unreachable backdrop across the bay.
+- **Churchgate**: Churchgate station (Western line terminus, trains run north beside
+  Maharshi Karve Road), Eros corner, Oval Maidan with the High Court, University and Rajabai
+  Tower along its east side, Cross Maidan and Azad Maidan to the north.
+- **Fort**: Flora Fountain (Hutatma Chowk) as the hub — Veer Nariman Road west and east,
+  Mahatma Gandhi Road north and south, Dadabhai Naoroji Road with its arcades north-east to
+  CST; Horniman Circle and the Town Hall; Kala Ghoda; Ballard Estate's grid by the docks.
+- **North edge**: Chhatrapati Shivaji Terminus, the BMC building opposite, Mahapalika Marg to
+  Metro junction, Crawford Market and the Police Headquarters. Nothing beyond.
+- **South**: Regal Circle, Colaba Causeway, the Gateway of India and the Taj seafront along
+  P. J. Ramchandani Marg, ending at Arthur Bunder Road.
+- **East**: the harbour — naval dockyard wall, Ballard Pier, boats off Apollo Bunder.
+
+Edges of the world are closed by things that are really there: the sea, the dockyard wall,
+rail yards, and dense city blocks with barricaded lanes at the north edge.
+
+## 10. Harness
+
+`harness/run.mjs` starts the static server, launches the installed Chrome/Edge headless with
+the GPU enabled, and plays scenario files from `harness/scenarios/*.json`.
+
+```
+npm run harness                       # all scenarios → captures/latest/
+npm run harness -- --suite smoke      # one suite
+npm run harness -- --only gateway-dusk --out captures/round-1
+npm run check                         # map-data sanity checks (Node only, no browser)
+```
+
+A scenario is a seeded URL plus steps: `wait`, `step` (manual frames), `key`/`down`/`up`/`hold`
+(real keyboard events), `mouse`, `eval` (calls into `window.__game.debug`), `shot`,
+`telemetry`, `perf` (a clean timing window), `trace` (sample telemetry at a fixed rate while
+keys are held, then `analyze` it as `accel`, `brake`, `turn`, `slalom` or `walk`), `assert`.
+A `look` block (landmark, bearing, distance, height) is expanded into an explicit `cam=`.
+
+Suites: `smoke` (must pass before every commit), `views` (18 fixed seeded viewpoints, the
+same in every round), and from round 1 `play` (driving, on-foot, combat, wanted and mission
+traces).
+
+Outputs per scenario: `*.png` at 960×540, `telemetry.json`, `trace.json`, `console.json`
+(errors, warnings, failed requests, page crashes); per run: `summary.json` and `INDEX.md`
+(the packet handed to the critic: every shot with its URL, a telemetry table, budget
+pass/fail, and the handling numbers).
+
+`window.__game` (core, `src/core/telemetry.js`):
+
+```js
+__game.ready                  // true after every system's init has finished
+__game.telemetry()            // { fps, frameMs:{p50,p95,max}, stepMs, draw:{calls,triangles,geometries,textures,programs},
+                              //   gl:{renderer,vendor}, player:{mode,x,z,heading,speed,health,cash,wanted,vehicle,weapon},
+                              //   counts:{vehicles,peds,police,pickups}, time:{clock,night}, weather, mission,
+                              //   systems:{name:{ok,error,ms,...}}, errors:[] }
+__game.step(n = 1)            // manual mode: run n fixed steps and render one frame
+__game.debug.teleport(x, z, headingDeg), .place(id), .spawnVehicle(type, enter), .setTime(h),
+             .setWeather(kind), .setWanted(n), .giveAll(), .god(bool), .startMission(id),
+             .cam(x,y,z,yawDeg,pitchDeg,fov), .lookAt(landmarkId, bearingDeg, dist, height, fov),
+             .input(action, down), .pause(bool)
+```
+
+Standard handling test (run per vehicle type, reported as numbers, not screenshots):
+0→60 km/h time, top speed, 60→0 braking distance, steady-state turning radius at 40 km/h,
+handbrake-turn yaw rate, and roll angle in a slalom (autos must tip, buses must wallow).
+
+## 11. Gauntlet loop
+
+1. **Round 0** — this document, the core contracts, the harness. No game code.
+2. **Build** — the orchestrator splits the round's work across at most four builder
+   subagents (Opus 5.6), one per area, each given this document, its area's directories and
+   its task list. Builders do not grade their own work.
+3. **Integrate** — the orchestrator merges, runs `npm run check` and the harness, and fixes
+   integration breaks only.
+4. **Capture** — seeded screenshots and play traces into `captures/round-N/`.
+5. **Critique** — one fresh critic subagent (Fable 5.2) receives only `captures/round-N/`
+   and the quality bar. It scores graphics, driving feel, on-foot feel, city life,
+   authenticity of South Bombay, performance and bugs out of 10, and lists the top 10
+   concrete defects. It never sees the source or the builders' reports.
+6. **Plan** — the next round is the critic's list, worst first, and nothing else.
+7. **Commit** — `round N: …`, tagged `round-N`, pushed. A working build at every commit:
+   the smoke suite must pass (no console errors, budget met) before committing.
+8. **Stop and report** — scores next to last round's, usage per subagent, top 3 for next
+   round. Wait for "next round".
+
+A feature counts as done only when the harness has seen it working in the browser. A
+screenshot that looks wrong is re-captured with `manual=1` before it is called a defect.
