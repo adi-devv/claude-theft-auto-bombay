@@ -1,0 +1,668 @@
+{
+ "suite": "landmarks",
+ "about": "One silhouette view per landmark, day and lit.",
+ "defaults": {
+  "seed": 1947,
+  "freeze": 1,
+  "hud": 0
+ },
+ "scenarios": [
+  {
+   "name": "lm-malabar-day",
+   "about": "Malabar Hill: the wooded headland closing Back Bay, joined to the shore at Chowpatty.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-497,6,-420,303,3,60"
+   },
+   "steps": [
+    {
+     "shot": "malabar"
+    }
+   ]
+  },
+  {
+   "name": "lm-malabar-night",
+   "about": "Malabar Hill: the wooded headland closing Back Bay, joined to the shore at Chowpatty.",
+   "params": {
+    "pos": "promenade",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "-497,6,-420,303,3,60"
+   },
+   "steps": [
+    {
+     "shot": "malabar"
+    }
+   ]
+  },
+  {
+   "name": "lm-malabar-chowpatty-day",
+   "about": "The headland running out of the Chowpatty shore.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-660,7,-880,262,4,66"
+   },
+   "steps": [
+    {
+     "shot": "malabar-chowpatty"
+    }
+   ]
+  },
+  {
+   "name": "lm-malabar-chowpatty-night",
+   "about": "The headland running out of the Chowpatty shore.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "-660,7,-880,262,4,66"
+   },
+   "steps": [
+    {
+     "shot": "malabar-chowpatty"
+    }
+   ]
+  },
+  {
+   "name": "lm-nariman-day",
+   "about": "Nariman Point cluster across the bay.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-500,8,-60,196,6,48"
+   },
+   "steps": [
+    {
+     "shot": "nariman"
+    }
+   ]
+  },
+  {
+   "name": "lm-nariman-night",
+   "about": "Nariman Point cluster across the bay.",
+   "params": {
+    "pos": "promenade",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "-500,8,-60,196,6,48"
+   },
+   "steps": [
+    {
+     "shot": "nariman"
+    }
+   ]
+  },
+  {
+   "name": "lm-churchgate-day",
+   "about": "Churchgate station front.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "churchgate",
+    "bearing": 180,
+    "dist": 48,
+    "height": 9,
+    "fov": 75
+   },
+   "steps": [
+    {
+     "shot": "churchgate"
+    }
+   ]
+  },
+  {
+   "name": "lm-churchgate-night",
+   "about": "Churchgate station front.",
+   "params": {
+    "pos": "flora",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "churchgate",
+    "bearing": 180,
+    "dist": 48,
+    "height": 9,
+    "fov": 75
+   },
+   "steps": [
+    {
+     "shot": "churchgate"
+    }
+   ]
+  },
+  {
+   "name": "lm-kalaghoda-day",
+   "about": "The black horse on its plinth.",
+   "params": {
+    "pos": "kala-ghoda",
+    "time": 12,
+    "weather": "clear",
+    "cam": "42,2.6,243,43,9,50"
+   },
+   "steps": [
+    {
+     "shot": "kalaghoda"
+    }
+   ]
+  },
+  {
+   "name": "lm-kalaghoda-night",
+   "about": "The black horse on its plinth.",
+   "params": {
+    "pos": "kala-ghoda",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "42,2.6,243,43,9,50"
+   },
+   "steps": [
+    {
+     "shot": "kalaghoda"
+    }
+   ]
+  },
+  {
+   "name": "lm-regal-day",
+   "about": "Regal cinema and the Wellington Fountain.",
+   "params": {
+    "pos": "causeway",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "regal_cinema",
+    "bearing": 315,
+    "dist": 62,
+    "height": 9,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "regal"
+    }
+   ]
+  },
+  {
+   "name": "lm-regal-night",
+   "about": "Regal cinema and the Wellington Fountain.",
+   "params": {
+    "pos": "causeway",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "regal_cinema",
+    "bearing": 315,
+    "dist": 62,
+    "height": 9,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "regal"
+    }
+   ]
+  },
+  {
+   "name": "lm-flora-day",
+   "about": "Flora Fountain.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "flora_fountain",
+    "bearing": 200,
+    "dist": 24,
+    "height": 5,
+    "fov": 50
+   },
+   "steps": [
+    {
+     "shot": "flora"
+    }
+   ]
+  },
+  {
+   "name": "lm-flora-night",
+   "about": "Flora Fountain.",
+   "params": {
+    "pos": "flora",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "flora_fountain",
+    "bearing": 200,
+    "dist": 24,
+    "height": 5,
+    "fov": 50
+   },
+   "steps": [
+    {
+     "shot": "flora"
+    }
+   ]
+  },
+  {
+   "name": "lm-wankhede-day",
+   "about": "Wankhede from the sea side.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "wankhede",
+    "bearing": 270,
+    "dist": 170,
+    "height": 40,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "wankhede"
+    }
+   ]
+  },
+  {
+   "name": "lm-wankhede-night",
+   "about": "Wankhede from the sea side.",
+   "params": {
+    "pos": "flora",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "wankhede",
+    "bearing": 270,
+    "dist": 170,
+    "height": 40,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "wankhede"
+    }
+   ]
+  },
+  {
+   "name": "lm-university-day",
+   "about": "Convocation hall beside the Rajabai Tower.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "university",
+    "bearing": 265,
+    "dist": 95,
+    "height": 8,
+    "fov": 62
+   },
+   "steps": [
+    {
+     "shot": "university"
+    }
+   ]
+  },
+  {
+   "name": "lm-university-night",
+   "about": "Convocation hall beside the Rajabai Tower.",
+   "params": {
+    "pos": "flora",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "university",
+    "bearing": 265,
+    "dist": 95,
+    "height": 8,
+    "fov": 62
+   },
+   "steps": [
+    {
+     "shot": "university"
+    }
+   ]
+  },
+  {
+   "name": "lm-horniman-day",
+   "about": "Town Hall over the Horniman garden.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "townhall",
+    "bearing": 270,
+    "dist": 135,
+    "height": 30,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "horniman"
+    }
+   ]
+  },
+  {
+   "name": "lm-horniman-dusk",
+   "about": "Town Hall over the Horniman garden.",
+   "params": {
+    "pos": "flora",
+    "time": 19,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "townhall",
+    "bearing": 270,
+    "dist": 135,
+    "height": 30,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "horniman"
+    }
+   ]
+  },
+  {
+   "name": "lm-gateway-day",
+   "about": "Gateway of India.",
+   "params": {
+    "pos": "gateway",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "gateway",
+    "bearing": 90,
+    "dist": 62,
+    "height": 8,
+    "fov": 55
+   },
+   "steps": [
+    {
+     "shot": "gateway"
+    }
+   ]
+  },
+  {
+   "name": "lm-gateway-night",
+   "about": "Gateway of India.",
+   "params": {
+    "pos": "gateway",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "gateway",
+    "bearing": 90,
+    "dist": 62,
+    "height": 8,
+    "fov": 55
+   },
+   "steps": [
+    {
+     "shot": "gateway"
+    }
+   ]
+  },
+  {
+   "name": "lm-crawford-day",
+   "about": "Crawford Market.",
+   "params": {
+    "pos": "crawford",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "crawford",
+    "bearing": 150,
+    "dist": 80,
+    "height": 9,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "crawford"
+    }
+   ]
+  },
+  {
+   "name": "lm-crawford-night",
+   "about": "Crawford Market.",
+   "params": {
+    "pos": "crawford",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "crawford",
+    "bearing": 150,
+    "dist": 80,
+    "height": 9,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "crawford"
+    }
+   ]
+  },
+  {
+   "name": "lm-ballard-day",
+   "about": "Ballard Estate.",
+   "params": {
+    "pos": "ballard",
+    "time": 12,
+    "weather": "clear",
+    "cam": "290,5,-141,63,8,66"
+   },
+   "steps": [
+    {
+     "shot": "ballard"
+    }
+   ]
+  },
+  {
+   "name": "lm-ballard-night",
+   "about": "Ballard Estate.",
+   "params": {
+    "pos": "ballard",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "290,5,-141,63,8,66"
+   },
+   "steps": [
+    {
+     "shot": "ballard"
+    }
+   ]
+  },
+  {
+   "name": "lm-eros-day",
+   "about": "Eros cinema.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "eros",
+    "bearing": 75,
+    "dist": 80,
+    "height": 10,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "eros"
+    }
+   ]
+  },
+  {
+   "name": "lm-eros-night",
+   "about": "Eros cinema.",
+   "params": {
+    "pos": "flora",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "eros",
+    "bearing": 75,
+    "dist": 80,
+    "height": 10,
+    "fov": 60
+   },
+   "steps": [
+    {
+     "shot": "eros"
+    }
+   ]
+  },
+  {
+   "name": "lm-cst-day",
+   "about": "CST.",
+   "params": {
+    "pos": "cst",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "cst",
+    "bearing": 228,
+    "dist": 120,
+    "height": 12,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "shot": "cst"
+    }
+   ]
+  },
+  {
+   "name": "lm-cst-night",
+   "about": "CST.",
+   "params": {
+    "pos": "cst",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "cst",
+    "bearing": 228,
+    "dist": 120,
+    "height": 12,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "shot": "cst"
+    }
+   ]
+  },
+  {
+   "name": "lm-highcourt-day",
+   "about": "High Court across the Oval.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "highcourt",
+    "bearing": 266,
+    "dist": 110,
+    "height": 10,
+    "fov": 66
+   },
+   "steps": [
+    {
+     "shot": "highcourt"
+    }
+   ]
+  },
+  {
+   "name": "lm-highcourt-night",
+   "about": "High Court across the Oval.",
+   "params": {
+    "pos": "flora",
+    "time": 20.5,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "highcourt",
+    "bearing": 266,
+    "dist": 110,
+    "height": 10,
+    "fov": 66
+   },
+   "steps": [
+    {
+     "shot": "highcourt"
+    }
+   ]
+  },
+  {
+   "name": "lm-soona-day",
+   "about": "Soona Mahal, the yellow Art Deco corner.",
+   "params": {
+    "pos": "marine-drive",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-478,5,-108,62,12,65"
+   },
+   "steps": [
+    {
+     "shot": "soona"
+    }
+   ]
+  },
+  {
+   "name": "lm-soona-night",
+   "about": "Soona Mahal, the yellow Art Deco corner.",
+   "params": {
+    "pos": "marine-drive",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "-478,5,-108,62,12,65"
+   },
+   "steps": [
+    {
+     "shot": "soona"
+    }
+   ]
+  },
+  {
+   "name": "lm-wellington-day",
+   "about": "Regal circle and the Wellington Fountain.",
+   "params": {
+    "pos": "causeway",
+    "time": 12,
+    "weather": "clear",
+    "cam": "20,3,428,40,8,60"
+   },
+   "steps": [
+    {
+     "shot": "wellington"
+    }
+   ]
+  }
+ ]
+}

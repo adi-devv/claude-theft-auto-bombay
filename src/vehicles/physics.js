@@ -7,10 +7,9 @@ const G9 = 9.81;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
-const SLIP_PEAK = 0.13; // rad: slip angle of peak lateral force
-// Normalised lateral force vs slip: rises to 1 at the peak, then falls to `slide`.
-function tyre(slip, slide) {
-  const x = Math.abs(slip) / SLIP_PEAK, s = slip < 0 ? -1 : 1;
+// Normalised lateral force vs slip: rises to 1 at `peak` (rad), then falls to `slide`.
+function tyre(slip, slide, peak) {
+  const x = Math.abs(slip) / peak, s = slip < 0 ? -1 : 1;
   if (x < 1) return s * x * (1.5 - 0.5 * x * x);
   return s * (1 - (1 - slide) * Math.min(1, (x - 1) / 2.2));
 }
@@ -23,11 +22,13 @@ export function initState(v) {
     yawRate: 0, steer: 0, steerAngle: 0, ax: 0, ay: 0, slip: 0, slipF: 0, slipR: 0, spin: 0, rpm: 0.12, gear: 1, shiftT: 0,
     roll: 0, rollV: 0, pitch: 0, pitchV: 0, tip: 0, tipV: 0, tipped: false, tipDir: 0, tipT: 0, y: 0, vy: 0, gPitch: 0, gRoll: 0,
     surf: 'road', wheelAng: 0, wheelAngR: 0, drifting: false, airborne: false, asleep: false, still: 0, gy: [0, 0, 0, 0], gyi: 0,
+    fyF: 0, fyR: 0, xfer: 0, thrL: 0, brk: 0, lift: 0, bob: 0,
   });
 }
 
 // World callbacks: env = { groundY(x,z), surface(x,z), wet }.
 export function stepVehicle(v, dt, env, full) {
+  if (v.spec.water) return stepBoat(v, dt, env);
   const s = v.spec, c = v.ctrl, h = v.heading;
   const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
   let u = v.vel.x * fx + v.vel.z * fz, w = v.vel.x * rx + v.vel.z * rz;
@@ -36,14 +37,17 @@ export function stepVehicle(v, dt, env, full) {
   groundSamples(v, env, fx, fz, rx, rz, full);
   const alive = !v.destroyed && !v.tipped && !v.sunk;
   const driven = !!v.driver && alive;
-  const thr = driven ? clamp(c.throttle || 0, -1, 1) : 0, brk = driven ? clamp(c.brake || 0, 0, 1) : v.driver || v.tipped ? 0 : 0.14;
+  const thr = driven ? clamp(c.throttle || 0, -1, 1) : 0, brkAsk = driven ? clamp(c.brake || 0, 0, 1) : v.driver || v.tipped ? 0 : 0.14;
   const hb = driven ? !!c.handbrake : !v.driver && !v.tipped && Math.abs(u) < 2.5; // an abandoned car rolls on in gear, then stops
+
+  v.brk += clamp(brkAsk - v.brk, -9 * dt, s.brakeRate * dt); // line pressure builds, so the nose dives and does not snap
+  const brk = v.brk;
 
   if (v.tipped) return tippedStep(v, dt, fx, fz, rx, rz, u, w);
 
   // ---- steering ----
   const want = driven ? clamp(c.steer || 0, -1, 1) : 0;
-  const rate = s.steerRate * (want === 0 || Math.sign(want) !== Math.sign(v.steer) ? 1.6 : 1) * dt;
+  const SLIP_PEAK = s.peak, rate = (s.steerRate / (1 + Math.abs(u) * s.steerLag)) * (want === 0 || Math.sign(want) !== Math.sign(v.steer) ? 1.6 : 1) * dt;
   v.steer += clamp(want - v.steer, -rate, rate);
   const mu = s.mu * (SURF[v.surf] ?? 0.95) * (1 - 0.3 * env.wet) * (v.flat ? 0.8 : 1);
   const u2 = Math.max(1, u * u);
@@ -59,7 +63,12 @@ export function stepVehicle(v, dt, env, full) {
 
   // ---- loads ----
   const N = m * G9 * (v.airborne ? 0.05 : 1);
-  const transfer = clamp((v.ax * s.cg) / (L * G9), -0.32, 0.32);
+  // Weight takes a moment to move: the transfer follows the body, not the pedals.
+  v.xfer += (clamp((v.ax * s.cg * s.xferK) / (L * G9), -0.34, 0.34) - v.xfer) * Math.min(1, dt * s.xferRate);
+  const transfer = v.xfer;
+  // Lifting off (or braking) in a bend unsettles the rear for about half a second.
+  v.thrL += (Math.max(0, thr) - v.thrL) * Math.min(1, dt * (thr > v.thrL ? 4 : 1.7));
+  v.lift = clamp(v.thrL - Math.max(0, thr), 0, 1) * Math.min(1, Math.abs(v.ay) / (0.5 * mu * G9));
   const Nf = N * clamp(s.fShare - transfer, 0.08, 0.92), Nr = N - Nf;
 
   // ---- engine ----
@@ -86,9 +95,13 @@ export function stepVehicle(v, dt, env, full) {
   if (hb) { fxR = -Math.sign(u) * Math.min(Nr * mu * s.hbrake, capU * 0.5); latR = speed > 3 ? s.hbGrip : 1; }
 
   // ---- axles ----
-  const muF = mu, muR = mu * s.muRear;
+  const muF = mu, muR = mu * s.muRear * (1 - s.liftOff * v.lift);
   const maxF = muF * Nf, maxR = muR * Nr;
   let wheelspin = 0;
+  if (thr > 0 && !hb) { // cornering first, then power: a sensible right foot
+    const room = Math.max(0.25, 1 - s.feather * Math.min(1, Math.abs(v.ay) / (mu * G9)));
+    fxF = Math.min(fxF, maxF * Math.max(room, 1 - 2 * Math.abs(v.steer))); fxR = Math.min(fxR, maxR * Math.max(room, 1 - 2 * Math.abs(v.steer)));
+  }
   if (Math.abs(fxF) > maxF * 0.98) { if (thr) wheelspin = Math.max(wheelspin, Math.abs(fxF) / maxF - 0.98); fxF = Math.sign(fxF) * maxF * (thr ? 0.9 : 0.96); }
   if (Math.abs(fxR) > maxR * 0.98) { if (thr) wheelspin = Math.max(wheelspin, Math.abs(fxR) / maxR - 0.98); fxR = Math.sign(fxR) * maxR * (thr ? 0.88 : 0.94); }
   const latF = Math.sqrt(Math.max(0.12, 1 - (fxF / maxF) ** 2)), latRR = Math.sqrt(Math.max(0.12, 1 - (fxR / maxR) ** 2)) * latR;
@@ -96,10 +109,15 @@ export function stepVehicle(v, dt, env, full) {
   const vlR = w - b * v.yawRate;
   const eps = 1.2;
   const sF = Math.atan2(vlF, Math.max(eps, Math.abs(vgF))), sR = Math.atan2(vlR, Math.max(eps, speed));
-  let fyF = -maxF * latF * tyre(sF, s.slide), fyR = -maxR * latRR * tyre(sR, s.slide);
+  let fyF = -maxF * latF * tyre(sF, s.slide, SLIP_PEAK), fyR = -maxR * latRR * tyre(sR, s.slide, SLIP_PEAK);
+  // A lifted wheel carries nothing, so grip falls away as a three-wheeler tips: it balances, warns, then goes.
+  if (s.tipG && v.tip) { const k = Math.max(0.2, 1 - s.tipEase * Math.abs(v.tip)); fyF *= k; fyR *= k; }
   // At low speed cap each force to what stops the sideways motion in one step (no jitter).
   const cF = Math.abs(vlF) / (dt * (1 / m + (a * a) / I)) * 0.8, cR = Math.abs(vlR) / (dt * (1 / m + (b * b) / I)) * 0.8;
   fyF = clamp(fyF, -cF, cF); fyR = clamp(fyR, -cR, cR);
+  // Tyre relaxation: the carcass has to roll about a metre before the side force is all there.
+  const rl = speed < 3 ? 1 : Math.min(1, (speed * dt) / s.relax);
+  fyF = v.fyF += (fyF - v.fyF) * rl; fyR = v.fyR += (fyR - v.fyR) * rl;
 
   // ---- sum ----
   const surfDrag = (SURF_DRAG[v.surf] || 0) * m * Math.min(1, speed / 3);
@@ -168,8 +186,9 @@ function groundSamples(v, env, fx, fz, rx, rz, full) {
   if (full || v.gyi === 0 || v.surfT === undefined) { v.surf = env.surface(P.x, P.z) || 'road'; v.surfT = 0; }
   const g = v.gy, mean = (g[0] + g[1] + g[2] + g[3]) / 4;
   v.gyMean = v.surf === 'water' ? -1.4 : mean;
-  v.gPitch = Math.atan2((g[0] + g[1]) / 2 - (g[2] + g[3]) / 2, s.wheelbase);
-  v.gRoll = Math.atan2((g[1] + g[3]) / 2 - (g[0] + g[2]) / 2, s.width * 0.8);
+  const gp = Math.atan2((g[0] + g[1]) / 2 - (g[2] + g[3]) / 2, s.wheelbase), gr = Math.atan2((g[1] + g[3]) / 2 - (g[0] + g[2]) / 2, s.width * 0.8);
+  const k = Math.abs(v.speed) > 0.5 ? 0.3 : 1; // tyres roll up a kerb, they do not teleport
+  v.gPitch += (gp - v.gPitch) * k; v.gRoll += (gr - v.gRoll) * k;
 }
 
 function bodyMotion(v, s, dt, ay, ax) {
@@ -184,22 +203,64 @@ function bodyMotion(v, s, dt, ay, ax) {
     const target = clamp(Math.atan(ay / G9) * 1.02, -0.95, 0.95) * Math.min(1, Math.abs(v.speed) / 3);
     v.rollV += (110 * (target - v.roll) - 17 * v.rollV) * dt; v.roll += v.rollV * dt;
   } else {
-    const wn = s.rollHz * 6.283, target = clamp(-(ay / G9) * s.roll, -0.3, 0.3);
+    const wn = s.rollHz * 6.283, target = clamp(-(v.ay / G9) * s.roll, -0.3, 0.3);
     v.rollV += (wn * wn * (target - v.roll + v.tip) - 2 * s.rollDamp * wn * (v.rollV - v.tipV)) * dt; v.roll += v.rollV * dt;
   }
-  const wp = s.rollHz * 1.15 * 6.283, pt = clamp((ax / G9) * s.pitch, -0.12, 0.12) + v.gPitch;
-  v.pitchV += (wp * wp * (pt - v.pitch) - 2 * Math.max(0.3, s.rollDamp) * wp * v.pitchV) * dt; v.pitch += v.pitchV * dt;
+  const wp = s.pitchHz * 6.283, pt = clamp((v.ax / G9) * s.pitch, -0.17, 0.17) + v.gPitch;
+  v.pitchV += (wp * wp * (pt - v.pitch) - 2 * s.pitchDamp * wp * v.pitchV) * dt; v.pitch += v.pitchV * dt;
 
   // Rigid tipping about the outer wheels (autorickshaws).
   if (s.tipG) {
     const hgt = s.cg, ht = s.tipHalf, side = v.tip !== 0 ? Math.sign(v.tip) : ay > 0 ? -1 : 1; // lean away from the turn
     const A = -side * ay, T = Math.abs(v.tip), k = hgt * hgt + ht * ht;
     const acc2 = (A * (hgt * Math.cos(T) + ht * Math.sin(T)) - G9 * (ht * Math.cos(T) - hgt * Math.sin(T))) / k;
-    let q = v.tipV * side + acc2 * dt, t = T + q * dt;
+    let q = (v.tipV * side + acc2 * dt) * (1 - 1.6 * dt), t = T + q * dt;
     if (t <= 0) { t = 0; q = q < -0.6 ? -q * 0.25 : 0; }
     v.tip = t * side; v.tipV = q * side;
     if (t > Math.atan(ht / hgt) + 0.12) { v.tipped = true; v.tipDir = side; v.tipT = 0; }
   }
+}
+
+// Boats: thrust against drag, a hull that slides sideways, slow rudder, planing trim and swell.
+export const SEA_Y = -1.55;
+const RIM = [[0, -1], [0.7, -0.8], [-0.7, -0.8], [1, 0], [-1, 0], [0.9, 1], [-0.9, 1], [0, 1]];
+function stepBoat(v, dt, env) {
+  const s = v.spec, c = v.ctrl, h = v.heading, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
+  let u = v.vel.x * fx + v.vel.z * fz, w = v.vel.x * rx + v.vel.z * rz;
+  const on = !!v.driver && !v.destroyed, thr = on ? clamp((c.throttle || 0) - (u > 0.5 ? (c.brake || 0) * 0.8 : 0), -1, 1) : 0, want = on ? clamp(c.steer || 0, -1, 1) : 0;
+  v.steer += clamp(want - v.steer, -s.steerRate * dt, s.steerRate * dt); v.steerAngle = v.steer * 0.5;
+  v.thrL += (thr - v.thrL) * Math.min(1, dt * s.spool); // the propeller takes time to bite
+  const top = s.topSpeed, q = u / top;
+  let ax = v.thrL * s.a0 * (v.thrL < 0 ? 0.55 : 1) - s.a0 * (0.72 * q * Math.abs(q) + 0.28 * q) - Math.sign(u) * (Math.abs(v.steer * u) / top) * s.a0 * 0.22;
+  if (!on && Math.abs(u) < 0.4) ax -= u;
+  u += ax * dt; w *= Math.max(0, 1 - s.keel * dt * (0.5 + 0.5 * Math.min(1, Math.abs(u) / 6)));
+  const slow = 1 - clamp(Math.abs(u) / 3, 0, 1), bite = clamp(Math.abs(u) / (top * 0.3), 0, 1) * Math.sign(u) + 0.3 * Math.max(0, v.thrL) * slow;
+  v.yawRate += (v.steer * s.turn * clamp(bite, -1, 1) * (1 - 0.3 * Math.min(1, Math.abs(q))) - v.yawRate) * Math.min(1, dt * s.turnLag);
+  v.vel.x = fx * u + rx * w; v.vel.z = fz * u + rz * w;
+  v.heading = wrap(h + v.yawRate * dt); v.pos.x += v.vel.x * dt; v.pos.z += v.vel.z * dt;
+  // Land, steps and jetties: feel for them around the rim.
+  for (let i = 0; i < RIM.length; i++) {
+    const lx = RIM[i][0] * v.hx, lz = RIM[i][1] * v.hz, dx = rx * lx - fx * lz, dz = rz * lx - fz * lz;
+    if (env.surface(v.pos.x + dx, v.pos.z + dz) === 'water') continue;
+    const l = Math.hypot(dx, dz) || 1, nx = -dx / l, nz = -dz / l, vn = v.vel.x * nx + v.vel.z * nz;
+    v.pos.x += nx * 0.05; v.pos.z += nz * 0.05;
+    if (vn < 0) {
+      v.vel.x -= nx * vn * 1.25; v.vel.z -= nz * vn * 1.25; v.yawRate += clamp((RIM[i][0] * RIM[i][1]) * vn * 0.05, -0.4, 0.4);
+      if (-vn > 0.8) v.landHit = Math.max(v.landHit || 0, -vn);
+    }
+  }
+  v.ax += (ax - v.ax) * 0.2; v.ay = v.yawRate * u; v.speed = v.vel.x * Math.sin(v.heading) - v.vel.z * Math.cos(v.heading);
+  v.surf = 'water'; v.slip = 0; v.gear = v.thrL < -0.05 ? -1 : 1;
+  v.rpm += ((on ? 0.14 + 0.6 * Math.abs(v.thrL) + 0.25 * Math.abs(q) : 0) - v.rpm) * 0.08;
+  // Trim: the bow climbs onto the plane, then settles; the hull banks into the turn; swell does the rest.
+  v.bob += dt;
+  const t = v.bob, id = v.id || 0, sea = s.swell * (1 + 1.6 * (env.wet || 0)), k = Math.abs(q), hump = Math.exp(-(((k - 0.42) / 0.26) ** 2));
+  const pt = s.bow * (hump + 0.42 * Math.min(1, k)) * Math.min(1, k * 6) * Math.sign(u || 1) + v.ax * 0.012 + sea * 0.022 * Math.sin(t * 1.25 + v.pos.z * 0.12 + id) + (k > 0.4 ? 0.012 * Math.sin(t * 7.3) * k * s.swell : 0);
+  const rt = clamp(v.ay * s.bank, -0.38, 0.38) + sea * 0.035 * Math.sin(t * 0.9 + v.pos.x * 0.15 + id * 2);
+  v.pitchV += (14 * (pt - v.pitch) - 4.2 * v.pitchV) * dt; v.pitch += v.pitchV * dt;
+  v.rollV += (11 * (rt - v.roll) - 3.4 * v.rollV) * dt; v.roll += v.rollV * dt;
+  const yt = SEA_Y + sea * 0.07 * Math.sin(t * 1.1 + v.pos.x * 0.1) + s.rise * Math.min(1, k * 1.4) - (v.destroyed ? Math.min(3, (v.sinkT += dt) * 0.25) : 0);
+  v.vy += (20 * (yt - v.y) - 6 * v.vy) * dt; v.y += v.vy * dt; v.pos.y = v.y; v.gyMean = SEA_Y;
 }
 
 function tippedStep(v, dt, fx, fz, rx, rz, u, w) {

@@ -26,11 +26,15 @@ const FOOD = {
     { id: 'berry', name: 'Berry pulao, full plate', note: 'Full health', price: 420, health: 100 },
   ],
   street: [
-    { id: 'vada', name: 'Vada pav', note: '+25 health', price: 30, health: 25 },
+    { id: 'vada', name: 'Vada pav', note: '+25 health', price: 20, health: 25 },
     { id: 'bhaji', name: 'Pav bhaji, extra butter', note: '+60 health', price: 140, health: 60 },
     { id: 'dosa', name: 'Mysore masala dosa', note: 'Full health', price: 260, health: 100 },
   ],
 };
+// Vada pav stalls: CITY draws them and lists them in spawnPoints.stalls. These street corners
+// stand in, with our own kiosk, until that list exists.
+const VADA = [{ id: 'vada', name: 'Vada pav', note: '+25 health', price: 20, health: 25, eat: true }];
+const CORNERS = [['promenade', 'md3', 0.3, -1], ['chowpatty', 'md4', 0.86, -1], ['churchgate', 'vn1', 0.35, 1], ['cst', 'dn2', 0.88, 1], ['flora', 'mg1', 0.12, -1], ['causeway', 'cc1', 0.4, 1], ['gateway', 'pj1', 0.18, 1], ['crawford', 'dn3', 0.85, -1]];
 const ARMS = [
   { id: 'pistol', name: 'Kolaba 9 pistol', note: '24 rounds included', price: 6000, weapon: 'pistol', ammo: 24 },
   { id: 'shotgun', name: 'Dockyard Pump shotgun', note: '12 shells included', price: 14000, weapon: 'shotgun', ammo: 12 },
@@ -54,7 +58,9 @@ const PAINT = {
 export function createShops(G) {
   const net = G.world.roadnet, list = [];
 
-  for (const def of SHOPS) {
+  const cityStalls = (G.world.spawnPoints?.stalls || []).filter((s) => s.kind === 'vadapav');
+  const corners = cityStalls.length ? [] : CORNERS.map(([id, road, f, side]) => ({ id: `vada_${id}`, kind: 'food', name: 'Vada Pav', sub: 'Garam garam · extra chutney', road, f, side, items: VADA, quick: true }));
+  for (const def of [...SHOPS, ...corners]) {
     const r = net.road(def.road);
     if (!r) continue;
     const foot = def.side > 0 ? r.footR : r.footL, s = r.sA + (r.sB - r.sA) * def.f;
@@ -64,19 +70,27 @@ export function createShops(G) {
     const at = net.offsetPoint(r, s, def.side * (def.kind === 'garage' ? r.half - 1.7 : r.half + foot - 2.15));
     list.push({
       ...def, x: at.x, z: at.z, heading: h, stall: { x: stall.x, z: stall.z }, radius: def.kind === 'garage' ? 3.4 : 1.7,
-      items: def.kind === 'food' ? FOOD[def.menu] : def.kind === 'arms' ? ARMS : GARAGE,
+      items: def.items || def.kind === 'food' ? FOOD[def.menu] : def.kind === 'arms' ? ARMS : GARAGE,
     });
+    if (def.items) list[list.length - 1].items = def.items;
   }
+  cityStalls.forEach((s, i) => {
+    // The customer's side is the open one: in front, else behind, else beside.
+    const h = s.heading || 0;
+    let at = { x: s.x, z: s.z };
+    for (const t of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) { const x = s.x + Math.sin(h + t) * 1.6, z = s.z - Math.cos(h + t) * 1.6; if (!G.world.colliders.blocked(x, z, 0.35) && G.world.surface(x, z) !== 'road') { at = { x, z }; break; } }
+    list.push({ id: `vada_${i}`, kind: 'food', name: 'Vada Pav', sub: 'Garam garam · extra chutney', items: VADA, quick: true, drawn: true, x: at.x, z: at.z, heading: h, stall: { x: s.x, z: s.z }, radius: 2 });
+  });
 
   // ---------- kiosks: one mesh for all bodies, one for all sign faces ----------
   function build() {
     const parts = [], signPos = [], signUv = [], signIdx = [];
-    const W = 1024, ROW = 80, H = 1024;
+    const W = 1024, ROW = 80, H = 2048;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d');
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
     const F = new THREE.Matrix4(), E = new THREE.Euler(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
-    list.forEach((s, i) => {
+    list.filter((s) => !s.drawn).forEach((s, i) => {
       const p = PAINT[s.kind], g = G.world.groundY(s.stall.x, s.stall.z);
       const start = parts.length, add = (o) => parts.push(o);
       // Local frame: front faces −Z.
@@ -162,23 +176,28 @@ export function createShops(G) {
     if (it.off) { G.audio?.play?.('deny', {}); return { ok: false, msg: it.off }; }
     G.combat.money(-it.price, `shop:${shop.kind}`);
     if (it.health) p.health = Math.min(p.maxHealth, p.health + it.health);
+    if (it.eat && !p.vehicle) {
+      if (G.characters?.clips?.includes?.('eat')) p.character?.play?.('eat', { fade: 0.15, loop: false, restart: true });
+      G.events.emit('player:eat', { item: it.id });
+      G.stats.vadapav = (G.stats.vadapav || 0) + 1;
+    }
     if (it.armour) p.armour = 100;
     if (it.weapon) G.combat.give(it.weapon, it.ammo, true);
     if (it.ammoFor) G.combat.give(it.ammoFor, it.ammo, false);
     if (it.repair && p.vehicle) {
       const v = p.vehicle;
       if (v.repair) v.repair(); else { v.health = 1000; v.onFire = false; v.fuse = 0; v.crack = 0; v.lost = 0; v.burn = 0; v.dent?.fill?.(0); }
-      if (it.respray) { if (v.respray) v.respray(); else if (Array.isArray(v.paint) && !['taxi', 'police', 'bus', 'auto'].includes(v.type)) v.paint = [...COATS[(G.stats.purchases || 0) % COATS.length]]; if (G.wantedSys?.clear) G.wantedSys.clear(); else p.wanted = 0; }
+      if (it.respray) { if (v.respray) v.respray(COATS[(G.stats.purchases || 0) % COATS.length]); else if (Array.isArray(v.paint) && !['taxi', 'police', 'bus', 'auto'].includes(v.type)) v.paint = [...COATS[(G.stats.purchases || 0) % COATS.length]]; if (G.wantedSys?.clear) G.wantedSys.clear(); else p.wanted = 0; }
     }
     G.stats.purchases = (G.stats.purchases || 0) + 1;
     G.audio?.play?.(it.repair ? 'spray' : 'cash', {});
-    return { ok: true, msg: `${it.name} — thank you, come again` };
+    return { ok: true, msg: it.eat ? `Vada pav, extra chutney. +${it.health} health` : `${it.name} — thank you, come again` };
   }
 
   return {
     list, build, buy, stock,
     // The shop whose marker the player is standing (or parked) in.
     at(x, z, pad = 0) { for (const s of list) if (Math.hypot(s.x - x, s.z - z) < s.radius + pad) return s; return null; },
-    markers: () => list.map((s) => ({ id: `shop:${s.id}`, kind: s.kind, x: s.x, z: s.z, label: s.name, blip: true, radius: s.radius, shop: s.id })),
+    markers: () => list.map((s) => ({ id: `shop:${s.id}`, kind: s.quick ? 'vadapav' : s.kind, x: s.x, z: s.z, label: s.name, blip: true, radius: s.radius, shop: s.id })),
   };
 }

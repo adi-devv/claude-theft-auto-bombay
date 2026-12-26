@@ -30,9 +30,9 @@ export function createSynth(ctx) {
   // ---------- the sound list: name → { len, wet, fn(out, t, pitch) } ----------
   const S = {
     pistol: { len: 0.6, wet: 0.35, fn(o, t, p) { noise(o, t, { type: 'lowpass', f: 7000 * p, f2: 500, a: 0.001, d: 0.16, g: 1.1 }); tone(o, t, { f: 210 * p, f2: 48, d: 0.11, g: 0.9, a: 0.001 }); noise(o, t + 0.05, { f: 2600, q: 3, d: 0.03, g: 0.18 }); } },
-    shotgun: { len: 1.2, wet: 0.45, fn(o, t, p) { noise(o, t, { type: 'lowpass', f: 4600 * p, f2: 180, a: 0.001, d: 0.34, g: 1.5 }); tone(o, t, { f: 130 * p, f2: 32, d: 0.26, g: 1.2, a: 0.001 }); noise(o, t + 0.36, { f: 1500, q: 4, d: 0.05, g: 0.3 }); noise(o, t + 0.5, { f: 2200, q: 4, d: 0.05, g: 0.3 }); } },
+    shotgun: { len: 1.2, wet: 0.45, fn(o, t, p) { noise(o, t, { type: 'lowpass', f: 4600 * p, f2: 180, a: 0.001, d: 0.34, g: 0.85 }); tone(o, t, { f: 130 * p, f2: 32, d: 0.26, g: 0.6, a: 0.001 }); noise(o, t + 0.36, { f: 1500, q: 4, d: 0.05, g: 0.3 }); noise(o, t + 0.5, { f: 2200, q: 4, d: 0.05, g: 0.3 }); } },
     rifle: { len: 0.45, wet: 0.35, fn(o, t, p) { noise(o, t, { type: 'highpass', f: 900 * p, a: 0.001, d: 0.07, g: 0.75 }); noise(o, t, { type: 'lowpass', f: 3600 * p, f2: 300, a: 0.001, d: 0.13, g: 1 }); tone(o, t, { type: 'triangle', f: 260 * p, f2: 60, d: 0.08, g: 0.8, a: 0.001 }); } },
-    explosion: { len: 3, wet: 0.7, fn(o, t, p) { noise(o, t, { type: 'lowpass', f: 2400 * p, f2: 60, a: 0.004, d: 1.7, g: 2.2 }); tone(o, t, { f: 95 * p, f2: 22, d: 1.1, g: 1.6 }); noise(o, t, { type: 'highpass', f: 2500, a: 0.001, d: 0.12, g: 0.8 }); for (let i = 0; i < 9; i++) noise(o, t + 0.25 + rnd.next() * 1.2, { f: 1200 + rnd.next() * 3000, q: 5, d: 0.05, g: 0.18 }); } },
+    explosion: { len: 3, wet: 0.7, fn(o, t, p) { noise(o, t, { type: 'lowpass', f: 2400 * p, f2: 60, a: 0.004, d: 1.7, g: 1 }); tone(o, t, { f: 95 * p, f2: 22, d: 1.1, g: 0.65 }); noise(o, t, { type: 'highpass', f: 2500, a: 0.001, d: 0.12, g: 0.3 }); for (let i = 0; i < 9; i++) noise(o, t + 0.25 + rnd.next() * 1.2, { f: 1200 + rnd.next() * 3000, q: 5, d: 0.05, g: 0.18 }); } },
     empty: { len: 0.1, fn(o, t) { noise(o, t, { f: 3200, q: 6, d: 0.03, g: 0.5 }); } },
     reload: { len: 0.6, fn(o, t) { noise(o, t, { f: 1400, q: 5, d: 0.05, g: 0.45 }); noise(o, t + 0.22, { f: 900, q: 4, d: 0.08, g: 0.4 }); } },
     reloaded: { len: 0.3, fn(o, t) { noise(o, t, { f: 1900, q: 5, d: 0.05, g: 0.6 }); noise(o, t + 0.09, { f: 2700, q: 6, d: 0.04, g: 0.6 }); } },
@@ -45,6 +45,14 @@ export function createSynth(ctx) {
     crash: { len: 1.1, wet: 0.3, fn(o, t, p) { noise(o, t, { type: 'lowpass', f: 3200 * p, f2: 200, a: 0.001, d: 0.4, g: 1.3 }); tone(o, t, { f: 110 * p, f2: 40, d: 0.2, g: 0.9 }); for (let i = 0; i < 7; i++) tone(o, t + rnd.next() * 0.25, { type: 'triangle', f: 1500 + rnd.next() * 4200, d: 0.09, g: 0.07 }); } },
     bump: { len: 0.4, fn(o, t, p) { tone(o, t, { f: 100 * p, f2: 45, d: 0.13, g: 0.7 }); noise(o, t, { type: 'lowpass', f: 1000, d: 0.1, g: 0.5 }); } },
     hurt: { len: 0.35, fn(o, t) { tone(o, t, { type: 'triangle', f: 210, f2: 120, a: 0.01, d: 0.18, g: 0.45 }); noise(o, t, { type: 'lowpass', f: 700, d: 0.1, g: 0.4 }); } },
+    armour: { len: 0.3, fn(o, t) { noise(o, t, { type: 'lowpass', f: 1600, f2: 300, d: 0.09, g: 0.8 }); tone(o, t, { type: 'triangle', f: 480, f2: 210, d: 0.1, g: 0.25 }); } },
+    hitmark: { len: 0.09, fn(o, t) { noise(o, t, { f: 3400, q: 5, d: 0.025, g: 0.5 }); tone(o, t, { type: 'triangle', f: 1500, d: 0.03, g: 0.12 }); } },
+    hitkill: { len: 0.25, fn(o, t) { noise(o, t, { f: 2600, q: 4, d: 0.03, g: 0.5 }); tone(o, t + 0.03, { type: 'triangle', f: 720, f2: 360, d: 0.13, g: 0.3 }); } },
+    // Sparrows in a peepal, a koel's rising call, night insects, a stray dog two lanes away.
+    sparrow: { len: 1.1, wet: 0.2, fn(o, t, p) { let s = t; for (let i = 0; i < 6; i++) { const f = (3600 + rnd.next() * 1500) * p; tone(o, s, { f, f2: f * (0.75 + rnd.next() * 0.5), a: 0.006, d: 0.05, g: 0.16 }); s += 0.07 + rnd.next() * 0.13; } } },
+    koel: { len: 2.6, wet: 0.5, fn(o, t, p) { for (let i = 0; i < 4; i++) { const f = 760 * p * (1 + i * 0.09); tone(o, t + i * 0.6, { f, f2: f * 1.75, a: 0.05, hold: 0.1, d: 0.22, g: 0.1 + i * 0.03 }); } } },
+    insects: { len: 1.6, fn(o, t, p) { for (let i = 0; i < 12; i++) tone(o, t + i * 0.12 + rnd.next() * 0.01, { f: 4300 * p, a: 0.01, d: 0.05, g: 0.05 }); } },
+    dog: { len: 1.2, wet: 0.6, fn(o, t, p) { for (const d of [0, 0.32, 0.8]) { tone(o, t + d, { type: 'sawtooth', f: 420 * p, f2: 210 * p, a: 0.01, d: 0.11, g: 0.2 }); noise(o, t + d, { f: 900 * p, q: 1.5, a: 0.008, d: 0.1, g: 0.4 }); } } },
     step: { len: 0.12, fn(o, t, p) { noise(o, t, { type: 'lowpass', f: 700 * p, f2: 200, a: 0.002, d: 0.06, g: 1.3 }); noise(o, t + 0.01, { f: 2600 * p, q: 1, d: 0.02, g: 0.2 }); } },
     splash: { len: 0.2, fn(o, t, p) { noise(o, t, { f: 1500 * p, f2: 3200, q: 0.8, a: 0.004, d: 0.1, g: 0.35 }); noise(o, t, { type: 'lowpass', f: 600, d: 0.05, g: 0.3 }); } },
     cash: { len: 0.6, fn(o, t) { for (const [i, f] of [1318, 1760, 2637].entries()) tone(o, t + i * 0.055, { type: 'triangle', f, d: 0.22, g: 0.2 }); noise(o, t, { f: 5200, q: 2, d: 0.05, g: 0.25 }); } },
@@ -74,6 +82,19 @@ export function createSynth(ctx) {
     horn_bike: { len: 0.3, fn(o, t, p) { for (const f of [587, 698]) tone(o, t, { type: 'square', f: f * p, a: 0.006, hold: 0.1, d: 0.04, g: 0.08 }); } },
   };
 
+  // Everything leaves through this: a gentle bus compressor, a fast limiter, then a soft
+  // ceiling that cannot pass ±0.97 whatever arrives. Used live and by the offline test.
+  function createMaster(dest) {
+    const comp = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor(), pre = ctx.createGain(), clip = ctx.createWaveShaper();
+    comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
+    lim.threshold.value = -7; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09;
+    const N = 2049, span = 4, c = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const x = (i / (N - 1) * 2 - 1) * span, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); }
+    pre.gain.value = 1 / span; clip.curve = c;
+    comp.connect(lim).connect(pre).connect(clip).connect(dest);
+    return comp;
+  }
+
   // Plays a sound into `out`. `far` 0..1 dulls it with distance.
   function play(name, out, t, { pitch = 1, gain = 1, pan = 0, far = 0, reverb = null } = {}) {
     const s = S[name];
@@ -87,7 +108,7 @@ export function createSynth(ctx) {
     return { len: s.len, off() { g.disconnect(); lp.disconnect(); pn.disconnect(); send?.disconnect(); } };
   }
 
-  return { ctx, white, brown, curve, impulse, noise, tone, env, play, names: Object.keys(S), sounds: S, rnd };
+  return { ctx, white, brown, curve, impulse, noise, tone, env, play, createMaster, names: Object.keys(S), sounds: S, rnd };
 }
 
 export const hornFor = (type) => ({ auto: 'horn_auto', taxi: 'horn_taxi', bus: 'horn_bus', van: 'horn_taxi', bike: 'horn_bike', scooter: 'horn_bike' }[type] || 'horn_car');

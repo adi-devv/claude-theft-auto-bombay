@@ -2,6 +2,7 @@
 // Model space: −Z forward, +X right (driver side), y = 0 at the road.
 import { Builder, M, PART, mat, withPart, curve, lerp, clamp, sstep } from './geo.js';
 
+export const FLOOR = 0.035; // cabin floor above the sill; spec.floorY tells the PEOPLE side where feet may go
 // Builds { body, glass } Builders. `p` is the shape description (see SHAPES below).
 export function buildCar(p) {
   const { L, W, sill, zF, zR, wheelR } = p;
@@ -106,13 +107,13 @@ export function buildCar(p) {
     b.use(M.black).box(sx * inner, wheelR + archR * 0.3, a, 0.02, archR * 1.5, archR * 2);
   }
   // Floor pan.
-  b.use(M.black).box(0, sill + 0.02, (z0 + z1) / 2, W * 0.86, 0.04, L * 0.9);
+  b.use(M.black).box(0, sill - 0.015, (z0 + z1) / 2, W * 0.86, 0.09, L * 0.9);
 
   // ---- interior tub ----
   const cz0 = cab.lines[0][0], cz1 = cab.lines[cab.lines.length - 1][0], belt = deck((cz0 + cz1) / 2), ihw = cabHW(0) - 0.05;
   const seatY = p.seatY, seatZ = p.seatZ, seatX = p.seatX;
   b.use(M.interior);
-  b.quad([-ihw, sill + 0.1, cz0], [ihw, sill + 0.1, cz0], [ihw, sill + 0.1, cz1], [-ihw, sill + 0.1, cz1]);
+  const fy = sill + FLOOR; b.quad([-ihw, fy, cz0], [ihw, fy, cz0], [ihw, fy, cz1], [-ihw, fy, cz1]);
   b.quad([-ihw, sill, cz0], [-ihw, belt, cz0], [-ihw, belt, cz1], [-ihw, sill, cz1]);
   b.quad([ihw, sill, doorZ1], [ihw, belt, doorZ1], [ihw, belt, cz1], [ihw, sill, cz1]);
   b.box(0, belt - 0.13, cz0 + 0.22, ihw * 2, 0.26, 0.44, { nx: 4 });               // dashboard
@@ -142,6 +143,7 @@ export function buildCar(p) {
   const mixL = (a, c, s) => [lerp(a[0], c[0], s), lerp(a[1], c[1], s)];
   const TV = [0, 0.05, 0.35, 0.65, 0.9, 1];
   for (const sx of [1, -1]) for (let i = 0; i < nL - 1; i++) {
+    if (p.open && i > 0) break;
     const A = LN[i], C = LN[i + 1], win = LN[i][2] === 'w';
     const door = sx > 0 && i === 1;
     b.door = g.door = door ? hinge : null;
@@ -169,12 +171,12 @@ export function buildCar(p) {
     return pt;
   };
   const bw = cab.bowF ?? 0.1, br = cab.bowR ?? 0.06;
-  const wpt = screen(LN[0], bw, -1); screen(LN[nL - 1], br, 1);
+  const wpt = screen(LN[0], bw, -1); if (!p.open) screen(LN[nL - 1], br, 1);
   // Wipers.
   b.use(M.black);
   for (const [u0, u1] of [[-0.75, -0.15], [0.05, 0.7]]) { const a = wpt(u0, 0.07, -0.012), c = wpt(u1, 0.16, -0.012); b.tube([a, c], 0.007, 4); }
   // Roof.
-  {
+  if (!p.open) {
     const zr0 = LN[0][1], zr1 = LN[nL - 1][1], rows = [], n = 9;
     const U = [-1, -0.93, -0.78, -0.4, 0, 0.4, 0.78, 0.93, 1];
     for (let i = 0; i <= n; i++) {
@@ -373,6 +375,110 @@ export const SHAPES = {
       modernFace(k, { grille: [0.4, 0.66, 0.84], lamp: [0.5, 0.74, 0.7, 0.88], tail: [0.72, 0.82, 0.62, 1.0], bump: 0.46 });
       b.use(M.black).box(0, 0.98, z1 + 0.006, 0.012, 1.1, 0.01); b.use(M.trim).box(0.08, 0.95, z1 + 0.02, 0.05, 0.14, 0.03);
       for (const s of [1, -1]) for (const y of [1.36, 1.5, 1.64]) b.use(M.paint).box(s * (k.HW * 0.95 - 0.05), y, 0.9, 0.05, 0.025, 2.2);
+    },
+  },
+
+  // Long, low executive car: fast roofline, upright chrome grille, full-width tail lamp.
+  sedan2: {
+    L: 4.9, W: 1.86, sill: 0.21, zF: -1.6, zR: 1.42, wheelR: 0.35, archR: 0.395, lip: 0.018,
+    deck: [[-2.45, 0.74], [-2.2, 0.85], [-1.7, 0.92], [-0.95, 0.985], [0.7, 1.02], [1.7, 1.04], [2.2, 1.02], [2.45, 0.95]],
+    plan: [[-2.45, 0.84], [-2.1, 0.94], [-1.4, 0.99], [0, 0.985], [1.3, 1], [2.0, 0.96], [2.45, 0.84]],
+    section: [[0, 0.93], [0.2, 0.965], [0.5, 0.98], [0.76, 1], [0.86, 0.985], [1, 0.95]],
+    bowF: 0.2, bowR: 0.16, leanF: 0.18, leanR: 0.22, shoulder: 0.075, chromeTrim: true, bonnetBulge: 0.026,
+    seatX: 0.4, seatY: 0.5, seatZ: 0.04, rearSeatZ: 1.0, seatMat: mat(0x8d6a48, 0.55),
+    cabin: { lines: [[-1.0, -0.2, 'p'], [-0.72, -0.1, 'w'], [0.36, 0.32, 'k'], [0.44, 0.4, 'w'], [1.36, 1.0, 'p'], [2.02, 1.12]], roofY: roof(1.41, 0.07, 0.15), roofHW: 0.61, crown: 0.055, bowF: 0.18, bowR: 0.16, bulge: 0.035 },
+    seams: [-0.72, 0.4, 1.32], handles: [0.24, 1.2], handleY: 0.84, mirrorZ: -0.6, handleMat: M.chrome,
+    detail(k) {
+      const { b, face, rect, z1, PART: P } = k;
+      face(-1, [[-0.3, 0.38], [0.3, 0.38], [0.36, 0.74], [-0.36, 0.74]], 0.02, M.chrome); face(-1, [[-0.275, 0.4], [0.275, 0.4], [0.335, 0.72], [-0.335, 0.72]], 0.024, GRILLE);
+      for (let i = -5; i <= 5; i++) face(-1, [[i * 0.05 - 0.007, 0.4], [i * 0.05 + 0.007, 0.4], [i * 0.06 + 0.007, 0.72], [i * 0.06 - 0.007, 0.72]], 0.034, M.chrome, 1);
+      for (const s of [1, -1]) {
+        face(-1, [[s * 0.43, 0.6], [s * 0.77, 0.63], [s * 0.77, 0.75], [s * 0.43, 0.7]], 0.01, M.black, 5);
+        for (const x of [0.51, 0.65]) { b.use(M.chrome).ring(s * x, 0.668, k.z0 - 0.018, 0.043, 0.008, 14); b.use(headM).lampDisc(s * x, 0.668, k.z0 - 0.02, 0.04, 0.02, -1, 12); }
+        face(-1, [[s * 0.43, 0.705], [s * 0.77, 0.755], [s * 0.77, 0.772], [s * 0.43, 0.72]], 0.016, headM, 4);
+        face(-1, [[s * 0.43, 0.585], [s * 0.77, 0.612], [s * 0.77, 0.628], [s * 0.43, 0.6]], 0.016, s > 0 ? M.indR : M.indL, 4);
+        face(-1, [[s * 0.44, 0.3], [s * 0.76, 0.33], [s * 0.72, 0.46], [s * 0.48, 0.42]], 0.014, GRILLE, 3);
+        face(1, rect(s * 0.42, 0.76, s * 0.8, 0.86), 0.02, M.tail, 4); face(1, rect(s * 0.56, 0.72, s * 0.8, 0.757), 0.02, s > 0 ? M.indR : M.indL, 2); face(1, rect(s * 0.42, 0.72, s * 0.555, 0.757), 0.02, M.rev, 2);
+        face(1, rect(s * 0.46, 0.27, s * 0.7, 0.33), 0.06, M.chrome, 2); face(1, rect(s * 0.48, 0.28, s * 0.68, 0.32), 0.066, M.black, 2);
+      }
+      face(1, rect(-0.42, 0.835, 0.42, 0.858), 0.02, M.tail, 6);
+      face(-1, rect(-0.74, 0.25, 0.74, 0.29), 0.05, withPart(M.trim, P.BUMPER_F), 10); face(-1, rect(-0.42, 0.29, 0.42, 0.36), 0.02, withPart(GRILLE, P.BUMPER_F), 6);
+      face(1, rect(-0.78, 0.34, 0.78, 0.56), 0.045, withPart(M.paint, P.BUMPER_R), 10); face(1, rect(-0.74, 0.24, 0.74, 0.345), 0.05, withPart(M.trim, P.BUMPER_R), 8);
+    },
+  },
+
+  // Three square boxes: an eighties saloon that refuses to die.
+  sedan3: {
+    L: 4.08, W: 1.62, sill: 0.25, zF: -1.28, zR: 1.14, wheelR: 0.28, archR: 0.325, archFlat: 0.96, cladRows: 1, lip: 0.008,
+    deck: [[-2.04, 0.83], [-1.9, 0.875], [-1.2, 0.905], [-0.86, 0.92], [0.9, 0.95], [1.3, 0.965], [1.95, 0.955], [2.04, 0.93]],
+    plan: [[-2.04, 0.95], [-1.8, 0.985], [-1.0, 1], [1.4, 1], [1.85, 0.985], [2.04, 0.95]],
+    section: [[0, 0.955], [0.2, 0.985], [0.5, 1], [0.74, 1], [1, 0.975]],
+    bowF: 0.06, bowR: 0.05, leanF: 0.12, leanR: 0.08, shoulder: 0.04, crown: 0.015, bumperY: 0.6,
+    seatX: 0.35, seatY: 0.49, seatZ: 0.0, rearSeatZ: 0.84, seatMat: mat(0x3f4650, 0.9),
+    cabin: { lines: [[-0.86, -0.4, 'p'], [-0.72, -0.34, 'w'], [0.24, 0.22, 'k'], [0.31, 0.29, 'w'], [1.0, 0.82, 'p'], [1.34, 1.06]], roofY: roof(1.375, 0.012, 0.2), roofHW: 0.59, crown: 0.03, bowF: 0.07, bowR: 0.05, bulge: 0.01 },
+    seams: [-0.72, 0.27, 0.98], handles: [0.12, 0.84], handleY: 0.8, beltTrim: 0.56, mirrorZ: -0.62, mirrorMat: M.trim, handleMat: M.trim,
+    detail(k) {
+      const { b, face, rect, z0, z1, PART: P } = k;
+      face(-1, rect(-0.75, 0.56, 0.75, 0.78), 0.008, M.black, 8); slats(k, 0.36, 0.58, 0.76, 5, M.trim, 0.012); b.use(M.chrome).box(0, 0.67, z0 - 0.03, 0.09, 0.05, 0.02);
+      for (const s of [1, -1]) {
+        face(-1, rect(s * 0.4, 0.58, s * 0.64, 0.76), 0.022, M.chrome, 2); face(-1, rect(s * 0.412, 0.592, s * 0.628, 0.748), 0.03, headM, 3); face(-1, rect(s * 0.65, 0.58, s * 0.74, 0.76), 0.024, s > 0 ? M.indR : M.indL, 2);
+        face(1, rect(s * 0.42, 0.62, s * 0.74, 0.86), 0.012, M.black, 3); face(1, rect(s * 0.56, 0.635, s * 0.73, 0.845), 0.024, M.tail, 2); face(1, rect(s * 0.43, 0.745, s * 0.55, 0.845), 0.024, s > 0 ? M.indR : M.indL, 2); face(1, rect(s * 0.43, 0.635, s * 0.55, 0.735), 0.024, M.rev, 2);
+        for (const [z, d, pt] of [[z0, -1, P.BUMPER_F], [z1, 1, P.BUMPER_R]]) b.use(withPart(M.trim, pt)).box(s * 0.795, 0.44, z - d * 0.12, 0.04, 0.13, 0.36);
+      }
+      for (const [z, d, pt] of [[z0 - 0.05, -1, P.BUMPER_F], [z1 + 0.05, 1, P.BUMPER_R]]) { b.use(withPart(M.trim, pt)).box(0, 0.44, z, 1.6, 0.14, 0.1, { nx: 10, ny: 2 }); b.use(withPart(M.chrome, pt)).box(0, 0.475, z + d * 0.052, 1.5, 0.014, 0.008, { nx: 8 }); }
+      b.use(M.black).tube([[-0.4, 1.4, 0.7], [-0.4, 2.0, 0.95]], 0.005, 4); b.use(M.steel).tube([[0.45, 0.27, z1 - 0.1], [0.45, 0.27, z1 + 0.05]], 0.022, 7);
+    },
+  },
+
+  // Front-engined grand tourer: endless bonnet, cabin over the rear axle, tapering fastback.
+  sports2: {
+    L: 4.66, W: 1.94, sill: 0.18, zF: -1.52, zR: 1.3, wheelR: 0.355, archR: 0.4, cladRows: 1, lip: 0.022,
+    deck: [[-2.33, 0.6], [-2.1, 0.73], [-1.5, 0.86], [-0.7, 0.9], [0.4, 0.92], [1.2, 0.97], [1.9, 0.95], [2.33, 0.86]],
+    plan: [[-2.33, 0.78], [-2.0, 0.92], [-1.5, 0.985], [-0.5, 0.945], [0.4, 0.95], [1.3, 1], [1.85, 0.96], [2.33, 0.78]],
+    section: [[0, 0.93], [0.2, 0.96], [0.48, 0.965], [0.74, 1], [1, 0.94]],
+    bowF: 0.32, bowR: 0.24, leanF: 0.22, leanR: 0.3, bumperY: 0.44, shoulder: 0.1, crown: 0.035, bonnetBulge: 0.045,
+    seatX: 0.39, seatY: 0.4, seatZ: 0.3, rearSeat: false, seatMat: mat(0xc9b28c, 0.6),
+    cabin: { lines: [[-0.62, 0.14, 'p'], [-0.34, 0.24, 'w'], [0.84, 0.72, 'k'], [0.92, 0.8, 'w'], [1.36, 1.0, 'p'], [2.12, 1.1]], roofY: roof(1.255, 0.1, 0.35), roofHW: 0.55, crown: 0.045, bowF: 0.2, bowR: 0.2, bulge: 0.045 },
+    seams: [-0.34, 0.88], handles: [0.72], handleY: 0.76, mirrorZ: -0.2, mirrorY: 0.1, handleMat: M.chrome,
+    detail(k) {
+      const { b, face, rect, z0, z1, sidePatch, PART: P } = k;
+      face(-1, [[-0.34, 0.28], [0.34, 0.28], [0.5, 0.52], [-0.5, 0.52]], 0.012, M.chrome); face(-1, [[-0.325, 0.292], [0.325, 0.292], [0.48, 0.508], [-0.48, 0.508]], 0.016, GRILLE); slats(k, 0.4, 0.3, 0.5, 5, M.steel, 0.008);
+      face(-1, rect(-0.76, 0.2, 0.76, 0.235), 0.06, withPart(M.trim, P.BUMPER_F), 10);
+      for (const s of [1, -1]) {
+        b.use(M.black).lampDisc(s * 0.66, 0.575, z0 - 0.006, 0.105, 0.012, -1, 18); b.use(M.chrome).ring(s * 0.66, 0.575, z0 - 0.012, 0.1, 0.009, 18); b.use(headM).lampDisc(s * 0.66, 0.575, z0 - 0.018, 0.078, 0.035, -1, 16);
+        face(-1, rect(s * 0.6, 0.4, s * 0.74, 0.43), 0.012, s > 0 ? M.indR : M.indL, 2);
+        for (const x of [0.4, 0.6]) { b.use(M.chrome).ring(s * x, 0.74, z1 + 0.006, 0.07, 0.009, 16); b.use(M.tail).lampDisc(s * x, 0.74, z1 + 0.004, 0.064, 0.02, 1, 14); }
+        face(1, rect(s * 0.34, 0.61, s * 0.66, 0.64), 0.014, s > 0 ? M.indR : M.indL, 3);
+        for (const x of [0.46, 0.58]) { b.use(M.chrome).ring(s * x, 0.3, z1 + 0.02, 0.046, 0.012, 12); b.use(M.black).lampDisc(s * x, 0.3, z1 + 0.012, 0.045, 0, 1, 10); }
+        sidePatch(-0.98, 0.5, 0.3, 0.16, GRILLE, s, 0.004); sidePatch(-0.98, 0.57, 0.32, 0.014, M.chrome, s, 0.01); // gill behind the front wheel
+      }
+      face(1, rect(-0.72, 0.22, 0.72, 0.42), 0.012, M.trim, 8);
+      b.use(M.paint).box(0, k.deck(2.2) + 0.03, 2.22, 1.3, 0.022, 0.18, { nx: 6, rx: -0.2 });
+    },
+  },
+
+  // Open two-seater.
+  sports3: {
+    L: 3.86, W: 1.74, sill: 0.2, zF: -1.18, zR: 1.15, wheelR: 0.305, archR: 0.35, lip: 0.016, open: true,
+    deck: [[-1.93, 0.56], [-1.7, 0.69], [-1.15, 0.8], [-0.6, 0.83], [0.5, 0.84], [1.1, 0.88], [1.6, 0.85], [1.93, 0.75]],
+    plan: [[-1.93, 0.72], [-1.6, 0.9], [-1.15, 0.985], [-0.2, 0.95], [0.4, 0.955], [1.15, 1], [1.6, 0.93], [1.93, 0.72]],
+    section: [[0, 0.92], [0.22, 0.96], [0.5, 0.99], [0.72, 1], [1, 0.93]],
+    bowF: 0.3, bowR: 0.26, leanF: 0.22, leanR: 0.24, bumperY: 0.42, shoulder: 0.11, crown: 0.04, bonnetBulge: 0.02,
+    seatX: 0.35, seatY: 0.36, seatZ: 0.36, rearSeat: false, seatMat: mat(0x9a4a22, 0.55),
+    cabin: { lines: [[-0.5, -0.12, 'p'], [-0.38, -0.05, 'x'], [0.72, 0.7, 'x'], [0.98, 0.9]], roofY: () => 1.17, roofHW: 0.56, crown: 0.03, bowF: 0.14, bowR: 0, bulge: 0.02 },
+    seams: [-0.38, 0.72], handles: [0.56], handleY: 0.7, mirrorZ: -0.3, mirrorY: 0.11, handleMat: M.chrome,
+    detail(k) {
+      const { b, face, rect, z0, z1, PART: P } = k;
+      face(-1, [[-0.34, 0.27], [0.34, 0.27], [0.4, 0.42], [-0.4, 0.42]], 0.01, GRILLE); slats(k, 0.36, 0.28, 0.41, 2, M.chrome, 0.01); face(-1, rect(-0.6, 0.2, 0.6, 0.235), 0.05, withPart(M.trim, P.BUMPER_F), 8);
+      for (const s of [1, -1]) {
+        face(-1, [[s * 0.4, 0.52], [s * 0.6, 0.53], [s * 0.6, 0.63], [s * 0.42, 0.6]], 0.008, M.black, 3); b.use(headM).lampDisc(s * 0.505, 0.57, z0 - 0.016, 0.044, 0.02, -1, 12); face(-1, [[s * 0.41, 0.605], [s * 0.6, 0.635], [s * 0.6, 0.648], [s * 0.42, 0.617]], 0.012, headM, 3);
+        face(-1, rect(s * 0.44, 0.43, s * 0.6, 0.455), 0.01, s > 0 ? M.indR : M.indL, 2);
+        b.use(M.chrome).ring(s * 0.46, 0.63, z1 + 0.004, 0.066, 0.008, 14); b.use(M.tail).lampDisc(s * 0.46, 0.63, z1 + 0.002, 0.06, 0.02, 1, 14); b.use(s > 0 ? M.indR : M.indL).lampDisc(s * 0.3, 0.63, z1 + 0.002, 0.036, 0.014, 1, 10);
+        b.use(M.chrome).ring(s * 0.4, 0.28, z1 + 0.02, 0.04, 0.012, 12);
+        b.use(M.steel).tube([[s * 0.35 - 0.2, 0.82, 0.86], [s * 0.35 - 0.18, 1.06, 0.88], [s * 0.35 - 0.09, 1.15, 0.89], [s * 0.35 + 0.09, 1.15, 0.89], [s * 0.35 + 0.18, 1.06, 0.88], [s * 0.35 + 0.2, 0.82, 0.86]], 0.02, 7); // roll hoops
+      }
+      face(1, rect(-0.6, 0.24, 0.6, 0.38), 0.01, M.trim, 6);
+      const ch = k.cabHW(0.9); b.use(mat(0x14110f, 0.85)).loft([{ x: 0, y: 0.86, z: 0.92, w: ch * 0.94, h: 0.03, e: 3 }, { x: 0, y: 0.89, z: 1.04, w: ch * 0.96, h: 0.06, e: 3 }, { x: 0, y: 0.88, z: 1.24, w: ch * 0.9, h: 0.05, e: 3 }, { x: 0, y: 0.87, z: 1.34, w: ch * 0.8, h: 0.02, e: 3 }], { seg: 16 }); // folded hood
     },
   },
 };

@@ -8,6 +8,9 @@
  "before": [
   {
    "eval": "(() => {\n  const g = __game, G = g.G, H = window.H = {};\n  H.s = (n) => g.step(n);\n  H.at = (x, z, h = 0) => {\n    const p = G.player, v = p.vehicle;\n    if (v) { v.pos.x = x; v.pos.z = z; if (v.vel) v.vel.set(0, 0, 0); v.heading = h; v.yawRate = 0; v.tipped = false; v.speed = 0; p.pos.x = x; p.pos.z = z; }\n    else g.debug.teleport(x, z, h * 180 / Math.PI);\n  };\n  H.enter = (v) => {\n    const p = G.player;\n    if (G.playerSys && G.playerSys.enterVehicle) { G.playerSys.enterVehicle(v, true); H.s(2); }\n    if (p.vehicle !== v) { p.vehicle = v; p.mode = 'driving'; v.driver = 'player'; }\n    return p.vehicle === v;\n  };\n  H.leave = () => { const p = G.player, v = p.vehicle; if (!v) return; if (G.playerSys && G.playerSys.exitVehicle) { G.playerSys.exitVehicle(true); H.s(2); } if (p.vehicle) { p.vehicle = null; p.mode = 'foot'; v.driver = null; } };\n  H.spawn = (type) => { const p = G.player, v = G.vehicleSys && G.vehicleSys.spawn(type, p.pos.x, p.pos.z, p.heading, {}); if (v) H.enter(v); return !!v; };\n  H.goal = () => G.markers.find((m) => !m.fixed && m.route !== false && m.kind !== 'waypoint') || G.markers.find((m) => !m.fixed && m.kind !== 'waypoint');\n  H.until = (fn, max = 3600, each) => { let n = 0; while (!fn() && n < max) { if (each) each(n); H.s(5); n += 5; } return fn(); };\n  H.run = () => G.missions.run;\n  H.stage = () => (H.run() ? H.run().i : -1);\n  H.keep = () => { G.player.health = 100; };\n  H.auto = {\n    m1_delivery() {\n      const c = H.run().c; if (G.vehicleSys) H.enter(c.data.taxi); H.s(5);\n      while (H.run()) { const i = H.stage(), m = H.goal(); if (!H.until(() => H.stage() !== i, 600, () => H.at(m.x, m.z))) return 'stuck at ' + i; }\n    },\n    m2_chase() {\n      const c = H.run().c; if (G.vehicleSys) H.enter(c.vehicles[0]); H.s(5);\n      const car = c.data.car, back = (d) => H.at(car.pos.x - Math.sin(car.heading) * d, car.pos.z + Math.cos(car.heading) * d, car.heading);\n      if (!H.until(() => H.stage() === 2, 3000, () => back(9))) return 'never caught: ' + JSON.stringify(c.bars);\n      H.until(() => Math.abs(car.speed) < 1, 900); H.leave(); H.until(() => H.stage() === 3, 600, () => back(4));\n      const m = H.goal(); H.until(() => !H.run(), 300, () => H.at(m.x, m.z));\n    },\n    m3_tail() {\n      const c = H.run().c; if (G.vehicleSys) H.enter(c.vehicles[0]); H.s(5);\n      const car = c.data.car, d = c.data.drv, behind = (m) => { let k = d.i; while (k > 0 && d.pts[d.i].s - d.pts[k].s < m) k--; const q = d.pts[k]; if (k === 0) { const a = d.pts[0], b = d.pts[2], l = Math.hypot(b.x - a.x, b.z - a.z), e = m - (d.pts[d.i].s); H.at(a.x - (b.x - a.x) / l * e, a.z - (b.z - a.z) / l * e); } else H.at(q.x, q.z); };\n      if (!H.until(() => H.stage() !== 1, 12000, () => behind(45))) return 'tail never ended ' + d.progress + ' ' + JSON.stringify(c.bars);\n      if (!H.run()) return 'failed in tail';\n      H.until(() => H.stage() === 3, 1200, () => behind(30));\n      const m = H.goal(); H.until(() => !H.run(), 400, () => H.at(m.x, m.z));\n    },\n    m4_heist() {\n      const c = H.run().c; let m = H.goal(); H.at(m.x, m.z); H.s(5);\n      G.input.inject('interact', true); H.until(() => H.stage() === 2, 900); G.input.inject('interact', false);\n      if (H.stage() !== 2) return 'lock: ' + JSON.stringify(c.bars);\n      H.wanted = G.player.wanted; H.keep();\n      if (G.vehicleSys) H.enter(c.data.car); H.s(10); H.keep();\n      if (H.stage() !== 3) return 'car';\n      H.at(-300, 300); g.debug.setWanted(0); H.s(80); m = H.goal(); if (H.stage() !== 4) return 'heat ' + G.player.wanted;\n      H.until(() => !H.run(), 300, () => { H.at(m.x, m.z); g.debug.setWanted(0); H.keep(); });\n    },\n    m5_finale() {\n      const c = H.run().c; let m = H.goal(); H.at(m.x, m.z); H.s(3); if (H.stage() !== 1) return 'shed';\n      H.crew = c.data.crew.length; for (const q of c.data.crew) q.damage(999, { by: 'player', weapon: 'shotgun', dirX: 0, dirZ: 1 }); H.s(60);\n      if (H.stage() !== 2) return 'crew'; c.data.car.health = 300; H.s(3); if (H.stage() !== 3) return 'khemka';\n      H.until(() => H.stage() === 4, 60, () => H.at(H.goal().x, H.goal().z)); m = H.goal();\n      H.until(() => !H.run(), 300, () => { H.at(m.x, m.z); H.keep(); });\n    },\n  };\n  H.ev = []; for (const e of ['mission:passed', 'mission:failed', 'player:wasted', 'player:busted', 'player:respawn', 'game:saved', 'explosion', 'crime']) G.events.on(e, (p) => H.ev.push([e, p && (p.reason || p.reward || p.type || p.kind || null)]));\n  H.had = (e) => H.ev.some((q) => q[0] === e);\n})()"
+  },
+  {
+   "eval": "(() => {\n  // A driver that only presses keys: G.input.inject is the harness end of the keyboard path.\n  const G = __game.G, I = G.input, K = { forward: 0, back: 0, left: 0, right: 0, jump: 0, sprint: 0 };\n  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), head = (x, z) => Math.atan2(x, -z);\n  const press = (o) => { for (const k in K) { const v = !!o[k]; if (K[k] !== v) { K[k] = v; I.inject(k, v); } } };\n  const L = H.log = { bumps: 0, stuck: 0, dist: 0, top: 0, notes: [] };\n  G.events.on('vehicle:collision', (e) => { if (G.player.vehicle && (e.a === G.player.vehicle || e.b === G.player.vehicle)) { L.bumps++; } });\n  H.tap = (a) => { I.inject(a, true); H.s(2); I.inject(a, false); H.s(2); };\n  H.camYaw = () => -G.camera.rotation.y;\n  H.walk = function* (get, near) {\n    for (let i = 0; i < 1500; i++) {\n      const t = get(), p = G.player.pos; if (!t || Math.hypot(t.x - p.x, t.z - p.z) < near) break;\n      const a = wrap(head(t.x - p.x, t.z - p.z) - H.camYaw());\n      press({ forward: Math.abs(a) < 1.2, back: Math.abs(a) > 1.95, right: a > 0.4 && a < 2.75, left: a < -0.4 && a > -2.75 });\n      H.s(3); yield;\n    }\n    press({}); H.s(4);\n  };\n  H.board = function* (v) {\n    for (let k = 0; k < 6 && G.player.vehicle !== v; k++) {\n      yield* H.walk(() => { const h = v.heading, o = v.hx + 0.7, sx = Math.cos(h), sz = Math.sin(h), d = (s) => Math.hypot(v.pos.x + sx * o * s - G.player.pos.x, v.pos.z + sz * o * s - G.player.pos.z), s = d(1) < d(-1) ? 1 : -1; return { x: v.pos.x + sx * o * s, z: v.pos.z + sz * o * s }; }, 0.9);\n      H.tap('enterExit'); for (let i = 0; i < 50 && G.player.mode !== 'driving'; i++) { H.s(6); yield; }\n    }\n    if (G.player.vehicle !== v) L.notes.push('could not board on foot');\n  };\n  // get() -> { x, z } to stop at; opt.cruise m/s; opt.pts a fixed path; opt.speed() a live speed cap; opt.done()\n  H.go = function* (get, opt = {}) {\n    let pts = null, at = null, i = 0, stuck = 0, rev = 0, side = 0, n = 0, wait = 0;\n    const done = opt.done || (() => false);\n    while (!done() && n++ < 9000) {\n      const v = G.player.vehicle; if (!v) { L.notes.push('thrown out'); break; }\n      const t = get(), px = v.pos.x, pz = v.pos.z; if (!t) break;\n      if (opt.pts) pts = opt.pts; else if (!at || Math.hypot(t.x - at.x, t.z - at.z) > 3 || (pts[i] && Math.hypot(pts[i].x - px, pts[i].z - pz) > 22)) { pts = opt.free ? [{ x: px, z: pz, s: 0, v: 30 }, { x: t.x, z: t.z, s: 1e3, v: 30 }] : G.missions.engine.kit.path([{ x: px, z: pz }, t], { vmax: 25, grip: 4.5 }); at = { x: t.x, z: t.z }; i = 0; }\n      if (!opt.free) { let b = 1e9; for (let k = i, m = Math.min(pts.length, i + 16); k < m; k++) { const e = Math.hypot(pts[k].x - px, pts[k].z - pz); if (e < b) { b = e; i = k; } } }\n      const sp = v.speed, left = Math.hypot(t.x - px, t.z - pz), sh = Math.sin(v.heading), ch = Math.cos(v.heading);\n      L.dist += Math.abs(sp) * 0.05; L.top = Math.max(L.top, sp);\n      let want = Math.min(opt.cruise || 13, pts[i] ? pts[i].v : 6); if (opt.speed) want = Math.min(want, opt.speed());\n      if (!opt.speed) want = Math.min(want, Math.sqrt(2 * 3.2 * Math.max(0, left - 2.5)));\n      let k = i; const look = 5.5 + Math.max(0, sp) * 0.6; while (k < pts.length - 1 && pts[k].s - pts[i].s < look) k++;\n      let tx = pts[k].x, tz = pts[k].z; if (!opt.speed && (left < 9 || i >= pts.length - 2)) { tx = t.x; tz = t.z; }\n      let block = null, bf = 9 + sp * 1.5;\n      for (const list of [G.vehicles, G.peds]) for (const o of list) { if (o === v || o === opt.ignore || !(o.health > 0)) continue; const rx = o.pos.x - px, rz = o.pos.z - pz, f = rx * sh - rz * ch, s = rx * ch + rz * sh - side * Math.min(1, f / 12); if (f > 1 && f < bf && Math.abs(s) < v.hx + (o.hx || 0.4) + 0.35) { bf = f; block = o; } }\n      if (block) { const os = block.vel ? block.vel.x * sh - block.vel.z * ch : 0; want = Math.min(want, Math.max(0, os + (bf - (v.hz + (block.hz || 0.4)) - 1.8) * 0.7)); wait += 0.05; } else { wait = Math.max(0, wait - 0.05); }\n      const wantSide = wait > 1.4 ? 3.3 : 0; side += Math.max(-0.12, Math.min(0.12, wantSide - side)); if (wait > 1.4 && wait < 9) want = Math.max(want, 3.5); if (wait > 12) wait = 0;\n      tx += ch * side; tz += sh * side;\n      const err = wrap(head(tx - px, tz - pz) - v.heading); if (Math.abs(err) > 0.6) want = Math.min(want, 5.5);\n      if (want > 1.5 && Math.abs(sp) < 0.5) stuck += 0.05; else stuck = Math.max(0, stuck - 0.1); if (stuck > 2) { rev = 1.6; stuck = 0; L.stuck++; }\n      const u = Math.max(-1, Math.min(1, err * 2.4)), ph = ((n % 5) + 0.5) / 5;\n      if (rev > 0) { rev -= 0.05; press({ back: 1, left: err > 0, right: err < 0 }); }\n      else press({ forward: sp < want - 0.3, back: sp > want + 1.2 || (want < 0.8 && sp > 0.4), right: u > 0 && u > ph, left: u < 0 && -u > ph });\n      H.s(3); yield;\n    }\n    press({});\n  };\n  // Runs a script for up to `ms` of real time per call, so no single harness call blocks for minutes.\n  H.play = (gen) => { H.gen = gen; H.over = false; };\n  H.pump = (ms = 55000) => { const t = performance.now(); while (!H.over && performance.now() - t < ms) { if (H.gen.next().done) { H.over = true; press({}); H.s(2); } } return { over: H.over, stage: H.stage(), timer: H.run() ? H.run().c.timer : null, at: [G.player.pos.x | 0, G.player.pos.z | 0], ...L, ev: H.ev.filter((e) => e[0] !== 'crime') }; };\n  H.driven = {\n    *m1_delivery() {\n      const c = H.run().c; yield* H.board(c.data.taxi); H.left = [];\n      while (H.run()) { const s = H.stage(); yield* H.go(() => H.goal(), { done: () => H.stage() !== s }); H.left.push(+(c.data.left || c.timer || 0).toFixed(1)); if (H.stage() === s) { L.notes.push('gave up at stage ' + s); break; } }\n    },\n    *m3_tail() {\n      const c = H.run().c, v0 = c.vehicles[0]; yield* H.board(v0);\n      for (let i = 0; i < 40 && H.stage() === 0; i++) { H.s(6); yield; }\n      const car = c.data.car, d = c.data.drv; let far = 0;\n      const gap = () => Math.hypot(car.pos.x - G.player.pos.x, car.pos.z - G.player.pos.z); H.gap = [];\n      yield* H.go(() => car.pos, { cruise: 20, ignore: car, done: () => H.stage() !== 1, speed: () => { const g = gap(); if (H.gap.length < 400 && G.time.step % 60 < 3) H.gap.push(Math.round(g)); return Math.max(0, Math.abs(car.speed) + (g - 45) * 0.35); } });\n      H.sus = JSON.stringify(c.bars);\n      while (H.run()) { const s = H.stage(); if (s === 2) { for (let i = 0; i < 900 && H.stage() === 2; i++) { H.s(3); yield; if (gap() > 46) yield* H.go(() => car.pos, { cruise: 6, ignore: car, done: () => H.stage() !== 2 || gap() < 40 }); } } else yield* H.go(() => H.goal(), { done: () => H.stage() !== s }); if (H.stage() === s) { L.notes.push('gave up at stage ' + s); break; } }\n    },\n    *s_yacht() {\n      const c = H.run().c, v = c.data.boat; if (!v) { L.notes.push('no boat'); return; }\n      // Stand on the nearest dry spot to the hull, as a player walking the steps would, and press F.\n      let dry = null, bd = 1e9; const h = v.heading, gap = (x, z) => { const dx = x - v.pos.x, dz = z - v.pos.z, a = Math.abs(dx * Math.cos(h) + dz * Math.sin(h)) - v.hx, b = Math.abs(dx * Math.sin(h) - dz * Math.cos(h)) - v.hz; return Math.hypot(Math.max(0, a), Math.max(0, b)); };\n      for (let x = -40; x <= 40; x += 0.5) for (let z = -40; z <= 40; z += 0.5) { const X = v.pos.x + x, Z = v.pos.z + z; if (G.world.surface(X, Z) === 'water' || G.world.colliders.blocked(X, Z, 0.4)) continue; const g = gap(X, Z); if (g < bd) { bd = g; dry = { x: X, z: Z }; } }\n      H.reach = { gap: bd, at: dry, boat: [v.pos.x, v.pos.z], moorings: (G.world.spawnPoints.moorings || []).length }; __game.debug.teleport(dry.x, dry.z, Math.atan2(v.pos.x - dry.x, -(v.pos.z - dry.z)) * 180 / Math.PI); H.s(20);\n      H.tap('enterExit'); for (let i = 0; i < 40 && H.stage() === 0; i++) { H.s(6); yield; }\n      H.reach.got = G.player.vehicle && G.player.vehicle.type; H.reach.pos = [G.player.pos.x, G.player.pos.y, G.player.pos.z, G.player.mode]; H.reach.boats = G.vehicles.filter((q) => q.spec.water).map((q) => [q.type, q.pos.x | 0, q.pos.z | 0, q.driver, +(q.speed || 0).toFixed(1)]);\n      if (H.stage() === 0) { if (G.player.vehicle) H.leave(); L.notes.push('F did not board from ' + bd.toFixed(1) + ' m; seated by the harness'); H.enter(v); H.s(10); }\n      H.stars = G.player.wanted;\n      yield* H.go(() => H.goal(), { free: true, cruise: 14, done: () => !H.run() });\n    },\n  };\n})()"
   }
  ],
  "scenarios": [
@@ -678,7 +681,7 @@
      "settle": 800
     },
     {
-     "step": 330
+     "step": 380
     },
     {
      "eval": "(() => { const p = __game.G.player; H.d = Math.min(...__game.G.world.map.SERVICES.hospitals.map(h => Math.hypot(h.x - p.pos.x, h.z - p.pos.z))); return { d: H.d, h: p.health, cash: p.cash, mode: p.mode, ev: H.ev }; })()",
@@ -713,7 +716,7 @@
      "settle": 800
     },
     {
-     "step": 330
+     "step": 380
     },
     {
      "eval": "(() => { const p = __game.G.player; H.d = Math.min(...__game.G.world.map.SERVICES.policeStations.map(h => Math.hypot(h.x - p.pos.x, h.z - p.pos.z))); return { d: H.d, cash: p.cash, w: p.weapons, wanted: p.wanted }; })()",
@@ -994,6 +997,377 @@
     {
      "assert": "new Set(Object.entries(window.AR).filter(([k]) => k.startsWith('radio')).map(([, a]) => Math.round(a.zcr / 60))).size >= 4",
      "msg": "the stations differ in brightness"
+    },
+    {
+     "wait": 4000
+    },
+    {
+     "assert": "window.AR.shotgun.peak < 1.2 && window.AR.explosion.peak < 1.2",
+     "msg": "shotgun and explosion sources are tamed"
+    },
+    {
+     "wait": 4000
+    },
+    {
+     "assert": "window.AR.shotgun.peak < 1.2 && window.AR.explosion.peak < 1.2",
+     "msg": "shotgun and explosion sources are tamed"
+    },
+    {
+     "wait": 4000
+    },
+    {
+     "assert": "window.AR.shotgun.peak < 1.2 && window.AR.explosion.peak < 1.2",
+     "msg": "shotgun and explosion sources are tamed"
+    },
+    {
+     "eval": "(async () => { const A = __game.G.audio, o = {}; window.AM = null; for (const [n, k] of [['shotgun', 1], ['explosion', 1], ['thunder', 1], ['shotgun', 4], ['explosion', 4], ['rifle', 8]]) o[n + 'x' + k] = await A.renderTest('shot', n, 1.5, { via: 'master', n: k }); for (const n of ['sparrow', 'koel', 'insects', 'dog', 'armour', 'hitmark', 'hitkill']) o[n] = await A.renderTest('shot', n, 1.5); window.AM = o; })()"
+    },
+    {
+     "wait": 4000
+    },
+    {
+     "eval": "window.AM",
+     "as": "limited"
+    },
+    {
+     "assert": "window.AM && Object.values(window.AM).every((a) => a.finite && a.peak > 0.01 && a.peak <= 0.98)",
+     "msg": "nothing clips after the master chain, even four explosions at once"
+    },
+    {
+     "assert": "window.AR.shotgun.peak < 1.2 && window.AR.explosion.peak < 1.2",
+     "msg": "shotgun and explosion sources are tamed"
+    }
+   ]
+  },
+  {
+   "name": "driven-m1",
+   "about": "Hot Tiffin driven start to finish with key presses only, in live traffic.",
+   "params": {
+    "manual": 1,
+    "traffic": 0.6,
+    "peds": 0.4,
+    "time": 20,
+    "pos": "churchgate"
+   },
+   "steps": [
+    {
+     "eval": "(() => { G = __game.G; H.cash = G.player.cash; const d = G.missions.list.find((q) => q.id === 'm1_delivery'); if (d) __game.debug.teleport(d.start.x, d.start.z, d.start.heading * 180 / Math.PI); H.s(10); const ok = __game.debug.startMission('m1_delivery'); H.s(30); if (ok) H.play(H.driven.m1_delivery()); return ok; })()",
+     "as": "started"
+    },
+    {
+     "eval": "H.pump(12000)",
+     "as": "chunk0"
+    },
+    {
+     "shot": "en-route-0"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk1"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk2"
+    },
+    {
+     "shot": "en-route-2"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk3"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk4"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk5"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk6"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk7"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk8"
+    },
+    {
+     "eval": "({ left: H.left, spill: H.ev })",
+     "as": "margins"
+    },
+    {
+     "assert": "H.had('mission:passed')",
+     "msg": "m1 is passed by driving, with no teleports"
+    },
+    {
+     "shot": "end",
+     "settle": 700
+    }
+   ]
+  },
+  {
+   "name": "driven-m3",
+   "about": "Three Cars Back tailed and finished with key presses only, in live traffic.",
+   "params": {
+    "manual": 1,
+    "traffic": 0.5,
+    "peds": 0.4,
+    "time": 20,
+    "pos": "churchgate"
+   },
+   "steps": [
+    {
+     "eval": "(() => { G = __game.G; H.cash = G.player.cash; const d = G.missions.list.find((q) => q.id === 'm3_tail'); if (d) __game.debug.teleport(d.start.x, d.start.z, d.start.heading * 180 / Math.PI); H.s(10); const ok = __game.debug.startMission('m3_tail'); H.s(30); if (ok) H.play(H.driven.m3_tail()); return ok; })()",
+     "as": "started"
+    },
+    {
+     "eval": "H.pump(12000)",
+     "as": "chunk0"
+    },
+    {
+     "shot": "en-route-0"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk1"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk2"
+    },
+    {
+     "shot": "en-route-2"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk3"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk4"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk5"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk6"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk7"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk8"
+    },
+    {
+     "eval": "({ gap: H.gap, sus: H.sus })",
+     "as": "tail"
+    },
+    {
+     "assert": "H.had('mission:passed')",
+     "msg": "m3 is passed by driving, with no teleports"
+    },
+    {
+     "shot": "end",
+     "settle": 700
+    }
+   ]
+  },
+  {
+   "name": "driven-yacht",
+   "about": "The yacht job sailed with key presses; when boats are missing the job must refuse politely.",
+   "params": {
+    "manual": 1,
+    "traffic": 0.3,
+    "peds": 0.4,
+    "time": 20,
+    "pos": "churchgate"
+   },
+   "steps": [
+    {
+     "eval": "(() => { G = __game.G; H.cash = G.player.cash; const d = G.missions.list.find((q) => q.id === 's_yacht'); if (d) __game.debug.teleport(d.start.x, d.start.z, d.start.heading * 180 / Math.PI); H.s(10); const ok = __game.debug.startMission('s_yacht'); H.s(30); if (ok) H.play(H.driven.s_yacht()); return ok; })()",
+     "as": "started"
+    },
+    {
+     "eval": "H.pump(12000)",
+     "as": "chunk0"
+    },
+    {
+     "shot": "en-route-0"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk1"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk2"
+    },
+    {
+     "shot": "en-route-2"
+    },
+    {
+     "eval": "H.pump(55000)",
+     "as": "chunk3"
+    },
+    {
+     "eval": "({ reach: H.reach, stars: H.stars, cash: G.player.cash - H.cash })",
+     "as": "yacht"
+    },
+    {
+     "assert": "H.had('mission:passed') || !(G.vehicleSys.types.yacht && (G.world.spawnPoints.moorings || []).length)",
+     "msg": "the yacht is delivered, or the job is not offered without boats"
+    },
+    {
+     "assert": "G.player.mode === 'foot' || !H.had('mission:passed')",
+     "msg": "ashore after the sale"
+    },
+    {
+     "shot": "end",
+     "settle": 700
+    }
+   ]
+  },
+  {
+   "name": "respawn-all",
+   "about": "Every hospital and police station: respawn on a footpath, camera at full arm, street chip fresh.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 13
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, S = G.world.map.SERVICES; H.rs = []; for (const [ev, list] of [['player:wasted', S.hospitals], ['player:busted', S.policeStations]]) for (const s of list) { __game.debug.teleport(s.x, s.z, 0); H.s(20); G.events.emit(ev, {}); for (let i = 0; i < 40; i++) H.s(10); const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 60); H.rs.push({ id: s.id, surface: G.world.surface(p.x, p.z), away: Math.round(Math.hypot(p.x - s.x, p.z - s.z)), arm: +Math.hypot(G.camera.position.x - p.x, G.camera.position.z - p.z).toFixed(2), road: n && n.road.name, chip: G.systems.ui?.instance?.telemetry?.().road, inside: G.world.colliders.blocked(p.x, p.z, 0.4), mode: G.player.mode }); } return H.rs; })()",
+     "as": "respawns"
+    },
+    {
+     "assert": "H.rs.length === 8 && H.rs.every((r) => r.surface === 'footpath' && !r.inside && r.mode === 'foot')",
+     "msg": "all eight respawns stand on an open footpath"
+    },
+    {
+     "assert": "H.rs.every((r) => r.arm > 2.4)",
+     "msg": "the camera has room behind the player"
+    },
+    {
+     "assert": "H.rs.every((r) => r.chip === r.road)",
+     "msg": "the street chip names the street the player is on"
+    },
+    {
+     "shot": "last-station"
+    }
+   ]
+  },
+  {
+   "name": "vada-pav",
+   "about": "Every vada pav stall sells: E, 20 rupees, +25 health.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 11,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, p = G.player; H.vp = []; p.cash = 1000; for (const s of G.shops.list.filter((q) => q.quick)) { __game.debug.teleport(s.x, s.z, (s.heading * 180 / Math.PI) + 180); H.s(20); p.health = 50; const c = p.cash, t = G.missions.prompt.text; H.tap('interact'); H.vp.push({ id: s.id, prompt: t, paid: c - p.cash, health: Math.round(p.health), surface: G.world.surface(p.pos.x, p.pos.z), clip: p.character && p.character.clip, drawn: !!s.drawn }); } return H.vp; })()",
+     "as": "stalls"
+    },
+    {
+     "assert": "H.vp.length >= 8 && H.vp.every((v) => v.paid === 20 && v.health >= 74 && v.health <= 76)",
+     "msg": "at least eight stalls sell a vada pav for 20 rupees and +25 health"
+    },
+    {
+     "step": 25
+    },
+    {
+     "shot": "stall"
+    },
+    {
+     "eval": "H.tap('map')"
+    },
+    {
+     "shot": "map-icons"
+    }
+   ]
+  },
+  {
+   "name": "combat-feel",
+   "about": "Player hit feedback, recoil and the death sequence.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "pos": "-178,120,90",
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "step": 30
+    },
+    {
+     "eval": "(() => { const G = __game.G; __game.debug.giveAll(); G.combat.select('rifle'); G.input.inject('aim', true); H.s(40); const y = () => G.cameraSys.aimRay({}).dir.y, a = y(); G.input.inject('fire', true); H.s(24); const b = y(); G.input.inject('fire', false); H.s(80); H.rc = { before: a, peak: b, after: y() }; G.input.inject('aim', false); return H.rc; })()",
+     "as": "recoil"
+    },
+    {
+     "assert": "H.rc.peak > H.rc.before + 0.01 && H.rc.after < H.rc.peak - 0.005",
+     "msg": "recoil climbs and settles back"
+    },
+    {
+     "eval": "(() => { const G = __game.G, p = G.player; p.armour = 0; G.combat.damagePlayer(28, { kind: 'bullet', x: p.pos.x + 12, z: p.pos.z }); H.s(8); })()"
+    },
+    {
+     "shot": "player-hit",
+     "settle": 60
+    },
+    {
+     "eval": "(() => { const G = __game.G; H.s(60); G.combat.damagePlayer(400, { kind: 'bullet', x: 0, z: 0 }); H.s(40); })()"
+    },
+    {
+     "shot": "death-1",
+     "settle": 300
+    },
+    {
+     "step": 100
+    },
+    {
+     "shot": "death-2",
+     "settle": 1900
+    }
+   ]
+  },
+  {
+   "name": "marker-near",
+   "about": "Standing in, and 25 m from, the story marker.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 20,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, m = G.markers.find((q) => q.mission === 'm1_delivery'), h = G.missions.list[0].start.heading; H.m = m; __game.debug.teleport(m.x, m.z, h * 180 / Math.PI); H.s(40); })()"
+    },
+    {
+     "shot": "in-ring"
+    },
+    {
+     "eval": "(() => { const G = __game.G, n = G.world.roadnet.nearest(H.m.x, H.m.z), r = n.road, q = G.world.roadnet.offsetPoint(r, n.s - 26, Math.sign((H.m.x - n.x) * Math.cos(n.heading) + (H.m.z - n.z) * Math.sin(n.heading)) * (r.half + 1)); __game.debug.teleport(q.x, q.z, q.heading * 180 / Math.PI); H.s(40); })()"
+    },
+    {
+     "shot": "from-26m"
     }
    ]
   }

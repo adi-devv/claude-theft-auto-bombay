@@ -7,20 +7,21 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const R = 0.32;                       // player collision radius
-const WALK = 1.75, RUN = 3.9, SPRINT = 6.7, AIM = 1.6, COVER = 1.5;
+const WALK = 1.4, RUN = 3.05, SPRINT = 5.6, AIM = 1.4, COVER = 1.3; // 5, 11 and 20 km/h
 const LONG = { shotgun: 1, rifle: 1 };
 
 export default function create(G) {
   const P = G.player, I = G.input;
   let ch = null, seq = null, down = null;
-  let vy = 0, airborne = false, holdT = 0, punchT = 0, fireT = 0, reloadT = 0, jumpCd = 0, waterT = 0, lightState = null, fallFrom = 0, coverShape = null;
+  let vy = 0, airborne = false, holdT = 0, punchT = 0, fireT = 0, reloadT = 0, jumpCd = 0, waterT = 0, lightState = null, fallFrom = 0, coverShape = null, walkKey = false, seat = null, sitCd = 0;
+  const lean = { f: 0, s: 0, pf: 0, ps: 0 }; // body lean into acceleration and turns, radians
   const safe = { x: P.pos.x, z: P.pos.z, h: P.heading, t: 0 };
   const prev = { x: P.pos.x, y: 0, z: P.pos.z, h: P.heading };
   const vis = { h: P.heading };       // heading as drawn
   const res = {}, found = [], tmp = new THREE.Vector3(), q4 = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const counters = { enters: 0, exits: 0, pullOuts: 0, bails: 0 };
   const gy = (x, z) => G.world.groundY(x, z) ?? 0;
-  const syncPrev = () => { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; vis.h = P.heading; };
+  const syncPrev = () => { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; vis.h = P.heading; lean.f = lean.s = lean.pf = lean.ps = 0; };
   const hurt = (amount, by, kind) => { if (G.combat?.damagePlayer) G.combat.damagePlayer(amount, { by, kind }); else if (!P.god) P.health = Math.max(0, P.health - amount); };
   const gun = () => P.weapon && P.weapon !== 'fist' && P.weapons[P.weapon]?.owned;
 
@@ -58,21 +59,38 @@ export default function create(G) {
 
   function foot(dt) {
     if (down) return downed(dt);
+    if (seat) return seated(dt);
     const mx = I.axis('moveX'), my = I.axis('moveY'), moving = mx !== 0 || my !== 0;
     punchT -= dt; fireT -= dt; reloadT -= dt; jumpCd -= dt;
     P.aiming = !!gun() && (I.down('aim') || fireT > 0);
     P.sprinting = moving && I.down('sprint') && !P.aiming && !P.inCover;
     holdT = moving ? holdT + dt : 0;
-    let sp = !moving ? 0 : P.aiming ? AIM : P.inCover ? COVER : P.sprinting ? SPRINT : holdT < 0.22 ? WALK : RUN;
+    let sp = !moving ? 0 : P.aiming ? AIM : P.inCover ? COVER : P.sprinting ? SPRINT : walkKey || holdT < 0.16 ? WALK : RUN;
     if (punchT > 0) sp *= 0.25; if (reloadT > 0) sp = Math.min(sp, RUN * 0.7);
-    const dir = camYaw() + Math.atan2(mx, my), tx = Math.sin(dir) * sp, tz = -Math.cos(dir) * sp;
-    const acc = (airborne ? 3 : moving ? 17 : 21) * dt, dx = tx - P.vel.x, dz = tz - P.vel.z, dl = Math.hypot(dx, dz);
-    if (dl > acc) { P.vel.x += (dx / dl) * acc; P.vel.z += (dz / dl) * acc; } else { P.vel.x = tx; P.vel.z = tz; }
-    let v = Math.hypot(P.vel.x, P.vel.z);
-    // Turn towards travel, or towards the aim.
-    const want = P.aiming ? camYaw() : v > 0.25 ? Math.atan2(P.vel.x, -P.vel.z) : P.heading;
-    const rate = (P.aiming ? 16 : P.sprinting ? 8.5 : 11) * dt, dh = wrap(want - P.heading);
-    P.heading = wrap(P.heading + clamp(dh * Math.min(1, dt * 14), -rate, rate));
+    const dir = camYaw() + Math.atan2(mx, my), was = Math.hypot(P.vel.x, P.vel.z), h0 = P.heading;
+    let v = was;
+    if (P.aiming || P.inCover || airborne) { // strafing: the body faces the aim, the feet go anywhere
+      const tx = Math.sin(dir) * sp, tz = -Math.cos(dir) * sp, acc = (airborne ? 2.5 : moving ? 9 : 11) * dt, dx = tx - P.vel.x, dz = tz - P.vel.z, dl = Math.hypot(dx, dz);
+      if (dl > acc) { P.vel.x += (dx / dl) * acc; P.vel.z += (dz / dl) * acc; } else { P.vel.x = tx; P.vel.z = tz; }
+      const want = P.aiming ? camYaw() : Math.hypot(P.vel.x, P.vel.z) > 0.25 ? Math.atan2(P.vel.x, -P.vel.z) : P.heading, rate = (P.aiming ? 14 : 8) * dt;
+      P.heading = wrap(P.heading + clamp(wrap(want - P.heading) * Math.min(1, dt * 14), -rate, rate));
+    } else { // momentum: speed along the way the body is going, which can only turn so fast
+      let go = was > 0.3 ? Math.atan2(P.vel.x, -P.vel.z) : P.heading;
+      const d = moving ? wrap(dir - go) : 0, back = Math.abs(d) > 2.1 && was > 1.6;
+      if (back) v = Math.max(0, v - 10.5 * dt); // plant and brake before turning round
+      else {
+        const rate = (was < 0.6 ? 9.5 : 8.5 - 4.6 * Math.min(1, was / SPRINT)) * dt;
+        go = wrap(go + clamp(d * Math.min(1, dt * 13), -rate, rate));
+        const target = sp * (1 - 0.45 * Math.min(1, Math.abs(d) / 1.4));
+        if (v < target) v = Math.min(target, v + (P.sprinting ? 7.2 : 4.9) * (1 - 0.62 * v / Math.max(sp, 0.1)) * Math.min(1, 0.35 + holdT * 5) * dt);
+        else v = Math.max(target, v - (moving ? 4.5 : 5.2 + 1.1 * v) * dt);
+      }
+      P.vel.x = Math.sin(go) * v; P.vel.z = -Math.cos(go) * v;
+      const want = v > 0.05 ? go : P.heading; P.heading = wrap(P.heading + clamp(wrap(want - P.heading), -12 * dt, 12 * dt));
+    }
+    v = Math.hypot(P.vel.x, P.vel.z);
+    const k = 1 - Math.exp(-9 * dt), turn = wrap(P.heading - h0) / dt;
+    lean.f += (clamp((v - was) / dt * 0.024, -0.2, 0.13) * (P.aiming ? 0.3 : 1) - lean.f) * k; lean.s += (clamp(turn * v * 0.011, -0.2, 0.2) - lean.s) * k;
     if (I.pressed('jump') && !airborne && jumpCd <= 0 && !P.inCover) { airborne = true; vy = 4.4; fallFrom = P.pos.y; jumpCd = 0.95; ch.play('jump', { fade: 0.08, restart: true }); }
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
     collide(); vertical(dt); water(dt);
@@ -82,15 +100,53 @@ export default function create(G) {
     if (I.pressed('reload') && gun() && reloadT <= 0) { reloadT = 1.3; ch.play('reload', { fade: 0.12, restart: true }); }
     ch.aimPitch = G.cameraSys?.pitch ?? 0;
     // Clip selection; one-shots run to their end.
-    const one = punchT > 0 || reloadT > 0 || airborne || (ch.clip === 'hit' && !ch.finished) || (ch.clip.startsWith('fire') && !ch.finished);
+    const one = punchT > 0 || reloadT > 0 || airborne || (ch.clip === 'hit' && !ch.finished) || (ch.clip.startsWith('fire') && !ch.finished) || (ch.clip === 'eat' && !ch.finished && v < 1.2);
     if (!one) {
       if (P.aiming) ch.play(LONG[P.weapon] ? 'aimLong' : 'aimPistol', { fade: 0.14 });
       else if (P.inCover) ch.play('cover', { fade: 0.2 });
-      else ch.play(v < 0.35 ? 'idle' : v < 2.5 ? 'walk' : v < 5.3 ? 'run' : 'sprint', { fade: 0.2 });
+      else ch.play(v < 0.3 ? 'idle' : v < 2.1 ? 'walk' : v < 4.2 ? 'run' : 'sprint', { fade: v < 0.3 ? 0.28 : 0.22 });
     }
     if (I.pressed('enterExit') && !airborne) tryEnter();
+    offerSeat();
     if (!airborne && G.time.t - safe.t > 0.5 && G.world.surface(P.pos.x, P.pos.z) !== 'water') { safe.t = G.time.t; safe.x = P.pos.x; safe.z = P.pos.z; safe.h = P.heading; }
   }
+
+  // ---------- sitting on walls and benches ----------
+  // Where one would sit on a collider: the nearest point along it, looking at the water if
+  // there is any on either side, else away from a bench's back (its heading).
+  function seatOn(s) {
+    const c = Math.cos(s.rot), n = Math.sin(s.rot), dx = P.pos.x - s.x, dz = P.pos.z - s.z, lx = dx * c + dz * n, lz = -dx * n + dz * c, along = s.hx > s.hz, wall = s.tag !== 'bench';
+    const qx = along ? clamp(lx, -s.hx + 0.3, s.hx - 0.3) : 0, qz = along ? 0 : clamp(lz, -s.hz + 0.3, s.hz - 0.3);
+    if (Math.hypot(lx - clamp(lx, -s.hx, s.hx), lz - clamp(lz, -s.hz, s.hz)) > 1.3) return null;
+    const x = s.x + qx * c - qz * n, z = s.z + qx * n + qz * c, h = along ? s.rot : s.rot + Math.PI / 2;
+    const wet = (a, m) => { for (const d of m) if (G.world.surface(x + Math.sin(a) * d, z - Math.cos(a) * d) === 'water') return d; return 1e3; };
+    const reach = wall ? [1.5, 3, 5, 8, 12, 18] : [6, 12, 20, 30, 45], a = wet(h, reach), b = wet(h + Math.PI, reach);
+    const face = a < b ? h : b < a ? h + Math.PI : wall ? Math.atan2(x - P.pos.x, -(z - P.pos.z)) : h, g = gy(P.pos.x, P.pos.z);
+    return { x: x + Math.sin(face) * 0.06, z: z - Math.cos(face) * 0.06, y: !wall && s.y1 > g + 0.62 ? g + 0.38 : s.y1, face: wrap(face), wall };
+  }
+  let near = null;
+  function offerSeat() {
+    const M = G.missions?.prompt; sitCd -= 1 / 60;
+    if (G.time.step % 6 === 0) {
+      near = null; let bd = 9; const C = G.world.colliders;
+      if (C && P.mode === 'foot' && !airborne && !P.aiming && P.speed < 4.5) for (const s of C.query(P.pos.x, P.pos.z, 1.35, found)) { if (s.type !== 'box' || !(s.tag === 'parapet' || s.tag === 'bench' || s.tag === 'seawall')) continue; const q = seatOn(s); if (!q || q.y - P.pos.y > 1.05) continue; const d = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); if (d < bd) { bd = d; near = q; } }
+    }
+    api.prompt = near && !(M?.key) ? { key: 'E', text: 'Sit' } : M?.text === 'Sit' && near ? api.prompt : null;
+    if (M && !M.action) { if (near && !M.key) { M.key = 'E'; M.text = 'Sit'; } else if (!near && M.text === 'Sit') M.key = M.text = ''; }
+    if (near && I.pressed('interact') && !M?.action && sitCd <= 0) {
+      seat = { ...near, t: 0, up: 0, fx: P.pos.x, fy: P.pos.y, fz: P.pos.z, fh: P.heading }; near = null; api.prompt = null; if (M?.text === 'Sit') M.key = M.text = '';
+      P.sitting = true; P.inCover = P.aiming = P.sprinting = false; P.vel.set(0, 0, 0); ch.play('sit', { fade: 0.55 });
+    }
+  }
+  function seated(dt) {
+    const s = seat; s.t += dt; P.vel.set(0, 0, 0); P.speed = 0; P.aiming = P.sprinting = false; lean.f *= 0.85; lean.s *= 0.85;
+    if (!s.up && s.t > 0.5 && (I.axis('moveX') || I.axis('moveY') || I.pressed('jump') || I.pressed('interact') || I.pressed('enterExit') || I.pressed('fire'))) { s.up = 1; s.t = 0; ch.play('idle', { fade: 0.45 }); }
+    const w = s.up ? 1 - ease(s.t / 0.55) : ease(s.t / 0.6), hop = Math.sin(Math.PI * w) * 0.12;
+    P.pos.set(s.fx + (s.x - s.fx) * w, s.fy + (s.y - s.fy) * w + hop, s.fz + (s.z - s.fz) * w); P.heading = wrap(s.fh + wrap(s.face - s.fh) * w);
+    if (!s.up && s.t > 0.6) { ch.play('sit'); if (P.health > 0 && P.health < P.maxHealth) P.health = Math.min(P.maxHealth, P.health + 1.5 * dt); }
+    if (s.up && s.t >= 0.55) { leaveSeat(); P.pos.y = gy(P.pos.x, P.pos.z); }
+  }
+  function leaveSeat() { seat = null; P.sitting = false; sitCd = 0.4; vy = 0; airborne = false; }
 
   function faceTarget() {
     let best = 2.4, bh = null;
@@ -110,8 +166,9 @@ export default function create(G) {
   }
   const nearVehicle = () => { const v = G.vehicleSys?.nearest?.(P.pos.x, P.pos.z, 1.0, (q) => Math.abs(q.speed) < 0.5 && !q.spec.twoWheeler); return v || null; };
 
+  function offSeat() { P.pos.set(seat.fx, seat.fy, seat.fz); leaveSeat(); }
   // Knocked down: slide, lie, get up.
-  function knock(time = 0.6, vx = 0, vz = 0, up = 0) { if (P.mode === 'dead' || P.mode === 'busted') return; down = { t: 0, lie: 0.75 + time, up: false }; P.vel.x = vx; P.vel.z = vz; if (up) { airborne = true; vy = up; fallFrom = P.pos.y; } P.inCover = P.aiming = false; ch.play('fall', { fade: 0.1, restart: true }); }
+  function knock(time = 0.6, vx = 0, vz = 0, up = 0) { if (P.mode === 'dead' || P.mode === 'busted') return; if (seat) offSeat(); down = { t: 0, lie: 0.75 + time, up: false }; P.vel.x = vx; P.vel.z = vz; if (up) { airborne = true; vy = up; fallFrom = P.pos.y; } P.inCover = P.aiming = false; ch.play('fall', { fade: 0.1, restart: true }); }
   function downed(dt) {
     down.t += dt; const k = Math.max(0, 1 - (airborne ? 0.2 : 3.6) * dt); P.vel.x *= k; P.vel.z *= k;
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; collide(); vertical(dt); water(dt);
@@ -122,12 +179,21 @@ export default function create(G) {
 
   // ---------- vehicles ----------
   function tryEnter() {
-    const v = G.vehicleSys?.nearest?.(P.pos.x, P.pos.z, 3.6, (q) => !q.destroyed && !q.sunk && Math.abs(q.speed) < 7);
+    let v = G.vehicleSys?.nearest?.(P.pos.x, P.pos.z, 3.6, (q) => !q.spec.water && !q.destroyed && !q.sunk && Math.abs(q.speed) < 7);
+    if (!v) { let bd = 5; for (const q of G.vehicles) if (q.spec.water && !q.destroyed && !q.sunk && Math.abs(q.speed) < 4) { const d = hullDist(q, P.pos.x, P.pos.z); if (d < bd) { bd = d; v = q; } } } // boats: 5 m from the hull
     if (!v) return;
     if (v.tipped) { if (Math.hypot(v.vel.x, v.vel.z) < 1) { v.right(); ch.play('pullOut', { restart: true }); punchT = 0.8; } return; }
     enterVehicle(v);
   }
-  const doorSide = (v) => Math.sign(v.spec.door[0]) || 1;
+  const doorSide = (v) => Math.sign(v.spec.door?.[0]) || 1;
+  const hullDist = (v, x, z) => { const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = x - v.pos.x, dz = z - v.pos.z, lx = Math.abs(dx * c + dz * s) - v.hx, lz = Math.abs(-dx * s + dz * c) - v.hz; return Math.hypot(Math.max(0, lx), Math.max(0, lz)); };
+  // Nearest dry, open spot within `max` metres of a boat's hull.
+  function shoreSpot(v, max = 8) {
+    const C = G.world.colliders, dry = (x, z) => G.world.surface(x, z) !== 'water' && gy(x, z) > -0.4 && !C?.blocked(x, z, R, gy(x, z) + 0.5);
+    let best = null, bd = 1e9;
+    for (let r = 1; r < v.hz + max; r += 0.75) for (let k = 0, n = Math.max(8, Math.ceil(r * 3)); k < n; k++) { const a = (k / n) * Math.PI * 2, x = v.pos.x + Math.sin(a) * r, z = v.pos.z + Math.cos(a) * r, d = hullDist(v, x, z); if (d < max && d < bd && dry(x, z)) { bd = d; best = { x, z, side: 0 }; } }
+    return best;
+  }
 
   function enterVehicle(v, instant = false) {
     if (!v || v.destroyed || v.removed) return false;
@@ -136,6 +202,8 @@ export default function create(G) {
     down = null; P.inCover = P.aiming = P.sprinting = false;
     if (instant) { if (v.driver && v.driver !== 'player') v.driver = null; seq = null; return board(v); }
     if (P.mode !== 'foot') return false;
+    if (seat) offSeat();
+    if (v.spec.water) { if (v.driver && v.driver !== 'player') return false; if ((v.tags.has('parked') || v.tags.has('moored')) && !v.tags.has('mission') && !v.tags.has('owned')) G.events.emit('crime', { type: 'theft', severity: 1, x: v.pos.x, z: v.pos.z, by: 'player' }); seq = null; return board(v); }
     P.mode = 'entering';
     seq = { kind: 'enter', v, phase: 'walk', t: 0, total: 0, side: doorSide(v) };
     return true;
@@ -205,6 +273,7 @@ export default function create(G) {
 
   // Where to put the player when leaving: driver's side, else passenger side, else behind.
   function exitSpot(v) {
+    if (v.spec.water) return shoreSpot(v, 8) || { x: safe.x, z: safe.z, side: 0 };
     const C = G.world.colliders, c = Math.cos(v.heading), s = Math.sin(v.heading), side = doorSide(v), dx = Math.abs(v.spec.door[0]), dz = v.spec.door[1];
     const free = (x, z) => { if (C?.blocked(x, z, R * 0.9, v.pos.y + 0.5)) return false; if (G.world.surface(x, z) === 'water') return false; for (const o of G.vehicles) if (o !== v && Math.hypot(o.pos.x - x, o.pos.z - z) < o.radius + 0.3) { const ex = x - o.pos.x, ez = z - o.pos.z, oc = Math.cos(o.heading), os = Math.sin(o.heading); if (Math.abs(ex * oc + ez * os) < o.hx + R && Math.abs(-ex * os + ez * oc) < o.hz + R) return false; } return true; };
     for (const [lx, lz, sd] of [[side * dx, dz, side], [-side * dx, dz, -side], [side * dx, v.hz + 0.6, side], [0, v.hz + 0.7, 0], [0, -v.hz - 0.7, 0]]) { const x = v.pos.x + lx * c - lz * s, z = v.pos.z + lx * s + lz * c; if (free(x, z)) return { x, z, side: sd }; }
@@ -222,6 +291,7 @@ export default function create(G) {
     if (instant) { const e = exitSpot(v); release(v, false); v.doorTarget = 0; P.mode = 'foot'; P.pos.set(e.x, gy(e.x, e.z), e.z); P.vel.set(0, 0, 0); P.speed = 0; vy = 0; airborne = false; seq = null; ch.play('idle', { fade: 0 }); syncPrev(); return true; }
     if (P.mode !== 'driving') return false;
     const sp = Math.hypot(v.vel.x, v.vel.z);
+    if (v.spec.water) { const e = shoreSpot(v, 8); if (!e) { G.ui?.toast?.('Too far from shore', 'info'); return false; } if (sp > 4) { G.ui?.toast?.('Slow down first', 'info'); return false; } const dx = e.x - v.pos.x, dz = e.z - v.pos.z; exitVehicle(true); P.heading = wrap(Math.atan2(dx, -dz)); syncPrev(); return true; }
     if (sp > 5 && !v.tipped) { bail(v, sp); return true; }
     P.mode = 'exiting'; seq = { kind: 'exit', v, phase: 'brake', t: 0 };
     return true;
@@ -324,7 +394,7 @@ export default function create(G) {
     if (P.mode === 'exiting') { P.mode = 'driving'; seq = null; }
     const y = gy(x, z), v = P.vehicle;
     if (v) { v.pos.set(x, y, z); v.y = y; v.vy = 0; v.vel.set(0, 0, 0); v.heading = heading; v.yawRate = 0; v.speed = 0; v.gy.fill(y); v.gyMean = y; v.freshGround = true; v.tip = v.tipV = v.roll = v.rollV = 0; v.tipped = false; v.righting = 0; v.sunk = false; v.sinkT = 0; for (const w of v.skidW) w.on = false; Object.assign(v.prev, { x, y, z, h: heading, roll: 0, pitch: 0 }); }
-    P.pos.set(x, y, z); P.vel.set(0, 0, 0); P.speed = 0; P.heading = wrap(heading); vy = 0; airborne = false; down = null; P.inCover = false;
+    if (seat) leaveSeat(); P.pos.set(x, y, z); P.vel.set(0, 0, 0); P.speed = 0; P.heading = wrap(heading); vy = 0; airborne = false; down = null; P.inCover = false;
     safe.x = x; safe.z = z; safe.h = heading; syncPrev(); G.cameraSys?.snap?.();
   }
   function respawn(x, z, heading = 0) {
@@ -337,11 +407,13 @@ export default function create(G) {
   function stop(mode, clip) {
     if (P.mode === mode) return;
     if (P.vehicle) exitVehicle(true); else if (seq?.v) seq.v.doorTarget = 0;
-    seq = null; down = null; P.mode = mode; P.aiming = P.inCover = P.sprinting = false; P.vel.set(0, 0, 0); P.speed = 0;
+    if (seat) offSeat(); seq = null; down = null; P.mode = mode; P.aiming = P.inCover = P.sprinting = false; P.vel.set(0, 0, 0); P.speed = 0;
     ch.play(clip, { fade: 0.18, restart: true });
   }
 
   const ofPlayer = (by) => by === 'player' || by === P || by === ch || by?.character === ch;
+
+  const api = { teleport, enterVehicle, exitVehicle, respawn, throwOff, hitByVehicle, syncToVehicle, knock, prompt: null };
 
   return {
     name: 'player',
@@ -350,14 +422,17 @@ export default function create(G) {
       ch = G.characters.create({ seed: 77, role: 'player', build: { height: 1.02, width: 1.0 } });
       P.character = ch;
       P.pos.y = gy(P.pos.x, P.pos.z); syncPrev();
-      G.playerSys = { teleport, enterVehicle, exitVehicle, respawn, throwOff, hitByVehicle, syncToVehicle, knock };
+      G.playerSys = api; P.sitting = false;
+      // Hold left Alt to walk (not a core action; the default pace is a jog).
+      const alt = (on) => (e) => { if (e.code === 'AltLeft') { walkKey = on; e.preventDefault(); } };
+      globalThis.addEventListener?.('keydown', alt(true)); globalThis.addEventListener?.('keyup', alt(false)); globalThis.addEventListener?.('blur', () => { walkKey = false; });
       G.events.on('player:wasted', () => stop('dead', 'dead'));
       G.events.on('player:busted', () => stop('busted', 'handsUp'));
-      G.events.on('player:damaged', (e) => { if (P.mode === 'foot' && !down && P.health > 0 && (e?.amount ?? 5) > 3 && punchT <= 0 && ch.clip !== 'hit') ch.play('hit', { fade: 0.05, restart: true }); });
+      G.events.on('player:damaged', (e) => { if (P.mode === 'foot' && !down && P.health > 0 && (e?.amount ?? 5) > 3 && punchT <= 0 && !seat && ch.clip !== 'hit') ch.play('hit', { fade: 0.05, restart: true }); });
       G.events.on('weapon:fired', (e) => { if (P.mode !== 'foot' || !ofPlayer(e?.by) || e.weapon === 'fist') return; fireT = 0.7; ch.play(LONG[e.weapon] ? 'fireLong' : 'firePistol', { fade: 0.03, restart: true }); });
     },
     update(dt) {
-      if (P.mode !== 'driving' || !P.vehicle) { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; }
+      if (P.mode !== 'driving' || !P.vehicle) { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; lean.pf = lean.f; lean.ps = lean.s; if (P.mode !== 'foot' || down) lean.f = lean.s = 0; }
       switch (P.mode) {
         case 'foot': foot(dt); break;
         case 'entering': if (seq) entering(dt); else P.mode = 'foot'; break;
@@ -380,10 +455,10 @@ export default function create(G) {
       }
       const x = prev.x + (P.pos.x - prev.x) * alpha, y = prev.y + (P.pos.y - prev.y) * alpha, z = prev.z + (P.pos.z - prev.z) * alpha, h = prev.h + wrap(P.heading - prev.h) * alpha;
       const dv = Math.hypot(P.pos.x - prev.x, P.pos.z - prev.z) > 3;
-      eul.set(0, -h, 0); q4.setFromEuler(eul);
+      eul.set(-(lean.pf + (lean.f - lean.pf) * alpha), -h, -(lean.ps + (lean.s - lean.ps) * alpha)); q4.setFromEuler(eul);
       if (dv) ch.root.position.copy(P.pos); else ch.root.position.set(x, y, z);
       ch.root.quaternion.copy(q4);
     },
-    telemetry: () => ({ mode: P.mode, phase: seq?.phase ?? null, clip: ch?.clip, down: !!down, airborne, y: +P.pos.y.toFixed(2), aiming: P.aiming, inCover: P.inCover, characters: G.characters?.stats.live ?? 0, ...counters }),
+    telemetry: () => ({ mode: P.mode, phase: seq?.phase ?? null, clip: ch?.clip, down: !!down, airborne, y: +P.pos.y.toFixed(2), aiming: P.aiming, inCover: P.inCover, sitting: !!P.sitting, characters: G.characters?.stats.live ?? 0, ...counters }),
   };
 }

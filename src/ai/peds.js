@@ -22,7 +22,19 @@ export function createPeds(G, nav, traffic) {
   let nextId = 1, stepN = 0, populated = false, lastFx = 1e9, lastFz = 1e9, slotR = R_SLOT, nChars = 0, walkers = 0, slotted = 0;
   const tmp = { x: 0, z: 0, heading: 0 }, res = {}, vA = new THREE.Vector3(), vB = new THREE.Vector3();
   const P = G.player;
-  const timeFactor = () => { const h = G.time.hours; return h < 22.5 ? 1 : h < 25 ? 0.7 : 0.35; };
+  // The city's day: how many people are out, how many of them by the sea, how many round the offices.
+  const clock = () => G.time.clock ?? G.time.hours % 24;
+  const curve = (pts) => () => {
+    const h = clock();
+    let i = 1;
+    while (i < pts.length - 1 && pts[i][0] < h) i++;
+    const [a, x] = pts[i - 1], [b, y] = pts[i];
+    return x + (y - x) * clamp((h - a) / (b - a), 0, 1);
+  };
+  const timeFactor = curve([[0, 0.4], [1.5, 0.2], [4.5, 0.18], [6, 0.5], [8, 0.9], [9, 1], [21.5, 1], [23, 0.65], [24, 0.4]]);
+  const seaTime = curve([[0, 0.6], [2, 0.3], [5, 0.4], [6.2, 0.9], [8.5, 0.6], [11, 0.35], [15, 0.4], [17, 1], [21.5, 1], [24, 0.6]]);
+  const officeTime = curve([[0, 0.3], [7.5, 0.5], [8.8, 1.8], [13, 1.7], [18.2, 1.8], [20, 0.8], [24, 0.3]]);
+  const OFFICE = /^(dn|vn|np|wh|sv|bp|sbs[345]|mc|mg[13]|pm|hs)/;
 
   // ---------- creation ----------
   function make(role, x, z, heading, o = {}) {
@@ -93,7 +105,7 @@ export function createPeds(G, nav, traffic) {
     try {
       const f = p.look.female, crowdRole = p.role === 'civilian' || p.role === 'driver';
       p.character = G.characters.create({
-        seed: p.seed, role: p.elite ? 'cop' : p.role,
+        build: { height: p.scale }, seed: p.seed, role: p.elite ? 'cop' : p.role,
         outfit: !crowdRole ? null : p.look.skirt ? 'sari' : f ? (p.seed % 2 ? 'salwar' : 'jeansW') : null,
         palette: p.elite ? { top: 0x14161a, bottom: 0x14161a, cap: 0x0a0b0d, belt: 0x050506, shoe: 0x0a0a0a, accent: 0x3a3f46 } : crowdRole ? { top: hex(p.look.top), bottom: hex(p.look.bottom) } : null,
       });
@@ -134,6 +146,26 @@ export function createPeds(G, nav, traffic) {
     p.edge = { type: 0, road, side, s, dir, off: fp.midOff(road, side) + side * rngOff(p, w), pts: null, u: 0, len: 0, to: null, node: null };
   }
   const rngOff = (p, w) => (p.brave * 0.62 - 0.2) * Math.max(0, w - 1.2) * (w > 7 ? 1.1 : 1); // keep off the kerb, spread over the width
+  // Benches, stalls, bins and poles stand on the footpath: shift sideways before reaching one.
+  function sidestep(p, e, dt) {
+    if (e.offT === undefined) { e.offT = e.base = e.off; }
+    if ((stepN + p.id) % 8 === 0) {
+      const r = e.road, lo = r.half + 0.45, hi = r.half + fp.width(r, e.side) - 0.45;
+      const free = (off) => {
+        for (const ahead of [0.3, 1.3, 2.3]) {
+          net.offsetPoint(r, clamp(e.s + e.dir * ahead, r.sA, r.sB), off, tmp);
+          if (col.blocked(tmp.x, tmp.z, 0.36)) return false;
+        }
+        return true;
+      };
+      if (e.offT !== e.base && free(e.base)) e.offT = e.base;
+      else if (!free(e.offT)) {
+        const m = Math.abs(e.off);
+        for (const d of [0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.9, -1.9, 2.6, -2.6]) if (m + d > lo && m + d < hi && free(e.side * (m + d))) { e.offT = e.side * (m + d); break; }
+      }
+    }
+    e.off = approach(e.off, e.offT, 1.5 * dt);
+  }
   function carrot(p, ahead, out) {
     const e = p.edge;
     if (e.type === 0) {
@@ -176,8 +208,10 @@ export function createPeds(G, nav, traffic) {
   // Safe to step out? Red for this road at signals; a gap in the traffic everywhere.
   function canCross(p, e) {
     const signalled = e.node.kind === 'signal';
+    if (e.wait < 20 && traffic.pressed(e.road, e.end)) return false;
     if (signalled && net.signal(e.node.id, e.road, G.time.t) !== 'red') return false;
-    if (signalled && net.signal(e.node.id, e.road, G.time.t + 5) !== 'red') return false;
+    const need = Math.min(15, (e.len / Math.max(1.8, p.pace * 1.35)) * 0.85);
+    if (signalled && (net.signal(e.node.id, e.road, G.time.t + need) !== 'red' || net.signal(e.node.id, e.road, G.time.t + need * 0.5) !== 'red')) return false;
     const nerve = clamp(1 - e.wait / 25, 0.35, 1);
     for (let d = 0; d < 2; d++) {
       const road = e.road, dir = d ? 1 : -1, len = road.sB - road.sA, u0 = dir > 0 ? e.s - road.sA : road.sB - e.s;
@@ -212,6 +246,7 @@ export function createPeds(G, nav, traffic) {
       speed = Math.max(speed * 1.35, 1.8);
     }
     play(p, 'walk');
+    if (e.type === 0) sidestep(p, e, dt);
     if (near) {
       carrot(p, 1.1, tmp);
       const dx = tmp.x - p.pos.x, dz = tmp.z - p.pos.z, d = Math.hypot(dx, dz);
@@ -220,7 +255,7 @@ export function createPeds(G, nav, traffic) {
       if (p.stuckT > 5) {
         p.stuckT = 0; stats.unstuck++;
         if (!traffic.visible(p.pos.x, p.pos.z) || d > 12) { carrot(p, 0, tmp); p.pos.x = tmp.x; p.pos.z = tmp.z; }
-        else if (e.type === 0) { e.off = fp.midOff(e.road, e.side) + e.side * rng.range(-0.3, 0.3) * fp.width(e.road, e.side); if (rng.chance(0.5)) e.dir = -e.dir; }
+        else if (e.type === 0) { e.off = e.offT = e.base = fp.midOff(e.road, e.side) + e.side * rng.range(-0.3, 0.3) * fp.width(e.road, e.side); if (rng.chance(0.5)) e.dir = -e.dir; }
         else nextEdge(p);
       }
       if (d > 0.05) want(p, dx / d, dz / d, speed * clamp(d, 0.4, 1.5));
@@ -229,6 +264,8 @@ export function createPeds(G, nav, traffic) {
       carrot(p, 0, tmp);
       p.vel.x = Math.sin(tmp.heading) * speed; p.vel.z = -Math.cos(tmp.heading) * speed;
       p.pos.x = tmp.x; p.pos.z = tmp.z; p.heading = turnTo(p.heading, tmp.heading, 5 * dt);
+      if ((stepN + p.id) % 6 === 0) p.hug = col.blocked(tmp.x, tmp.z, 0.8);
+      if (p.hug) { col.resolveCircle(tmp.x, tmp.z, 0.3, 0.5, res); if (res.hit) { p.pos.x = res.x; p.pos.z = res.z; } }
     }
   }
   function advance(p, e, d) {
@@ -434,11 +471,18 @@ export function createPeds(G, nav, traffic) {
       let moving = false;
       if (p.cover) {
         const cx = p.cover.x - p.pos.x, cz = p.cover.z - p.pos.z, cd = Math.hypot(cx, cz);
-        if (cd > 0.8 && cd < 14) { steerAround(p, cx / cd, cz / cd, 4.2); moving = true; } else if (cd >= 14) p.cover = null;
+        if (p.weapon === 'shotgun' && pd > 13 && !p.holdPost) p.cover = null;
+        else if (cd > 0.8 && cd < 14) { steerAround(p, cx / cd, cz / cd, 4.2); moving = true; } else if (cd >= 14) p.cover = null;
       } else if (pd > stand + 8) { steerAround(p, px / pd, pz / pd, 2.6); moving = true; }
-      if (!moving) { p.dx = p.dz = 0; }
+      if (p.blindT > 0.7) { // something is in the line of fire: leave cover and step out to the side, closing in
+        p.cover = null;
+        if (!p.sideS || p.blindT > 3) { p.sideS = p.sideS ? -p.sideS : p.id % 2 ? 1 : -1; p.blindT = 0.75; }
+        const s = p.sideS, k = pd > 7 ? 0.7 : -0.1, l = Math.hypot(1, k);
+        steerAround(p, (-pz / pd * s + (px / pd) * k) / l, ((px / pd) * s + (pz / pd) * k) / l, 3.4); moving = true;
+      } else if (!moving) { p.dx = p.dz = 0; }
       play(p, moving ? 'run' : p.weapon === 'pistol' ? 'aimPistol' : 'aimLong');
-      if (p.shotT <= 0) { if (clearShot(p, px / pd, pz / pd, pd)) fire(p, pd); else p.shotT = 0.3; }
+      if ((stepN + p.id) % 12 === 0) p.blindT = clearShot(p, px / pd, pz / pd, pd) ? 0 : (p.blindT || 0) + 0.2;
+      if (p.shotT <= 0) { if (!p.blindT) fire(p, pd); else p.shotT = 0.15; }
       return;
     }
     const dx = gx - p.pos.x, dz = gz - p.pos.z, d = Math.hypot(dx, dz) || 1;
@@ -466,6 +510,21 @@ export function createPeds(G, nav, traffic) {
   }
   // Nobody shoots through a colleague or a passer-by who is right in front of them.
   function clearShot(p, ux, uz, d) {
+    // Nor into the side of a tall vehicle, or a wall.
+    for (const v of G.vehicles) {
+      if (v === P.vehicle || (v.spec?.height || 1.5) < 1.3) continue;
+      const rx = v.pos.x - p.pos.x, rz = v.pos.z - p.pos.z, f = rx * ux + rz * uz;
+      if (f < -v.radius || f > d + v.radius || Math.abs(rx * uz - rz * ux) > v.radius) continue;
+      const c = Math.cos(v.heading), s = Math.sin(v.heading), ox = -rx * c - rz * s, oz = -rx * s + rz * c, dx = ux * c + uz * s, dz = ux * s - uz * c;
+      let t0 = 0.4, t1 = d; // slab test in the vehicle's frame
+      for (const [o, g, h] of [[ox, dx, v.hx], [oz, dz, v.hz]]) {
+        if (Math.abs(g) < 1e-5) { if (Math.abs(o) > h) { t1 = -1; } continue; }
+        const a = (-h - o) / g, b = (h - o) / g;
+        t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+      }
+      if (t0 < t1) return false;
+    }
+    if (col.raycast(p.pos.x, p.pos.y + 1.42, p.pos.z, ux, (P.pos.y - p.pos.y - 0.3) / Math.max(1, d), uz, Math.max(0.1, d - 0.6))) return false;
     for (const q of peds) {
       if (q === p || q.dead) continue;
       const x = q.pos.x - p.pos.x, z = q.pos.z - p.pos.z, f = x * ux + z * uz;
@@ -477,9 +536,9 @@ export function createPeds(G, nav, traffic) {
 
   function fire(p, dist) {
     const w = p.weapon || 'pistol';
-    if (w === 'rifle') { p.burst = p.burst > 0 ? p.burst - 1 : 3; p.shotT = p.burst > 0 ? 0.13 : rng.range(0.9, 1.7); }
-    else p.shotT = w === 'shotgun' ? rng.range(1.2, 1.9) : rng.range(0.65, 1.3);
-    const v = P.speed || 0, skill = p.elite ? 0.026 : p.role === 'cop' ? 0.045 : 0.05;
+    if (w === 'rifle') { p.burst = p.burst > 0 ? p.burst - 1 : 3; p.shotT = p.burst > 0 ? 0.13 : rng.range(0.9, 1.7) * (p.haste || 1); }
+    else p.shotT = (w === 'shotgun' ? rng.range(1.2, 1.9) : rng.range(0.65, 1.3)) * (p.haste || 1);
+    const v = P.speed || 0, skill = p.skill !== undefined ? p.skill : p.elite ? 0.026 : p.role === 'cop' ? 0.045 : 0.05;
     const spread = skill * (1 + v * 0.12) * (P.inCover ? 1.6 : 1);
     vA.set(p.pos.x + Math.sin(p.heading) * 0.55, p.pos.y + 1.42, p.pos.z - Math.cos(p.heading) * 0.55);
     vB.set(P.pos.x - vA.x, P.pos.y + (P.vehicle ? 0.9 : 1.15) - vA.y, P.pos.z - vA.z).normalize();
@@ -488,7 +547,7 @@ export function createPeds(G, nav, traffic) {
     p.character?.play?.(w === 'pistol' ? 'firePistol' : 'fireLong', { fade: 0.04, loop: false });
     p.clip = 'fire';
     stats.policeShots = (stats.policeShots || 0) + 1;
-    if (G.combat?.fire) G.combat.fire(p, w, vA, vB);
+    if (G.combat?.fire) G.combat.fire(p, w, vA, vB, { damageMul: p.power || 1 });
     else {
       G.events.emit('weapon:fired', { by: p, weapon: w, x: vA.x, y: vA.y, z: vA.z, dir: vB });
       if (rng.chance(clamp(0.45 - dist * 0.008 - v * 0.02, 0.05, 0.4))) dmgPlayer(P.vehicle ? 3 : w === 'rifle' ? 7 : 9, p, 'bullet');
@@ -498,14 +557,16 @@ export function createPeds(G, nav, traffic) {
   // ---------- slots: people who belong to a place ----------
   function addSlot(x, z, heading, kind, o = {}) {
     if (!o.free && col.blocked(x, z, 0.3)) return false;
-    slots.push({ x, z, heading, kind, seatY: o.seatY || 0, role: o.role || 'civilian', r: o.r ?? slotRng.next(), ped: null, cool: 0, weight: o.weight || 1 });
+    slots.push({ x, z, heading, kind, seatY: o.seatY || 0, role: o.role || 'civilian', r: o.r ?? slotRng.next(), ped: null, cool: 0, weight: o.weight || 1, sea: !!o.sea || seaSlots });
     return true;
   }
   const slotRng = G.rng.stream('slots');
+  let seaSlots = false;
   function buildSlots() {
     const r = slotRng, sp = G.world.spawnPoints, map = G.world.map;
     for (const road of net.roads) {
       if (!road.seaSide || road.footL < 5) continue;
+      seaSlots = true;
       const side = road.seaSide === 'left' ? -1 : 1, w = fp.width(road, side), h0 = side < 0 ? -Math.PI / 2 : Math.PI / 2;
       for (let s = road.sA + 6; s < road.sB - 6; s += r.range(2.2, 5.5)) {
         const roll = r.next();
@@ -518,6 +579,7 @@ export function createPeds(G, nav, traffic) {
         } else if (roll < 0.8) group(road, s, side * (road.half + w - r.range(1.6, 3)), 2 + (r.chance(0.3) ? 1 : 0));
       }
     }
+    seaSlots = false;
     const gate = map.ZONES.find((z) => z.id === 'gateway_plaza');
     if (gate) scatter(gate, 26, ['talk', 'phone', 'idle', 'idle']);
     for (const id of ['oval', 'cross', 'azad']) { const z = map.ZONES.find((q) => q.id === id); if (z) scatter(z, 9, ['sitGround', 'sitGround', 'talk']); }
@@ -527,7 +589,15 @@ export function createPeds(G, nav, traffic) {
       const n = r.int(2, 4), fx = Math.sin(st.heading), fz = -Math.cos(st.heading);
       for (let i = 0; i < n; i++) addSlot(st.x - fz * (i - n / 2) * 0.95 - fx * 0.2 * (i % 2), st.z + fx * (i - n / 2) * 0.95 - fz * 0.2 * (i % 2), st.heading + r.range(-0.6, 0.6), r.pick(['idle', 'phone', 'idle', 'talk']));
     }
-    if (sp.vendors && sp.vendors.length) for (const v of sp.vendors) addSlot(v.x, v.z, v.heading || 0, 'vend', { role: 'vendor', r: r.next() * 0.8, free: true });
+    // Vendors behind their stalls: every stall WORLD lists, plus the older list of standing places.
+    const posts = [];
+    for (const v of sp.vendors || []) posts.push(v);
+    for (const s of sp.stalls || []) {
+      const h = s.heading || 0, q = { x: s.vendorX ?? s.x - Math.sin(h) * 0.9, z: s.vendorZ ?? s.z + Math.cos(h) * 0.9, heading: h, sure: true };
+      const at = posts.findIndex((v) => Math.hypot(v.x - s.x, v.z - s.z) < 2.2);
+      if (at >= 0) posts[at].sure = true; else posts.push(q);
+    }
+    if (posts.length) for (const v of posts) addSlot(v.x, v.z, v.heading || 0, 'vend', { role: 'vendor', r: r.next() * (v.sure ? 0.15 : 0.8), free: true });
     else for (const road of net.roads) {
       const every = road.id.startsWith('cc') ? 14 : road.arcade ? 22 : road.promenadeSide || road.seaSide ? 45 : road.kind === 'lane' ? 60 : 48;
       for (let s = road.sA + r.range(8, every); s < road.sB - 8; s += every * r.range(0.7, 1.4)) {
@@ -574,9 +644,10 @@ export function createPeds(G, nav, traffic) {
     slotted++;
     return p;
   }
-  const SLOT_CLIP = { sit: 'sitBus', sitGround: 'sitBus', talk: 'talk', phone: 'phone', idle: 'idle', vend: 'vend' };
+  const SLOT_CLIP = { sit: G.characters?.clips?.includes?.('sit') ? 'sit' : 'sitBus', sitGround: G.characters?.clips?.includes?.('sitGround') ? 'sitGround' : 'sitBus', talk: 'talk', phone: 'phone', idle: 'idle', vend: 'vend' };
   function manageSlots(all) {
     const f = timeFactor() * G.params.peds, wet = G.weather.rain > 0.3 ? 0.3 : 1;
+    const sea = seaTime();
     slotted = 0;
     for (const p of peds) if (p.slot) slotted++;
     const cap = Math.round(46 * G.params.peds), R2 = slotR * slotR;
@@ -584,7 +655,7 @@ export function createPeds(G, nav, traffic) {
       const d = (s.x - focus.x) ** 2 + (s.z - focus.z) ** 2;
       if (s.ped) { if (d > (R_SLOT + 15) ** 2 || (slotted > cap && d > R2)) { if (d > 60 * 60 || !traffic.visible(s.x, s.z)) { remove(s.ped); slotted--; } } continue; }
       if (d > R2 || slotted >= cap || G.time.t < s.cool) continue;
-      const lim = s.role === 'vendor' ? 0.9 * f : f * (s.kind.startsWith('sit') ? wet : 1);
+      const lim = s.role === 'vendor' ? 0.9 * f : f * (s.kind.startsWith('sit') ? wet : 1) * (s.sea ? sea : 1);
       if (s.r > lim) continue;
       if (!all && d < 45 * 45 && traffic.visible(s.x, s.z)) continue;
       fillSlot(s);
@@ -596,7 +667,7 @@ export function createPeds(G, nav, traffic) {
   function spawnWalker(all) {
     for (let t = 0; t < 10; t++) {
       const road = net.roads[rng.int(0, net.roads.length - 1)];
-      const w = (road.sB - road.sA) * (road.id.startsWith('cc') ? 3 : road.arcade ? 2.2 : road.kind === 'lane' ? 0.7 : road.seaSide ? 1.1 : 1);
+      const w = (road.sB - road.sA) * (road.id.startsWith('cc') ? 3 : road.arcade ? 2.2 : road.kind === 'lane' ? 0.7 : road.seaSide ? 0.4 + 1.6 * seaTime() : OFFICE.test(road.id) ? officeTime() : 1);
       if (rng.next() * 700 > w) continue;
       const side = road.seaSide && rng.chance(0.75) ? (road.seaSide === 'left' ? -1 : 1) : rng.sign(), s = rng.range(road.sA + 4, road.sB - 4);
       net.offsetPoint(road, s, fp.midOff(road, side), tmp);
@@ -676,7 +747,7 @@ export function createPeds(G, nav, traffic) {
     }
     go(p, q, speed, clip) { p.gx = q.x; p.gz = q.z; p.gs = speed; p.gclip = clip; }
     update(dt) {
-      const d = Math.hypot(this.x - focus.x, this.z - focus.z), open = G.time.hours < 22.5 && G.weather.rain < 0.3 && G.params.peds > 0;
+      const d = Math.hypot(this.x - focus.x, this.z - focus.z), open = clock() > 6.6 && clock() < 18.7 && G.weather.rain < 0.3 && G.params.peds > 0;
       if (!this.live) { if (d < 150 && open && G.time.t > this.cool && (d > 60 || !populated || !traffic.visible(this.x, this.z))) this.start(); return; }
       if (d > 175 || !open) { this.stop(); return; }
       const t0 = this.t, r = rng;
@@ -762,8 +833,8 @@ export function createPeds(G, nav, traffic) {
         p.vel.x += (wx - p.vel.x) * k; p.vel.z += (wz - p.vel.z) * k;
       }
       p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
-      if (near && (p.vel.x || p.vel.z) && ((stepN + p.id) & 1) === 0) {
-        col.resolveCircle(p.pos.x, p.pos.z, p.radius, p.pos.y + 0.6, res);
+      if (near && (p.vel.x || p.vel.z) && (((stepN + p.id) & 1) === 0 || p.stuckT > 0)) {
+        col.resolveCircle(p.pos.x, p.pos.z, p.radius, 0.5, res);
         if (res.hit) { p.pos.x = res.x; p.pos.z = res.z; }
       }
       const sp = Math.hypot(p.vel.x, p.vel.z);
@@ -875,7 +946,7 @@ export function createPeds(G, nav, traffic) {
         if (p.speed > 0.4) moving++;
         const road = net.surface(p.pos.x, p.pos.z) === 'road';
         if (road && !(p.edge && p.edge.type === 2) && p.state === 'walk') { onRoad++; bad.push([p.id, +p.pos.x.toFixed(1), +p.pos.z.toFixed(1), p.edge?.type, p.edge?.road?.id || p.edge?.node?.id]); }
-        if (!p.slot && col.blocked(p.pos.x, p.pos.z, 0.1)) { inWall++; bad.push(['wall', p.state, +p.pos.x.toFixed(1), +p.pos.z.toFixed(1), p.edge?.type, p.edge?.road?.id || p.edge?.node?.id]); }
+        if ((!p.slot || (!p.slot.kind.startsWith('sit') && p.slot.kind !== 'vend')) && col.blocked(p.pos.x, p.pos.z, 0.1)) { inWall++; bad.push(['wall', p.state, +p.pos.x.toFixed(1), +p.pos.z.toFixed(1), p.edge?.type, p.edge?.road?.id || p.edge?.node?.id]); }
         if (G.world.surface(p.pos.x, p.pos.z) === 'water' && !p.slot) water++;
       }
       return { total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };

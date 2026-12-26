@@ -3,13 +3,13 @@
  "about": "Traffic, pedestrians, wanted level, police and ambient life. Every scenario first installs window.L, a few probes used by the steps.",
  "before": [
   {
-   "eval": "(() => {\n  const g = __game, G = g.G, L = window.L = {};\n  L.ai = () => g.telemetry().systems.ai;\n  L.soak = (n, k = 60) => { // n samples, k steps apart\n    const o = { moving: 0, bodies: 0, speed: 0, off: 0, wrong: 0, stuck: [], maxStuck: 0, vehicles: 0, chars: 0, road: 0, wall: 0, water: 0, ms: 0 };\n    for (let i = 0; i < n; i++) {\n      g.step(k);\n      const a = L.ai(), t = a.traffic, p = a.peds;\n      o.moving += t.bodiesMoving; o.bodies += t.bodies; o.speed += t.allMeanSpeed / n; o.off = Math.max(o.off, t.offRoad); o.wrong = Math.max(o.wrong, t.wrongWay);\n      o.stuck.push(t.stuck); o.maxStuck = Math.max(o.maxStuck, t.maxStuck); o.vehicles = Math.max(o.vehicles, G.vehicles.length); o.chars = Math.max(o.chars, p.characters);\n      o.road = Math.max(o.road, p.strayOnRoad); o.wall = Math.max(o.wall, p.inWall); o.water = Math.max(o.water, p.water);\n    }\n    const a = L.ai(), t = a.traffic;\n    Object.assign(o, { redRuns: t.redRuns, collisions: t.collisions, resolved: t.jamsResolved, honks: t.honks, peds: a.peds.total, ms: a.ms, parts: a.stepParts, byType: t.byType });\n    o.movingShare = o.moving / Math.max(1, o.bodies); o.lateStuck = Math.max(...o.stuck.slice(-10)); delete o.stuck;\n    return (L.last = o);\n  };\n  L.events = (names) => { L.log = []; for (const n of names) G.events.on(n, (e) => { L.log.push([n, +G.time.t.toFixed(1), e && e.stars]); }); };\n  L.had = (n) => L.log.some((e) => e[0] === n);\n  return 'ready';\n})()"
+   "eval": "(() => {\n  const g = __game, G = g.G, L = window.L = {};\n  L.ai = () => g.telemetry().systems.ai;\n  L.soak = (n, k = 60) => { // n samples, k steps apart\n    const o = { moving: 0, bodies: 0, live: 0, speed: 0, off: 0, wrong: 0, stuck: [], maxStuck: 0, vehicles: 0, chars: 0, road: 0, wall: 0, water: 0, held: {}, bad: [], stucks: [] };\n    for (let i = 0; i < n; i++) {\n      g.step(k);\n      const a = L.ai(), t = a.traffic, p = a.peds;\n      o.moving += t.bodiesMoving; o.bodies += t.bodies; o.live += t.live / n; o.speed += t.allMeanSpeed / n; o.off = Math.max(o.off, t.offRoad); o.wrong = Math.max(o.wrong, t.wrongWay);\n      o.stuck.push(t.stuck); o.maxStuck = Math.max(o.maxStuck, t.maxStuck); o.vehicles = Math.max(o.vehicles, G.vehicles.length); o.chars = Math.max(o.chars, p.characters);\n      o.road = Math.max(o.road, p.strayOnRoad); o.wall = Math.max(o.wall, p.inWall); o.water = Math.max(o.water, p.water);\n      for (const h in t.held) o.held[h] = (o.held[h] || 0) + t.held[h];\n      for (const b of p.bad) if (o.bad.length < 12) o.bad.push(b.join(' '));\n      for (const q of G.traffic.agents) if ((q.stuckT > 5 || (q.stuckT > 2.5 && !q.legs[0].road)) && o.stucks.length < 16) o.stucks.push([i, q.id, q.type, q.why, q.fullBy || '', q.stuckT.toFixed(0), q.x.toFixed(0), q.z.toFixed(0), 'for', q.yieldTo ? q.yieldTo.id + (q.yieldTo.legs[0].road ? 'r' + (q.yieldTo.legs[0].len - q.yieldTo.u).toFixed(0) : 'in') + 'v' + q.yieldTo.v.toFixed(1) : '', 'gap', q.gap.toFixed(1), q.gapAgent ? q.gapAgent.id + q.gapAgent.why : q.gapPed ? 'ped' : q.gapVeh ? 'veh' : '-', q.veh ? 'body' : 'far', q.legs[0].road ? 'road ' + (q.legs[0].len - q.u).toFixed(0) : 'junction', q.latErr.toFixed(1), 'v' + q.v.toFixed(1), 'a' + q.a.toFixed(1), q.pedWait ? 'PW' : '', q.legs[0].path ? q.legs[0].path.from.id + '>' + q.legs[0].path.to.id + ' ' + q.u.toFixed(0) + '/' + q.legs[0].len.toFixed(0) : ''].join(' '));\n    }\n    const a = L.ai(), t = a.traffic;\n    Object.assign(o, { redRuns: t.redRuns, collisions: t.collisions, resolved: t.jamsResolved, honks: t.honks, agents: t.agents, maxStuckEver: t.maxStuckEver, snapped: t.snapped || 0, eased: t.eased || 0, overtakes: t.overtakes, filters: t.filters, pedYields: t.pedYields, crossings: a.peds.crossings, bumped: (a.peds.aiHits || []).length, aiHits: a.peds.aiHits, peds: a.peds.total, parts: a.stepParts, byType: t.byType });\n    o.stepMs = +Object.values(a.stepParts).reduce((x, y) => x + y, 0).toFixed(2); o.live = +o.live.toFixed(1); o.speed = +o.speed.toFixed(2);\n    o.movingShare = +(o.moving / Math.max(1, o.bodies)).toFixed(3); o.lateStuck = Math.max(...o.stuck.slice(-10)); delete o.stuck;\n    return (L.last = o);\n  };\n  L.events = (names) => { L.log = []; for (const n of names) G.events.on(n, (e) => { L.log.push([n, +G.time.t.toFixed(1), e && e.stars]); }); };\n  L.had = (n) => L.log.some((e) => e[0] === n);\n  return 'ready';\n})()"
   }
  ],
  "scenarios": [
   {
    "name": "soak-marine-drive",
-   "about": "Sixty simulated seconds of streets at marine-drive: traffic flows, nobody leaves the road, no jam grows, people keep to the footpaths.",
+   "about": "Sixty simulated seconds of streets at marine-drive: traffic flows, nobody leaves the road, nothing sticks, nobody stands in a wall.",
    "params": {
     "manual": 1,
     "pos": "marine-drive",
@@ -21,16 +21,24 @@
      "as": "soak"
     },
     {
-     "assert": "L.last.movingShare > 0.3 && L.last.speed > 2",
-     "msg": "traffic keeps moving"
+     "assert": "L.last.movingShare > 0.8 && L.last.speed > 3",
+     "msg": "over 80% of live vehicles are moving"
+    },
+    {
+     "assert": "L.last.live >= 23",
+     "msg": "the road around the player is busy"
     },
     {
      "assert": "L.last.off <= 1 && L.last.wrong === 0",
      "msg": "nobody off the road or on the wrong side"
     },
     {
-     "assert": "L.last.lateStuck <= 6 && L.last.maxStuck < 50",
-     "msg": "no growing jam"
+     "assert": "L.last.maxStuckEver <= 8 && L.last.resolved === 0",
+     "msg": "nothing sticks beyond 8 s and no jam has to be cleared by force"
+    },
+    {
+     "assert": "L.last.honks <= 25",
+     "msg": "horns sound like a city, not an alarm"
     },
     {
      "assert": "L.last.redRuns === 0",
@@ -41,12 +49,20 @@
      "msg": "traffic does not drive into itself"
     },
     {
+     "assert": "L.last.bumped === 0",
+     "msg": "traffic never hits anyone on foot"
+    },
+    {
      "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
      "msg": "vehicle and character budgets hold"
     },
     {
-     "assert": "L.last.peds >= 25 && L.last.wall <= 2 && L.last.water === 0 && L.last.road <= 2",
-     "msg": "people are about, nobody lives in a wall or in the sea"
+     "assert": "L.last.peds >= 25 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about and off the carriageway"
+    },
+    {
+     "assert": "L.last.wall === 0",
+     "msg": "nobody is inside a wall"
     },
     {
      "eval": "(() => { __game.debug.cam(-476,2.4,-190,4,-4,60); __game.step(2); })()"
@@ -59,7 +75,7 @@
   },
   {
    "name": "soak-cst",
-   "about": "Sixty simulated seconds of streets at cst: traffic flows, nobody leaves the road, no jam grows, people keep to the footpaths.",
+   "about": "Sixty simulated seconds of streets at cst: traffic flows, nobody leaves the road, nothing sticks, nobody stands in a wall.",
    "params": {
     "manual": 1,
     "pos": "cst",
@@ -71,16 +87,24 @@
      "as": "soak"
     },
     {
-     "assert": "L.last.movingShare > 0.3 && L.last.speed > 2",
-     "msg": "traffic keeps moving"
+     "assert": "L.last.movingShare > 0.8 && L.last.speed > 3",
+     "msg": "over 80% of live vehicles are moving"
+    },
+    {
+     "assert": "L.last.live >= 23",
+     "msg": "the road around the player is busy"
     },
     {
      "assert": "L.last.off <= 1 && L.last.wrong === 0",
      "msg": "nobody off the road or on the wrong side"
     },
     {
-     "assert": "L.last.lateStuck <= 6 && L.last.maxStuck < 50",
-     "msg": "no growing jam"
+     "assert": "L.last.maxStuckEver <= 8 && L.last.resolved === 0",
+     "msg": "nothing sticks beyond 8 s and no jam has to be cleared by force"
+    },
+    {
+     "assert": "L.last.honks <= 25",
+     "msg": "horns sound like a city, not an alarm"
     },
     {
      "assert": "L.last.redRuns === 0",
@@ -91,12 +115,20 @@
      "msg": "traffic does not drive into itself"
     },
     {
+     "assert": "L.last.bumped === 0",
+     "msg": "traffic never hits anyone on foot"
+    },
+    {
      "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
      "msg": "vehicle and character budgets hold"
     },
     {
-     "assert": "L.last.peds >= 25 && L.last.wall <= 2 && L.last.water === 0 && L.last.road <= 2",
-     "msg": "people are about, nobody lives in a wall or in the sea"
+     "assert": "L.last.peds >= 25 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about and off the carriageway"
+    },
+    {
+     "assert": "L.last.wall === 0",
+     "msg": "nobody is inside a wall"
     },
     {
      "eval": "(() => { __game.debug.cam(168,3,-392,20,-5,60); __game.step(2); })()"
@@ -109,7 +141,7 @@
   },
   {
    "name": "soak-causeway",
-   "about": "Sixty simulated seconds of streets at causeway: traffic flows, nobody leaves the road, no jam grows, people keep to the footpaths.",
+   "about": "Sixty simulated seconds of streets at causeway: traffic flows, nobody leaves the road, nothing sticks, nobody stands in a wall.",
    "params": {
     "manual": 1,
     "pos": "causeway",
@@ -121,16 +153,24 @@
      "as": "soak"
     },
     {
-     "assert": "L.last.movingShare > 0.3 && L.last.speed > 2",
-     "msg": "traffic keeps moving"
+     "assert": "L.last.movingShare > 0.8 && L.last.speed > 3",
+     "msg": "over 80% of live vehicles are moving"
+    },
+    {
+     "assert": "L.last.live >= 23",
+     "msg": "the road around the player is busy"
     },
     {
      "assert": "L.last.off <= 1 && L.last.wrong === 0",
      "msg": "nobody off the road or on the wrong side"
     },
     {
-     "assert": "L.last.lateStuck <= 6 && L.last.maxStuck < 50",
-     "msg": "no growing jam"
+     "assert": "L.last.maxStuckEver <= 8 && L.last.resolved === 0",
+     "msg": "nothing sticks beyond 8 s and no jam has to be cleared by force"
+    },
+    {
+     "assert": "L.last.honks <= 25",
+     "msg": "horns sound like a city, not an alarm"
     },
     {
      "assert": "L.last.redRuns === 0",
@@ -141,12 +181,20 @@
      "msg": "traffic does not drive into itself"
     },
     {
+     "assert": "L.last.bumped === 0",
+     "msg": "traffic never hits anyone on foot"
+    },
+    {
      "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
      "msg": "vehicle and character budgets hold"
     },
     {
-     "assert": "L.last.peds >= 25 && L.last.wall <= 2 && L.last.water === 0 && L.last.road <= 2",
-     "msg": "people are about, nobody lives in a wall or in the sea"
+     "assert": "L.last.peds >= 25 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about and off the carriageway"
+    },
+    {
+     "assert": "L.last.wall === 0",
+     "msg": "nobody is inside a wall"
     },
     {
      "eval": "(() => { __game.debug.cam(44,2.4,560,175,-3,60); __game.step(2); })()"
@@ -159,7 +207,7 @@
   },
   {
    "name": "soak-regal",
-   "about": "Sixty simulated seconds of streets at regal: traffic flows, nobody leaves the road, no jam grows, people keep to the footpaths.",
+   "about": "Sixty simulated seconds of streets at regal: traffic flows, nobody leaves the road, nothing sticks, nobody stands in a wall.",
    "params": {
     "manual": 1,
     "pos": "regal",
@@ -171,16 +219,24 @@
      "as": "soak"
     },
     {
-     "assert": "L.last.movingShare > 0.3 && L.last.speed > 2",
-     "msg": "traffic keeps moving"
+     "assert": "L.last.movingShare > 0.8 && L.last.speed > 3",
+     "msg": "over 80% of live vehicles are moving"
+    },
+    {
+     "assert": "L.last.live >= 23",
+     "msg": "the road around the player is busy"
     },
     {
      "assert": "L.last.off <= 1 && L.last.wrong === 0",
      "msg": "nobody off the road or on the wrong side"
     },
     {
-     "assert": "L.last.lateStuck <= 6 && L.last.maxStuck < 50",
-     "msg": "no growing jam"
+     "assert": "L.last.maxStuckEver <= 8 && L.last.resolved === 0",
+     "msg": "nothing sticks beyond 8 s and no jam has to be cleared by force"
+    },
+    {
+     "assert": "L.last.honks <= 25",
+     "msg": "horns sound like a city, not an alarm"
     },
     {
      "assert": "L.last.redRuns === 0",
@@ -191,18 +247,92 @@
      "msg": "traffic does not drive into itself"
     },
     {
+     "assert": "L.last.bumped === 0",
+     "msg": "traffic never hits anyone on foot"
+    },
+    {
      "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
      "msg": "vehicle and character budgets hold"
     },
     {
-     "assert": "L.last.peds >= 25 && L.last.wall <= 2 && L.last.water === 0 && L.last.road <= 2",
-     "msg": "people are about, nobody lives in a wall or in the sea"
+     "assert": "L.last.peds >= 25 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about and off the carriageway"
+    },
+    {
+     "assert": "L.last.wall === 0",
+     "msg": "nobody is inside a wall"
     },
     {
      "eval": "(() => { __game.debug.cam(30,26,430,0,-32,60); __game.step(2); })()"
     },
     {
      "shot": "regal",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "soak-noon-ballard",
+   "about": "Sixty simulated seconds of streets at ballard at noon: traffic flows, nobody leaves the road, nothing sticks, nobody stands in a wall.",
+   "params": {
+    "manual": 1,
+    "pos": "ballard",
+    "time": 12.5
+   },
+   "steps": [
+    {
+     "eval": "L.soak(60)",
+     "as": "soak"
+    },
+    {
+     "assert": "L.last.movingShare > 0.8 && L.last.speed > 3",
+     "msg": "over 80% of live vehicles are moving"
+    },
+    {
+     "assert": "L.last.live >= 23",
+     "msg": "the road around the player is busy"
+    },
+    {
+     "assert": "L.last.off <= 1 && L.last.wrong === 0",
+     "msg": "nobody off the road or on the wrong side"
+    },
+    {
+     "assert": "L.last.maxStuckEver <= 8 && L.last.resolved === 0",
+     "msg": "nothing sticks beyond 8 s and no jam has to be cleared by force"
+    },
+    {
+     "assert": "L.last.honks <= 25",
+     "msg": "horns sound like a city, not an alarm"
+    },
+    {
+     "assert": "L.last.redRuns === 0",
+     "msg": "nobody runs a red light"
+    },
+    {
+     "assert": "L.last.collisions <= 3",
+     "msg": "traffic does not drive into itself"
+    },
+    {
+     "assert": "L.last.bumped === 0",
+     "msg": "traffic never hits anyone on foot"
+    },
+    {
+     "assert": "L.last.vehicles <= 28 && L.last.chars <= 24",
+     "msg": "vehicle and character budgets hold"
+    },
+    {
+     "assert": "L.last.peds >= 25 && L.last.water === 0 && L.last.road <= 2",
+     "msg": "people are about and off the carriageway"
+    },
+    {
+     "assert": "L.last.wall === 0",
+     "msg": "nobody is inside a wall"
+    },
+    {
+     "eval": "(() => { __game.debug.cam(300,14,-408,95,-14,60); __game.step(2); })()"
+    },
+    {
+     "shot": "noon-ballard",
      "settle": 0
     }
    ]
@@ -391,6 +521,141 @@
    ]
   },
   {
+   "name": "wanted-lethal-3",
+   "about": "Standing still at 3 stars: how long until the police kill the player.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 13
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "__game.debug.setWanted(3)"
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player, t0 = G.time.t, r = { first: null, dead: null, shots: 0, health: 0 }; let down = false; G.events.on('player:wasted', () => (down = true)); G.events.on('weapon:fired', (e) => { if (e.by !== 'player') { r.shots++; if (r.first === null) r.first = +(G.time.t - t0).toFixed(1); } }); for (let i = 0; i < 900 && !down; i++) { __game.step(6); r.health = +P.health.toFixed(0); } if (down) r.dead = +(G.time.t - t0).toFixed(1); r.exposed = down ? +(r.dead - r.first).toFixed(1) : null; r.police = L.ai().police; return (window.D = r); })()",
+     "as": "lethal"
+    },
+    {
+     "assert": "D.dead !== null && D.exposed <= 40",
+     "msg": "dead within 40 s of the first shot"
+    },
+    {
+     "shot": "lethal-3",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "wanted-lethal-4",
+   "about": "Standing still at 4 stars: how long until the police kill the player.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 13
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "__game.debug.setWanted(4)"
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player, t0 = G.time.t, r = { first: null, dead: null, shots: 0, health: 0 }; let down = false; G.events.on('player:wasted', () => (down = true)); G.events.on('weapon:fired', (e) => { if (e.by !== 'player') { r.shots++; if (r.first === null) r.first = +(G.time.t - t0).toFixed(1); } }); for (let i = 0; i < 900 && !down; i++) { __game.step(6); r.health = +P.health.toFixed(0); } if (down) r.dead = +(G.time.t - t0).toFixed(1); r.exposed = down ? +(r.dead - r.first).toFixed(1) : null; r.police = L.ai().police; return (window.D = r); })()",
+     "as": "lethal"
+    },
+    {
+     "assert": "D.dead !== null && D.exposed <= 20",
+     "msg": "dead within 20 s of the first shot"
+    },
+    {
+     "shot": "lethal-4",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "wanted-lethal-5",
+   "about": "Standing still at 5 stars: how long until the police kill the player.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 13
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "__game.debug.setWanted(5)"
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player, t0 = G.time.t, r = { first: null, dead: null, shots: 0, health: 0 }; let down = false; G.events.on('player:wasted', () => (down = true)); G.events.on('weapon:fired', (e) => { if (e.by !== 'player') { r.shots++; if (r.first === null) r.first = +(G.time.t - t0).toFixed(1); } }); for (let i = 0; i < 900 && !down; i++) { __game.step(6); r.health = +P.health.toFixed(0); } if (down) r.dead = +(G.time.t - t0).toFixed(1); r.exposed = down ? +(r.dead - r.first).toFixed(1) : null; r.police = L.ai().police; return (window.D = r); })()",
+     "as": "lethal"
+    },
+    {
+     "assert": "D.dead !== null && D.exposed <= 8",
+     "msg": "dead within 8 s of the first shot"
+    },
+    {
+     "shot": "lethal-5",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "wanted-2",
+   "about": "Two stars: officers hold fire on an unarmed player who stands still, and shoot at one who is armed.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 13
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(() => { const G = __game.G, r = (window.T = { calm: 0, armed: 0 }); let k = 'calm'; G.events.on('weapon:fired', (e) => { if (e.by !== 'player') r[k]++; }); G.player.god = true; __game.debug.setWanted(2); for (let i = 0; i < 25; i++) __game.step(60); k = 'armed'; const w = G.player.weapon; for (let i = 0; i < 1500; i++) { G.player.weapon = 'pistol'; __game.step(1); } G.player.weapon = w; r.officers = L.ai().police.officers; return r; })()",
+     "as": "two"
+    },
+    {
+     "assert": "T.calm === 0 && T.armed >= 3",
+     "msg": "fire only at an armed or fleeing player"
+    }
+   ]
+  },
+  {
+   "name": "small-hours",
+   "about": "Three in the morning: a quiet city.",
+   "params": {
+    "manual": 1,
+    "pos": "marine-drive",
+    "time": 3
+   },
+   "steps": [
+    {
+     "step": 600
+    },
+    {
+     "eval": "(() => { const a = L.ai(); return (window.N = { live: a.traffic.live, agents: a.traffic.agents, peds: a.peds.total, cricket: a.peds.matches.some((m) => m.live) }); })()",
+     "as": "night"
+    },
+    {
+     "assert": "N.live <= 20 && N.agents <= 60 && N.peds <= 40 && !N.cricket",
+     "msg": "few cars, few people, no cricket"
+    },
+    {
+     "shot": "small-hours",
+     "settle": 0
+    }
+   ]
+  },
+  {
    "name": "wanted-3",
    "about": "Standing one's ground at 3 stars: who comes, and that they shoot.",
    "params": {
@@ -515,6 +780,10 @@
     {
      "assert": "C.types.van",
      "msg": "the armed van is out"
+    },
+    {
+     "assert": "C.total.rams >= 1",
+     "msg": "patrol cars ram"
     },
     {
      "shot": "chase",

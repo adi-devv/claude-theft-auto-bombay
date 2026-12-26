@@ -91,7 +91,28 @@ C.lights_fragment_maps += /* glsl */`
   radiance *= mix( 0.25, 1.0, sbOcc );
   #endif
   float sbH = 1.0 - smoothstep( 5.0, 13.0, sbP.y ) * 0.86;
-  sbLampIrr = sbL.rgb * sbL.rgb * uLamp * 5.0 * sbH * ( 0.5 + 0.5 * max( sbN.y, 0.0 ) + 0.22 * abs( sbN.x ) );
+  vec3 sbLc = sbL.rgb * sbL.rgb * uLamp * 5.0 * sbH;
+  sbLampIrr = sbLc * ( 0.5 + 0.5 * max( sbN.y, 0.0 ) + 0.22 * abs( sbN.x ) );
+  #if ! defined( SSR_STEPS ) && ! defined( L_PANEL ) && defined( RE_Direct )
+  {
+    // People, vehicles and props (the ground and the facades set the defines above): the slope of
+    // the lamp map says where the lamp stands, so it can light them from a side, with a highlight.
+    vec2 sbLu = ( sbP.xz - sbRect.xy ) * sbRect.zw, sbLo = 4.0 * sbRect.zw;
+    vec3 sbK = vec3( 0.5, 0.4, 0.1 );
+    float sbGx = dot( texture2D( sbLampMap, sbLu + vec2( sbLo.x, 0.0 ) ).rgb - texture2D( sbLampMap, sbLu - vec2( sbLo.x, 0.0 ) ).rgb, sbK );
+    float sbGz = dot( texture2D( sbLampMap, sbLu + vec2( 0.0, sbLo.y ) ).rgb - texture2D( sbLampMap, sbLu - vec2( 0.0, sbLo.y ) ).rgb, sbK );
+    vec2 sbG = vec2( sbGx, sbGz ) / ( dot( sbL.rgb, sbK ) + 0.04 ) * 2.2;
+    sbG /= max( 1.0, length( sbG ) / 1.5 );
+    directLight.direction = normalize( ( viewMatrix * vec4( sbG.x, 1.0, sbG.y, 0.0 ) ).xyz );
+    directLight.color = sbLc * 1.5; directLight.visible = true;
+    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    sbLampIrr = sbLc * ( 0.42 + 0.16 * sbN.y );
+    // Bounce from lit streets and the glowing sky: warm from below and the sides, cool from above.
+    irradiance += uLamp * ( mix( vec3( 0.62, 0.44, 0.29 ), vec3( 0.30, 0.34, 0.46 ), 0.5 + 0.5 * sbN.y ) * ( 0.62 + 0.38 * max( dot( geometryNormal, geometryViewDir ), 0.0 ) ) + 0.55 * sqrt( sbLc ) * vec3( 0.5, 0.42, 0.32 ) );
+  }
+  #else
+  irradiance += uLamp * vec3( 0.105, 0.085, 0.075 ) * sbH;
+  #endif
   irradiance += sbLampIrr;
   irradiance += vec3( 0.75, 0.85, 1.0 ) * uFlash * ( 1.4 + sbN.y );
 }
@@ -172,43 +193,72 @@ export const ssr = {
   uVehA: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, // x, z, dirX, dirZ
   uVehB: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, // half length, half width, on, tail
 };
+// The same arrays under a second name: the road shader already declares uVehA/uVehB itself.
+ssr.uRfA = { value: ssr.uVehA.value }; ssr.uRfB = { value: ssr.uVehB.value };
 
 // Reflection helpers for wet roads and the sea. P world position, V from eye to P, N world normal.
 export const REFLECT_GLSL = /* glsl */`
 uniform sampler2D uPrev; uniform mat4 uPrevVP; uniform float uSSR;
 uniform sampler2D uLampPlane;
-float sbIGN( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
-// March the reflected ray through last frame's depth. rgb = colour, a = confidence.
+uniform vec4 uRfA[ 10 ]; uniform vec4 uRfB[ 10 ];
+// Kept for the materials that call it: reflections are resolved in the shader, not dithered.
+float sbIGN( vec2 p ) { return 0.5; }
+// Soft screen-space reflection: walk the ray through blurred copies of last frame and gather
+// what it passes with smooth weights. No dither, no holes; where nothing is found a falls to 0
+// and the environment map shows. rgb = colour, a = confidence.
 vec4 sbTrace( vec3 P, vec3 R, float rough ) {
   if ( uSSR < 0.5 ) return vec4( 0.0 );
-  float jit = sbIGN( gl_FragCoord.xy );
-  float t = 0.25 + jit * 0.25, prevT = 0.0;
+  // Paving joints and ripples finer than a pixel would sparkle: settle to a flat mirror far away.
+  vec3 fv = P - cameraPosition; float fd = length( fv ); fv /= max( fd, 1e-3 );
+  R = normalize( mix( R, vec3( fv.x, max( - fv.y, 0.015 ), fv.z ), mix( 0.72, 0.96, smoothstep( 3.0, 22.0, fd ) ) ) );
+  vec4 acc = vec4( 0.0 );
+  float t = 0.7, prevT = 0.0;
   for ( int i = 0; i < SSR_STEPS; i ++ ) {
     vec4 c = uPrevVP * vec4( P + R * t, 1.0 );
-    if ( c.w < 0.2 ) return vec4( 0.0 );
+    if ( c.w < 0.3 ) break;
     vec2 uv = c.xy / c.w * 0.5 + 0.5;
-    if ( uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) return vec4( 0.0 );
-    float d = textureLod( uPrev, uv, 0.0 ).a;
-    if ( d < c.w && c.w - d < ( t - prevT ) * 2.6 + 0.4 ) {
-      float lo = prevT, hi = t;
-      for ( int k = 0; k < 4; k ++ ) {
-        float m = 0.5 * ( lo + hi );
-        vec4 q = uPrevVP * vec4( P + R * m, 1.0 );
-        vec2 u2 = q.xy / q.w * 0.5 + 0.5;
-        if ( textureLod( uPrev, u2, 0.0 ).a < q.w ) { hi = m; uv = u2; } else lo = m;
-      }
-      vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.09 ), uv ) * smoothstep( vec2( 0.0 ), vec2( 0.09 ), 1.0 - uv );
-      vec3 col = textureLod( uPrev, uv, clamp( rough * 14.0 * sqrt( hi / ( hi + 6.0 ) ), 0.0, 5.0 ) ).rgb;
-      return vec4( min( col, vec3( 8.0 ) ), e.x * e.y );
+    vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.14 ), uv ) * smoothstep( vec2( 0.0 ), vec2( 0.14 ), 1.0 - uv );
+    float edge = e.x * e.y;
+    if ( edge <= 0.0 ) break;
+    float st = t - prevT;
+    // Four depth taps, each tested on its own: silhouettes come out soft instead of stepped.
+    vec2 o = vec2( 0.0045, 0.0080 ), o2 = vec2( o.x, - o.y ) * 0.6;
+    vec4 dz = c.w - vec4( textureLod( uPrev, uv + o, 0.0 ).a, textureLod( uPrev, uv - o, 0.0 ).a, textureLod( uPrev, uv + o2, 0.0 ).a, textureLod( uPrev, uv - o2, 0.0 ).a );
+    float w = dot( smoothstep( vec4( 0.0 ), vec4( st * 0.7 + 0.15 ), dz ) * smoothstep( vec4( st * 5.0 + 3.0 ), vec4( st * 2.0 + 1.0 ), dz ), vec4( 0.25 ) ) * edge;
+    if ( w > 0.0 ) {
+      vec3 col = min( textureLod( uPrev, uv, clamp( 2.6 + rough * 3.0 + log2( 1.0 + t * 0.12 ), 2.6, 4.6 ) ).rgb, vec3( 5.0 ) );
+      acc += vec4( col, 1.0 ) * w * ( 1.0 - acc.a );
+      if ( acc.a > 0.97 ) break;
     }
-    prevT = t;
-    t = t * 1.34 + 0.12;
+    prevT = t; t = t * 1.30 + 0.25;
   }
-  return vec4( 0.0 );
+  return vec4( acc.rgb / max( acc.a, 1e-3 ), acc.a * 0.85 );
+}
+// Head and tail lamps of the nearest vehicles, mirrored in a wet surface as long soft streaks.
+vec3 sbVehStreak( vec3 P, vec3 V, float rough ) {
+  vec3 sum = vec3( 0.0 );
+  float vh = max( length( V.xz ), 1e-3 ), slope = max( - V.y, 0.0 ) / vh; vec2 rh = V.xz / vh;
+  for ( int i = 0; i < 10; i ++ ) {
+    vec4 A = uRfA[ i ], B = uRfB[ i ];
+    if ( B.z <= 0.0 ) continue;
+    for ( int k = 0; k < 2; k ++ ) {
+      float sgn = k == 0 ? 1.0 : -1.0;
+      vec2 dl = A.xy + A.zw * B.x * sgn - P.xz;
+      float along = dot( dl, rh );
+      if ( along < 0.3 ) continue;
+      float face = smoothstep( 0.05, 0.5, - dot( A.zw * sgn, dl ) / max( length( dl ), 0.1 ) );
+      float side = abs( abs( dot( dl, vec2( - rh.y, rh.x ) ) ) - B.y * 0.72 * abs( dot( A.zw, rh ) ) );
+      float ws = 0.10 + along * ( 0.012 + rough * 0.10 ), dv = ( slope - 0.72 / along ) / ( 0.10 + rough * 0.7 + 0.5 / along );
+      float g = exp( - side * side / ( ws * ws ) - dv * dv ) * face * smoothstep( 90.0, 40.0, along ) / ( 1.0 + along * 0.05 );
+      sum += ( k == 0 ? vec3( 1.0, 0.84, 0.60 ) * 5.0 : vec3( 1.0, 0.05, 0.025 ) * 3.0 * min( B.w * B.z, 2.2 ) ) * g;
+    }
+  }
+  return sum;
 }
 // Lamp heads live on a horizontal plane ~8.6 m up: intersect the reflected ray with it and
 // look the city's lamps up in a top-down map. Several pitch-perturbed rays make the streak.
 vec3 sbLampStreak( vec3 P, vec3 V, vec3 N, float rough ) {
+  N = normalize( mix( N, vec3( 0.0, 1.0, 0.0 ), smoothstep( 3.0, 22.0, distance( P, cameraPosition ) ) * 0.9 ) );
   vec3 sum = vec3( 0.0 );
   vec3 side = normalize( vec3( V.x, 0.0, V.z ) + 1e-5 );
   vec2 pq = vec2( 0.0 ), pq2 = vec2( 0.0 ); bool has = false;
@@ -231,6 +281,21 @@ vec3 sbLampStreak( vec3 P, vec3 V, vec3 N, float rough ) {
     float w = 1.0 - abs( k ) * 0.75;
     sum += ( e.rgb * 9.0 + vec3( 1.0, 0.72, 0.42 ) * shop * 0.8 ) * w * exp( - sbB.x * t );
   }
-  return sum / 8.0 * uLamp;
+  return ( sum / 8.0 + sbVehStreak( P, V, rough ) ) * uLamp;
 }
 `;
+
+// Sea surface slope with no visible tiling, for whoever owns the sea material: eight directional
+// swells of unrelated lengths, each fading out before it is finer than a pixel. d = distance.
+export const SEA_GLSL = /* glsl */`
+vec2 sbSeaSlope( vec2 p, float t, float d ) {
+  vec2 s = vec2( 0.0 ); float a = 0.4, L = 37.0;
+  vec2 q = p + 6.0 * sin( p.yx * vec2( 0.021, 0.0173 ) + t * 0.05 );
+  for ( int i = 0; i < 8; i ++ ) {
+    a += 2.39996; float k = 6.2832 / L; vec2 dir = vec2( cos( a ), sin( a ) );
+    float amp = 0.085 * smoothstep( 1.0, 0.15, d * 0.004 / L );
+    s += dir * cos( dot( dir, q ) * k + t * sqrt( 9.8 * k ) + float( i ) * 1.7 ) * amp;
+    L *= 0.633;
+  }
+  return s;
+}`;

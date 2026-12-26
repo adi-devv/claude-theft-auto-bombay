@@ -1,6 +1,6 @@
 // City materials: MeshStandardMaterial with procedural world-space shading injected.
 import * as THREE from 'three';
-import { noiseTex, ssr, REFLECT_GLSL } from '../render/shared.js';
+import { noiseTex, ssr, REFLECT_GLSL, SEA_GLSL } from '../render/shared.js';
 import { LAYERS } from './textures.js';
 
 const noise = { uNoise: { value: noiseTex } };
@@ -160,7 +160,7 @@ export function footpathMaterial() {
       // Interlocking paviours, slightly mismatched where they were relaid.
       vec2 q = p / vec2( 0.42, 0.21 ); q.x += 0.5 * mod( floor( q.y ), 2.0 );
       vec2 c = floor( q ), f = fract( q ); float r = fract( sin( dot( c, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-      float fwq = max( fwidth( q.y ), fwidth( q.x ) ), det = 1.0 - smoothstep( 0.35, 1.1, fwq );
+      float fwq = max( fwidth( q.y ), fwidth( q.x ) ), det = 1.0 - smoothstep( 0.10, 0.45, fwq );
       float joint = 1.0 - smoothstep( 0.0, 0.10, min( min( f.x, 1.0 - f.x ) * 2.0, min( f.y, 1.0 - f.y ) ) );
       vec3 grey = vec3( 0.235, 0.225, 0.205 ), red = vec3( 0.245, 0.115, 0.080 );
       float band = step( 0.5, texture2D( uNoise, floor( p / 24.0 ) * 0.37 + 0.11 ).a );
@@ -186,7 +186,7 @@ export function footpathMaterial() {
       sbWetMask = step( 0.5, sbWn.y ) * uWet * mix( 0.38, 0.95, pud );
       diffuseColor.rgb = col;
       if ( sbWn.y > 0.5 ) {
-        vec2 g = vec2( f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0 ) * joint * 0.22 * det * ( 1.0 - kerb ) + ( n1.rg - 0.5 ) * 0.05 * ( 1.0 - pud );
+        vec2 g = vec2( f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0 ) * joint * 0.22 * det * ( 1.0 - kerb ) + ( n1.rg - 0.5 ) * 0.05 * ( 1.0 - pud ) * smoothstep( 40.0, 10.0, sbD );
         sbN = normalize( vec3( g.x, 1.0, g.y ) );
       }`,
     end: WET_END,
@@ -211,12 +211,14 @@ export function groundMaterial(splat, rect) {
       // Plaza: polished basalt and sandstone slabs.
       vec2 pl = p / 1.5; vec2 pc = floor( pl ), pf = fract( pl ); float pr = fract( sin( dot( pc, vec2( 12.99, 78.23 ) ) ) * 43758.5 );
       float pj = ( 1.0 - smoothstep( 0.0, 0.016, min( min( pf.x, 1.0 - pf.x ), min( pf.y, 1.0 - pf.y ) ) ) ) * det;
-      vec3 plaza = mix( vec3( 0.25, 0.225, 0.185 ), vec3( 0.145, 0.142, 0.140 ), step( 0.5, fract( ( pc.x + pc.y ) * 0.5 ) ) * 0.7 ) * ( 0.8 + 0.3 * n0.r + ( pr - 0.5 ) * 0.15 ) * ( 1.0 - pj * 0.5 );
+      vec3 plaza = mix( vec3( 0.25, 0.225, 0.185 ), vec3( 0.145, 0.142, 0.140 ), step( 0.5, fract( ( pc.x + pc.y ) * 0.5 ) ) * 0.28 ) * ( 0.8 + 0.3 * n0.r + ( pr - 0.5 ) * 0.15 ) * ( 1.0 - pj * 0.5 );
       col = mix( col, plaza, S.b ); sbRough = mix( sbRough, 0.72, S.b );
       // Maidan: green in the wet season, worn to red earth where people play.
-      float worn = smoothstep( 0.50, 0.74, n0.r * 0.7 + n1.r * 0.42 );
-      vec3 grass = mix( vec3( 0.056, 0.086, 0.022 ), vec3( 0.115, 0.118, 0.040 ), n1.g ) * ( 0.72 + 0.6 * n2.g * det + 0.25 * ( 1.0 - det ) );
-      grass = mix( grass, vec3( 0.205, 0.130, 0.076 ) * ( 0.8 + 0.35 * n2.r ), worn * 0.72 );
+      float worn = smoothstep( 0.66, 0.84, n0.r * 0.62 + n1.r * 0.46 );
+      vec4 n3 = texture2D( uNoise, p * 2.3 );
+      vec3 grass = mix( vec3( 0.040, 0.092, 0.016 ), vec3( 0.092, 0.132, 0.030 ), smoothstep( 0.25, 0.8, n1.g ) ) * ( 0.62 + 0.55 * n2.g * det + 0.45 * n3.a * det + 0.5 * ( 1.0 - det ) );
+      grass *= 0.93 + 0.14 * step( 0.5, fract( p.x * 0.11 + p.y * 0.02 ) );
+      grass = mix( grass, vec3( 0.205, 0.130, 0.076 ) * ( 0.8 + 0.35 * n2.r ), worn * 0.6 );
       float gm = smoothstep( 0.35, 0.65, S.r + ( n2.g - 0.5 ) * 0.35 );
       col = mix( col, grass, gm ); sbRough = mix( sbRough, 0.97, gm );
       // Sand and beaten pitches.
@@ -226,7 +228,7 @@ export function groundMaterial(splat, rect) {
       sand *= mix( 1.0, 0.42, wetSand );
       col = mix( col, sand, sm ); sbRough = mix( sbRough, mix( 0.98, 0.25, wetSand ), sm );
       // Track ballast.
-      vec3 bal = vec3( 0.105, 0.092, 0.078 ) * ( 0.45 + 1.1 * n2.a * det + 0.5 * ( 1.0 - det ) );
+      float peb = texture2D( uNoise, p * 1.9 ).a; vec3 bal = mix( vec3( 0.070, 0.058, 0.047 ), vec3( 0.150, 0.136, 0.120 ), smoothstep( 0.3, 0.75, mix( 0.5, peb, det ) ) ) * ( 0.75 + 0.5 * n1.r );
       col = mix( col, bal, 1.0 - S.a );
       float soft = max( max( gm, sm ), 1.0 - S.a );
       float pud = smoothstep( 0.56, 0.72, n0.r * 0.8 + n1.r * 0.28 ) * uWet * ( 1.0 - soft * 0.55 );
@@ -246,18 +248,13 @@ export function seaMaterial(coast, rect) {
   return std('sb-sea', {
     uniforms: { ...ssr, uCoast: { value: coast }, uCoastRect: { value: rect } }, defines: SSR_DEF,
     pars: `uniform sampler2D uCoast; uniform vec4 uCoastRect; ${REFLECT_GLSL}
-      vec2 sbWave( vec2 p, float t ) {
-        vec2 a = texture2D( uNoise, p * 0.0105 + vec2( t * 0.0045, t * 0.0021 ) ).rg - 0.5;
-        vec2 b = texture2D( uNoise, p * 0.037 + vec2( - t * 0.010, t * 0.0075 ) ).gr - 0.5;
-        vec2 c = texture2D( uNoise, p * 0.16 + vec2( t * 0.031, - t * 0.022 ) ).rg - 0.5;
-        return a * 0.55 + b * 0.55 + c * 0.42;
-      }`,
+      ${SEA_GLSL}`,
     color: /* glsl */`
       vec2 p = vWp.xz;
       float shore = texture2D( uCoast, ( p - uCoastRect.xy ) * uCoastRect.zw ).r * 60.0; // metres from land
       float far = smoothstep( 40.0, 900.0, sbD );
       float calm = mix( 1.0, 0.6, far ) * ( 0.8 + uRain * 0.7 );
-      vec2 w = sbWave( p, uTime ) * 0.30 * calm;
+      vec2 w = sbSeaSlope( p, uTime, sbD ) * calm;
       sbN = normalize( vec3( w.x, 1.0, w.y ) );
       vec3 deep = vec3( 0.010, 0.024, 0.026 ), shallow = vec3( 0.060, 0.074, 0.056 );
       vec3 col = mix( shallow, deep, smoothstep( 0.0, 45.0, shore ) );
@@ -288,7 +285,7 @@ export function seaMaterial(coast, rect) {
 // uv = bays × floors. aData = layer, seed, lit chance (0-255), flood (colour 3 bits | level 5 bits)
 export function cityMaterial(facA, facB) {
   return std('sb-city', {
-    uniforms: { uFacA: { value: facA }, uFacB: { value: facB } }, vertexColors: true, defines: { L_PANEL: `${LAYERS.panel}.0`, L_CLOCK: `${LAYERS.clock}.0`, L_SHOP: `${LAYERS.shop}.0`, L_ROOF: `${LAYERS.roof}.0` },
+    uniforms: { uFacA: { value: facA }, uFacB: { value: facB } }, vertexColors: true, defines: { L_PANEL: `${LAYERS.panel}.0`, L_CLOCK: `${LAYERS.clock}.0`, L_SHOP: `${LAYERS.shop}.0`, L_ASHLAR: `${LAYERS.ashlar}.0`, L_RUSTIC: `${LAYERS.rustic}.0`, L_BANDED: `${LAYERS.banded}.0`, L_BRICK: `${LAYERS.brick}.0`, L_ROOF: `${LAYERS.roof}.0` },
     vPars: 'attribute vec2 uv2f; attribute vec4 aData; varying vec2 vFu; varying vec4 vDt;', vMain: 'vFu = uv2f; vDt = aData;',
     pars: /* glsl */`
       uniform highp sampler2DArray uFacA, uFacB; varying vec2 vFu; varying vec4 vDt;
@@ -311,6 +308,20 @@ export function cityMaterial(facA, facB) {
       dirt += wall * exp( - max( vWp.y, 0.0 ) * 0.75 ) * 0.42 * ( 0.5 + fi );
       dirt *= ( 1.0 - ta.a ) * ( 1.0 - 0.55 * step( 0.72, max( max( tint.r, tint.g ), tint.b ) * 0.98 ) + 0.25 );
       vec3 col = ta.rgb * mix( tint, vec3( 1.0 ), ta.a );
+      float det = smoothstep( 26.0, 3.0, sbD ), stone = 0.0;
+      if ( layer >= L_ASHLAR && layer <= L_BANDED ) {
+        // Every block gets its own shade and grain, keyed to the wall and not to the tile.
+        vec2 gd = layer == L_RUSTIC ? vec2( 2.0, 5.0 ) : layer == L_BRICK ? vec2( 8.0, 28.0 ) : vec2( 4.0, 8.0 );
+        vec2 q = vFu * gd; float rw = floor( q.y ); q.x += mod( rw, 2.0 ) * 0.5; float bh = h21( vec2( floor( q.x ), rw ), seed + 3.0 ), b2 = h21( vec2( rw, floor( q.x ) ), seed + 11.0 );
+        float res = 1.0 - smoothstep( 0.4, 1.3, max( fwidth( q.x ), fwidth( q.y ) ) ); stone = res;
+        col *= 1.0 + ( ( bh - 0.5 ) * 0.30 + step( 0.9, b2 ) * -0.16 ) * res; col = mix( col, col * vec3( 1.10, 0.98, 0.84 ), b2 * 0.55 * res );
+      }
+      // Fine grain and hairline weathering that only resolves within a few metres.
+      if ( det > 0.0 && ta.a < 0.9 ) {
+        vec2 gp = vec2( vWp.x * 0.83 + vWp.z * 0.71, vWp.y ) + ( abs( sbWn.y ) > 0.6 ? vec2( 0.0, vWp.z ) : vec2( 0.0 ) );
+        vec4 g1 = texture2D( uNoise, gp * 1.37 ), g2 = texture2D( uNoise, gp * 0.31 + 0.17 );
+        col *= 1.0 + det * ( 1.0 - ta.a ) * ( ( g1.g - 0.5 ) * 0.30 + ( g1.a - 0.5 ) * 0.14 + ( g2.r - 0.5 ) * 0.22 );
+      }
       col *= mix( vec3( 1.0 ), vec3( 0.42, 0.38, 0.33 ), clamp( dirt, 0.0, 0.85 ) );
       if ( sbWn.y > 0.6 ) col *= 0.75 + 0.45 * fi;
       sbRough = tb.b;
@@ -329,7 +340,7 @@ export function cityMaterial(facA, facB) {
         else {
           // Which rooms are lit, and by what: tungsten, tube light, a television.
           float lvl = lit * uWindows;
-          bool shop = layer > L_SHOP - 0.5 && layer < L_SHOP + 3.5;
+          bool shop = layer > L_SHOP - 0.5 && layer < L_SHOP + 6.5;
           on = step( id, lvl );
           float k = h21( cell + 17.0, seed );
           lc = k < 0.64 ? vec3( 1.0, 0.60, 0.27 ) : k < 0.86 ? vec3( 0.88, 0.95, 0.84 ) : k < 0.95 ? vec3( 1.0, 0.76, 0.46 ) : vec3( 0.42, 0.62, 1.0 );
@@ -354,7 +365,7 @@ export function cityMaterial(facA, facB) {
           // Past the point where rooms resolve, use the average so towers do not sparkle.
           vec3 avg = vec3( 1.0, 0.72, 0.42 ) * 0.36 * lvl;
           em = mix( em, avg, smoothstep( 0.55, 1.6, fwu ) );
-          if ( shop ) em *= ta.rgb * 2.4 + 0.08;
+          if ( shop ) em = em * ( ta.rgb * 2.4 + 0.08 ) + ta.rgb * step( 0.9, lit ) * 0.10; // tubes burn all day at the back
           sbEmis = em * glass * 1.25;
         }
         sbRough = mix( sbRough, 0.07, step( 0.6, glass ) );

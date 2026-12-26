@@ -56,32 +56,32 @@ export function createPost(renderer, quality) {
       gl_FragColor = vec4( mix( ao, 1.0, smoothstep( 90.0, 160.0, p.z ) ) );
     }`, { tHalf: { value: null }, uTexel: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2() } });
 
-  const downM = mat(/* glsl */`
-    varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uFirst, uExposure;
+  // Bloom down and up in one program: uMode 0 = first (threshold), 1 = down, 2 = up.
+  const BLOOM = /* glsl */`
+    varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uMode, uExposure, uAmt;
     void main() {
       vec2 o = uTexel;
-      vec3 s = texture2D( tSrc, vUv ).rgb * 0.5;
-      s += texture2D( tSrc, vUv + o ).rgb * 0.125 + texture2D( tSrc, vUv - o ).rgb * 0.125;
-      s += texture2D( tSrc, vUv + vec2( o.x, -o.y ) ).rgb * 0.125 + texture2D( tSrc, vUv + vec2( -o.x, o.y ) ).rgb * 0.125;
-      if ( uFirst > 0.5 ) { // keep only what is brighter than a sunlit wall: lamps, windows, the sun
-        s *= uExposure;
-        float l = max( s.r, max( s.g, s.b ) );
-        s *= smoothstep( 0.95, 2.6, l );
-        s = s / ( 1.0 + l * 0.055 );
+      vec3 c = texture2D( tSrc, vUv ).rgb;
+      vec3 k = texture2D( tSrc, vUv + o ).rgb + texture2D( tSrc, vUv - o ).rgb + texture2D( tSrc, vUv + vec2( o.x, -o.y ) ).rgb + texture2D( tSrc, vUv + vec2( -o.x, o.y ) ).rgb;
+      vec3 s;
+      if ( uMode > 1.5 ) {
+        s = c * 0.25 + k * 0.0625 + ( texture2D( tSrc, vUv + vec2( o.x, 0.0 ) ).rgb + texture2D( tSrc, vUv - vec2( o.x, 0.0 ) ).rgb + texture2D( tSrc, vUv + vec2( 0.0, o.y ) ).rgb + texture2D( tSrc, vUv - vec2( 0.0, o.y ) ).rgb ) * 0.125;
+        s *= uAmt;
+      } else {
+        s = c * 0.5 + k * 0.125;
+        if ( uMode < 0.5 ) { // keep only what is brighter than a sunlit wall: lamps, windows, the sun
+          s *= uExposure;
+          float l = max( s.r, max( s.g, s.b ) );
+          s *= smoothstep( 0.95, 2.6, l );
+          s = s / ( 1.0 + l * 0.055 );
+        }
       }
       gl_FragColor = vec4( s, 1.0 );
-    }`, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uExposure: { value: 1 } });
-
-  const upM = mat(/* glsl */`
-    varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uAmt;
-    void main() {
-      vec2 o = uTexel;
-      vec3 s = texture2D( tSrc, vUv ).rgb * 0.25;
-      s += ( texture2D( tSrc, vUv + vec2( o.x, 0.0 ) ).rgb + texture2D( tSrc, vUv - vec2( o.x, 0.0 ) ).rgb + texture2D( tSrc, vUv + vec2( 0.0, o.y ) ).rgb + texture2D( tSrc, vUv - vec2( 0.0, o.y ) ).rgb ) * 0.125;
-      s += ( texture2D( tSrc, vUv + o ).rgb + texture2D( tSrc, vUv - o ).rgb + texture2D( tSrc, vUv + vec2( o.x, -o.y ) ).rgb + texture2D( tSrc, vUv + vec2( -o.x, o.y ) ).rgb ) * 0.0625;
-      gl_FragColor = vec4( s * uAmt, 1.0 );
-    }`, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uAmt: { value: 1 } },
-  { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
+    }`;
+  const bloomU = () => ({ tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uMode: { value: 1 }, uExposure: { value: 1 }, uAmt: { value: 1 } });
+  const downM = mat(BLOOM, bloomU(), { transparent: true, blending: THREE.NoBlending });
+  const upM = mat(BLOOM, bloomU(), { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+  upM.uniforms.uMode.value = 2;
 
   const outM = mat(/* glsl */`
     varying vec2 vUv; uniform sampler2D tCol, tBloom, tAO, tHalf; uniform float uExposure, uAO, uTime, uNightG, uBloom; uniform vec2 uHalfTexel;
@@ -149,6 +149,7 @@ export function createPost(renderer, quality) {
   const vp = new THREE.Matrix4();
   return {
     resize,
+    get target() { return main; },
     render(scene, camera, { exposure, wet, night, time, ssrOn }) {
       ssr.uSSR.value = ssrOn && !first ? 1 : 0;
       renderer.setRenderTarget(main);
@@ -156,7 +157,6 @@ export function createPost(renderer, quality) {
       // Half-res copy.
       copyM.uniforms.tCol.value = main.texture; copyM.uniforms.tDepth.value = main.depthTexture;
       copyM.uniforms.uTexel.value.set(1 / w, 1 / h); copyM.uniforms.uNF.value.set(camera.near, camera.far);
-      half.texture.generateMipmaps = ssrOn;
       pass(copyM, half);
       ssr.uPrev.value = half.texture;
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -171,7 +171,7 @@ export function createPost(renderer, quality) {
       let src = half;
       downM.uniforms.uExposure.value = exposure;
       for (let i = 0; i < chain.length; i++) {
-        downM.uniforms.tSrc.value = src.texture; downM.uniforms.uFirst.value = i ? 0 : 1;
+        downM.uniforms.tSrc.value = src.texture; downM.uniforms.uMode.value = i ? 1 : 0;
         downM.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
         pass(downM, chain[i]);
         src = chain[i];

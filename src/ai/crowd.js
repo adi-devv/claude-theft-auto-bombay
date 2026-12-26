@@ -1,28 +1,41 @@
 // The instanced crowd: everyone who has no full character is drawn here in one call, with
-// limbs swung in the vertex shader. Also the footpath graph that walkers follow. Owner: LIFE.
+// limbs swung in the vertex shader. The figure is the low-detail build of the same body the
+// full characters use, in the same colours (player/looks.js), so the switch between the two is
+// hard to see. Also the footpath graph that walkers follow.
 import * as THREE from 'three';
-import { GeoBuilder, Instances, headingTo, wrap, TAU, clamp } from './util.js';
+import { Instances, headingTo, wrap, TAU, clamp } from './util.js';
+import { outfitGeometry, B, SLOT } from '../player/body.js';
+import { SKIN, HAIR, TOPS as TOP_HEX, BOTTOMS as BOTTOM_HEX, SAREE as SAREE_HEX, lin, traitsOf } from '../player/looks.js';
 
-const SKIN = 0x8a5a3c, HAIR = 0x15110f, SHOE = 0x1c1815;
-
-// Limb parts: 1/2 upper legs, 3/4 arms, 5 skirt, 6/7 lower legs. Tint: 1 top colour, 2 bottom colour.
+// Limbs: 1/2 legs (right, left), 3/4 arms (right, left), 5 hanging garment. aBend holds how far
+// a vertex follows the upper joint and the lower one. Tint: 0 own colour, 1 top, 2 bottom,
+// 3 skin, 4 hair, 5 garment trim. aWho: 0 everyone, 1 men, 2 women, 3 sari, 4 kurta, 5 not sari.
 function figure() {
-  const b = new GeoBuilder();
-  for (const s of [-1, 1]) {
-    const i = s < 0 ? 0 : 1;
-    b.box(0.15, 0.44, 0.17, s * 0.1, 0.64, 0, 0xffffff, { part: 1 + i, tint: 2 });
-    b.box(0.12, 0.38, 0.14, s * 0.1, 0.24, 0, 0xffffff, { part: 6 + i, tint: 2, tx: 1.15, tz: 1.15 });
-    b.box(0.12, 0.07, 0.25, s * 0.1, 0.04, -0.04, SHOE, { part: 6 + i });
-    b.box(0.1, 0.3, 0.12, s * 0.25, 1.24, 0, 0xffffff, { part: 3 + i, tint: 1 });
-    b.box(0.08, 0.3, 0.09, s * 0.25, 0.95, 0, SKIN, { part: 3 + i });
-  }
-  b.box(0.36, 0.56, 0.2, 0, 1.12, 0, 0xffffff, { tint: 1, tx: 1.12, tz: 1.05 });
-  b.box(0.1, 0.08, 0.1, 0, 1.43, 0, SKIN);
-  b.box(0.17, 0.23, 0.2, 0, 1.57, 0, SKIN, { tx: 0.95 });
-  b.box(0.19, 0.12, 0.22, 0, 1.67, 0.015, HAIR, { tx: 0.8, tz: 0.8 });
-  b.box(0.18, 0.16, 0.06, 0, 1.58, 0.1, HAIR);
-  b.box(0.46, 0.8, 0.4, 0, 0.47, 0, 0xffffff, { part: 5, tint: 2, tx: 0.72, tz: 0.6 });
-  return b.build(true);
+  const P = [], N = [], C = [], L = [], W = [], T = [], I = [];
+  const add = (g, who, keep) => {
+    const p = g.attributes.position, n = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, slots = g.userData.slots, map = new Int32Array(p.count).fill(-1);
+    const upper = { [B.thighR]: 1, [B.thighL]: 2, [B.armR]: 3, [B.armL]: 4 }, lower = { [B.shinR]: 1, [B.footR]: 1, [B.shinL]: 2, [B.footL]: 2, [B.foreR]: 3, [B.handR]: 3, [B.foreL]: 4, [B.handL]: 4 };
+    const vert = (v) => {
+      if (map[v] >= 0) return map[v];
+      let w1 = 0, w2 = 0, limb = 0;
+      for (let k = 0; k < 4; k++) { const w = sw.getComponent(v, k), j = si.getComponent(v, k); if (w < 1e-4) continue; if (upper[j]) { limb = upper[j]; w1 += w; } else if (lower[j]) { limb = lower[j]; w1 += w; w2 += w; } }
+      const s = slots[v], own = s === SLOT.shoe ? lin(0x2a221d) : s === SLOT.sole ? lin(0x1a1614) : lin(0xe6e1d8);
+      P.push(p.getX(v), p.getY(v), p.getZ(v)); N.push(n.getX(v), n.getY(v), n.getZ(v)); C.push(...own); L.push(limb, who); W.push(w1, w2);
+      T.push(s === SLOT.top ? 1 : s === SLOT.bottom ? 2 : s === SLOT.skin ? 3 : s === SLOT.hair ? 4 : s === SLOT.accent ? 5 : 0);
+      return (map[v] = P.length / 3 - 1);
+    };
+    const ix = g.index;
+    for (let i = 0; i < ix.count; i += 3) { const q = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (!keep || keep(q.map((v) => ({ slot: slots[v], y: p.getY(v), z: p.getZ(v) })))) I.push(...q.map(vert)); }
+  };
+  const base = { sleeve: 'half', leg: 'trouser', hair: null, collar: 1 }, is = (q, ...n) => n.some((k) => q[0].slot === SLOT[k]);
+  add(outfitGeometry(base, true), 0);
+  add(outfitGeometry({ ...base, hair: 'short' }, true), 1, (q) => is(q, 'hair'));
+  add(outfitGeometry({ ...base, female: 1, hair: 'long' }, true), 2, (q) => is(q, 'hair'));
+  add(outfitGeometry({ ...base, sari: 1 }, true), 3, (q) => is(q, 'bottom', 'accent') && q.some((v) => v.y < 1.0));
+  add(outfitGeometry({ ...base, kurta: 1 }, true), 4, (q) => is(q, 'top') && q.some((v) => v.y < 0.6 || (v.y < 0.8 && v.y > 0.58)));
+  const g = new THREE.BufferGeometry(), F = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
+  F('position', P, 3); F('normal', N, 3); F('color', C, 3); F('aLimb', L, 2); F('aBend', W, 2); F('aTint', T, 1); g.setIndex(I);
+  return g;
 }
 
 export const POSE = { stand: 0, sit: 1, aim: 2, cower: 3, handsUp: 4, talk: 5 };
@@ -33,44 +46,43 @@ export class Crowd {
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
-attribute float aPart; attribute float aTint; attribute vec4 aAnim; attribute vec3 aCol2;
+attribute vec2 aLimb; attribute vec2 aBend; attribute float aTint; attribute vec4 aAnim; attribute vec3 aCol2; attribute vec3 aCol3; attribute vec3 aCol4;
+void turn(inout vec3 p, inout vec3 n, float py, float pz, float a) { // +a swings a hanging limb forward (−z)
+  float c = cos(a), s = sin(a), y = p.y - py, z = p.z - pz; p.y = py + y * c - z * s; p.z = pz + y * s + z * c; n = vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
+}
 void limb(inout vec3 p, inout vec3 n) {
-  float ph = aAnim.x, amp = aAnim.y, pose = aAnim.z, skirt = aAnim.w;
-  float a = 0.0, py = 0.86;
-  bool leg = aPart == 1.0 || aPart == 2.0 || aPart == 6.0 || aPart == 7.0, arm = aPart == 3.0 || aPart == 4.0;
-  float sgn = (aPart == 1.0 || aPart == 6.0 || aPart == 4.0) ? 1.0 : -1.0;
-  if (aPart == 5.0) { if (skirt < 0.5 || pose == 1.0) { p = vec3(0.0, 0.86, 0.0); return; } p.z += sin(ph) * amp * 0.12 * (0.86 - p.y); return; }
-  if (leg) {
-    a = sin(ph) * amp * sgn;
-    if (pose == 1.0) { if (aPart > 5.0) { p.z -= 0.42; p.y += 0.42; return; } a = 1.5; }
-    else if (pose == 3.0) { if (aPart > 5.0) { p.y += 0.02; p.z -= 0.05; return; } }
-    else if (aPart > 5.0) { p.z += max(0.0, -sin(ph + 0.8) * sgn) * amp * 0.35 * (0.5 - p.y); }
+  float ph = aAnim.x, amp = aAnim.y, pose = aAnim.z, who = aAnim.w, l = aLimb.x, g = aLimb.y; // who: bit 0 sari, 1 woman, 2 kurta
+  bool sari = mod(who, 2.0) > 0.5, woman = mod(floor(who / 2.0), 2.0) > 0.5, kurta = who > 3.5, sit = pose == 1.0 || pose == 6.0;
+  if ((g == 1.0 && woman) || (g == 2.0 && !woman) || (g == 3.0 && !sari) || (g == 4.0 && !kurta)) { p = vec3(0.0, 1.2, 0.0); return; }
+  if (woman && p.y > 0.95 && p.y < 1.5) p.x *= 0.92;
+  float up = 0.0, lo = 0.0, sgn = (l == 1.0 || l == 4.0) ? 1.0 : -1.0, st = sin(ph) * sgn, amt = min(amp, 1.0);
+  if (l == 1.0 || l == 2.0) {
+    if (g == 3.0 || g == 4.0) p.z -= 0.0;
+    up = 0.05 * amt + amp * 0.85 * st; lo = 0.06 + amp * (0.15 + 1.25 * pow(max(0.0, cos(ph) * sgn), 1.5));
+    if (pose == 1.0) { up = 1.45; lo = 1.4; } else if (pose == 6.0) { up = 1.35 + 0.1 * sgn; lo = 2.35; } else if (pose == 3.0) { up = 1.9; lo = 2.2; }
+    turn(p, n, 0.5, -0.004, -lo * aBend.y); turn(p, n, 0.92, 0.0, up * aBend.x);
+    if (pose == 6.0) p.x += 0.16 * -sgn * aBend.y + 0.12 * sgn * aBend.x;
+  } else if (l > 2.5) {
+    up = 0.03 + amp * 0.75 * st; lo = 0.2 + amp * 0.35 + 0.2 * amp * st;
+    if (sit) { up = 0.42; lo = 0.85; } if (pose == 2.0) { up = 1.45; lo = 0.15; } if (pose == 3.0) { up = 2.3; lo = 1.8; } if (pose == 4.0) { up = 2.75; lo = 0.55; } if (pose == 5.0 && l == 3.0) { up = 0.5 + 0.2 * st; lo = 1.3 + 0.3 * st; }
+    turn(p, n, 1.14, 0.015, lo * aBend.y); turn(p, n, 1.425, 0.01, up * aBend.x);
   }
-  if (arm) {
-    py = 1.36; a = -sin(ph) * amp * 0.8 * sgn * -1.0;
-    if (pose == 1.0) a = 0.7;
-    if (pose == 2.0) a = 1.5;
-    if (pose == 3.0) a = 2.4;
-    if (pose == 4.0) a = 2.9;
-    if (pose == 5.0 && aPart == 4.0) a = 0.9 + 0.4 * sin(ph);
-  }
-  if (a != 0.0) {
-    float c = cos(a), s = sin(a), y = p.y - py, z = p.z;
-    p.y = py + y * c - z * s; p.z = y * s + z * c;
-    n = vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
-  }
-  if (pose == 3.0) { if (!leg) { p.y -= 0.42; p.z -= (p.y - 0.4) * 0.35; } else p.y = min(p.y, 0.55); }
+  if (sit) p.y -= 0.08;
+  if (pose == 3.0) { float b = 1.0 - aBend.x * step(l, 2.5) * step(0.5, l); p.y -= 0.42; p.z -= max(0.0, p.y - 0.5) * 0.55 * b; }
 }`)
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 vec3 limbPos = position; limb(limbPos, objectNormal);`)
         .replace('#include <begin_vertex>', 'vec3 transformed = limbPos;')
         .replace('#include <color_vertex>', `#include <color_vertex>
-vColor.rgb = color.rgb * (aTint > 1.5 ? aCol2 : aTint > 0.5 ? instanceColor.rgb : vec3(1.0));`);
+vColor.rgb = aTint > 4.5 ? instanceColor.rgb * 0.8 : aTint > 3.5 ? aCol4 : aTint > 2.5 ? aCol3 : aTint > 1.5 ? aCol2 : aTint > 0.5 ? instanceColor.rgb : color.rgb;`);
     };
     const geo = figure();
     this.set = new Instances(G.scene, geo, mat, cap, { colors: true });
     this.anim = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.col2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.skin = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.hair = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aCol3', this.skin); geo.setAttribute('aCol4', this.hair);
     geo.setAttribute('aAnim', this.anim);
     geo.setAttribute('aCol2', this.col2);
   }
@@ -78,21 +90,21 @@ vColor.rgb = color.rgb * (aTint > 1.5 ? aCol2 : aTint > 0.5 ? instanceColor.rgb 
   add(x, y, z, heading, scale, look, phase, amp, pose, lie = 0) {
     const i = this.set.add(x, y + (lie ? 0.16 : 0), z, heading, scale, scale, scale, lie, 0);
     if (i < 0) return;
-    const t = look.top, b = look.bottom, a = this.anim.array, c = this.col2.array;
+    const who = traitsOf(look), kurta = who.kurta && !look.skirt && !look.female && !look.uniform; // the same choices characters.js makes
+    const t = look.top, b = kurta ? KURTA_LEG : look.bottom, sk = SKIN_LIN[who.skin], hr = HAIR_LIN[who.hair], a = this.anim.array, c = this.col2.array;
     this.set.color(i, t[0], t[1], t[2]);
-    a[i * 4] = phase; a[i * 4 + 1] = amp; a[i * 4 + 2] = pose; a[i * 4 + 3] = look.skirt;
+    a[i * 4] = phase; a[i * 4 + 1] = amp; a[i * 4 + 2] = pose === POSE.sit && y < -0.4 ? 6 : pose; // 6: cross-legged on the ground
+    a[i * 4 + 3] = (look.skirt ? 1 : 0) + (look.female ? 2 : 0) + (kurta ? 4 : 0);
+    this.skin.array.set(sk, i * 3); this.hair.array.set(hr, i * 3);
     c[i * 3] = b[0]; c[i * 3 + 1] = b[1]; c[i * 3 + 2] = b[2];
   }
-  end() { this.set.end(); if (this.set.n) { this.anim.needsUpdate = true; this.col2.needsUpdate = true; } }
+  end() { this.set.end(); if (this.set.n) { this.anim.needsUpdate = true; this.col2.needsUpdate = true; this.skin.needsUpdate = true; this.hair.needsUpdate = true; } }
 }
 
-const lin = (hex) => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255].map((v) => Math.pow(v, 2.2));
-const TOPS = [0xf2efe6, 0xdcd8cc, 0x9db7d6, 0x35507a, 0x8c1d28, 0xd98a2b, 0x2f6b4f, 0x6a4a86, 0xc9b27c, 0x40444c, 0xb84a6a, 0x1f8a94, 0xe6c040].map(lin);
-const BOTTOMS = [0x23262e, 0x2b3a55, 0x4a4238, 0x1a1a1c, 0x6b6458, 0x37404a].map(lin);
-const SAREE = [0xb3122e, 0xe08a1e, 0x1c7a5a, 0x8a2a7a, 0xd6447a, 0x2457a8, 0xe4b820, 0x0f7f8c].map(lin);
-export const KHAKI = { top: lin(0xa88a55), bottom: lin(0x94773f), skirt: 0 };
-export const ELITE = { top: lin(0x17191d), bottom: lin(0x1b1d22), skirt: 0 };
-export const WHITES = { top: lin(0xf4f4ee), bottom: lin(0xeeeee6), skirt: 0 };
+const TOPS = TOP_HEX.map(lin), BOTTOMS = BOTTOM_HEX.map(lin), SAREE = SAREE_HEX.map(lin), SKIN_LIN = SKIN.map(lin), HAIR_LIN = HAIR.map(lin), KURTA_LEG = lin(0xe6e2d8);
+export const KHAKI = { top: lin(0x9a7f4e), bottom: lin(0x9a7f4e), skirt: 0, uniform: true };
+export const ELITE = { top: lin(0x17191d), bottom: lin(0x1b1d22), skirt: 0, uniform: true };
+export const WHITES = { top: lin(0xf4f4ee), bottom: lin(0xeeeee6), skirt: 0, uniform: true };
 export function makeLook(r) {
   if (r.chance(0.26)) { const c = r.pick(SAREE); return { top: r.chance(0.6) ? c : r.pick(SAREE), bottom: c, skirt: 1, female: true }; }
   if (r.chance(0.2)) return { top: r.pick(SAREE), bottom: r.pick(BOTTOMS), skirt: 0, female: true };

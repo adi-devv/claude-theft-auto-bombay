@@ -5,7 +5,7 @@ export const rupees = (n) => Math.round(n).toLocaleString('en-IN');
 export const clockText = (h) => { const m = Math.floor(h * 60) % 1440, hh = Math.floor(m / 60); return `${hh % 12 || 12}:${String(m % 60).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
 const WEATHER = { clear: 'Clear', haze: 'Haze', rain: 'Rain', storm: 'Storm' };
 const HEAT = ['', 'Beat constable', 'Patrol vans out', 'Nakabandi', 'Flying squad', 'Every road closed'];
-const VEH = { auto: 'Auto-rickshaw', taxi: 'Kaali-peeli', bus: 'City bus', scooter: 'Scooter', bike: 'Motorcycle', hatch: 'Hatchback', sedan: 'Sedan', suv: 'SUV', sports: 'Sports coupé', police: 'Police jeep', van: 'Delivery van' };
+const VEH = { auto: 'Auto-rickshaw', taxi: 'Kaali-peeli', bus: 'City bus', scooter: 'Scooter', bike: 'Motorcycle', hatch: 'Hatchback', sedan: 'Sedan', suv: 'SUV', sports: 'Sports coupé', boat: 'Motor launch', yacht: 'Motor yacht', police: 'Police jeep', van: 'Delivery van' };
 const MARATHI = { nariman: 'नरीमन पॉइंट', marine: 'मरीन ड्राइव्ह', chowpatty: 'गिरगाव चौपाटी', churchgate: 'चर्चगेट', fort: 'फोर्ट', kalaghoda: 'काळा घोडा', ballard: 'बॅलार्ड इस्टेट', cst: 'छत्रपती शिवाजी टर्मिनस', crawford: 'क्रॉफर्ड मार्केट', dhobitalao: 'धोबी तलाव', colaba: 'कुलाबा', apollo: 'अपोलो बंदर' };
 const TONE = { lamp: C.lamp, hibiscus: C.hibiscus, sea: C.sea, leaf: C.leaf };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -45,7 +45,7 @@ export function createHud(G, root, map) {
   const subs = []; let sub = null;
   const toasts = [];
   let deltaSum = 0, deltaT = 0;
-  const callout = { district: null, road: null, roadT: 0, roadCand: null, dT: 0, rT: 0 };
+  const callout = { district: null, road: null, roadT: 0, roadCand: null, dT: 0, rT: 0, x: 0, z: 0 };
 
   function fmtTimer(t) { const s = Math.max(0, t); return s < 10 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
 
@@ -70,14 +70,20 @@ export function createHud(G, root, map) {
       for (let i = toasts.length - 1; i >= 0; i--) { const q = toasts[i]; q.t -= dt; if (q.t < 0.3) q.d.classList.add('out'); if (q.t <= 0) { q.d.remove(); toasts.splice(i, 1); } }
       deltaT = Math.max(0, deltaT - dt);
       callout.dT = Math.max(0, callout.dT - dt); callout.rT = Math.max(0, callout.rT - dt);
-      if (G.time.step % 15 === 0) {
+      // A jump (teleport, respawn, restarted job): forget the old street at once and read the new one.
+      const at = G.player.pos, jumped = Math.hypot(at.x - callout.x, at.z - callout.z) > 12;
+      callout.x = at.x; callout.z = at.z;
+      if (jumped) { callout.road = callout.roadCand = null; callout.rT = callout.dT = 0; }
+      if (jumped || G.time.step % 15 === 0) {
         // Where are we? Districts by nearest centre with some stickiness, roads once settled on one.
         const p = G.player.pos;
         let best = null, bd = Infinity, cur = Infinity;
         for (const d of G.world.map.DISTRICTS) { const e = Math.hypot(d.x - p.x, d.z - p.z); if (e < bd) { bd = e; best = d; } if (d.id === callout.district) cur = e; }
-        if (best && best.id !== callout.district && bd < cur - 25) { callout.district = best.id; callout.dT = 5; ui.dName.textContent = best.name; ui.dLocal.textContent = MARATHI[best.id] || ''; }
-        const n = G.world.roadnet.nearest(p.x, p.z, 16), name = n?.road.name || null;
+        if (best && best.id !== callout.district && (jumped || bd < cur - 25)) { callout.district = best.id; callout.dT = 5; ui.dName.textContent = best.name; ui.dLocal.textContent = MARATHI[best.id] || ''; }
+        const n = G.world.roadnet.nearest(p.x, p.z, 22), name = n?.road.name || null;
         if (name !== callout.roadCand) { callout.roadCand = name; callout.roadT = 0; } else callout.roadT += 0.25;
+        if (jumped) callout.roadT = 1;
+        if (!name && callout.roadT > 0.7) { callout.road = null; callout.rT = 0; }
         if (name && name !== callout.road && callout.roadT > 0.7) { callout.road = name; callout.rT = 4.2; ui.plate.textContent = name; }
       }
     },
@@ -150,7 +156,9 @@ export function createHud(G, root, map) {
       if (hk > 0) cls(ui.hm, 'hmk', 'kill', h.kill);
       const u = cb?.hurt, k = u ? Math.max(0, 1 - (t - u.t) / 1.1) : 0;
       const lowPulse = p.health > 0 && p.health < 25 ? 0.35 + 0.15 * Math.sin(t * 5) : 0;
-      put('hurt', Math.max(k * Math.min(1, 0.35 + (u?.amount || 0) / 40), lowPulse).toFixed(2), (v) => { ui.hurt.style.opacity = v; });
+      cls(ui.hurt, 'hurtA', 'steel', k > 0 && u.armour);
+      put('hurt', (p.health <= 0 ? 0 : Math.max(k * Math.min(1, 0.45 + (u?.amount || 0) / 35), lowPulse)).toFixed(2), (v) => { ui.hurt.style.opacity = v; });
+      cls(ui.hp, 'hpHit', 'hit', k > 0.6);
       put('from', u && u.angle !== null && k > 0 ? k.toFixed(1) : '0', (v) => { ui.from.style.opacity = v; if (+v) ui.from.style.transform = `rotate(${(u.angle - api.camHeading())}rad)`; });
     },
     prompt: () => null,

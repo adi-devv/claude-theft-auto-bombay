@@ -9,47 +9,71 @@
 //   steer       max wheel angle (rad), steerRate (1/s), grip: share of the tyre limit that full
 //               lock asks for at speed (>1 lets the front push into the slide)
 //   roll/pitch  body angle per g, hz and damping of that motion (low damping = wallow)
+//   peak, relax slip angle of peak grip (rad) and metres rolled before side force builds: soft, lazy tyres = big numbers
+//   xferK/Rate  how much, and how fast, weight moves between the axles; liftOff: rear grip lost on lift-off mid-bend
+//   traffic     relative weight in ambient traffic (0 = never); water: floats, see stepBoat
 //   cg          centre-of-gravity height; tipHalf: effective half track for tipping (autos)
 const D = {
   drive: 'f', mu: 1.0, muRear: 1.04, slide: 0.8, brake: 0.95, steer: 0.62, steerRate: 4.2, grip: 1.0, roll: 0.07, rollHz: 1.7, rollDamp: 0.42,
   pitch: 0.035, cg: 0.5, yawDamp: 1.6, yawI: 1.0, engBrake: 1.1, assist: 0.55, hbrake: 0.62, hbGrip: 0.42, gears: 5, tipHalf: 0, seats: 4, wheels: 4,
   wheelVar: 1, wheelW: 0.2, twoWheeler: false, rev: 8, kerb: 1, crash: 1,
+  peak: 0.15, relax: 0.8, steerLag: 0.03, xferK: 1.25, xferRate: 7, liftOff: 0.14, brakeRate: 7, pitchHz: 1.5, pitchDamp: 0.3, tipEase: 0, feather: 0.6, traffic: 1, water: false,
 };
 
 const list = {
   auto: { name: 'Autorickshaw', length: 2.66, width: 1.32, height: 1.74, mass: 400, topSpeed: 18.6, a0: 2.5, power: 21, zF: -1.02, zR: 0.86, trackF: 0, trackR: 1.1, wheelR: 0.2, wheelW: 0.115, wheelVar: 0, wheels: 3,
-    mu: 0.95, muRear: 1.06, drive: 'r', steer: 0.78, steerRate: 6.5, grip: 1.0, brake: 0.68, roll: 0.1, rollHz: 1.5, rollDamp: 0.28, pitch: 0.06, cg: 0.6, tipHalf: 0.44, yawDamp: 1.2, gears: 4, seats: 4, rev: 4.5, kerb: 1.5, crash: 1.5, hbGrip: 0.7,
+    mu: 0.93, muRear: 1.06, drive: 'r', steer: 0.78, steerRate: 6.5, grip: 1.0, brake: 0.72, roll: 0.13, rollHz: 1.35, rollDamp: 0.24, pitch: 0.075, cg: 0.6, tipHalf: 0.44, yawDamp: 1, gears: 4, seats: 4, rev: 4.5, kerb: 1.5, crash: 1.5, hbGrip: 0.7, pitchHz: 1.4, pitchDamp: 0.24, tipEase: 1.95, peak: 0.17, relax: 0.6, liftOff: 0.05, traffic: 10,
     seat: [[0, 0.66, -0.12], [0.25, 0.7, 0.8], [-0.25, 0.7, 0.8]], door: [0.98, -0.3], hasDoor: false },
   taxi: { name: 'Kaali-Peeli Taxi', length: 4.14, width: 1.5, height: 1.62, mass: 1080, topSpeed: 33.5, a0: 3.4, power: 40, zF: -1.17, zR: 1.17, trackF: 1.24, trackR: 1.24, wheelR: 0.3, wheelW: 0.16, wheelVar: 0,
-    mu: 0.86, muRear: 1.0, drive: 'r', steer: 0.6, steerRate: 3.6, brake: 0.74, roll: 0.125, rollHz: 1.25, rollDamp: 0.25, pitch: 0.06, cg: 0.56, gears: 4, assist: 0.5,
+    mu: 0.86, muRear: 1.0, drive: 'r', steer: 0.6, steerRate: 3.3, brake: 0.76, roll: 0.17, rollHz: 1, rollDamp: 0.21, pitch: 0.085, cg: 0.56, gears: 4, assist: 0.5, pitchHz: 1.15, pitchDamp: 0.22, peak: 0.19, relax: 1.2, yawDamp: 0.9, liftOff: 0.16, traffic: 10,
     seat: [[0.33, 0.55, 0], [-0.33, 0.55, 0.8], [0.33, 0.55, 0.8], [-0.33, 0.55, 0]], door: [1.08, -0.15], hasDoor: true },
   bus: { name: 'Double-Decker Bus', length: 9.78, width: 2.5, height: 4.38, mass: 10500, topSpeed: 21.5, a0: 1.5, power: 11.5, zF: -2.95, zR: 2.45, trackF: 2.1, trackR: 2.05, wheelR: 0.49, wheelW: 0.3, wheelVar: 2,
-    mu: 0.74, muRear: 1.15, drive: 'r', steer: 0.72, steerRate: 1.7, brake: 0.52, roll: 0.17, rollHz: 0.62, rollDamp: 0.16, pitch: 0.028, cg: 1.3, yawDamp: 2.2, gears: 5, assist: 0.2, seats: 60, rev: 4, kerb: 0.4, crash: 0.35, hbGrip: 0.8,
+    mu: 0.74, muRear: 1.15, drive: 'r', steer: 0.72, steerRate: 1.7, brake: 0.33, roll: 0.2, rollHz: 0.55, rollDamp: 0.17, pitch: 0.06, cg: 1.3, yawDamp: 2.2, gears: 5, assist: 0.2, seats: 60, rev: 4, kerb: 0.4, crash: 0.35, hbGrip: 0.8, pitchHz: 0.7, pitchDamp: 0.2, peak: 0.2, relax: 1.6, liftOff: 0, brakeRate: 2.4, xferRate: 3, traffic: 1,
     seat: [[0.62, 1.1, -3.72], [-0.8, 1.1, -1.4], [0.8, 1.1, 0.6]], door: [1.62, -3.7], hasDoor: false },
   scooter: { name: 'Scooter', length: 1.82, width: 0.7, height: 1.2, mass: 175, topSpeed: 24, a0: 3.8, power: 36, zF: -0.68, zR: 0.62, trackF: 0, trackR: 0, wheelR: 0.235, wheelW: 0.1, wheelVar: 3, wheels: 2, twoWheeler: true,
-    mu: 0.92, muRear: 1.08, drive: 'r', steer: 0.62, steerRate: 5.5, brake: 0.72, roll: 0, rollHz: 2, rollDamp: 0.8, pitch: 0.06, cg: 0.55, yawDamp: 2.4, yawI: 1.5, gears: 1, seats: 2, rev: 1.6, kerb: 1.6, crash: 2.2, assist: 0.7, hbGrip: 0.6,
+    mu: 0.92, muRear: 1.08, drive: 'r', steer: 0.62, steerRate: 5.5, brake: 0.93, roll: 0, rollHz: 2, rollDamp: 0.8, pitch: 0.085, cg: 0.55, yawDamp: 2.4, yawI: 1.5, gears: 1, seats: 2, rev: 1.6, kerb: 1.6, crash: 2.2, assist: 0.7, hbGrip: 0.6, peak: 0.15, relax: 0.4, liftOff: 0, xferK: 0.7, brakeRate: 9, traffic: 5,
     seat: [[0, 0.8, 0.12], [0, 0.85, 0.5]], door: [-0.62, 0.05], hasDoor: false },
   bike: { name: 'Motorbike', length: 2.1, width: 0.76, height: 1.25, mass: 235, topSpeed: 41, a0: 6.6, power: 105, zF: -0.78, zR: 0.62, trackF: 0, trackR: 0, wheelR: 0.31, wheelW: 0.12, wheelVar: 3, wheels: 2, twoWheeler: true,
-    mu: 1.05, muRear: 1.08, drive: 'r', steer: 0.55, steerRate: 5, brake: 0.86, roll: 0, rollHz: 2, rollDamp: 0.8, pitch: 0.075, cg: 0.58, yawDamp: 2.2, yawI: 1.5, gears: 5, seats: 2, rev: 1.6, kerb: 1.4, crash: 2, assist: 0.7, hbGrip: 0.5,
+    mu: 1.12, muRear: 1.08, drive: 'r', steer: 0.55, steerRate: 5, brake: 1.08, roll: 0, rollHz: 2, rollDamp: 0.8, pitch: 0.09, cg: 0.58, yawDamp: 2.2, yawI: 1.5, gears: 5, seats: 2, rev: 1.6, kerb: 1.4, crash: 2, assist: 0.7, hbGrip: 0.5, pitchHz: 1.7, peak: 0.14, relax: 0.4, liftOff: 0, xferK: 0.7, brakeRate: 11, traffic: 4,
     seat: [[0, 0.84, 0.18], [0, 0.9, 0.6]], door: [-0.66, 0.1], hasDoor: false },
-  hatch: { name: 'Hatchback', length: 3.82, width: 1.66, height: 1.51, mass: 940, topSpeed: 43, a0: 4.6, power: 68, zF: -1.2, zR: 1.23, trackF: 1.42, trackR: 1.42, wheelR: 0.295, wheelW: 0.175, wheelVar: 1,
-    mu: 0.98, muRear: 1.05, drive: 'f', steer: 0.64, steerRate: 4.8, brake: 0.92, roll: 0.075, rollHz: 1.9, rollDamp: 0.4, yawDamp: 1.4,
+  hatch: { name: 'Hatchback', length: 3.82, width: 1.66, height: 1.51, mass: 940, topSpeed: 43, a0: 4.4, power: 60, zF: -1.2, zR: 1.23, trackF: 1.42, trackR: 1.42, wheelR: 0.295, wheelW: 0.175, wheelVar: 1,
+    mu: 0.98, muRear: 1.05, drive: 'f', steer: 0.64, steerRate: 4.8, brake: 0.95, roll: 0.1, rollHz: 1.5, rollDamp: 0.28, yawDamp: 0.7, pitch: 0.07, pitchHz: 1.6, peak: 0.145, relax: 0.95, liftOff: 0.24, yawI: 1.2, grip: 1.05, traffic: 5,
     seat: [[0.37, 0.55, 0], [-0.37, 0.55, 0], [0.37, 0.55, 0.86], [-0.37, 0.55, 0.86]], door: [1.16, -0.15], hasDoor: true },
-  sedan: { name: 'Sedan', length: 4.52, width: 1.74, height: 1.46, mass: 1280, topSpeed: 49, a0: 5.2, power: 84, zF: -1.36, zR: 1.3, trackF: 1.5, trackR: 1.5, wheelR: 0.31, wheelW: 0.2, wheelVar: 1,
-    mu: 1.02, muRear: 1.05, drive: 'f', steer: 0.6, steerRate: 4.2, brake: 0.97, roll: 0.06, rollHz: 1.6, rollDamp: 0.42,
+  sedan: { name: 'Sedan', length: 4.52, width: 1.74, height: 1.46, mass: 1280, topSpeed: 49, a0: 5.2, power: 88, zF: -1.36, zR: 1.3, trackF: 1.5, trackR: 1.5, wheelR: 0.31, wheelW: 0.2, wheelVar: 1,
+    mu: 1.02, muRear: 1.05, drive: 'f', steer: 0.6, steerRate: 4.2, brake: 1, roll: 0.085, rollHz: 1.3, rollDamp: 0.29, pitch: 0.07, pitchHz: 1.4, peak: 0.15, relax: 1.1, liftOff: 0.18, yawDamp: 0.7, yawI: 1.25, grip: 1.05, traffic: 3,
     seat: [[0.38, 0.5, 0], [-0.38, 0.5, 0], [0.38, 0.5, 0.88], [-0.38, 0.5, 0.88]], door: [1.2, -0.2], hasDoor: true },
-  suv: { name: 'SUV', length: 4.62, width: 1.86, height: 1.86, mass: 1850, topSpeed: 46, a0: 4.8, power: 78, zF: -1.38, zR: 1.38, trackF: 1.58, trackR: 1.58, wheelR: 0.37, wheelW: 0.235, wheelVar: 1,
-    mu: 0.96, muRear: 1.06, drive: 'a', steer: 0.6, steerRate: 3.5, brake: 0.9, roll: 0.1, rollHz: 1.2, rollDamp: 0.3, pitch: 0.05, cg: 0.72, yawDamp: 1.8, kerb: 0.6, crash: 0.75,
+  suv: { name: 'SUV', length: 4.62, width: 1.86, height: 1.86, mass: 1850, topSpeed: 44, a0: 4.3, power: 62, zF: -1.38, zR: 1.38, trackF: 1.58, trackR: 1.58, wheelR: 0.37, wheelW: 0.235, wheelVar: 1,
+    mu: 0.84, muRear: 1.06, drive: 'a', steer: 0.6, steerRate: 3.2, brake: 0.86, roll: 0.15, rollHz: 1, rollDamp: 0.23, pitch: 0.095, cg: 0.72, yawDamp: 1.3, kerb: 0.6, crash: 0.75, pitchHz: 1.1, pitchDamp: 0.24, peak: 0.18, relax: 1.2, liftOff: 0.12, traffic: 2.5,
     seat: [[0.42, 0.74, 0], [-0.42, 0.74, 0], [0.42, 0.74, 0.92], [-0.42, 0.74, 0.92]], door: [1.26, -0.2], hasDoor: true },
   sports: { name: 'Sports Car', length: 4.5, width: 1.92, height: 1.18, mass: 1380, topSpeed: 69, a0: 8.8, power: 235, zF: -1.32, zR: 1.27, trackF: 1.64, trackR: 1.64, wheelR: 0.335, wheelW: 0.27, wheelVar: 1,
-    mu: 1.22, muRear: 0.985, drive: 'r', steer: 0.6, steerRate: 5.2, brake: 1.15, roll: 0.025, rollHz: 2.6, rollDamp: 0.6, pitch: 0.018, cg: 0.42, yawDamp: 0.7, slide: 0.76, gears: 6, seats: 2, assist: 0.42, hbGrip: 0.35, grip: 1.06,
+    mu: 1.26, muRear: 1.04, drive: 'r', steer: 0.6, steerRate: 5.2, brake: 1.3, roll: 0.042, rollHz: 2.1, rollDamp: 0.4, pitch: 0.036, cg: 0.42, yawDamp: 0.7, slide: 0.76, gears: 6, seats: 2, assist: 0.42, hbGrip: 0.35, grip: 1.06, feather: 0.75, pitchHz: 2.2, pitchDamp: 0.4, peak: 0.115, relax: 0.45, liftOff: 0.2, xferRate: 10, steerLag: 0.022, brakeRate: 9, traffic: 0.15,
     seat: [[0.38, 0.32, 0.12], [-0.38, 0.32, 0.12]], door: [1.28, 0.0], hasDoor: true },
-  police: { name: 'Police Jeep', length: 4.7, width: 1.84, height: 1.96, mass: 1800, topSpeed: 51, a0: 5.6, power: 96, zF: -1.38, zR: 1.38, trackF: 1.56, trackR: 1.56, wheelR: 0.37, wheelW: 0.235, wheelVar: 0,
-    mu: 1.02, muRear: 1.06, drive: 'a', steer: 0.6, steerRate: 4.0, brake: 0.95, roll: 0.075, rollHz: 1.5, rollDamp: 0.4, pitch: 0.04, cg: 0.66, yawDamp: 1.6, kerb: 0.6, crash: 0.6,
+  police: { name: 'Police Jeep', length: 4.7, width: 1.84, height: 1.96, mass: 1800, topSpeed: 51, a0: 5.2, power: 86, zF: -1.38, zR: 1.38, trackF: 1.56, trackR: 1.56, wheelR: 0.37, wheelW: 0.235, wheelVar: 0,
+    mu: 0.98, muRear: 1.06, drive: 'a', steer: 0.6, steerRate: 4.0, brake: 0.94, roll: 0.11, rollHz: 1.2, rollDamp: 0.3, pitch: 0.075, cg: 0.66, yawDamp: 1.1, kerb: 0.6, crash: 0.6, pitchHz: 1.3, peak: 0.16, relax: 1, liftOff: 0.12, traffic: 0,
     seat: [[0.42, 0.74, 0], [-0.42, 0.74, 0], [0.42, 0.74, 0.92], [-0.42, 0.74, 0.92]], door: [1.26, -0.2], hasDoor: true },
   van: { name: 'Delivery Van', length: 4.6, width: 1.72, height: 1.87, mass: 1500, topSpeed: 33, a0: 3.1, power: 40, zF: -1.55, zR: 1.35, trackF: 1.46, trackR: 1.46, wheelR: 0.31, wheelW: 0.19, wheelVar: 0,
-    mu: 0.86, muRear: 1.06, drive: 'r', steer: 0.66, steerRate: 3.2, brake: 0.78, roll: 0.13, rollHz: 1.1, rollDamp: 0.22, pitch: 0.05, cg: 0.8, yawDamp: 1.9, kerb: 0.8, crash: 0.8,
+    mu: 0.82, muRear: 1.06, drive: 'r', steer: 0.66, steerRate: 3.2, brake: 0.74, roll: 0.17, rollHz: 0.95, rollDamp: 0.2, pitch: 0.09, cg: 0.8, yawDamp: 1.2, kerb: 0.8, crash: 0.8, pitchHz: 1.05, pitchDamp: 0.22, peak: 0.19, relax: 1.3, liftOff: 0.12, traffic: 1.5,
     seat: [[0.4, 0.76, -0.72], [-0.4, 0.76, -0.72]], door: [1.18, -0.95], hasDoor: true },
+  // Round 2 bodies.
+  sedan2: { name: 'Executive Saloon', length: 5.0, width: 1.86, height: 1.47, mass: 1780, topSpeed: 62, a0: 6.2, power: 128, zF: -1.6, zR: 1.42, trackF: 1.6, trackR: 1.61, wheelR: 0.35, wheelW: 0.24, wheelVar: 1,
+    mu: 1.06, muRear: 1.04, drive: 'r', steer: 0.62, steerRate: 3.9, brake: 1.06, roll: 0.075, rollHz: 1.1, rollDamp: 0.34, pitch: 0.075, pitchHz: 1.15, pitchDamp: 0.32, peak: 0.14, relax: 1.1, yawI: 1.25, liftOff: 0.16, yawDamp: 1.0, gears: 7, crash: 0.9, traffic: 1.2,
+    seat: [[0.4, 0.5, 0.04], [-0.4, 0.5, 0.04], [0.4, 0.5, 1.0], [-0.4, 0.5, 1.0]], door: [1.27, -0.2], hasDoor: true },
+  sedan3: { name: 'Boxy Saloon', length: 4.2, width: 1.62, height: 1.42, mass: 930, topSpeed: 42, a0: 4.1, power: 56, zF: -1.28, zR: 1.14, trackF: 1.38, trackR: 1.37, wheelR: 0.28, wheelW: 0.165, wheelVar: 0,
+    mu: 0.9, muRear: 1.03, drive: 'f', steer: 0.64, steerRate: 3.8, brake: 0.84, roll: 0.13, rollHz: 1.2, rollDamp: 0.23, pitch: 0.09, pitchHz: 1.3, pitchDamp: 0.24, peak: 0.17, relax: 1.0, liftOff: 0.22, yawDamp: 0.95, crash: 1.15, traffic: 2.5,
+    seat: [[0.35, 0.49, 0], [-0.35, 0.49, 0], [0.35, 0.49, 0.84], [-0.35, 0.49, 0.84]], door: [1.14, -0.2], hasDoor: true },
+  sports2: { name: 'Grand Tourer', length: 4.78, width: 1.94, height: 1.3, mass: 1620, topSpeed: 74, a0: 7.8, power: 215, zF: -1.52, zR: 1.3, trackF: 1.66, trackR: 1.66, wheelR: 0.355, wheelW: 0.28, wheelVar: 1,
+    mu: 1.17, muRear: 1.03, feather: 0.7, drive: 'r', steer: 0.6, steerRate: 4.6, steerLag: 0.024, brake: 1.2, roll: 0.055, rollHz: 1.7, rollDamp: 0.36, pitch: 0.055, pitchHz: 1.8, pitchDamp: 0.35, cg: 0.45, peak: 0.125, relax: 0.55, liftOff: 0.24, xferRate: 9, yawDamp: 0.75, slide: 0.8, gears: 7, seats: 2, assist: 0.45, hbGrip: 0.35, grip: 1.05, traffic: 0.2,
+    seat: [[0.39, 0.4, 0.3], [-0.39, 0.4, 0.3]], door: [1.3, 0.1], hasDoor: true },
+  sports3: { name: 'Roadster', length: 3.96, width: 1.74, height: 1.22, mass: 1010, topSpeed: 58, a0: 7.0, power: 150, zF: -1.18, zR: 1.15, trackF: 1.5, trackR: 1.51, wheelR: 0.305, wheelW: 0.21, wheelVar: 1,
+    mu: 1.14, muRear: 1.03, feather: 0.7, drive: 'r', steer: 0.62, steerRate: 5.4, steerLag: 0.022, brake: 1.17, roll: 0.07, rollHz: 1.75, rollDamp: 0.32, pitch: 0.055, pitchHz: 1.9, pitchDamp: 0.33, cg: 0.43, peak: 0.13, relax: 0.5, liftOff: 0.26, xferRate: 9, yawDamp: 0.8, slide: 0.82, gears: 6, seats: 2, assist: 0.45, hbGrip: 0.36, grip: 1.05, crash: 1.2, traffic: 0.15,
+    seat: [[0.35, 0.36, 0.36], [-0.35, 0.36, 0.36]], door: [1.18, 0.16], hasDoor: true },
+  // Boats: y = 0 is the waterline. turn/turnLag (rad/s, 1/s), keel: how fast sideways slip dies, bow/bank/swell/rise: trim.
+  boat: { name: 'Motor Launch', water: true, length: 6.4, width: 2.15, height: 1.5, mass: 1300, topSpeed: 15.5, a0: 3.4, power: 60, zF: -2, zR: 2, trackF: 1, trackR: 1, wheelR: 0.3, wheels: 0, steerRate: 2.6, spool: 1.6,
+    turn: 0.85, turnLag: 1.3, keel: 0.85, bow: 0.12, bank: 0.055, swell: 1, rise: 0.22, gears: 1, seats: 5, rev: 3, crash: 0.8, traffic: 0,
+    seat: [[0.36, 0.52, 0.45], [-0.36, 0.52, 0.45], [0.4, 0.5, 1.9], [-0.4, 0.5, 1.9]], door: [1.5, 0.5], hasDoor: false },
+  yacht: { name: 'Motor Yacht', water: true, length: 18.5, width: 4.9, height: 5.6, mass: 30000, topSpeed: 13, a0: 1.05, power: 30, zF: -6, zR: 6, trackF: 3, trackR: 3, wheelR: 0.3, wheels: 0, steerRate: 1.2, spool: 0.7,
+    turn: 0.34, turnLag: 0.45, keel: 0.4, bow: 0.05, bank: 0.035, swell: 0.35, rise: 0.2, gears: 1, seats: 10, rev: 2, crash: 0.3, traffic: 0,
+    seat: [[0.7, 3.2, -0.55], [-0.7, 3.2, -0.55], [0.9, 1.45, 6.4], [-0.9, 1.45, 6.4]], door: [2.9, 5.6], hasDoor: false },
 };
 
 const G9 = 9.81;
@@ -67,7 +91,7 @@ for (const [id, s] of Object.entries(list)) {
   t.tipG = t.tipHalf ? t.tipHalf / t.cg : 0; // lateral g at which a wheel lifts
   // Wheel centres: [x, z, steers, isRear]
   const xf = t.trackF / 2, xr = t.trackR / 2;
-  t.wheelPos = t.twoWheeler ? [[0, t.zF, 1, 0], [0, t.zR, 0, 1]]
+  t.wheelPos = t.water ? [] : t.twoWheeler ? [[0, t.zF, 1, 0], [0, t.zR, 0, 1]]
     : t.wheels === 3 ? [[0, t.zF, 1, 0], [xr, t.zR, 0, 1], [-xr, t.zR, 0, 1]]
       : [[xf, t.zF, 1, 0], [-xf, t.zF, 1, 0], [xr, t.zR, 0, 1], [-xr, t.zR, 0, 1]];
   // Collision circles along the body.

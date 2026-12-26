@@ -64,7 +64,9 @@ export function createAmbient(G, traffic) {
 
   // ---------- boats ----------
   const fleet = [];
-  const water = (x, z) => G.world.surface(x, z) === 'water';
+  // Real boats lie at the moorings: keep the painted ones out of their way.
+  const moorings = G.world.spawnPoints.moorings || [];
+  const water = (x, z) => G.world.surface(x, z) === 'water' && !moorings.some((m) => Math.hypot(m.x - x, m.z - z) < 20);
   function boatAt(x, z, kind, o) { fleet.push({ x, z, kind, h: rng.range(0, TAU), ph: rng.range(0, TAU), c: rng.pick([[0.55, 0.5, 0.42], [0.1, 0.22, 0.42], [0.5, 0.09, 0.06], [0.75, 0.73, 0.66], [0.06, 0.3, 0.26]]), ...o }); }
   const given = G.world.spawnPoints.boats || [];
   for (const b of given) if (fleet.length < 12 && water(b.x, b.z)) boatAt(b.x, b.z, 'small', { h: b.heading || 0 });
@@ -78,6 +80,10 @@ export function createAmbient(G, traffic) {
   }
   // The launch runs out from the Gateway steps, round the harbour and back.
   const LOOP = [[262, 540], [300, 520], [380, 470], [480, 440], [640, 470], [720, 600], [600, 720], [430, 700], [320, 620], [268, 566]];
+  for (const q of LOOP) for (let i = 0; i < 6; i++) for (const m of moorings) {
+    const dx = q[0] - m.x, dz = q[1] - m.z, d = Math.hypot(dx, dz) || 1;
+    if (d < 26) { q[0] += (dx / d) * (26 - d) + 1.5; q[1] += (dz / d) * (26 - d); }
+  }
   const loop = new THREE.CatmullRomCurve3(LOOP.map(([x, z]) => new THREE.Vector3(x, 0, z)), true);
   const loopLen = loop.getLength(), pt = new THREE.Vector3(), tn = new THREE.Vector3();
   const LAUNCHES = [{ o: 0, v: 5.2 }, { o: 0.36, v: 5.2 }, { o: 0.71, v: 5.2 }];

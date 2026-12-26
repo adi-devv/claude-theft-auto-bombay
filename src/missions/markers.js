@@ -61,35 +61,35 @@ export function createMarkerVisuals(G) {
         float rays = step(0.5, fract(a / 6.28318 * 12.0 - uTime * 0.06)) * smoothstep(0.25, 0.8, r) * (1.0 - step(0.8, r)) * 0.22;
         float f = rim + beads * 1.4 + rays;
         if (f < 0.01) discard;
-        gl_FragColor = vec4(vC * f * mix(1.0, 1.35, uNight), f); ${OUT} }`,
+        gl_FragColor = vec4(vC * f * mix(1.0, 0.8, uNight), f); ${OUT} }`,
   }));
   const tilePlane = new THREE.PlaneGeometry(2, 2);
   const tileGeo = geometry(tilePlane, { iPos, iCol });
   const tile = new THREE.Mesh(tileGeo, new THREE.ShaderMaterial({
     ...common,
-    vertexShader: `attribute vec4 iPos, iCol; uniform float uTime; varying vec2 vUv; varying vec3 vC;
+    vertexShader: `attribute vec4 iPos, iCol; uniform float uTime; varying vec2 vUv; varying vec3 vC; varying float vA;
       void main(){ float n = floor(iCol.a + 0.5); vC = iCol.rgb;
         vUv = (vec2(mod(n, ${GRID}.0), ${GRID - 1}.0 - floor(n / ${GRID}.0)) + uv) / ${GRID}.0;
-        vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 2.75 + sin(uTime * 2.0 + iPos.x) * 0.12, iPos.z, 1.0);
-        float s = 0.62 * clamp(-mv.z / 22.0, 0.75, 3.2);
-        mv.y += max(0.0, s - 0.62) * 1.4;
+        vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 2.5 + sin(uTime * 2.0 + iPos.x) * 0.08, iPos.z, 1.0);
+        float s = 0.4 * clamp(-mv.z / 20.0, 0.8, 4.2); vA = smoothstep(6.5, 13.0, -mv.z); // gone before it can fill the view
+        mv.y += max(0.0, s - 0.4) * 1.4;
         mv.xy += position.xy * s; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec3 vC;
-      void main(){ vec2 t = texture2D(uMap, vUv).rg; if (t.r < 0.4) discard;
-        gl_FragColor = vec4(mix(vC * 1.05, vec3(0.012, 0.008, 0.02), smoothstep(0.4, 0.6, t.g)), smoothstep(0.35, 0.6, t.r)); ${OUT} }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec3 vC; varying float vA;
+      void main(){ vec2 t = texture2D(uMap, vUv).rg; if (t.r < 0.4 || vA < 0.01) discard;
+        gl_FragColor = vec4(mix(vC * 1.05, vec3(0.012, 0.008, 0.02), smoothstep(0.4, 0.6, t.g)), smoothstep(0.35, 0.6, t.r) * vA); ${OUT} }`,
   }));
   const bPos = new THREE.InstancedBufferAttribute(new Float32Array(4 * 4), 4), bCol = new THREE.InstancedBufferAttribute(new Float32Array(4 * 4), 4);
   const beamPlane = new THREE.PlaneGeometry(1, 1); beamPlane.translate(0, 0.5, 0);
   const beamGeo = geometry(beamPlane, { iPos: bPos, iCol: bCol });
   const beam = new THREE.Mesh(beamGeo, new THREE.ShaderMaterial({
     ...common, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec4 iPos, iCol; varying vec2 vUv; varying vec3 vC;
-      void main(){ vUv = uv; vC = iCol.rgb; vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 4.2 + position.y * 46.0, iPos.z, 1.0);
-        mv.x += position.x * 0.55 * clamp(-mv.z / 60.0, 0.5, 5.0); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vC;
+    vertexShader: `attribute vec4 iPos, iCol; varying vec2 vUv; varying vec3 vC; varying float vA;
+      void main(){ vUv = uv; vC = iCol.rgb; vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 0.1 + position.y * 34.0, iPos.z, 1.0);
+        vA = smoothstep(7.0, 24.0, -mv.z); mv.x += position.x * 0.4 * clamp(-mv.z / 60.0, 0.45, 5.0); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vC; varying float vA;
       void main(){ float x = abs(vUv.x - 0.5) * 2.0; float bead = fract(vUv.y * 14.0 - uTime * 0.5) - 0.5;
         float lamp = smoothstep(0.42, 0.0, length(vec2(x, bead * 1.6)));
-        float f = (lamp * 1.1 + smoothstep(0.16, 0.0, x) * 0.25) * pow(1.0 - vUv.y, 1.3);
+        float f = (lamp * 1.1 + smoothstep(0.2, 0.0, x) * 0.45) * pow(1.0 - vUv.y, 1.3) * vA;
         gl_FragColor = vec4(vC * f, f); ${OUT} }`,
   }));
   for (const m of [ring, tile, beam]) { m.frustumCulled = false; m.visible = false; G.scene.add(m); }
@@ -112,7 +112,7 @@ export function createMarkerVisuals(G) {
         iPos.setXYZW(n, m.x, y, m.z, m.radius || 2);
         iCol.setXYZW(n, col.r, col.g, col.b, Math.max(0, NAMES.indexOf(m.glyph || KIND[m.kind]?.glyph || 'target')));
         n++;
-        if (main && b < 4 && d2 > 100) { bPos.setXYZW(b, m.x, y, m.z, 1); bCol.setXYZW(b, col.r, col.g, col.b, 0); b++; }
+        if (main && b < 4 && d2 > 49) { bPos.setXYZW(b, m.x, y, m.z, 1); bCol.setXYZW(b, col.r, col.g, col.b, 0); b++; }
       }
       ringGeo.instanceCount = tileGeo.instanceCount = n; ring.visible = tile.visible = n > 0;
       beamGeo.instanceCount = b; beam.visible = b > 0;

@@ -29,6 +29,11 @@ export default function create(G) {
     ticketT = b.ok ? 6 : 5; ticketOut = false;
   }
 
+  // Metres from the player to a vehicle's hull, so a long boat or bus can be boarded anywhere along it.
+  function reach(v) {
+    const p = G.player.pos, dx = p.x - v.pos.x, dz = p.z - v.pos.z, c = Math.cos(v.heading), s = Math.sin(v.heading);
+    return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - (v.hx || 0.9)), Math.max(0, Math.abs(dx * s - dz * c) - (v.hz || 2)));
+  }
   function prompt() {
     const p = G.player;
     if (menus.open || (p.mode !== 'foot' && p.mode !== 'driving') || G.combat?.down?.kind) return null;
@@ -36,7 +41,7 @@ export default function create(G) {
     if (m?.key) return m;
     if (p.mode === 'foot' && G.vehicleSys?.nearest) {
       let v = null;
-      try { v = G.vehicleSys.nearest(p.pos.x, p.pos.z, 4.2, (q) => !q.destroyed && Math.abs(q.speed || 0) < 6); } catch { v = null; }
+      try { v = G.vehicleSys.nearest(p.pos.x, p.pos.z, 14, (q) => !q.destroyed && Math.abs(q.speed || 0) < 6 && reach(q) < (q.spec?.water ? 5 : 1.9)); } catch { v = null; }
       if (v) return { key: 'F', text: `${v.driver ? 'Take' : 'Enter'} ${vehicleName(v).toLowerCase()}` };
     }
     return null;

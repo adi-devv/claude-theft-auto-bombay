@@ -16,7 +16,8 @@ export default function create(G) {
   const st = { cooldown: 0, reload: 0, reloadMax: 0, bloom: 0, melee: 0, meleeHit: false, combo: 0, sinceHurt: 99, crimeT: 0, heat: 0 };
   const count = { shots: 0, hits: 0, kills: 0, melee: 0, explosions: 0, damageTaken: 0, npcShots: 0 };
   const hit = { t: -9, kill: false, kind: '' };
-  const hurt = { t: -9, angle: 0, amount: 0 };
+  const hurt = { t: -9, angle: 0, amount: 0, armour: false, kind: '' };
+  const kick = { pitch: 0, yaw: 0 }; // recoil still to be handed back to the camera
   const aim = { origin: new THREE.Vector3(), dir: new THREE.Vector3() };
   const V = new THREE.Vector3(), D = new THREE.Vector3(), O = new THREE.Vector3();
   const blasts = [];
@@ -41,22 +42,36 @@ export default function create(G) {
     if (!(amount > 0) || p.god || p.health <= 0 || respawn.down.kind || p.mode === 'dead' || p.mode === 'busted' || p.mode === 'cutscene') return 0;
     if (p.inCover && kind === 'bullet') amount *= 0.3;
     if (p.mode === 'driving' && kind === 'bullet') amount *= 0.55;
+    let soaked = false;
     if (p.armour > 0 && kind !== 'fall' && kind !== 'fire') {
-      const soak = Math.min(p.armour, amount * 0.75);
+      const soak = Math.min(p.armour, amount * 0.75); soaked = soak > amount * 0.5;
       p.armour = Math.max(0, p.armour - soak); amount -= soak;
     }
     p.health = Math.max(0, p.health - amount);
     count.damageTaken += amount;
-    st.sinceHurt = 0;
+    st.sinceHurt = 0; hurt.kind = kind; hurt.armour = soaked;
     const sx = x ?? by?.pos?.x, sz = z ?? by?.pos?.z;
     hurt.t = G.time.t; hurt.amount = amount;
     hurt.angle = sx === undefined ? null : Math.atan2(sx - p.pos.x, -(sz - p.pos.z));
     if (kind === 'bullet' || kind === 'melee') particles('blood', p.pos.x, p.pos.y + 1.2, p.pos.z, { count: 6 });
-    G.cameraSys?.shake?.(Math.min(0.5, amount * 0.015));
-    G.audio?.play?.('hurt', { gain: 0.6 });
+    G.cameraSys?.shake?.(Math.min(0.6, 0.08 + amount * 0.018));
+    // The view is knocked away from the blow, so the direction is felt as well as drawn.
+    if (sx !== undefined && p.mode === 'foot' && p.health > 0 && amount > 3) {
+      const side = Math.sign((sx - p.pos.x) * Math.cos(p.heading) + (sz - p.pos.z) * Math.sin(p.heading)) || 1;
+      look(-side * Math.min(26, 6 + amount * 0.7), Math.min(16, amount * 0.5));
+    }
+    if (amount > 1) G.audio?.play?.(soaked ? 'armour' : 'hurt', { gain: Math.min(1, 0.55 + amount * 0.015) });
     G.events.emit('player:damaged', { amount, by, kind });
     if (p.health <= 0) { p.health = 0; G.events.emit('player:wasted', { by, kind }); }
     return amount;
+  }
+
+  // Camera kicks go through the same path as the mouse, and most of each kick is handed back.
+  function look(dx, dy) { G.input.injectLook?.(dx, dy); kick.yaw -= dx * 0.7; kick.pitch -= dy * 0.7; }
+  function settle(dt) {
+    if (Math.abs(kick.yaw) + Math.abs(kick.pitch) < 0.05) { kick.yaw = kick.pitch = 0; return; }
+    const k = 1 - Math.exp(-9 * dt), dx = kick.yaw * k, dy = kick.pitch * k;
+    kick.yaw -= dx; kick.pitch -= dy; G.input.injectLook?.(dx, dy);
   }
 
   function damagePed(p, amount, info) {
@@ -65,6 +80,7 @@ export default function create(G) {
     const dead = before > 0 && !(p.health > 0);
     if (isPlayer(info.by)) {
       hit.t = G.time.t; hit.kill = dead; hit.kind = 'ped';
+      if (before > 0) G.audio?.play?.(dead ? 'hitkill' : 'hitmark', { gain: 0.5 });
       count.hits++; if (dead) { count.kills++; G.stats.kills = (G.stats.kills || 0) + 1; }
     }
   }
@@ -280,7 +296,7 @@ export default function create(G) {
     fire('player', p.weapon, O, D, { bloom: st.bloom + (p.aiming ? 0 : 0.006) + (p.speed > 3 && !drive ? 0.01 : 0), spreadMul: drive ? w.carSpread : 1 });
     st.bloom = Math.min(w.bloomMax, st.bloom + w.bloom);
     G.cameraSys?.shake?.(w.shake);
-    if (I.locked) I.injectLook((rng.next() - 0.5) * w.recoil * 0.5, -w.recoil);
+    if (!drive) look((rng.next() - 0.5) * w.recoil * 0.7, -w.recoil * (p.aiming ? 1 : 1.35));
     if (s.clip <= 0 && s.ammo > 0) startReload();
   }
 
@@ -360,6 +376,7 @@ export default function create(G) {
       respawn = createRespawn(G, money);
       G.combat = {
         weapons: WEAPONS, order: ORDER, fire, explode, damagePlayer, money, spawnDummy, dummies,
+        footpathNear: respawn.footpathNear,
         select: weaponSelect, reload: startReload, trace,
         give: pickups.give, spawnPickup: pickups.spawn,
         state: st, hit, hurt, down: respawn.down, counters: count,
@@ -373,6 +390,7 @@ export default function create(G) {
       st.crimeT = Math.max(0, st.crimeT - dt);
       st.bloom = Math.max(0, st.bloom - dt * 0.09);
       respawn.update(dt);
+      if (respawn.down.kind) kick.yaw = kick.pitch = 0; else settle(dt);
       if (!respawn.down.kind) trigger(dt);
       for (let i = blasts.length - 1; i >= 0; i--) if ((blasts[i].wait -= dt) <= 0) detonate(blasts.splice(i, 1)[0]);
       // Health comes back slowly, only up to half, and only once the trouble has passed.

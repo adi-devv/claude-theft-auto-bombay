@@ -123,9 +123,10 @@ export function createEngine(G, hooks) {
       const bonus = run.c.data.bonus || 0;
       G.ui?.clearSubtitles?.();
       for (const [who, text] of run.def.outro || []) run.c.say(who, text);
-      const def = finish();
+      const c = run.c, def = finish();
       hooks.passed(def, def.reward + bonus);
-      G.events.emit('mission:passed', { id: def.id, title: def.title, reward: def.reward, bonus });
+      def.after?.(c);
+      G.events.emit('mission:passed', { id: def.id, title: def.title, reward: def.reward, bonus, side: !!def.side });
     },
     abort() { if (run) finish(); },
     update(dt) {

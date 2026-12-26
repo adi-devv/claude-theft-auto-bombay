@@ -1,6 +1,6 @@
 // Wasted → hospital, busted → police station. The timeline is simulated here; the UI only
 // reads `down` to draw the screens. ARCHITECTURE.md section 4.4. Owner: PLAY.
-export const FADE_AT = 3.0, RESPAWN_AT = 4.2, DONE_AT = 5.4;
+export const FADE_AT = 3.6, RESPAWN_AT = 4.8, DONE_AT = 6.0;
 
 export function createRespawn(G, money) {
   const down = { kind: null, t: 0, cost: 0, place: '', respawned: false, fade: 0, count: 0 };
@@ -23,15 +23,38 @@ export function createRespawn(G, money) {
     return best;
   }
 
-  // A standing spot just off the service's door that is inside nothing.
-  function clearSpot(s) {
-    let x = s.x, z = s.z;
-    for (let i = 0; i < 6 && G.world.colliders.blocked(x, z, 0.6); i++) {
-      const r = G.world.colliders.resolveCircle(x, z, 0.8);
-      x = r.x; z = r.z;
+  // Nearest open footpath to a point. Faces the street, turned along it when a wall behind
+  // would jam the follow camera.
+  function footpathNear(x, z) {
+    const net = G.world.roadnet, C = G.world.colliders;
+    const open = (h, px, pz, y) => { const r = C.raycast(px, y + 1.6, pz, -Math.sin(h), 0, Math.cos(h), 5); return r ? r.dist : 5; };
+    const seeds = [net.nearest(x, z, 300)];
+    for (let a = 0; a < 8; a++) for (const d of [35, 70]) seeds.push(net.nearest(x + Math.sin(a * 0.785) * d, z + Math.cos(a * 0.785) * d, 120));
+    let best = null, bs = Infinity;
+    const seen = new Set();
+    for (const n of seeds) {
+      if (!n || seen.has(n.road.id)) continue;
+      seen.add(n.road.id);
+      const r = n.road;
+      for (const ds of [0, 4, -4, 8, -8, 13, -13, 19, -19, 27, -27, 36, -36]) {
+        const s = n.s + ds;
+        if (s < r.sA + 2 || s > r.sB - 2) continue;
+        for (const side of [1, -1]) {
+          const foot = side > 0 ? r.footR : r.footL;
+          if (!(foot > 1)) continue;
+          for (const k of [0.35, 0.55]) {
+            const q = net.offsetPoint(r, s, side * (r.half + Math.max(0.9, foot * k)));
+            if (G.world.surface(q.x, q.z) !== 'footpath' || C.blocked(q.x, q.z, 0.55)) continue;
+            const y = G.world.groundY(q.x, q.z), face = q.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2);
+            let h = face, room = -1;
+            for (const t of [0, 0.6, -0.6, 1.05, -1.05]) { const o = open(face + t, q.x, q.z, y); if (o > room + 0.3) { room = o; h = face + t; } if (room >= 4.8) break; }
+            const score = Math.hypot(q.x - x, q.z - z) + (4.8 - Math.min(4.8, room)) * 15;
+            if (score < bs) { bs = score; best = { x: q.x, z: q.z, heading: h, road: r.name, room }; }
+          }
+        }
+      }
     }
-    if (G.world.colliders.blocked(x, z, 0.5)) { const n = G.world.roadnet.nearest(x, z, 200); if (n) { const o = Math.sign(n.side || 1) * (n.road.half + 1.6); const q = G.world.roadnet.offsetPoint(n.road, n.s, o); x = q.x; z = q.z; } }
-    return { x, z };
+    return best;
   }
 
   function respawn() {
@@ -46,8 +69,9 @@ export function createRespawn(G, money) {
       pl.weapon = 'fist';
     } else down.cost = Math.min(pl.cash, Math.max(200, Math.min(5000, Math.round(pl.cash * 0.1))));
     if (down.cost) money(-down.cost, busted ? 'fine' : 'hospital');
-    const { x, z } = clearSpot(place);
-    const h = ((base.heading || 0) * Math.PI) / 180;
+    const spot = footpathNear(place.x, place.z) || { x: place.x, z: place.z, heading: ((base.heading || 0) * Math.PI) / 180 };
+    const { x, z, heading: h } = spot;
+    if (G.world.surface(x, z) !== 'footpath') console.warn(`respawn: no footpath near ${down.place}`);
     if (G.playerSys?.respawn) G.playerSys.respawn(x, z, h);
     else { pl.vehicle = null; pl.mode = 'foot'; pl.pos.set(x, G.world.groundY(x, z), z); pl.heading = h; pl.vel.set(0, 0, 0); pl.speed = 0; }
     pl.health = pl.maxHealth; pl.armour = 0;
@@ -56,7 +80,7 @@ export function createRespawn(G, money) {
   }
 
   return {
-    down,
+    down, footpathNear,
     update(dt) {
       if (!down.kind) return;
       down.t += dt;

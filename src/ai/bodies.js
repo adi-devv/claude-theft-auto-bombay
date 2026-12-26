@@ -72,6 +72,16 @@ export function buildKind(kind) {
   return b.build();
 }
 
+// Learn the size of any vehicle type the vehicle service adds later.
+export function learnTypes(types) {
+  for (const id in types || {}) {
+    const t = types[id];
+    if (DIMS[id] || t.water || !t.length) continue;
+    DIMS[id] = { length: t.length, width: t.width, height: t.height, mass: t.mass, topSpeed: t.topSpeed, wheels: 4 };
+    KIND_OF[id] = t.height > 1.75 ? 'suv' : 'car';
+  }
+}
+
 export const KIND_OF = { auto: 'auto', taxi: 'taxi', bus: 'bus', scooter: 'bike', bike: 'bike', hatch: 'car', sedan: 'car', sports: 'car', suv: 'suv', van: 'suv', police: 'police' };
 const UNIT = { car: [1.7, 1.45, 4.2], taxi: [1.6, 1.45, 3.9], suv: [1.7, 1.7, 4.2], police: [1.7, 1.7, 4.2], auto: [1.3, 1.7, 2.7], bus: [2.5, 4.3, 10.4], bike: [0.7, 1.6, 1.9] };
 
@@ -87,7 +97,7 @@ export class FarVehicles {
     this.G = G;
     const m = bodyMaterial();
     this.sets = {};
-    for (const [k, cap] of [['car', 110], ['taxi', 70], ['suv', 50], ['auto', 70], ['bus', 24], ['bike', 70]]) {
+    for (const [k, cap] of [['car', 130], ['taxi', 90], ['suv', 60], ['auto', 90], ['bus', 24], ['bike', 80]]) {
       this.sets[k] = new Instances(G.scene, buildKind(k), m, cap, { colors: true });
     }
     // Lamps: two crossed vertical cards per lamp, additive, white in front and red behind.

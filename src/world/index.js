@@ -12,9 +12,10 @@ import { createBuildings } from './buildings.js';
 import { buildLandmarks, cstShed, kalaGhoda } from './landmarks.js';
 import { createProps } from './props.js';
 import { bakeLight } from './bake.js';
+import { planJetties, buildJetties } from './waterfront.js';
 
 const CH = 128;
-const NEAR = 250; // metres from the camera to a chunk's edge where full detail switches on
+const NEAR = 225; // metres from the camera to a chunk's edge where full detail switches on
 
 export default function create(G) {
   const W = G.world, { map, roadnet, colliders } = W;
@@ -62,9 +63,17 @@ export default function create(G) {
         F.claim(x, y, hx + 1, hz + 1, 0, 'shed'); const H = R.range(7, 10), col = R.pick(['#8d8778', '#7b8a8c', '#a07a5c', '#8a5b4a', '#6f7f78']);
         for (const g of [nearGeo(x, y), farGeo(x, y)]) { g.at(x, 0.05, y, 0).flood(0).mat(z.id === 'dockyard' ? 'rustic' : 'roller', col, { seed: 9 }).box(-hx, 0, -hz, hx, H, hz, 5, { top: false }); g.mat('roof', '#7c4a3a', { seed: 4 }).gable(-hx, -hz, hx, hz, H, 3.4, 'z', 4, true, 0.6); }
         colliders.addBox(x, y, hx, hz, 0, { y1: H + 3, tag: 'building' }); out.masses.push({ x, z: y, hx, hz, h: H, heading: 0, landmark: true });
-        if (R.chance(0.35)) { const g = edgeGeo(x + 14, y), Y = R.pick(['#b8862a', '#3f6f8e', '#a5452f']); g.at(x + 14, 0.05, y, R.range(-0.5, 0.5)).flood(0).mat('plain', Y, { seed: 3 }); for (const [a, b] of [[-3, -3], [3, -3], [3, 3], [-3, 3]]) g.box(a - 0.3, 0, b - 0.3, a + 0.3, 17, b + 0.3, 3); g.box(-3.4, 11, -3.4, 3.4, 11.7, 3.4, 3, { bottom: true }).box(-3.6, 17, -4, 3.6, 20.5, 5, 3, { bottom: true }).box(-0.6, 20.5, -30, 0.6, 21.8, 8, 3, { bottom: true }).box(-0.35, 20.5, -0.35, 0.35, 28, 0.35, 3).box(-0.05, 9, -26.05, 0.05, 20.5, -25.95, 3); out.beacons.push({ x: x + 14, y: 28.4, z: y }); }
+        if (map.zoneAt(x + 19, y + 12) === z && map.zoneAt(x + 19, y - 12) === z && !F.overlaps(x + 15.5, y - 2, 3, 11, 0, 0)) stack(x + 15.5, y + 12, R);
+        if (R.chance(0.35)) { const g = edgeGeo(x + 14, y - 12), Y = R.pick(['#b8862a', '#3f6f8e', '#a5452f']); g.at(x + 14, 0.05, y - 12, R.range(-0.5, 0.5)).flood(0).mat('plain', Y, { seed: 3 }); for (const [a, b] of [[-3, -3], [3, -3], [3, 3], [-3, 3]]) g.box(a - 0.3, 0, b - 0.3, a + 0.3, 17, b + 0.3, 3); g.box(-3.4, 11, -3.4, 3.4, 11.7, 3.4, 3, { bottom: true }).box(-3.6, 17, -4, 3.6, 20.5, 5, 3, { bottom: true }).box(-0.6, 20.5, -30, 0.6, 21.8, 8, 3, { bottom: true }).box(-0.35, 20.5, -0.35, 0.35, 28, 0.35, 3).box(-0.05, 9, -26.05, 0.05, 20.5, -25.95, 3); out.beacons.push({ x: x + 14, y: 28.4, z: y - 12 }); }
       }
     }
+  }
+
+  // Containers stacked two deep between the sheds.
+  function stack(x, z, R) {
+    const C = ['#8a3a26', '#24506e', '#7a7f80', '#2f6a4c', '#b0762a', '#5a2f3c', '#c9c4b4']; let top = 0;
+    for (let c = 0; c < 2; c++) for (let row = 0; row < 3; row++) { const n = R.int(0, 3), cx = x - 1.35 + c * 2.7, cz = z - 7 + row * 6.6; for (const g of [nearGeo(x, z), farGeo(x, z)]) { g.at(cx, 0.13, cz, 0).flood(0); for (let k = 0; k < n; k++) { g.mat('container', C[(c * 3 + row * 5 + k * 2 + n) % 7], { seed: k + row }); g.wall(1.22, -3.05, -1.22, -3.05, k * 2.6, k * 2.6 + 2.56, 0.5, 1).wall(-1.22, 3.05, 1.22, 3.05, k * 2.6, k * 2.6 + 2.56, 0.5, 1).wall(-1.22, -3.05, -1.22, 3.05, k * 2.6, k * 2.6 + 2.56, 1.25, 1).wall(1.22, 3.05, 1.22, -3.05, k * 2.6, k * 2.6 + 2.56, 1.25, 1).floor(-1.22, -3.05, 1.22, 3.05, k * 2.6 + 2.56, 3); } } if (n) colliders.addBox(cx, cz, 1.22, 3.05, 0, { y1: n * 2.6, tag: 'container' }); top = Math.max(top, n); }
+    if (top) out.masses.push({ x, z, hx: 2.6, hz: 9.8, h: top * 2.6, heading: 0, landmark: true });
   }
 
   function medians() {
@@ -75,7 +84,7 @@ export default function create(G) {
   }
 
   let F;
-  const out = { signs: [], shopGlow: [], beacons: [], masses: [], tetrapods: [], treeAt: [], shrubs: [], landmarkSigns: [], signCount: 32 };
+  const out = { signs: [], shopGlow: [], beacons: [], masses: [], tetrapods: [], treeAt: [], shrubs: [], landmarkSigns: [], landmarkSigns0: [], jettyLamps: [], platforms: [], jets: null };
 
   return {
     name: 'world',
@@ -83,22 +92,22 @@ export default function create(G) {
       let t = performance.now(); const lap = (k) => { const n = performance.now(); stats.ms[k] = Math.round(n - t); t = n; };
       G.scene.add(group);
       F = createField(G); lap('field');
-      const tex = createFacadeTextures(noiseTex.image.data); city = cityMaterial(tex.facA, tex.facB); lap('textures'); await pause();
-      for (const l of map.LANDMARKS) if (!l.backdrop && l.id !== 'flora_fountain') F.claim(l.x, l.z, l.w / 2 + 2, l.d / 2 + 3, (l.heading * Math.PI) / 180, l.id);
+      const tex = createFacadeTextures(noiseTex.image.data), painted = tex.ready; city = cityMaterial(tex.facA, tex.facB); lap('textures'); await pause();
+      for (const l of map.LANDMARKS) if (!l.backdrop && l.id === 'wankhede') { for (let a = 0; a < 4; a++) F.claim(l.x, l.z, 57, 24, (a * Math.PI) / 4, l.id); } else if (!l.backdrop && l.id !== 'flora_fountain') F.claim(l.x, l.z, l.w / 2 + 2, l.d / 2 + 3, (l.heading * Math.PI) / 180, l.id);
       // Forecourts, and the long views the city is known for, stay open.
-      for (const l of map.LANDMARKS) { if (l.backdrop) continue; const h = (l.heading * Math.PI) / 180, fx = Math.sin(h), fz = -Math.cos(h); F.keepOpen(l.x + fx * l.d / 2, l.z + fz * l.d / 2, l.x + fx * (l.d / 2 + 26), l.z + fz * (l.d / 2 + 26), l.w / 2, 0); }
+      for (const l of map.LANDMARKS) { if (l.backdrop || l.id === 'wankhede') continue; const h = (l.heading * Math.PI) / 180, fx = Math.sin(h), fz = -Math.cos(h); F.keepOpen(l.x + fx * l.d / 2, l.z + fz * l.d / 2, l.x + fx * (l.d / 2 + 26), l.z + fz * (l.d / 2 + 26), l.w / 2, 0); }
       for (const [id, b, dist, r = 9, sp = 0.32] of [['cst', 228, 150], ['flora_fountain', 215, 72, 10, 0.3], ['eros', 75, 108], ['crawford', 150, 112], ['townhall', 268, 130, 7, 0.2], ['bmc', 128, 120], ['museum', 262, 80], ['highcourt', 266, 130, 30, 0.12]]) { const l = map.LANDMARKS.find((q) => q.id === id), a = (b * Math.PI) / 180; F.keepOpen(l.x + Math.sin(a) * dist, l.z - Math.cos(a) * dist, l.x, l.z, r, sp, dist); }
       const P = pitches(); W.spawnPoints.cricket = P;
       buildRoads(G, group); buildFootpaths(G, group, F); lap('roads'); await pause();
       buildLand(G, group, F, buildSplat(G, P)); buildSea(G, group); lap('land'); await pause();
-      buildEdges(G, edgeGeo, F, out); buildRail(G, edgeGeo, F, out); medians(); lap('edges');
+      out.jets = planJetties(G); buildEdges(G, edgeGeo, F, out); buildJetties(G, edgeGeo, out.jets, out); buildRail(G, edgeGeo, F, out); medians(); lap('edges');
 
       const L = buildLandmarks(G, F, (def, g) => {
         if (def.id === 'cst') { cstShed(g, colliders); }
         if (def.id === 'jehangir') { let best = null; for (let x = 40; x < 80; x += 2) for (let z = 218; z < 250; z += 2) { const o = F.outerDist(x, z); if (o < 0.5 || F.roadDist(x, z) < 3 || F.overlaps(x, z, 2, 3, 0, 0)) continue; const d = Math.hypot(x - 52, z - 230); if (!best || d < best[2]) best = [x, z, d]; } if (best) { kalaGhoda(g, colliders, best[0], best[1], 3.6); F.claim(best[0], best[1], 5, 5, 0, 'kala_ghoda'); } }
         const b = build(g); if (!b) return; stats.landmarks++; stats.nearTris += g.tris; const m = mesh(b, { cast: !def.backdrop, name: `lm:${def.id}` }); if (!def.backdrop) m.layers.enable(SHADOW_LAYER);
       });
-      W.landmarks = L.records; for (const m of L.masses) out.masses.push({ ...m, landmark: true }); out.landmarkSigns = L.signs; lap('landmarks'); await pause();
+      W.landmarks = L.records; for (const m of L.masses) out.masses.push({ ...m, landmark: true }); out.landmarkSigns = [...L.signs, ...out.landmarkSigns0]; lap('landmarks'); await pause();
 
       const bl = createBuildings(G, F, nearGeo, farGeo, out); bl.streets(); lap('streets'); await pause(); bl.blocks(); docks(); walls(); bl.beyond(); stats.buildings = bl.count; lap('blocks'); await pause();
       for (const c of chunks.values()) {
@@ -115,20 +124,22 @@ export default function create(G) {
       // Sand runs on down into the bay; everything else keeps the contract's answers.
       const surf = W.surface, gy = W.groundY;
       const slope = (x, z) => x < -545 && z < -735 && z > -1012;
-      W.surface = (x, z) => { const s = surf(x, z); return s === 'water' && slope(x, z) && beachY(G, x, z) > -0.7 ? 'sand' : s; };
-      W.groundY = (x, z) => (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z));
+      const platform = (x, z) => { for (const f of out.platforms) { const y = f(x, z); if (y !== null) return y; } return null; };
+      W.surface = (x, z) => { const s = surf(x, z); if (s !== 'road' && s !== 'footpath' && (out.jets.inside(x, z) || platform(x, z) !== null)) return 'plaza'; return s === 'water' && slope(x, z) && beachY(G, x, z) > -0.7 ? 'sand' : s; };
+      W.groundY = (x, z) => out.jets.inside(x, z) ? out.jets.top : platform(x, z) ?? (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z));
       W.landmark = (id) => W.landmarks.find((l) => l.id === id) || null;
       for (const [x, z] of [[252, 510], [262, 560], [250, 600], [274, 535], [286, 590], [246, 640], [268, 660], [300, 560]]) W.spawnPoints.boats.push({ x, z, heading: G.rng.at('boat', x, z).range(-0.6, 0.6) + 0.3 });
       stats.count = { lamps: lamps.length, signs: out.signs.length, vendors: W.spawnPoints.vendors.length, parking: W.spawnPoints.parking.length, trees: out.treeAt.length };
       out.signs = out.shopGlow = out.tetrapods = null;
+      await painted; lap('tiles');
     },
 
     frame() {
       if (!props) return;
-      const p = G.camera.position; props.frame();
+      const p = G.camera.position, pp = G.params?.cam ? p : G.player?.pos ?? p; props.frame();
       const h = CH / 2;
       for (const c of chunks.values()) {
-        const dx = Math.max(0, Math.abs(p.x - c.cx) - h), dz = Math.max(0, Math.abs(p.z - c.cz) - h), d = Math.hypot(dx, dz, Math.max(0, p.y - 30)), on = c.on ? d < NEAR + 15 : d < NEAR;
+        const dx = Math.max(0, Math.abs(p.x - c.cx) - h), dz = Math.max(0, Math.abs(p.z - c.cz) - h), d = Math.hypot(dx, dz, Math.max(0, p.y - 30)), e = Math.hypot(Math.max(0, Math.abs(pp.x - c.cx) - h), Math.max(0, Math.abs(pp.z - c.cz) - h)), on = d < (c.on ? NEAR + 15 : NEAR) || (e < 90 && d > 400);
         if (on === c.on) continue; c.on = on; if (c.near) c.near.visible = on; if (c.far) c.far.visible = !on || !c.near;
       }
       if (tick++ % 20 === 0) { let sea = !map.isLand(p.x, p.z); for (let i = 0; i < 8 && !sea; i++) sea = !map.isLand(p.x + Math.sin(i * 0.785) * 60, p.z + Math.cos(i * 0.785) * 60); W.nearSea = sea; }

@@ -2,6 +2,8 @@
 // then back buildings behind them. Near detail goes to chunkGeo, plain massing to farGeo
 // (which is also the sun's shadow caster).
 
+import { SIGN_KINDS } from './textures.js';
+
 const PAL = {
   deco: ['#f0e2c0', '#f3ead6', '#e9cf9f', '#dfe6d8', '#f0d3bd', '#e6dcc8', '#d5dfe2', '#f2e5b8'],
   decoTrim: ['#b5563a', '#3f6f78', '#8a6a3c', '#f7f2e4', '#5d7a56', '#a63c34'],
@@ -20,6 +22,7 @@ export function districtOf(x, z, road) {
   if (x > 300 && z < -120 && z > -440) return 'ballard';
   if (z > 395 && x > -140) return 'colaba';
   if (x < -240 && z > -560) return 'churchgate';
+  if (z < -530 && x > -300) return 'crawford';
   if (z < -530 || x < -260) return 'girgaon';
   if (z > 280) return 'colaba';
   return 'fort';
@@ -43,21 +46,42 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
   const parapet = (g, x0, z0, x1, z1, y, h, col, layer = 'plain') => { g.mat(layer, col); g.box(x0, y, z0, x1, y + h, z0 + 0.25, 4); g.box(x0, y, z1 - 0.25, x1, y + h, z1, 4); g.box(x0, y, z0 + 0.25, x0 + 0.25, y + h, z1 - 0.25, 4, { front: false, back: false }); g.box(x1 - 0.25, y, z0 + 0.25, x1, y + h, z1 - 0.25, 4, { front: false, back: false }); };
   const band = (g, x0, x1, z, y, h, d, col, layer = 'plain') => { g.mat(layer, col); g.box(x0 - d * 0.6, y, z - d, x1 + d * 0.6, y + h, z + 0.05, 4, { back: false, bottom: true }); };
 
-  // Ground floor: shops, shutters, a door. Records signs and light spill.
+  // Ground floor: open-fronted shops with a real recess behind the opening, plate-glass fronts,
+  // rolled-down shutters and a street door. Every board names the trade behind it.
+  const TRADES = ['shop', 'shop', 'shopb', 'shopb', 'shopc', 'shopc', 'shopd', 'shope', 'shopf'];
+  const GOODS = { shop: ['#b98a4a', '#8c6a3a', '#a8442c', '#d0b070'], shopb: ['#8c1f36', '#c07a24', '#1f5560', '#d8c49a', '#5c1f52'], shopc: ['#c9c4b8', '#b5702a', '#d8d2c4'], shopd: ['#d8d4c8', '#b08a3a', '#c8ccce'], shope: ['#6a2a20', '#d8cfb4', '#2c4658', '#b08a3a'], shopf: ['#a8782c', '#c09a50', '#5a3a24', '#7a2e24'] };
   function shops(g, R, b, x0, x1, z, h, busy) {
-    const w = x1 - x0, n = Math.max(1, Math.round(w / 3.8)), bw = w / n, door = R.int(0, n - 1);
+    const w = x1 - x0, n = Math.max(1, Math.round(w / 3.8)), bw = w / n, door = R.int(0, n - 1), top = Math.min(3.15, h * 0.7), p = 0.2, wall = b.kind === 'fort' ? 'ashlar' : 'plain';
+    const paint = R.pick(['#5a3a22', '#2f4a3e', '#3a3a3c', '#6b4a2c', '#7a2e22', '#2c4258']);
+    g.mat(wall, b.col, { seed: b.seed }).wall(x1, z, x0, z, top, h);
     for (let i = 0; i < n; i++) {
-      const a = x0 + i * bw, c = a + bw, isDoor = i === door && n > 1, open = !isDoor && R.chance(busy);
-      g.mat(isDoor ? 'door' : open ? R.pick(['shop', 'shopb', 'shopc', 'shopd']) : 'roller', isDoor ? b.col : '#cfc8ba', { seed: R.int(0, 255), lit: open ? 1 : isDoor ? 0.7 : 0 });
-      g.wall(c, z, a, z, 0, h, 1, 1);
-      if (isDoor) continue;
-      const cx = (a + c) / 2, p = local(b, cx, z - 0.12), sh = Math.min(0.95, h * 0.22);
-      if (R.chance(0.9)) out.signs.push({ x: p.x, y: h - sh * 0.62, z: p.z, heading: b.heading, w: bw * 0.94, h: sh, cell: R.int(0, out.signCount - 1) });
-      if (open) { const q = local(b, cx, z - 1.6); out.shopGlow.push(q); }
-      if (!b.arcade && R.chance(0.45)) { // awning
-        const y = h * 0.78 - 0.1, d = R.range(1.1, 1.7);
-        g.mat('smooth', R.pick(PAL.awning)); g.quad([c, y - 0.55, z - d], [a, y - 0.55, z - d], [a, y, z], [c, y, z], 0, 0, 1, 0.4); g.quad([a, y - 0.57, z - d], [c, y - 0.57, z - d], [c, y - 0.02, z], [a, y - 0.02, z], 0, 0, 1, 0.4);
-        g.quad([c, y - 0.8, z - d], [a, y - 0.8, z - d], [a, y - 0.55, z - d], [c, y - 0.55, z - d], 0, 0, 1, 0.1);
+      const a = x0 + i * bw, c = a + bw, l = a + p, r = c - p, cx = (a + c) / 2, isDoor = i === door && n > 1, open = !isDoor && R.chance(busy), kind = isDoor ? 'door' : R.pick(TRADES), sd = R.int(0, 255);
+      g.mat(wall, b.col); g.box(a, 0, z - 0.05, l, top, z + 0.22, 4, { back: false, top: false }); g.box(r, 0, z - 0.05, c, top, z + 0.22, 4, { back: false, top: false });
+      if (isDoor) { g.mat('door', b.col, { seed: sd, lit: 0.7 }).wall(r, z + 0.18, l, z + 0.18, 0, top, 1, 1); g.mat('ashlar', '#a89c88').box(l, 0, z - 0.3, r, 0.14, z + 0.2, 2, { back: false }); }
+      else if (!open) g.mat('roller', '#cfc8ba', { seed: sd }).wall(r, z + 0.12, l, z + 0.12, 0, top, 1, 1);
+      else {
+        const D = 1.5, zi = z + D, G0 = GOODS[kind], o = { seed: sd, lit: 1 };
+        g.mat(kind, '#ffffff', o).wall(r, zi, l, zi, 0, top, 1, 1); g.wall(l, zi, l, z + 0.2, 0, top, 0.42, 1); g.wall(r, z + 0.2, r, zi, 0, top, 0.42, 1);
+        g.mat('concrete', '#7d7262').floor(l, z, r, zi, 0.05, 2); g.mat('plain', '#b9b0a0').ceil(l, z, r, zi, top - 0.01);
+        g.mat('panel', '#ffe9c4', { lit: 1 }).box(cx - 0.6, top - 0.10, z + 0.62, cx + 0.6, top - 0.05, z + 0.70, 1, { top: false, bottom: true });
+        const glazed = (kind === 'shopd' || kind === 'shopb' || kind === 'shopc') && R.chance(0.55), m = glazed ? l + (r - l) * 0.62 : r;
+        if (glazed) { g.mat('smooth', paint).box(l, 0, z + 0.10, m, 0.5, z + 0.24, 2, { back: false }); g.mat('glazed', '#ffffff', o).wall(m, z + 0.14, l, z + 0.14, 0.5, top, 1, 1); g.mat('smooth', paint).box(m - 0.05, 0.5, z + 0.08, m + 0.03, top, z + 0.3, 2, { top: false }); }
+        else {
+          const cl = l + R.range(0, 0.5), cr = r - R.range(0.5, 1.0), ch = kind === 'shopb' ? 0.72 : 0.95; // counter piled with goods
+          g.mat(kind === 'shopd' ? 'smooth' : 'plain', paint).box(cl, 0, z + 0.32, cr, ch, z + 0.8, 1.5, { back: false }); g.mat('smooth', '#cfc4ae').box(cl - 0.03, ch, z + 0.28, cr + 0.03, ch + 0.04, z + 0.82, 2, { back: false });
+          for (let x = cl + 0.05; x < cr - 0.25;) { const q = R.range(0.16, 0.34); g.mat('plain', R.pick(G0), { seed: sd }).box(x, ch + 0.04, z + 0.36, x + q, ch + 0.04 + R.range(0.08, 0.34), z + 0.7, 1, { back: false }); x += q + R.range(0.02, 0.14); }
+          if (kind !== 'shopd') for (let k = R.int(0, 2); k > 0; k--) { const x = R.range(l + 0.1, r - 0.5); g.mat('plain', R.pick(G0)).box(x, 0, z - 0.32, x + 0.4, R.range(0.3, 0.62), z + 0.02, 1, { back: false }); }
+        }
+        if (kind === 'shop' || kind === 'shopb' || kind === 'shopf') for (let x = l + R.range(0.1, 0.4); x < r - 0.3; x += R.range(0.32, 0.7)) { const L = kind === 'shopb' ? R.range(0.7, 1.15) : R.range(0.25, 0.5); g.mat('smooth', R.pick(G0)).box(x, top - L, z + 0.02, x + (kind === 'shopb' ? 0.26 : 0.18), top, z + 0.09, 1, { back: false, top: false }); }
+        out.shopGlow.push(local(b, cx, z - 1.6));
+      }
+      g.mat('metal', '#8b8a84').box(l, top - 0.02, z - 0.14, r, top + 0.26, z + 0.02, 2, { back: false, bottom: true }); // shutter housing
+      const sh = Math.min(0.92, h - top - 0.42), q = local(b, cx, z - 0.12);
+      if (sh > 0.35 && (isDoor ? R.chance(0.6) : true)) out.signs.push({ x: q.x, y: top + 0.18 + sh / 2, z: q.z, heading: b.heading, w: Math.min(bw * 0.94, sh * 4.4), h: sh, cell: R.pick(SIGN_KINDS[kind]) });
+      if (!b.arcade && !isDoor && R.chance(0.6)) { // striped or plain canvas awning on iron arms
+        const y = top + 0.22, d = R.range(1.0, 1.5), C = R.pick(PAL.awning), S = R.chance(0.5) ? '#d9d0b8' : C, k = 6, dy = 0.5;
+        for (let j = 0; j < k; j++) { const u = a + 0.06 + ((bw - 0.12) * j) / k, v = a + 0.06 + ((bw - 0.12) * (j + 1)) / k; g.mat('plain', j % 2 ? S : C); g.quad([v, y - dy, z - d], [u, y - dy, z - d], [u, y, z - 0.14], [v, y, z - 0.14], 0, 0, 0.2, 0.4); g.quad([v, y - dy - 0.2, z - d], [u, y - dy - 0.2, z - d], [u, y - dy, z - d], [v, y - dy, z - d], 0, 0, 0.2, 0.1); }
+        g.mat('plain', C).quad([a + 0.06, y - dy - 0.02, z - d], [c - 0.06, y - dy - 0.02, z - d], [c - 0.06, y - 0.02, z - 0.14], [a + 0.06, y - 0.02, z - 0.14], 0, 0, 1, 0.4);
       }
     }
   }
@@ -91,7 +115,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
       const [ax, az] = front[i], [bx, bz] = front[i + 1], w = Math.hypot(bx - ax, bz - az); if (w < 0.05) continue;
       const main = w > 5;
       g.mat(main ? (i === 0 || i === front.length - 2 ? 'office' : 'deco') : 'plain', col, o); g.wall(ax, az, bx, bz, gh, H, main ? Math.max(1, Math.round(w / 4)) : 0.5, main ? floors : floors, i, 0);
-      g.mat('ashlar', col); g.wall(ax, az, bx, bz, 0, gh, w / 3, gh / 3);
+      if (main && i > 0 && i < front.length - 2) g.mat('decobalcony', col, o).wall(ax, az, bx, bz, 0, gh, Math.max(1, Math.round(w / 4)), 1, i, 0); else g.mat('plain', col).wall(ax, az, bx, bz, 0, gh);
     }
     g.mat('office', col, o).wall(-hx, hz, hx, hz, 0, H, Math.round(hx / 2), Math.round(H / fh));
     g.mat('roof', '#a69d8c').floor(-hx, z0 + r, hx, hz, H); g.floor(-hx + r, z0, hx - r, z0 + r, H);
@@ -100,6 +124,13 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     for (let f = 0; f <= floors; f++) ledge(gh + f * fh - 0.14, f === floors ? 0.75 : 0.5, 0.2, f % 2 ? '#f2ece0' : trim === '#f7f2e4' ? '#e4d6b8' : '#f2ece0');
     ledge(H, 0.05, 0.95, col);
     // Balcony stacks with rounded ends.
+    const V = hz < 4.5 ? 2 : R.int(0, 2);
+    if (V === 1) for (let f = 1; f < floors; f++) { const y = gh + f * fh; ledge(y - 0.12, 1.25, 0.16, '#f2ece0'); ledge(y + 0.04, 1.22, 0.42, f % 2 ? trim : col); for (const k of [0.62, 0.80, 0.98]) ledge(y + k, 1.2, 0.045, '#f7f4ea'); }
+    if (V !== 0) for (let i = 0; i < 4; i++) { const q = hx * (0.62 - i * 0.14), y = H + 0.9 + i * 0.62; g.mat('plain', i % 2 ? trim : '#f3ecdc').box(-q, y, z0 - 0.12 + i * 0.1, q, y + 0.62, z0 + 1.4, 4); }
+    if (V !== 0) for (let i = -3; i <= 3; i++) g.mat('plain', i % 2 ? '#f7f2e4' : trim).box(i * 0.62 - 0.13, H - fh * 0.9, z0 - 0.34, i * 0.62 + 0.13, H + 3.4 - Math.abs(i) * 0.42, z0 + 0.1, 4, { back: false, bottom: true });
+    for (const s of [-1, 1]) if (V === 2) for (let f = 0; f < floors; f++) { const y = gh + f * fh + fh * 0.8; g.mat('plain', trim).box(s * hx * 0.5 - hx * 0.26, y, z0 - 0.62, s * hx * 0.5 + hx * 0.26, y + 0.12, z0, 3, { back: false, bottom: true }); } // eyebrows
+    { const q = local(b, hx > 11 ? 0 : hx * 0.3, z0 - 0.95); out.signs.push({ x: q.x, y: 3.75, z: q.z, heading: b.heading, w: 3.4, h: 0.72, cell: R.pick(SIGN_KINDS.deco) }); }
+    if (V !== 0) { band(g, -2.4, 2.4, z0, 3.1, 0.24, 1.8, '#f0e9da'); g.mat('door', col, { lit: 0.9, seed: b.seed }).wall(1.7, z0 - 0.06, -1.7, z0 - 0.06, 0, 3.1, 1, 1); roofClutter(g, R, hx - 1, hz, H, 1); return H; }
     const stacks = hx > 11 ? [-hx * 0.55, hx * 0.55] : [hx * (R.chance(0.5) ? 0.5 : -0.5)];
     for (const sx of stacks) for (let f = 0; f < floors; f++) {
       const y = gh + f * fh, w = Math.min(2.6, hx * 0.3), d = 1.5;
@@ -135,6 +166,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     for (let i = 0; i <= bays; i += step) { const x = -hx + i * bw; g.box(Math.max(-hx, x - 0.32), gh, z0 - 0.28, Math.min(hx, x + 0.32), H, z0 + 0.02, 4, { back: false, top: false }); }
     for (let f = 0; f <= floors; f++) band(g, -hx, hx, z0, gh + f * fh - 0.22, f === floors ? 0.5 : 0.28, f === floors ? 0.95 : 0.46, trim);
     g.mat('plain', trim); for (let i = 0; i < bays * 2; i++) g.box(-hx + (i + 0.5) * bw / 2 - 0.13, H - 0.72, z0 - 0.7, -hx + (i + 0.5) * bw / 2 + 0.13, H - 0.22, z0, 3, { back: false, top: false, bottom: true });
+    { const flat = layer === 'shutter' || layer === 'sash'; g.mat('plain', trim); for (let f = 0; f < floors; f++) for (let i = 0; i < bays; i++) { const x = -hx + (i + 0.5) * bw, y = gh + f * fh, q = bw * 0.33; g.box(x - q, y + fh * 0.09, z0 - 0.2, x + q, y + fh * 0.13, z0, 3, { back: false, bottom: true }); if (flat) { if (f === 0 && !b.gothic) g.gable(x - q - 0.08, z0 - 0.34, x + q + 0.08, z0, y + fh * 0.87, 0.42, 'z', 3, true, 0.05); g.box(x - q, y + fh * 0.84, z0 - 0.3, x + q, y + fh * 0.875, z0, 3, { back: false, bottom: true }); } } }
     // Balconies on the piano nobile.
     if (R.chance(0.6)) for (let i = 1; i < bays; i += 2) { const x = -hx + (i + 0.5) * bw, y = gh + fh * 0.02; g.mat('plain', trim).box(x - bw * 0.42, y - 0.1, z0 - 1.15, x + bw * 0.42, y + 0.08, z0, 3, { back: false, bottom: true }); g.mat('jali', trim).box(x - bw * 0.42, y + 0.08, z0 - 1.15, x + bw * 0.42, y + 1.0, z0 - 1.05, 1.6, {}); }
     if (b.roof === 'mansard') {
@@ -222,7 +254,18 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     return H + 1.2;
   }
 
-  const STYLES = { deco, fort, ballard, mixed, modern };
+
+  // Behind the street front nobody sees shop windows: plain walls, a stair head, tanks.
+  function back(g, R, b) {
+    const { hx, hz, floors, fh, col } = b, H = b.gh + floors * fh, z0 = -hz, o = { seed: b.seed, lit: b.lit }, n = floors + 1, bx = Math.max(2, Math.round((hx * 2) / 3.8)), bz = Math.max(1, Math.round((hz * 2) / 4.4));
+    g.mat(b.layer, col, o).wall(hx, z0, -hx, z0, 0, H, bx, n); g.mat('grille', col, o); g.wall(-hx, hz, hx, hz, 0, H, bx, n); g.mat('shutter', col, o); g.wall(-hx, z0, -hx, hz, 0, H, bz, n); g.wall(hx, hz, hx, z0, 0, H, bz, n);
+    band(g, -hx, hx, z0, H - 0.2, 0.22, 0.4, b.trim);
+    if (b.roof === 'tile' || b.roof === 'mansard') { b.roof = 'tile'; g.mat('tiles', '#ffffff').hip(-hx, z0, hx, hz, H, Math.min(3.4, hz * 0.55), null, 3, 0.6); return H + 2; }
+    g.mat('roof', '#948b7c').floor(-hx, z0, hx, hz, H); parapet(g, -hx, z0, hx, hz, H, 0.9, col); roofClutter(g, R, hx - 1, hz, H, 0);
+    return H;
+  }
+
+  const STYLES = { deco, fort, ballard, mixed, modern, back };
 
   function design(R, dist, hx, tall) {
     const b = { seed: R.int(0, 255), arcade: false, archK: 0.5, gothic: false, turret: 0, gh: 4.6 };
@@ -230,15 +273,15 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     if (dist === 'marine') { b.kind = 'deco'; b.floors = R.pick([5, 5, 5, 6, 6]); b.fh = 3.5; b.col = R.pick(PAL.deco); b.lit = lit(0.42, 0.62); b.layer = 'deco'; }
     else if (dist === 'ballard') { b.kind = 'ballard'; b.floors = R.pick([3, 3, 4]); b.fh = 4.5; b.col = R.pick(PAL.ballard); b.trim = '#cbc3b1'; b.lit = lit(0.16, 0.34); b.layer = 'sash'; }
     else if (dist === 'nariman') { b.kind = 'modern'; b.layer = R.pick(['ribbon', 'grid', 'curtain', 'grid', 'ribbon', 'office']); b.floors = R.int(11, 25); b.fh = 3.7; b.col = R.pick(PAL.nariman); b.trim = R.pick(PAL.nariman); b.lit = lit(0.32, 0.58); b.podium = R.chance(0.4) ? 'shops' : 'lobby'; }
-    else if (dist === 'fort' && !tall) {
+    else if (dist === 'fort') {
       b.kind = 'fort'; b.floors = R.pick([3, 3, 4, 4, 4]); b.fh = R.range(3.9, 4.4); b.gh = R.range(4.9, 5.5); b.col = R.pick(PAL.fort); b.trim = R.pick(['#d9ccb0', '#e2d7c0', '#bfae90', '#c9bda6']); b.gothic = R.chance(0.35); b.archK = b.gothic ? 0.8 : 0.5;
       b.layer = b.gothic ? R.pick(['gothic', 'verandah', 'archwin']) : R.pick(['archwin', 'shutter', 'archwin', 'sash', 'verandah']); b.lit = lit(0.22, 0.45); b.roof = R.chance(0.36) ? 'mansard' : 'flat'; b.turret = hx > 6 && R.chance(0.22) ? R.sign() : 0;
     } else if (dist === 'churchgate') {
-      if (R.chance(0.55)) { b.kind = 'deco'; b.floors = R.pick([4, 5, 5]); b.fh = 3.5; b.col = R.pick(PAL.deco); b.lit = lit(0.38, 0.58); b.layer = 'deco'; }
-      else { b.kind = 'modern'; b.layer = R.pick(['modern', 'office', 'ribbon']); b.floors = R.int(6, 11); b.fh = 3.4; b.col = R.pick(PAL.modern); b.trim = '#e8e1d2'; b.lit = lit(0.34, 0.54); b.podium = 'shops'; }
-    } else if (tall || R.chance(0.10)) { b.kind = 'modern'; b.layer = R.pick(['modern', 'modern', 'office', 'grid']); b.floors = R.int(6, dist === 'fort' ? 9 : 13); b.fh = 3.3; b.col = R.pick(PAL.modern); b.trim = '#dcd4c4'; b.lit = lit(0.32, 0.54); b.podium = 'shops'; }
+      if (R.chance(0.78)) { b.kind = 'deco'; b.floors = R.pick([4, 5, 5]); b.fh = 3.5; b.col = R.pick(PAL.deco); b.lit = lit(0.38, 0.58); b.layer = 'deco'; }
+      else { b.kind = 'modern'; b.layer = R.pick(['modern', 'office', 'ribbon']); b.floors = R.int(4, 6); b.fh = 3.4; b.col = R.pick(PAL.modern); b.trim = '#e8e1d2'; b.lit = lit(0.34, 0.54); b.podium = 'shops'; }
+    } else if (dist === 'girgaon' && (tall || R.chance(0.06))) { b.kind = 'modern'; b.layer = R.pick(['modern', 'modern', 'office', 'grid']); b.floors = R.int(5, 9); b.fh = 3.3; b.col = R.pick(PAL.modern); b.trim = '#dcd4c4'; b.lit = lit(0.32, 0.54); b.podium = 'shops'; }
     else {
-      b.kind = 'mixed'; b.floors = R.pick([2, 3, 3, 4, 4, 5]); b.fh = R.range(3.3, 3.8); b.gh = R.range(4.1, 4.6); b.col = R.pick(PAL.colaba); b.trim = R.pick(['#e6dbc3', '#cbbfa8', '#b9a88b', '#f0e8d6']);
+      b.kind = 'mixed'; b.floors = R.pick(dist === 'crawford' ? [2, 2, 3, 3, 3] : [2, 3, 3, 4, 4]); b.fh = R.range(3.3, 3.8); b.gh = R.range(4.1, 4.6); b.col = R.pick(PAL.colaba); b.trim = R.pick(['#e6dbc3', '#cbbfa8', '#b9a88b', '#f0e8d6']);
       b.layer = R.pick(dist === 'colaba' ? ['shutter', 'chawl', 'archwin', 'shutter', 'deco', 'grille'] : ['chawl', 'chawl', 'grille', 'shutter', 'modern']); b.lit = lit(0.36, 0.60); b.roof = b.floors < 5 && R.chance(0.42) ? 'tile' : 'flat'; b.balc = Array.from({ length: R.int(2, 5) }, () => R.chance(0.42));
     }
     return b;
@@ -270,7 +313,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     F.claim(x, z, hx, hz, heading, 'building');
     const R = G.rng.at('design', x, z), dist = districtOf(x, z, road), b = { ...design(R, dist, hx, opts.tall), x, z, hx, hz, heading, road };
     if (road?.arcade && !opts.back && (b.kind === 'fort' || b.kind === 'mixed') && hz > 5.5) { b.arcade = true; b.gh = 5.6; }
-    if (opts.back) { b.arcade = false; b.turret = 0; }
+    if (opts.back) { b.arcade = false; b.turret = 0; if (dist !== 'nariman') { b.kind = 'back'; b.floors = Math.min(b.floors, dist === 'marine' ? 4 : 3); b.gh = 4; } }
     erect(b);
     return true;
   }
@@ -289,9 +332,9 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
         const deep = dist === 'marine' ? R.range(14, 18) : dist === 'nariman' ? R.range(18, 24) : dist === 'ballard' ? R.range(14, 18) : R.range(11, 16);
         const setb = dist === 'marine' ? 2.2 : dist === 'nariman' ? 4 : 0.35;
         let ok = false;
-        for (const [w, d] of [[wide, deep], [wide * 0.7, deep * 0.8], [Math.max(8, wide * 0.5), Math.max(7, deep * 0.6)]]) {
+        for (const [w, d, sb = setb] of [[wide, deep], [wide * 0.7, deep * 0.8], [Math.max(8, wide * 0.5), Math.max(7, deep * 0.6)], ...(dist === 'marine' ? [[wide * 0.8, 8, 0.4], [wide * 0.6, 6.4, 0.3], [11, 5.4, 0.2]] : [])]) {
           if (dist === 'nariman' && w < 15) continue;
-          const c = roadnet.sample(r, s + w / 2), off = side * (r.half + foot + setb + d / 2), x = c.x + Math.cos(c.heading) * off, z = c.z + Math.sin(c.heading) * off;
+          const c = roadnet.sample(r, s + w / 2), off = side * (r.half + foot + sb + d / 2), x = c.x + Math.cos(c.heading) * off, z = c.z + Math.sin(c.heading) * off;
           if (place(x, z, w / 2, d / 2, c.heading - (side * Math.PI) / 2, r)) { s += w + (dist === 'marine' ? R.range(2.5, 4.5) : dist === 'nariman' ? R.range(7, 14) : R.chance(0.08) ? 2.6 : 0.02); ok = true; break; }
         }
         if (!ok) s += 2;

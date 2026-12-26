@@ -29,13 +29,14 @@ export function createNav(G) {
   }
 
   function path(from, fd, fl, to, td, tl) {
-    const key = ((from.index * 2 + (fd > 0 ? 1 : 0)) * 3 + fl) * 1000 + (to.index * 2 + (td > 0 ? 1 : 0)) * 3 + tl;
+    const key = ((from.index * 2 + (fd > 0 ? 1 : 0)) * 8 + fl) * 4096 + (to.index * 2 + (td > 0 ? 1 : 0)) * 8 + tl;
     let p = paths.get(key);
     if (!p) {
       const node = endNode(from, fd);
       const pts = net.junctionPath(node.id, from, fd, fl, to, td, tl);
       p = { id: pathSeq++, node, st: nodeState.get(node.id), from, fd, fl, to, td, tl, pts, len: Math.max(0.5, pts[pts.length - 1].s), ring: node.kind === 'roundabout', vmax: 0 };
       p.right = wrap(pts[pts.length - 1].heading - pts[0].heading) > 0.6;
+      p.left = wrap(pts[pts.length - 1].heading - pts[0].heading) < -0.6;
       p.vmax = pathSpeed(pts, Math.min(from.speed, to.speed));
       p.a0 = headingTo(pts[0].x - node.x, pts[0].z - node.z);
       p.a1 = headingTo(pts[pts.length - 1].x - node.x, pts[pts.length - 1].z - node.z);
@@ -44,6 +45,19 @@ export function createNav(G) {
       paths.set(key, p);
     }
     return p;
+  }
+
+  // Sim time at which the light for `road` at a node next turns green (or `now` if it is green).
+  const greens = new Map();
+  function nextGreen(node, road, now) {
+    const k = node.id + '|' + road.id;
+    let g = greens.get(k);
+    if (g === undefined || now > g + 9 || g > now + 90) {
+      g = now;
+      for (let i = 0; i < 180 && net.signal(node.id, road, g) !== 'green'; i++) g += 0.5;
+      greens.set(k, g);
+    }
+    return g;
   }
 
   function samplePath(p, u, out) {
@@ -62,14 +76,22 @@ export function createNav(G) {
     const k = p.id < q.id ? p.id * 65536 + q.id : q.id * 65536 + p.id;
     let c = crossing.get(k);
     if (c === undefined) {
-      c = false;
-      outer: for (const a of p.pts) for (const b of q.pts) {
+      c = false; // or how far along each path the last shared ground is
+      let ep = -1, eq = -1;
+      for (const a of p.pts) for (const b of q.pts) {
         const dx = a.x - b.x, dz = a.z - b.z;
-        if (dx * dx + dz * dz < 2.7 * 2.7) { c = true; break outer; }
+        if (dx * dx + dz * dz < 2.7 * 2.7) { ep = Math.max(ep, a.s); eq = Math.max(eq, b.s); }
       }
+      if (ep >= 0) c = p.id < q.id ? [ep, eq] : [eq, ep];
       crossing.set(k, c);
     }
     return c;
+  }
+
+  // Has somebody at `u` on p already cleared the ground it shares with q?
+  function cleared(p, q, u) {
+    const c = conflicts(p, q);
+    return !c || u > (p.id < q.id ? c[0] : c[1]) + 1.4;
   }
 
   // All-pairs shortest road distance between nodes (Floyd–Warshall, 41 nodes).
@@ -115,5 +137,5 @@ export function createNav(G) {
     }
   }
 
-  return { net, path, samplePath, conflicts, laneY, endNode, nodeState, nodeDist, costVia, costFrom, stops, stopFor: (road, dir) => stopsOn.get(road.index * 2 + (dir > 0 ? 1 : 0)) || null };
+  return { net, path, nextGreen, samplePath, conflicts, cleared, laneY, endNode, nodeState, nodeDist, costVia, costFrom, stops, stopFor: (road, dir) => stopsOn.get(road.index * 2 + (dir > 0 ? 1 : 0)) || null };
 }

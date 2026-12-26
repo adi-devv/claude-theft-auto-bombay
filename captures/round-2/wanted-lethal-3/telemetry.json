@@ -1,0 +1,551 @@
+{
+ "telemetry": [
+  {
+   "label": "lethal",
+   "value": {
+    "first": 5.6,
+    "dead": 15.2,
+    "shots": 20,
+    "health": 0,
+    "exposed": 9.6,
+    "police": {
+     "stars": 3,
+     "heat": 150,
+     "searching": false,
+     "unseen": 0,
+     "cars": 3,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 8,
+     "officerClips": {
+      "idle": 8
+     },
+     "roadblocks": 0,
+     "nearestCar": 5.4,
+     "nearestOfficer": 6.8,
+     "carTypes": [
+      "police",
+      "police",
+      "police"
+     ],
+     "total": {
+      "spawnedCars": 3,
+      "spawnedOfficers": 8,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 3,
+      "rams": 0,
+      "seen": true,
+      "maxStars": 3,
+      "crimes": 0,
+      "now": 16.20000000000036
+     }
+    }
+   }
+  }
+ ],
+ "final": {
+  "ready": true,
+  "fps": 62.5,
+  "frameMs": {
+   "p50": 16,
+   "p95": 23.3,
+   "max": 334.2
+  },
+  "cpuMs": {
+   "p50": 16,
+   "p95": 23.3
+  },
+  "stepMs": 1.722,
+  "draw": {
+   "calls": 224,
+   "triangles": 1418512,
+   "lines": 0,
+   "points": 0,
+   "geometries": 403,
+   "textures": 62,
+   "programs": 46,
+   "maxCalls": 558
+  },
+  "gl": {
+   "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (AMD)",
+   "software": false
+  },
+  "heapMB": 200.9,
+  "player": {
+   "mode": "dead",
+   "x": -30,
+   "y": 0.15,
+   "z": 1,
+   "heading": 1.222,
+   "speed": 0,
+   "speedKmh": 0,
+   "health": 0,
+   "armour": 0,
+   "cash": 500,
+   "wanted": 3,
+   "weapon": "fist",
+   "vehicle": null,
+   "surface": "footpath",
+   "road": "Veer Nariman Road"
+  },
+  "counts": {
+   "vehicles": 27,
+   "peds": 103,
+   "pickups": 10,
+   "markers": 28,
+   "police": 13,
+   "colliders": 9617
+  },
+  "time": {
+   "t": 16.2,
+   "step": 972,
+   "frame": 154,
+   "clock": 13.27,
+   "hours": 13.27,
+   "night": 0,
+   "phase": "day",
+   "paused": false
+  },
+  "weather": {
+   "kind": "haze",
+   "rain": 0,
+   "wetness": 0,
+   "haze": 0.6
+  },
+  "mission": {
+   "id": null,
+   "stage": 0,
+   "objective": ""
+  },
+  "systems": {
+   "render": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.004,
+    "quality": "high",
+    "glows": 1393,
+    "particles": 21,
+    "exposure": 0.85,
+    "reversedDepth": true,
+    "size": [
+     960,
+     540
+    ]
+   },
+   "world": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": {
+     "field": 293,
+     "textures": 3,
+     "roads": 343,
+     "land": 422,
+     "edges": 89,
+     "landmarks": 152,
+     "streets": 395,
+     "blocks": 362,
+     "mesh": 191,
+     "props": 305,
+     "bake": 180,
+     "tiles": 0
+    },
+    "buildings": 4366,
+    "landmarks": 35,
+    "nearTris": 1230530,
+    "farTris": 94516,
+    "count": {
+     "lamps": 1138,
+     "signs": 2353,
+     "vendors": 460,
+     "parking": 111,
+     "trees": 746
+    }
+   },
+   "vehicles": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.482,
+    "live": 27,
+    "awake": 15,
+    "drawCalls": 19,
+    "drawn": 15,
+    "spawned": 37,
+    "collisions": 2,
+    "explosions": 0,
+    "runovers": 3
+   },
+   "player": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.044,
+    "mode": "dead",
+    "phase": null,
+    "clip": "dead",
+    "down": false,
+    "airborne": false,
+    "y": 0.15,
+    "aiming": false,
+    "inCover": false,
+    "sitting": false,
+    "characters": 15,
+    "enters": 0,
+    "exits": 0,
+    "pullOuts": 0,
+    "bails": 0
+   },
+   "camera": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.049,
+    "mode": "foot",
+    "cycle": 0,
+    "yaw": 1.258,
+    "pitch": -0.154,
+    "arm": 3.3,
+    "fov": 55,
+    "x": -33.02,
+    "y": 1.86,
+    "z": 2.27
+   },
+   "ai": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 1.11,
+    "stepParts": {
+     "traffic": 0.557,
+     "peds": 0.499,
+     "police": 0.033,
+     "ambient": 0.015
+    },
+    "traffic": {
+     "agents": 94,
+     "live": 27,
+     "held": {
+      "blocked": 1
+     },
+     "hour": 0.9,
+     "bodies": 13,
+     "bodiesMoving": 12,
+     "meanSpeed": 4.58,
+     "allMoving": 93,
+     "allMeanSpeed": 7.79,
+     "stoppedAtRed": 0,
+     "givingWay": 0,
+     "offRoad": 0,
+     "offList": [],
+     "wrongWay": 0,
+     "capacity": 104,
+     "stuck": 0,
+     "maxStuck": 0.5,
+     "latErrMax": 0.24,
+     "parkedLive": 0,
+     "parkedSlots": 57,
+     "byType": {
+      "taxi": 18,
+      "auto": 26,
+      "hatch": 13,
+      "sedan": 4,
+      "scooter": 10,
+      "van": 4,
+      "bike": 7,
+      "sedan3": 6,
+      "sedan2": 1,
+      "suv": 4,
+      "sports3": 1
+     },
+     "spawned": 126,
+     "removed": 32,
+     "jamsResolved": 0,
+     "collisions": 0,
+     "playerHits": 0,
+     "redRuns": 0,
+     "overtakes": 20,
+     "laneChanges": 60,
+     "honks": 3,
+     "bailed": 4,
+     "panics": 108,
+     "reacquired": 3,
+     "filters": 2,
+     "pedYields": 1,
+     "maxStuckEver": 2.3,
+     "contacts": 1,
+     "vehicleService": "drive"
+    },
+    "peds": {
+     "total": 103,
+     "characters": 14,
+     "crowd": 89,
+     "moving": 66,
+     "byState": {
+      "cricket": 11,
+      "flee": 29,
+      "sitGround": 4,
+      "vend": 20,
+      "walk": 30,
+      "fall": 1,
+      "hunt": 8
+     },
+     "byRole": {
+      "cricketer": 11,
+      "civilian": 49,
+      "vendor": 29,
+      "cop": 10,
+      "driver": 4
+     },
+     "strayOnRoad": 0,
+     "inWall": 0,
+     "water": 0,
+     "bad": [],
+     "slots": 1362,
+     "slotR": 100,
+     "matches": [
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": true,
+       "players": 11,
+       "balls": 1
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      }
+     ],
+     "spawned": 103,
+     "killed": 0,
+     "hit": 3,
+     "fled": 30,
+     "fights": 0,
+     "crossings": 1,
+     "punches": 0,
+     "returned": 3,
+     "unstuck": 0,
+     "policeShots": 20,
+     "aiHits": [
+      "7 flee -  road auto 4.5 ai free -12 -24",
+      "9 hunt -  road auto 7.5 ai free -114 -24",
+      "15 flee -  road sedan 7.6 ai yield -46 -16"
+     ]
+    },
+    "police": {
+     "stars": 3,
+     "heat": 150,
+     "searching": false,
+     "unseen": 0,
+     "cars": 3,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 8,
+     "officerClips": {
+      "idle": 8
+     },
+     "roadblocks": 0,
+     "nearestCar": 5.4,
+     "nearestOfficer": 6.8,
+     "carTypes": [
+      "police",
+      "police",
+      "police"
+     ],
+     "total": {
+      "spawnedCars": 3,
+      "spawnedOfficers": 8,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 3,
+      "rams": 0,
+      "seen": true,
+      "maxStars": 3,
+      "crimes": 0,
+      "now": 16.20000000000036
+     }
+    },
+    "ambient": {
+     "boats": 22,
+     "launches": 3,
+     "trains": 7,
+     "trainsAtPlatform": 2,
+     "coaches": 59,
+     "flocks": 27,
+     "scattered": 1
+    }
+   },
+   "combat": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.008,
+    "shots": 0,
+    "hits": 0,
+    "kills": 0,
+    "melee": 0,
+    "explosions": 0,
+    "damageTaken": 108.67999999999999,
+    "npcShots": 20,
+    "weapon": "fist",
+    "clip": null,
+    "ammo": null,
+    "reloading": false,
+    "down": "wasted",
+    "downs": 1,
+    "pickups": 10,
+    "collected": 0,
+    "dummies": 0
+   },
+   "missions": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.015,
+    "active": null,
+    "stage": null,
+    "stages": null,
+    "timer": null,
+    "bars": [],
+    "done": [],
+    "next": "m1_delivery",
+    "prompt": "",
+    "shops": 23,
+    "races": [
+     {
+      "id": "necklace",
+      "length": 1344,
+      "checkpoints": 10
+     },
+     {
+      "id": "fort",
+      "length": 1272,
+      "checkpoints": 10
+     },
+     {
+      "id": "colaba",
+      "length": 860,
+      "checkpoints": 7
+     }
+    ],
+    "fare": null,
+    "race": null,
+    "save": false
+   },
+   "audio": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.003,
+    "muted": true,
+    "context": "none",
+    "played": 49,
+    "plays": {
+     "ricochet": 5,
+     "horn_car": 2,
+     "pistol": 20,
+     "bump": 5,
+     "hurt": 11,
+     "metal": 4,
+     "horn_bike": 1,
+     "wasted": 1
+    },
+    "radio": "Radio off",
+    "stations": 5,
+    "bustle": 1,
+    "voices": 0,
+    "coast": 999
+   },
+   "ui": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.001,
+    "visible": true,
+    "menu": null,
+    "tab": "night",
+    "draws": 154,
+    "objective": "",
+    "subtitle": null,
+    "toasts": [],
+    "district": "fort",
+    "road": "Veer Nariman Road",
+    "gps": null,
+    "banner": null,
+    "prompt": null
+   }
+  },
+  "events": [
+   "weapon:impact",
+   "weapon:fired",
+   "weapon:impact",
+   "weapon:fired",
+   "vehicle:collision",
+   "player:damaged",
+   "weapon:impact",
+   "weapon:fired",
+   "player:damaged",
+   "weapon:impact",
+   "weapon:fired",
+   "weapon:impact",
+   "weapon:fired",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "weapon:impact",
+   "weapon:fired",
+   "player:damaged",
+   "weapon:impact",
+   "weapon:fired",
+   "player:damaged",
+   "weapon:impact",
+   "weapon:fired",
+   "player:damaged",
+   "weapon:impact",
+   "weapon:fired",
+   "ped:hit",
+   "ped:runover",
+   "player:damaged",
+   "weapon:impact",
+   "weapon:fired",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "weapon:impact",
+   "weapon:fired",
+   "vehicle:horn",
+   "player:damaged",
+   "player:wasted",
+   "weapon:impact",
+   "weapon:fired"
+  ],
+  "errors": [],
+  "params": {
+   "seed": 1947,
+   "q": "high",
+   "manual": true
+  }
+ }
+}

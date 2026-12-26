@@ -1,7 +1,7 @@
 // Renderer: HDR pipeline, day cycle lighting, three fitted shadow cascades, weather, effects.
 // Contract: ARCHITECTURE.md sections 3, 4.3 (WORLD → everyone) and 8.
 import * as THREE from 'three';
-import { S, ssr } from './shared.js';
+import { S, ssr, lampMap } from './shared.js';
 import { createSky } from './sky.js';
 import { createPost } from './post.js';
 import { createGlows, createParticles, createDecals, createRain } from './effects.js';
@@ -35,11 +35,13 @@ export default function create(G) {
   const q = G.params.q;
   const dprCap = { low: 1, med: 1.25, high: 1.5 }[q];
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.25);
-  const head = new THREE.SpotLight(0xfff0d8, 0, 60, 0.52, 0.75, 1.6);
+  const head = new THREE.SpotLight(0xfff0d8, 0, 75, 0.56, 0.95, 1.6);
   const flash = new THREE.PointLight(0xffa050, 0, 45, 1.8);
   const flashState = { t: 0, dur: 1, power: 0 };
   const ambient = new THREE.Color();
   const v = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+  const fxLight = { sunV: new THREE.Vector3(), sunC: new THREE.Color(), fl: new THREE.Vector4(), w: 1, h: 1 };
+  let warmed = false;
   const bolt = { next: 3, t: 9, power: 0 };
   const lastFar = { x: 1e9, z: 1e9, d: new THREE.Vector3(), f: new THREE.Vector3(), age: 0 };
 
@@ -88,6 +90,43 @@ export default function create(G) {
     }
   }
 
+  // Extra light baked into the lamp map: floodlit landmarks, kiosks, anything that glows. It
+  // reaches the ground, people, vehicles and smoke, at night only, and costs nothing a frame.
+  // Requests are kept until the world has baked its lamps, then stamped in together.
+  const spills = [];
+  function spillLight(x, z, { hx = 0, hz = 0, heading = 0, reach = 15, color = 0xffc890, power = 0.3 } = {}) { spills.push({ x, z, hx, hz, c: Math.cos(heading), s: Math.sin(heading), reach, color: new THREE.Color(color), power }); }
+  function stampSpills() {
+    const { data, width: W, height: H } = lampMap.image;
+    if (!spills.length || W < 2) return;
+    const [x0, z0, iw, ih] = S.rect, px = 1 / iw / W, pz = 1 / ih / H;
+    for (const l of spills.splice(0)) {
+      const R = Math.hypot(l.hx, l.hz) + l.reach, rgb = [l.color.r, l.color.g, l.color.b];
+      const i0 = Math.max(0, Math.floor((l.x - R - x0) / px)), i1 = Math.min(W - 1, Math.ceil((l.x + R - x0) / px)), j0 = Math.max(0, Math.floor((l.z - R - z0) / pz)), j1 = Math.min(H - 1, Math.ceil((l.z + R - z0) / pz));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const dx = x0 + (i + 0.5) * px - l.x, dz = z0 + (j + 0.5) * pz - l.z;
+        const d = Math.hypot(Math.max(0, Math.abs(dx * l.c + dz * l.s) - l.hx), Math.max(0, Math.abs(-dx * l.s + dz * l.c) - l.hz));
+        if (d >= l.reach) continue;
+        // The lit thing itself is only touched lightly (it glows already), and light that is
+        // there already is topped up, not doubled.
+        const w = (1 - d / l.reach) ** 2 * l.power * (d > 0 || l.hx === 0 ? 1 : 0.2), n = (j * W + i) * 4;
+        for (let k = 0; k < 3; k++) { const e = (data[n + k] / 255) ** 2; data[n + k] = Math.min(255, Math.sqrt(Math.max(e, rgb[k] * w + e * 0.35)) * 255); }
+      }
+    }
+    lampMap.needsUpdate = true;
+  }
+  const FLOODLIT = { gateway: 0.5, taj: 0.42, cst: 0.46, bmc: 0.4, rajabai: 0.36, highcourt: 0.28, museum: 0.34, flora_fountain: 0.16, townhall: 0.3, crawford: 0.26, eros: 0.34, regal_cinema: 0.34, churchgate: 0.26 };
+
+  // First frame, behind the loading screen: compile everything the scene holds, shown or not, so
+  // the first explosion or shower does not stall on a shader.
+  function warmUp() {
+    warmed = true;
+    for (const l of G.world.landmarks ?? []) if (FLOODLIT[l.id] && l.w) spillLight(l.x, l.z, { hx: l.w / 2, hz: l.d / 2, heading: ((l.heading ?? 0) * Math.PI) / 180, reach: 26, color: 0xffb978, power: FLOODLIT[l.id] });
+    const rt = renderer.getRenderTarget();
+    renderer.setRenderTarget(post.target);
+    renderer.compile(G.scene, G.camera);
+    renderer.setRenderTarget(rt);
+  }
+
   // Headlights: a real spot for the player's vehicle; the road shader draws the nearest ten.
   const near = [];
   function updateHeadlights() {
@@ -107,10 +146,11 @@ export default function create(G) {
       if (!ve) { B[i].z = 0; continue; }
       const h = ve.heading;
       A[i].set(ve.pos.x, ve.pos.z, Math.sin(h), -Math.cos(h));
-      B[i].set(ve.hz ?? ve.spec?.length / 2 ?? 2, ve.hx ?? 0.8, 1, ve.ctrl?.brake > 0.05 ? 2.2 : 1);
+      const k = ve === pv ? 9 : 6; // strength of the pool on the road; the tail glow keeps its own level
+      B[i].set(ve.hz ?? (ve.spec?.length ?? 4) / 2, ve.hx ?? 0.8, k, (ve.ctrl?.brake > 0.05 ? 2.2 : 1) / k);
     }
-    const on = pv && !pv.destroyed && (pv.ctrl?.lights ?? dark);
-    head.intensity = on ? 260 * Math.max(0.12, S.b[2]) : 0;
+    const on = pv && !pv.destroyed && !pv.spec?.water && (pv.ctrl?.lights ?? dark);
+    head.intensity = on ? 620 * Math.max(0.12, S.b[2]) : 0;
     if (on) {
       const h = pv.heading, sx = Math.sin(h), sz = -Math.cos(h), l = pv.hz ?? 2;
       head.position.set(pv.pos.x + sx * l, pv.pos.y + 0.75, pv.pos.z + sz * l);
@@ -156,9 +196,16 @@ export default function create(G) {
         renderer, quality: q, envMap: null, sky, SHADOW_LAYER,
         render,
         info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, glows: glows.count, particles: particles.count }),
-        addGlow: (x, y, z, color, size, opts) => glows.add(x, y, z, color, size, opts),
+        // opts.spill = metres: the lamp also lights the ground, people and vehicles around it.
+        addGlow(x, y, z, color, size, opts) {
+          if (opts?.spill) spillLight(x, z, { reach: opts.spill, color, power: opts.spillPower ?? 0.4 });
+          return glows.add(x, y, z, color, size, opts);
+        },
         particles: { emit: (kind, x, y, z, opts) => particles.emit(kind, x, y, z, opts) },
         decal: (kind, x, z, rot, size, len) => decals.add(kind, x, z, rot, size, len),
+        // The same decals on a wall with outward normal (nx, nz).
+        decalWall: (kind, x, y, z, nx, nz, size, rot) => decals.wall(kind, x, y, z, nx, nz, size, rot),
+        spillLight,
         // A brief real light: explosions, muzzle flashes. One pooled lamp, strongest wins.
         flash(x, y, z, color = 0xffa050, power = 300, dur = 0.25) {
           const f = flashState;
@@ -203,11 +250,17 @@ export default function create(G) {
     if (f.t < f.dur) { f.t += frameDt; flash.intensity = f.power * Math.max(0, 1 - f.t / f.dur) ** 2; } else flash.intensity = 0;
     const paused = G.time.paused;
     glows.frame(cam, renderer.domElement.height);
-    particles.frame(paused ? 0 : Math.min(frameDt, 0.1), ambient);
+    cam.updateMatrixWorld();
+    if (!warmed) warmUp();
+    if (spills.length) stampSpills();
+    fxLight.sunV.copy(sky.lightDir).transformDirection(cam.matrixWorldInverse);
+    fxLight.sunC.copy(sky.lightColor).multiplyScalar(sky.lightIntensity * 0.30);
+    fxLight.fl.set(flash.position.x, flash.position.y, flash.position.z, flash.intensity * 0.02);
+    fxLight.w = renderer.domElement.width; fxLight.h = renderer.domElement.height;
+    particles.frame(paused ? 0 : Math.min(frameDt, 0.1), ambient, cam, fxLight);
     decals.frame();
     rain.frame(ambient);
     updateHeadlights();
-    cam.updateMatrixWorld();
     updateShadows();
     cam.layers.disable(SHADOW_LAYER);
     if (G.scene.environment !== sky.envMap || frameNo % 30 === 0) sky.refreshEnv();

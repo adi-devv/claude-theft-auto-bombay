@@ -104,6 +104,7 @@ async function runScenario(browser, base, sc) {
       if (step.wait !== undefined) await sleep(step.wait);
       else if (step.step !== undefined) await page.evaluate((n) => window.__game.step(n), step.step);
       else if (step.key) await page.keyboard.press(step.key, { delay: step.ms ?? 60 });
+      else if (step.viewport) { await page.setViewport({ width: step.viewport[0], height: step.viewport[1], deviceScaleFactor: 1 }); await new Promise((r) => setTimeout(r, 400)); } // [w, h]; resets per scenario
       else if (step.down) for (const k of [].concat(step.down)) await page.keyboard.down(k);
       else if (step.up) for (const k of [].concat(step.up)) await page.keyboard.up(k);
       else if (step.hold) {

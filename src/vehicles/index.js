@@ -3,7 +3,7 @@
 // tuning in specs.js, models in cars.js / others.js, drawing in render.js.
 import * as THREE from 'three';
 import { SPECS } from './specs.js';
-import { stepVehicle, initState, wrap } from './physics.js';
+import { stepVehicle, initState, wrap, SEA_Y } from './physics.js';
 import { createVehicleRenderer } from './render.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -16,6 +16,11 @@ const PAINTS = {
   suv: [0xe6e6e2, 0x191b1e, 0x5a5f63, 0x3c2a22, 0x27401f, 0x7f1d1c, 0x22395a],
   sports: [0xd01414, 0xf0a800, 0x0d4fb0, 0x101114, 0xe8e8e8, 0x1f8a4c],
   van: [0xeceae4, 0xdedbd0, 0xc9cdd1, 0x3c6a9c],
+  sedan2: [0x0b0c0e, 0xb7babd, 0x18233a, 0xe9e8e4, 0x3b2a26, 0x24332c],
+  sedan3: [0xe6e2d4, 0x9a1f1c, 0x31588a, 0x8a8f92, 0xb9a77c, 0x2f4f3c],
+  sports2: [0x16311f, 0x8f1116, 0x9aa3a8, 0x101318, 0x23324f, 0xb08a4a],
+  sports3: [0xc21a12, 0xe9e6da, 0x1c4d8c, 0xe2a90c, 0x1f5a48],
+  boat: [0xf1efe8, 0x173f6b, 0x8c1c18, 0x1d5a50], yacht: [0xf3f3f0, 0x14243c],
 };
 
 export default function create(G) {
@@ -38,7 +43,7 @@ export default function create(G) {
       health: 1000, destroyed: false, onFire: false, radius: spec.radius, hx: spec.hx, hz: spec.hz,
       ai: {}, tags: new Set(tags), dent: [0, 0, 0, 0], crack: 0, burn: 0, lost: 0, doorAngle: 0, doorTarget: 0, lightsOn: false, braking: false, indicator: 0, hazard: false,
       prev: { x, y: 0, z, h: heading, roll: 0, pitch: 0 }, skidW: [{}, {}, {}, {}], hitT: -1, fuse: 0, lastBy: null, paint: null, sinkT: 0, freshGround: true,
-      damage, seatWorld, doorWorld, right, wake() { this.asleep = false; this.still = 0; },
+      damage, repair, respray, seatWorld, doorWorld, right, moor: null, wake() { this.asleep = false; this.still = 0; },
     };
     initState(v);
     if (parked) v.tags.add('parked');
@@ -46,7 +51,8 @@ export default function create(G) {
     const hsl = {}; col.getHSL(hsl); // small per-car shade variation
     if (!['taxi', 'police', 'bus', 'auto'].includes(typeId) && color === undefined) col.setHSL(hsl.h + rng.range(-0.008, 0.008), hsl.s, clamp(hsl.l * rng.range(0.9, 1.1), 0, 1));
     v.paint = [col.r, col.g, col.b];
-    v.y = v.pos.y = v.prev.y = G.world.groundY(x, z) ?? 0;
+    v.y = v.pos.y = v.prev.y = spec.water ? SEA_Y : G.world.groundY(x, z) ?? 0;
+    v.bob = v.id * 1.7;
     v.gy.fill(v.y); v.gyMean = v.y;
     mesh.name = `vehicle-${v.id}`; mesh.matrixAutoUpdate = false; mesh.userData.vehicle = v;
     G.scene.add(mesh);
@@ -92,6 +98,21 @@ export default function create(G) {
     if (kind === 'bullet') { this.crack = Math.min(1, this.crack + 0.07); if (x !== undefined) addDent(this, x, z, 0.012); emit('sparks', x ?? this.pos.x, this.pos.y + 0.8, z ?? this.pos.z, { count: 4 }); if (this.asleep) this.wake(); }
     else if (kind === 'explosion') { for (let i = 0; i < 4; i++) this.dent[i] = Math.min(1, this.dent[i] + amount / 1600); this.crack = 1; this.wake(); if (x !== undefined) { const dx = this.pos.x - x, dz = this.pos.z - z, d = Math.hypot(dx, dz) || 1, k = Math.min(9, (amount / this.spec.mass) * 14); this.vel.x += (dx / d) * k; this.vel.z += (dz / d) * k; this.vy = Math.min(5, this.vy + k * 0.5); this.yawRate += fxr.range(-1.5, 1.5); } }
     if (this.health <= 0 && !this.fuse) this.fuse = 0.12 + fxr.range(0, 0.35);
+  }
+
+  // As new: panels, glass, lamps and engine. A burnt-out wreck stays a wreck (returns false).
+  function repair() {
+    if (this.destroyed) return false;
+    this.health = 1000; this.dent.fill(0); this.crack = 0; this.lost = 0; this.burn = 0; this.fuse = 0; this.onFire = false; this.flat = false; this.lastBy = null; this.wake();
+    G.events.emit('vehicle:repair', { vehicle: this });
+    return true;
+  }
+  // New paint (any three.js colour, or nothing for a random one from the type's palette).
+  function respray(color) {
+    if (this.destroyed) return false;
+    col.set(color ?? fxr.pick(PAINTS[this.type])); this.paint = [col.r, col.g, col.b];
+    G.events.emit('vehicle:respray', { vehicle: this, color: col.getHex() });
+    return true;
   }
 
   function addDent(v, x, z, amt) {
@@ -153,15 +174,15 @@ export default function create(G) {
     C.query(v.pos.x, v.pos.z, s.radius + 0.2, found);
     if (!found.length) return;
     const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), sp = Math.hypot(v.vel.x, v.vel.z), y = v.pos.y + 0.5;
-    // Smash through breakables first.
-    if (sp > 1.5) for (let i = found.length - 1; i >= 0; i--) {
+    // Smash through breakables first, if there is enough behind the hit; otherwise they are solid.
+    if (sp > 2.2 && sp * Math.sqrt(s.mass) > 75) for (let i = found.length - 1; i >= 0; i--) {
       const q = found[i];
-      if (!q.breakable) continue;
+      if ((!q.breakable && q.tag !== 'breakable') || q.y1 < v.pos.y + 0.1 || q.y0 > v.pos.y + s.height) continue;
       let hit = false;
       for (const o of s.circles) { const dx = v.pos.x + fx * -o - q.x, dz = v.pos.z + fz * -o - q.z; if (dx * dx + dz * dz < (s.hx + q.bound + 0.1) ** 2) { hit = true; break; } }
       if (!hit) continue;
       C.remove(q); q.ref?.onBreak?.(v);
-      const k = 1 - Math.min(0.12, 60 / s.mass); v.vel.x *= k; v.vel.z *= k;
+      const k = 1 - clamp(75 / s.mass, 0.015, 0.2); v.vel.x *= k; v.vel.z *= k;
       if (nearCam(v, 100)) { emit('debris', q.x, v.pos.y + 0.5, q.z, { count: 14, dirX: v.vel.x / 8, dirZ: v.vel.z / 8 }); emit('dust', q.x, v.pos.y + 0.4, q.z); }
       crash(v, q.x, q.z, Math.min(2.2, sp * 0.15), null);
       G.events.emit('vehicle:collision', { a: v, b: null, impulse: sp * 40, x: q.x, z: q.z, broke: true });
@@ -183,7 +204,7 @@ export default function create(G) {
   const inside = (v, x, z) => { const dx = x - v.pos.x, dz = z - v.pos.z, s = Math.sin(v.heading), c = Math.cos(v.heading); return Math.abs(dx * c + dz * s) <= v.hx + 0.02 && Math.abs(-dx * s + dz * c) <= v.hz + 0.02; };
   function pair(a, b) {
     const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, rr = a.radius + b.radius;
-    if (dx * dx + dz * dz > rr * rr || Math.abs(a.pos.y - b.pos.y) > 2) return;
+    if (dx * dx + dz * dz > rr * rr || Math.abs(a.pos.y - b.pos.y) > 2 || !!a.spec.water !== !!b.spec.water) return;
     let best = 1e9, nx = 0, nz = 0;
     const ax = [Math.cos(a.heading), Math.sin(a.heading), Math.sin(a.heading), -Math.cos(a.heading), Math.cos(b.heading), Math.sin(b.heading), Math.sin(b.heading), -Math.cos(b.heading)];
     for (let i = 0; i < 8; i += 2) {
@@ -257,6 +278,7 @@ export default function create(G) {
   }
 
   function effects(v, step) {
+    if (v.spec.water) return boatEffects(v, step);
     const s = v.spec, c = Math.cos(v.heading), sn = Math.sin(v.heading), sp = Math.hypot(v.vel.x, v.vel.z);
     const hard = v.surf === 'road' || v.surf === 'plaza' || v.surf === 'footpath';
     const W = (lx, lz) => [v.pos.x + lx * c - lz * sn, v.pos.z + lx * sn + lz * c];
@@ -284,6 +306,61 @@ export default function create(G) {
     if (v.destroyed && v.fireT > 0) { if ((step + v.id) % 4 === 0) { const [x, z] = W(fxr.range(-0.5, 0.5), fxr.range(-0.6, 0.6) * s.hz); emit('fire', x, v.pos.y + 0.7, z, { count: 2, size: 1.1 * Math.min(1, v.fireT / 4) }); if (step % 8 < 4) emit('smoke', x, v.pos.y + 1.4, z, { count: 1, size: 1.8, color: 0x0f0e0d, up: 1.8, life: 1.6 }); } }
   }
 
+  function boatEffects(v, step) {
+    const s = v.spec, c = Math.cos(v.heading), sn = Math.sin(v.heading), sp = Math.abs(v.speed), k = sp / s.topSpeed;
+    if (!nearCam(v, 140)) return;
+    const W = (lx, lz) => [v.pos.x + lx * c - lz * sn, v.pos.z + lx * sn + lz * c];
+    if (sp > 3 && (step + v.id) % 5 === 0) {
+      for (const sd of [1, -1]) { const [x, z] = W(sd * s.hx * 0.72, -s.hz * (0.62 - 0.4 * k)); emit('spray', x, SEA_Y + 0.15, z, { count: 1, size: 0.8 + s.hx * 0.4 * k, dirX: c * sd * 1.4, dirZ: sn * sd * 1.4, alpha: 0.25 + 0.35 * k }); }
+      const [x, z] = W(0, s.hz + 0.2); emit('spray', x, SEA_Y + 0.15, z, { count: 1, size: 0.9 + k, dirX: -v.vel.x / sp * 0.4, dirZ: -v.vel.z / sp * 0.4, alpha: 0.3 + k * 0.25 });
+    }
+    if (v.health < 350 && (step + v.id) % 6 === 0) { const [x, z] = W(0, s.hz * 0.7); emit(v.health < 150 ? 'fire' : 'smoke', x, v.pos.y + 1.1, z, { count: 1, size: 1 }); }
+  }
+
+  // One boat at every mooring CITY publishes; with no list, look for open water by the Gateway steps.
+  let moored = false;
+  function moorBoats() {
+    moored = true;
+    let M = G.world.spawnPoints?.moorings;
+    const sf = (x, z) => G.world.surface(x, z) === 'water';
+    const fits = (x, z, h, s) => { const c = Math.cos(h), n = Math.sin(h); for (const a of [-1, 0, 1]) for (const b of [-1, -0.5, 0, 0.5, 1]) { const lx = a * (s.hx + 0.2), lz = b * (s.hz + 0.2), x1 = x + lx * c - lz * n, z1 = z + lx * n + lz * c; if (!sf(x1, z1) || G.world.colliders?.blocked?.(x1, z1, 0.2, SEA_Y + 0.6)) return false; } return true; };
+    if (!M?.length) {
+      M = [];
+      for (let r = 8; r < 120 && M.length < 4; r += 5) for (let a = 0; a < 6.28 && M.length < 4; a += 0.22) {
+        const x = 174 + Math.sin(a) * r, z = 522 - Math.cos(a) * r;
+        if (M.some((m) => Math.hypot(m.x - x, m.z - z) < 13) || !fits(x, z, 0, SPECS.boat)) continue;
+        M.push({ x, z, heading: 0 });
+      }
+    }
+    let yachts = 0; // at most two
+    const taken = [];
+    M.forEach((m, i) => {
+      const h = m.heading || 0;
+      let t = m.kind === 'yacht' || m.type === 'yacht' ? 'yacht' : SPECS[m.type] ? m.type : 'boat', x = m.x, z = m.z;
+      if (t === 'boat' && !m.kind && !m.type && yachts < 2 && i % 3 === 1) { // the bigger berths take a yacht, lying a little further off
+        const dx = m.x - (m.shoreX ?? m.x), dz = m.z - (m.shoreZ ?? m.z), l = Math.hypot(dx, dz) || 1;
+        for (const o of [0, 1.5, 3]) { const X = m.x + (dx / l) * o, Z = m.z + (dz / l) * o; if (fits(X, Z, h, SPECS.yacht) && M.every((q) => q === m || Math.hypot(q.x - X, q.z - Z) > 13)) { t = 'yacht'; x = X; z = Z; break; } }
+      }
+      if (t === 'yacht') yachts++;
+      const v = spawn(t, x, z, h, { tags: ['moored', 'keep'] });
+      if (v) { taken.push(v); v.moor = { x, z, h }; v.shoreX = m.shoreX; v.shoreZ = m.shoreZ; }
+    });
+    // Make sure one yacht lies at the Gateway, as close to a landing as she fits.
+    if (!taken.some((v) => v.type === 'yacht' && Math.hypot(v.pos.x - 174, v.pos.z - 522) < 160)) {
+      const Y = SPECS.yacht; let best = null, bd = 1e9;
+      for (const m of M) {
+        if (Math.hypot(m.x - 174, m.z - 522) > 160) continue;
+        const sx = m.shoreX ?? m.x, sz = m.shoreZ ?? m.z, h = m.heading || 0, c = Math.cos(h), n = Math.sin(h);
+        for (let dx = -26; dx <= 26; dx += 2) for (let dz = -26; dz <= 26; dz += 2) {
+          const x = sx + dx, z = sz + dz, d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * n) - Y.hx), Math.max(0, Math.abs(-dx * n + dz * c) - Y.hz));
+          if (d >= bd || taken.some((v) => Math.hypot(v.pos.x - x, v.pos.z - z) < 13.5) || !fits(x, z, h, Y)) continue;
+          bd = d; best = { x, z, h, sx, sz };
+        }
+      }
+      if (best) { const v = spawn('yacht', best.x, best.z, best.h, { tags: ['moored', 'keep'] }); v.moor = best; v.shoreX = best.sx; v.shoreZ = best.sz; v.moorGap = bd; }
+    }
+  }
+
   function telemetry() {
     const v = G.player.vehicle, o = { live: G.vehicles.length, awake: 0, drawCalls: R?.stats.calls ?? 0, drawn: R?.stats.drawn ?? 0, ...counters };
     for (const q of G.vehicles) if (!q.asleep) o.awake++;
@@ -298,10 +375,11 @@ export default function create(G) {
       for (const [id, s] of Object.entries(SPECS)) types[id] = s;
       R = createVehicleRenderer(G);
       for (const id of Object.keys(SPECS)) { R.buildType(id); await new Promise((r) => setTimeout(r, 0)); }
-      G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R };
+      G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats };
     },
     update(dt) {
       env.wet = G.weather.wetness;
+      if (!moored) moorBoats();
       const L = G.vehicles, step = G.time.step, P = G.player.pos;
       for (let i = 0; i < L.length; i++) {
         const v = L[i], q = v.prev;
@@ -312,7 +390,7 @@ export default function create(G) {
         v.braking = !!v.driver && (v.ctrl.brake > 0.1 || (v.ctrl.throttle < 0 && v.speed > 1));
         v.indicator = v.ctrl.indicator || (v.driver === 'ai' && Math.abs(v.ctrl.steer) > 0.35 && Math.abs(v.speed) < 9 ? Math.sign(v.ctrl.steer) : 0);
         v.hazard = v.tipped || (v.health < 350 && !!v.driver && !v.destroyed);
-        if (v.driver) v.asleep = false;
+        if (v.driver || (v.asleep && v.spec.water && (v.pos.x - P.x) ** 2 + (v.pos.z - P.z) ** 2 < 85000)) v.asleep = false;
         if (v.fuse > 0 && !v.destroyed) { v.fuse -= dt; if (v.fuse <= 0) explode(v); }
         if (v.destroyed) { v.fireT -= dt; v.onFire = v.fireT > 0; }
         else if (v.health < 150) { v.onFire = true; v.health -= 13 * dt; if (v.health <= 0 && !v.fuse) v.fuse = 0.05; }
@@ -320,11 +398,18 @@ export default function create(G) {
         if (!v.asleep) {
           const full = v.driver === 'player' || (v.pos.x - P.x) ** 2 + (v.pos.z - P.z) ** 2 < 900;
           stepVehicle(v, dt, env, full);
+          if (v.moor) { // a slack line holds it until somebody takes it
+            if (v.driver) { v.moor = null; v.tags.delete('moored'); }
+            else { v.vel.x += ((v.moor.x - v.pos.x) * 0.5 - v.vel.x * 0.6) * dt; v.vel.z += ((v.moor.z - v.pos.z) * 0.5 - v.vel.z * 0.6) * dt; v.yawRate += (wrap(v.moor.h - v.heading) * 0.5 - v.yawRate * 0.4) * dt; }
+          }
+          if (v.landHit) { const c = Math.sin(v.heading), k = -Math.cos(v.heading); crash(v, v.pos.x + c * v.hz * Math.sign(v.speed || 1), v.pos.z + k * v.hz * Math.sign(v.speed || 1), v.landHit * 0.8, null); report(v, null, v.landHit * v.spec.mass, v.pos.x, v.pos.z); v.landHit = 0; }
           if (v.kerbHit) { if (v.driver === 'player') G.cameraSys?.shake?.(v.kerbHit * 0.14); v.kerbHit = 0; }
           if (v.tipSlam) { v.damage(v.tipSlam * 14, { kind: 'crash', by: v.lastBy }); if (v.driver === 'player') { G.cameraSys?.shake?.(0.35); G.events.emit('vehicle:collision', { a: v, b: null, impulse: v.spec.mass * 3, x: v.pos.x, z: v.pos.z }); } v.dent[v.tipDir < 0 ? 2 : 3] = Math.min(1, v.dent[v.tipDir < 0 ? 2 : 3] + 0.2); v.tipSlam = 0; if (v.driver === 'player' && v.spec.twoWheeler) G.playerSys?.throwOff?.(4); }
-          if (v.surf === 'water') { v.sinkT += dt; if (v.sinkT > 0.6) v.sunk = true; if (v.sinkT > 7 && v !== G.player.vehicle && !v.destroyed) { v.destroyed = true; v.driver = null; } } else { v.sinkT = 0; v.sunk = false; }
+          if (v.spec.water) { if (!v.destroyed) { v.sinkT = 0; v.sunk = false; } }
+          else if (v.surf === 'water') { v.sinkT += dt; if (v.sinkT > 0.6) v.sunk = true; if (v.sinkT > 7 && v !== G.player.vehicle && !v.destroyed) { v.destroyed = true; v.driver = null; } } else { v.sinkT = 0; v.sunk = false; }
           if (Math.abs(v.vel.x) + Math.abs(v.vel.z) > 0.02 || v.driver) statics(v);
-          if (!v.driver && Math.abs(v.vel.x) + Math.abs(v.vel.z) + Math.abs(v.yawRate) < 0.03 && Math.abs(v.vy) < 0.05 && Math.abs(v.rollV) < 0.02 && !v.righting) { if ((v.still += dt) > 0.7) { v.asleep = true; v.vel.set(0, 0, 0); v.yawRate = 0; v.speed = 0; } } else v.still = 0;
+          if (v.spec.water && !v.driver && (v.pos.x - P.x) ** 2 + (v.pos.z - P.z) ** 2 > 90000) { v.asleep = true; v.vel.set(0, 0, 0); v.yawRate = 0; } // nobody sees it bob
+          else if (!v.spec.water && !v.driver && Math.abs(v.vel.x) + Math.abs(v.vel.z) + Math.abs(v.yawRate) < 0.03 && Math.abs(v.vy) < 0.05 && Math.abs(v.rollV) < 0.02 && !v.righting) { if ((v.still += dt) > 0.7) { v.asleep = true; v.vel.set(0, 0, 0); v.yawRate = 0; v.speed = 0; } } else v.still = 0;
         }
       }
       for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) if (!(L[i].asleep && L[k].asleep)) pair(L[i], L[k]);

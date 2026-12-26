@@ -45,7 +45,7 @@ export function createMenus(G, root, map, hud) {
   ];
   function sceneUrl() {
     const p = G.player;
-    return `${location.origin}${location.pathname}?${toQuery({ seed: G.params.seed, pos: { x: p.pos.x, z: p.pos.z, heading: p.heading }, time: G.time.hours, weather: G.weather.kind })}`;
+    return `${location.origin}${location.pathname}?${toQuery({ seed: G.params.seed, pos: { x: p.pos.x, z: p.pos.z, heading: p.heading }, time: G.time.clock, weather: G.weather.kind })}`;
   }
   function drawPause() {
     const s = G.stats, p = G.player;
@@ -55,7 +55,7 @@ export function createMenus(G, root, map, hud) {
         <tr><td>Road covered</td><td>${((s.distance || 0) / 1000).toFixed(1)} km</td></tr><tr><td>Fares carried</td><td>${s.fares || 0}</td></tr>
         <tr><td>Races won</td><td>${s.racesWon || 0} of ${s.races || 0}</td></tr><tr><td>Hospital visits</td><td>${s.wasted || 0}</td></tr><tr><td>Nights in the lock-up</td><td>${s.busted || 0}</td></tr></table>
         <table>${(G.missions?.list || []).map((m) => { const d = G.missions.done().includes(m.id), n = G.missions.next === m.id; return `<tr><td style="color:${d ? C.leaf : n ? C.lamp : C.dim}">${d || n ? esc(m.title) : 'Not yet'}</td><td>${d ? 'Done' : n ? `See ${esc(m.giver)}` : ''}</td></tr>`; }).join('')}</table></div>`,
-      controls: () => `<h2>Controls</h2><div class="cols">${KEYS.map(([h, rows]) => `<div><p class="cap">${h}</p><table>${rows.map(([k, t]) => `<tr><td><kbd>${k}</kbd></td><td>${t}</td></tr>`).join('')}</table></div>`).join('')}</div>`,
+      controls: () => `<h2>Controls</h2><div class="cols keymap">${KEYS.map(([h, rows]) => `<div><p class="cap">${h}</p><table>${rows.map(([k, t]) => `<tr><td><kbd>${k}</kbd></td><td>${t}</td></tr>`).join('')}</table></div>`).join('')}</div>`,
       settings: () => `<h2>Settings</h2>${[['volume', 'Volume'], ['radio', 'Radio'], ['sfx', 'Street and engines']].map(([k, n]) => `<div class="set"><label for="s-${k}">${n}</label><input id="s-${k}" data-set="${k}" type="range" min="0" max="1" step="0.05" value="${settings[k]}"></div>`).join('')}
         <div class="set"><label>Picture quality</label>${['low', 'med', 'high'].map((q) => `<button class="opt ${settings.quality === q ? 'sel' : ''}" data-q="${q}">${{ low: 'Low', med: 'Medium', high: 'High' }[q]}</button>`).join('')}</div><p class="note">Changing the picture quality reloads the night at the same place and time. Save first to keep your progress.</p>`,
       link: () => `<h2>Scene link</h2><p class="url">${esc(sceneUrl())}</p><p class="note">${msg || 'Opens the same street, hour, weather and seed.'}</p>`,
@@ -90,7 +90,7 @@ export function createMenus(G, root, map, hud) {
 
   // ---------- map ----------
   full.innerHTML = `<div class="bg"></div><canvas class="fullmap"></canvas><div class="legend"><h2>South Bombay</h2>${[
-    ['mission', 'Story job'], ['race', 'Street race'], ['food', 'Food and chai'], ['arms', 'Umbrella shop'], ['garage', 'Garage'], ['hospital', 'Hospital'], ['police', 'Police station'], ['objective', 'Objective'], ['waypoint', 'Your waypoint'],
+    ['mission', 'Story job'], ['race', 'Street race'], ['food', 'Food and chai'], ['vadapav', 'Vada pav, ₹20'], ['boat', 'Boat job'], ['arms', 'Umbrella shop'], ['garage', 'Garage'], ['hospital', 'Hospital'], ['police', 'Police station'], ['objective', 'Objective'], ['waypoint', 'Your waypoint'],
   ].map(([k, n]) => `<div><i style="background:${KIND[k].color}">${svg(KIND[k].glyph)}</i>${n}</div>`).join('')}</div><div class="keys"><kbd>Click</kbd>set or clear a waypoint<kbd>Drag</kbd>move<kbd>Wheel</kbd>zoom<kbd>M</kbd>close</div>`;
   const cv = full.querySelector('canvas');
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -135,7 +135,7 @@ export function createMenus(G, root, map, hud) {
   // ---------- title ----------
   const strand = (() => { // the lamp string, a long catenary like the bay road
     let d = ''; for (let i = 0; i <= 46; i++) { const t = i / 46, x = t * 1600, y = 640 + Math.sin(t * Math.PI) * 130 - t * 60, r = 3 + 3.5 * Math.sin(t * Math.PI); d += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(r * 3).toFixed(1)}" fill="${C.lamp}" opacity=".16"/><circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="#ffd58a"/>`; }
-    return `<svg class="strand" viewBox="0 0 1600 900" preserveAspectRatio="none">${d}</svg>`;
+    return `<svg class="strand" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">${d}</svg>`;
   })();
   let titleItems = [];
   function openTitle() {
@@ -144,7 +144,7 @@ export function createMenus(G, root, map, hud) {
     show('title'); drawTitle();
   }
   function drawTitle() {
-    title.innerHTML = `<div class="sky"></div><div class="rays"></div>${strand}<div class="c"><h1>SoBo <span>Nights</span></h1><p class="tag">One taxi, one café, and the whole of South Bombay until five in the morning.</p><div class="go">${titleItems.map(([id, n], i) => `<button data-t="${id}" class="${i === sel ? 'sel' : ''}">${n}</button>`).join('')}</div></div><p class="foot">Headphones recommended. Every person, business and radio station here is fictional.</p>`;
+    title.innerHTML = `<div class="sky"></div><div class="rays"></div>${strand}<div class="c"><h1>SoBo <span>Nights</span></h1><p class="tag">One taxi, one café, and the whole of South Bombay, day and night.</p><div class="go">${titleItems.map(([id, n], i) => `<button data-t="${id}" class="${i === sel ? 'sel' : ''}">${n}</button>`).join('')}</div></div><p class="foot">Headphones recommended. Every person, business and radio station here is fictional.</p>`;
   }
   function titleAct(id) {
     G.audio?.unlock?.(); click();

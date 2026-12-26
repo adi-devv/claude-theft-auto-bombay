@@ -3,12 +3,13 @@ import { createEngine } from './engine.js';
 import { buildStory } from './story.js';
 import { createSide } from './side.js';
 import { createShops } from './shops.js';
+import { buildYacht } from './yacht.js';
 import { createSave } from './save.js';
 import { createMarkerVisuals } from './markers.js';
 import { KIND } from '../ui/glyphs.js';
 
 export default function create(G) {
-  let engine, story, side, shops, save, visuals;
+  let engine, story, side, shops, save, visuals, yacht, yachtShown = false, knockT = -9;
   const done = new Set();
   let retry = null; // { def, t } — offer to restart after a failure
   let last = null, autosave = 0;
@@ -24,15 +25,18 @@ export default function create(G) {
     const out = [...shops.markers()];
     if (!engine.active && !side.busy) {
       out.push(...side.markers());
+      if ((yachtShown = yacht.available())) { const { start, title, id } = yacht.def; out.push({ id: `mission:${id}`, kind: 'boat', x: start.x, z: start.z, label: title, blip: true, radius: start.radius, mission: id }); }
       const m = next();
       if (m) out.push({ id: `mission:${m.id}`, kind: 'mission', x: m.start.x, z: m.start.z, label: m.title, blip: true, beam: true, radius: 2.4, mission: m.id });
     }
     for (const m of out) { m.fixed = true; G.markers.push(m); }
   }
 
+  const byId = (id) => story.find((m) => m.id === id) || (id === yacht.def.id ? yacht.def : null);
   function begin(id) {
-    const def = story.find((m) => m.id === id);
+    const def = byId(id);
     if (!def || engine.active) return false;
+    if (def === yacht.def && !yacht.available()) { G.ui?.toast?.('No yacht at the moorings tonight', 'info'); return false; }
     side.cancel();
     retry = null;
     engine.start(def);
@@ -43,8 +47,8 @@ export default function create(G) {
   const hooks = {
     passed(def, reward) {
       G.combat?.money?.(reward, 'mission');
-      done.add(def.id);
-      G.stats.missionsPassed = (G.stats.missionsPassed || 0) + 1;
+      if (def.side) G.stats.yachts = (G.stats.yachts || 0) + 1;
+      else { done.add(def.id); G.stats.missionsPassed = (G.stats.missionsPassed || 0) + 1; }
       refresh();
       autosave = 2.5;
     },
@@ -67,15 +71,15 @@ export default function create(G) {
     if (!slow) return;
     for (const m of G.markers) {
       if (!m.fixed || !near(m, P.vehicle ? 2.5 : 0.4)) continue;
-      if (m.mission) { const d = story.find((q) => q.id === m.mission); prompt.key = 'E'; prompt.text = `Talk to ${d.giver}`; prompt.action = () => begin(d.id); return; }
+      if (m.mission) { const d = byId(m.mission); prompt.key = 'E'; prompt.text = `Talk to ${d.giver}`; prompt.action = () => begin(d.id); return; }
       if (m.race) { const r = side.routes.find((q) => q.id === m.race); prompt.key = 'E'; prompt.text = `Race: ${r.name} · entry ₹${side.entry}`; prompt.action = () => { if (side.startRace(r.id)) refresh(); }; return; }
       if (m.shop) { const s = shops.list.find((q) => q.id === m.shop); if (!shopOk(s)) continue; prompt.key = 'E'; prompt.text = shopText(s); prompt.action = () => openShop(s); return; }
     }
     if (!prompt.action && side.canFare() && Math.abs(P.vehicle.speed || 0) < 3) { prompt.key = 'T'; prompt.text = 'Put the meter down'; }
   }
   const shopOk = (s) => (s.kind === 'garage' ? true : !P.vehicle);
-  const shopText = (s) => (s.kind === 'garage' && !P.vehicle ? `${s.name}: bring a vehicle` : `${s.name}`);
-  const openShop = (s) => { if (G.ui?.openShop) G.ui.openShop(s.id); G.events.emit('shop:open', { id: s.id }); };
+  const shopText = (s) => (s.quick ? `${s.items[0].name} · ₹${s.items[0].price}` : s.kind === 'garage' && !P.vehicle ? `${s.name}: bring a vehicle` : `${s.name}`);
+  const openShop = (s) => { if (s.quick) { const r = shops.buy(s.id, s.items[0].id); G.ui?.toast?.(r.msg, r.ok ? 'good' : 'bad'); return; } if (G.ui?.openShop) G.ui.openShop(s.id); G.events.emit('shop:open', { id: s.id }); };
   function doRetry() {
     const { def } = retry; retry = null;
     if (P.vehicle) G.playerSys?.exitVehicle?.(true);
@@ -91,6 +95,7 @@ export default function create(G) {
       engine = createEngine(G, hooks);
       story = buildStory(engine.kit);
       side = createSide(G, engine);
+      yacht = buildYacht(G, engine.kit);
       shops = createShops(G);
       shops.build();
       visuals = createMarkerVisuals(G);
@@ -116,8 +121,11 @@ export default function create(G) {
       ev.on('player:respawn', () => { autosave = 1; });
       ev.on('vehicle:collision', ({ a, b, impulse }) => {
         if (!engine.run?.def.onCollision || !P.vehicle || (a !== P.vehicle && b !== P.vehicle)) return;
+        // One contact raises several events: a knock counts once, not once per step of the scrape.
+        if (G.time.t - knockT < 1.2) return;
         // Impulse units belong to DRIVE; judge the knock by the speed it happened at instead.
-        const k = Math.min(0.2, Math.abs(P.vehicle.speed || 0) * 0.008 + Math.min(0.06, (impulse || 0) / 60000));
+        const k = Math.min(0.2, Math.abs(P.vehicle.speed || 0) * 0.0065 + Math.min(0.06, (impulse || 0) / 60000));
+        if (k > 0.03) knockT = G.time.t;
         if (k > 0.03) engine.run.def.onCollision(engine.run.c, k);
       });
     },
@@ -129,6 +137,7 @@ export default function create(G) {
       engine.update(dt);
       side.update(dt);
       if (act !== engine.active || wasBusy !== side.busy) refresh();
+      else if (G.time.step % 120 === 0 && !engine.active && !side.busy && yachtShown !== yacht.available()) refresh();
       findPrompt();
       const I = G.input;
       if (I.pressed('interact') && prompt.key === 'E' && prompt.action) prompt.action();

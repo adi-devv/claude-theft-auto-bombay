@@ -281,3 +281,110 @@ buy from; more sedan and sports-car variants; more rickshaws; boats and yachts y
 with a job built on them; rideable local trains (moved to round 3 so the stations get built
 first). Usage check before round 2: weekly limit 55% used with seven rounds to go, so round 2
 uses 7 builders with a token budget each, and later rounds 3–4.
+
+### Round 2 usage and reports as they arrive (unverified until integration)
+
+| Builder | Model | Tokens | Tool calls | Minutes |
+|---|---|---|---|---|
+| RENDER | Opus 5.6 | 301,779 | 54 | 43 |
+
+- RENDER: reflections no longer dithered (soft sea and wet-road reflections with lamp and
+  light streaks); night fill and lamp light on people and vehicles; landmark plaza spill;
+  full day sky and sun arc; soft lit particles, decals, wall bullet holes. Misses: programs
+  46 (budget 40; ~34 are outside render — markers use three ShaderMaterials), peak 565 draw
+  calls, 1.53 M triangles in one view, hitches unmeasured, exposure follows the clock only.
+  New API: `G.render.spillLight(x, z, {hx, hz, heading, reach, color, power})`, `addGlow`
+  opts `spill`/`spillPower`, `G.render.decalWall(kind, x, y, z, nx, nz, size, rot)`, particle
+  kinds `embers, mist, tracer, muzzle, flashball`; headlights automatic from `v.ctrl.lights`.
+  Requests relayed to CITY (sea shader `sbSeaSlope`, footpath speckle, keep `SSR_STEPS` /
+  `L_PANEL` defines) and LANDMARKS (Flora Fountain blown out at night). Orchestrator: measure
+  frame time idle (wet-road reflections take four depth samples per step).
+
+| CITY | Opus 5.6 | 331,589 | 59 | 49 |
+
+- CITY (331,589 tokens): recessed shopfronts with goods, shutters, awnings, matched signs;
+  per-block stone; low-rise Fort and Crawford; arcades on D. N. Road and Causeway; three Deco
+  variants; Wankhede behind the Marine Drive row; green maidans; sleepers, ramped platforms,
+  canopies; dock containers; Causeway stalls; 6 moorings, 12 vada pav stalls; `parapet` (was
+  `seawall`) and `bench` tags; breakable props; sea shader swapped to `sbSeaSlope`; paving
+  fade. 18/18 new `c2-*` scenarios; older world scenarios not rerun. Misses: world init
+  3.4–6.0 s (was 7.9); Marine Drive 1.37 M triangles / 309 calls; Regal 404 calls; programs
+  46; platforms not walk-tested; pop-in fix untested; Ballard Estate not inspected.
+  Requests: VEHICLES wheels drew 184k triangles on Marine Drive; core: the `causeway` place
+  spawns the player mid-road. `createFacadeTextures` now also returns `ready`; new files
+  `waterfront.js`, `facade-tiles.js` (workers).
+
+- PLAY (304,417 tokens, 55 tool calls, 50 min): respawns land on footpaths at all 8 services
+  (camera arm 3.68 m; Azad Maidan PS 2.52 m); slimmer fading markers; toast overlap fixed;
+  title/HUD/map/menus clean from 640×360 to 1920×1080 (own resize script); vada pav sells at
+  CITY's stalls; `s_yacht` boarded, delivered, paid; m1, m3 and the yacht pass on injected
+  key actions in live traffic; recoil, hit feedback, death sequence; limiter (peak 0.86).
+  Suite 32/33, the failure (`driven-m1`) fixed and re-run alone. Not verified: nobody has
+  heard the audio; m2/m4/m5/fares/races still teleport-tested; `driven-m1` may vary with
+  traffic. API: `G.combat.footpathNear(x, z)`, `G.audio.bustle()`, `G.audio.thunder(delay,
+  power)`, event `player:eat`, marker kinds `vadapav`, `boat`; `mission:passed` carries
+  `side`. Requests: PEOPLE to confirm a `character` fragment-shader error seen mid-session is
+  gone; RENDER `lightning` event needs `x, z`; LIFE: stars fade too fast at sea (2★ gone in
+  ~40 s); core: a viewport step for the harness.
+
+- PEOPLE (348,984 tokens, 67 tool calls, 50 min): 20 outfits with faces, fingered hands,
+  hair, footwear; one draw call each, ~8.2k triangles near and 2.4k beyond 11 m; crowd shares
+  body and colours. Walk 5, jog 11 (~1.0 s), sprint 20 km/h (~1.2 s), sprint stops in ~0.75 s;
+  turn inertia, lean, camera arm/FOV respond to speed. Camera 3.3 m arm after a real death and
+  arrest. Sitting on the sea wall with a prompt. Boats: board and step ashore at the Gateway.
+  `people` suite 10/10. Peaks 558 draw calls, 1.48 M triangles (night promenade). Not done:
+  sari drape clips up close; women's faces angular; bench sitting, seated healing, "too far
+  from shore" refusal, yacht boarding untested; `eat` seen only as a still; outfit prebuild
+  adds 0.7–1.3 s to load. API: clips `sit, sitGround, eat`; `G.player.sitting`;
+  `G.playerSys.prompt`; left Alt walks; new files `src/player/looks.js`, `detail.js`.
+  Requests: LIFE `sitGround` + `build: { height }` (relayed); PLAY to show
+  `G.playerSys.prompt` (PEOPLE writes "Sit" into an empty `G.missions.prompt` for now); CITY
+  bench `y1` = seat height (was 0.95); core: a `walk` input action.
+
+- VEHICLES (322,720 tokens, 62 tool calls, 51 min): weight transfer (pitch, sprung roll, yaw
+  lag, slip). Before → after: taxi 60–0 18.0→18.5 m, roll 5.5→8.2°, dive 3.7→5.6°; sedan
+  radius@40 20.4→15.3 m, roll 2.2→4.0°; SUV 0–100 7.9→9.6 s, radius 18.3→19.5 m (now behind
+  the sedan); bus 60–0 17.4→over 26.7 m; bike 60–0 16.1→12.9 m; auto slalom roll 81°→28°,
+  tips only at full lock near 60. Yaw settle sedan 0.5 s, SUV 0.7, taxi 1.7, sports still 0.3.
+  Warm headlight pools, brake lamps and indicators by day; `sedan2/3`, `sports2/3`; `boat`
+  and `yacht` at the moorings plus a yacht at the Gateway (~x 239, z 496, tag `moored`); no
+  foot through the floor; 31 vehicle draw calls with 28 live. Drive suite 25/27, both failures
+  fixed by editing scenarios and passed alone; full suite not re-run. Not done: rounding the
+  round 1 models; boat spray blobby; breakables only tested with a synthetic collider. API:
+  `v.repair()`, `v.respray(color)`, `spec.traffic/water/floorY`, `vehicleSys.moorBoats()`,
+  `v.moor`, `v.shoreX/shoreZ`, events `vehicle:repair`, `vehicle:respray`; its two player
+  spotlights removed (RENDER's is the only one). Requests: RENDER softer `spray`; CITY
+  breakable props (it found none — check against CITY's claim at integration); PLAY to use
+  the Gateway yacht for `s_yacht`; LIFE to recheck AI cornering and braking gaps (relayed).
+
+- LANDMARKS (tokens: see table at round end): `landmarks` suite 35/35; 35 meshes, ~191k
+  triangles (101k Malabar Hill); no new program or texture. Own roll-call — silhouette:
+  Malabar Hill (wooded, joined to shore, lit ridge), Gateway, CST, Eros, High Court, Rajabai,
+  Town Hall, University hall, Flora Fountain, Churchgate, Regal, Crawford, Wankhede; weaker:
+  Nariman Point, Horniman, Kala Ghoda (horse lost against trees at night), Chowpatty; generic:
+  Ballard Estate. Added Soona Mahal, Wellington Fountain. Flood levels cut (Flora 0.85→0.24).
+  Not done: stone tiling close-ups; BMC, Taj, museum, GPO, Western Railway HQ only relit;
+  new colliders not drive-tested. Requests: CITY (Nariman filler towers too tall and grey,
+  cap ~60 m; a gap so Wankhede's bowl shows from Marine Drive; CHURCHGATE sign washes out at
+  night; no trees behind the horse at 54, 230); RENDER (`FLOODLIT` has `regal`, the id is
+  `regal_cinema`); core (the mapdata Malabar record no longer matches the hill, tip near
+  -1330, -340).
+
+- LIFE (351,170 tokens, 59 tool calls, 70 min): 60 s soaks, round 1 → now: Marine Drive
+  moving 45→84%, longest stuck 16→11.3 s, honks 62→8; CST 63→79.7%, 16→6.8 s, 35→14;
+  Causeway 75→96%, 14→10.1 s, 20→7; Regal 64→92%, 25→13.3 s, 127→10; Ballard noon 93%, 7.3 s.
+  ~27 live vehicles, no force-resolves, nobody in walls, AI 0.5–0.75 ms/step. Police standing
+  still: 3★ dead in 9.6 s, 4★ 2.3 s, 5★ 1.7 s after the first shot (first shots at 5.6–12.5 s);
+  1★ arrests; one ram and one roadblock in the 4★ chase. Suite 20/24: all four round-1 soaks
+  still miss at least one target (asserts left at the targets). Not fixed: 11 pedestrian
+  contacts at CST; waits over 8 s at roundabouts and unsignalled turns; Marine Drive still
+  looks sparse; rams rare; 2★ fleeing case untested. Caveat: "moving" = over 1 m/s and cars
+  now coast to reds. API: `G.traffic.pressed(road, end)`; free left on red. Requests: longer
+  greens at CST (core); does run-over `speed` include the pedestrian's own speed (VEHICLES);
+  a scratch folder per builder (two scratchpad file clashes this round, no damage found).
+- Round 2 builders total: 301,779 + 331,589 + 323,616 + 348,984 + 322,720 + 351,170 +
+  304,417 = 2,284,275.
+- Integration, idle machine: check-map 7,744 passed; smoke 4/4 and integ 6/6; load 5.6 s
+  (first boot 9.6 s); 62–125 fps, p95 16–24 ms; peak 565 draw calls; up to 1.54 M triangles
+  (boot view, over the 1.5 M budget); 46 programs (budget 40). Orchestrator fixes: `regal` →
+  `regal_cinema` floodlight id; harness `viewport` step; manual rows no longer show fps.

@@ -35,10 +35,10 @@ function ground(extra = 0) {
 }
 
 // Locomotion from standing to sprint. ph in cycles, v in m/s.
-export const strideLength = (v) => (v < 2.2 ? 1.05 + 0.3 * v / 1.4 : lerp(1.55, 3.5, ss(2, 7, v)));
+export const strideLength = (v) => (v < 2 ? 1.0 + 0.32 * v / 1.4 : lerp(1.46, 3.3, ss(1.6, 6.4, v)));
 function gait(ph, v, s) {
-  const run = ss(1.9, 3.2, v), spr = ss(4.8, 6.6, v), wk = min(1.25, max(0.25, v / 1.45));
-  const A = lerp(0.4 * wk, lerp(0.66, 0.95, spr), run), bias = lerp(0.05, lerp(0.22, 0.34, spr), run);
+  const run = ss(1.9, 3.2, v), spr = ss(3.9, 5.7, v), wk = min(1.25, max(0.25, v / 1.45));
+  const A = lerp(0.4 * wk, lerp(0.64, 0.84, spr), run), bias = lerp(0.05, lerp(0.22, 0.34, spr), run);
   for (const [T, S, F, o] of [[B.thighR, B.shinR, B.footR, 0], [B.thighL, B.shinL, B.footL, PI]]) {
     const th = ph * TAU + o, sw = max(0, cos(th + 0.25)), st = max(0, -cos(th));
     const a = bias + A * sin(th);
@@ -48,7 +48,7 @@ function gait(ph, v, s) {
     set(F, clamp(-(a - kn) * (0.75 - 0.45 * sw) - off * lerp(0.35, 0.6, run) + 0.16 * pow(max(0, sin(th)), 4) * (1 - run), -0.9, 0.6));
   }
   const w = ph * TAU, sw = sin(w), arm = lerp(0.36 * wk, lerp(0.62, 0.95, spr), run), el = lerp(0.24, lerp(1.35, 1.6, spr), run);
-  set(B.armR, -arm * sw - 0.02 * run, 0, lerp(0.07, 0.16, run)); set(B.armL, arm * sw - 0.02 * run, 0, -lerp(0.07, 0.16, run));
+  set(B.armR, -arm * sw - 0.02 * run, 0, lerp(0.05, 0.16, run)); set(B.armL, arm * sw - 0.02 * run, 0, -lerp(0.05, 0.16, run));
   set(B.foreR, el - 0.28 * sw * lerp(0.6, 1, run), 0, -0.12 * run); set(B.foreL, el + 0.28 * sw * lerp(0.6, 1, run), 0, 0.12 * run);
   set(B.handR, 0.05); set(B.handL, 0.05);
   const lean = lerp(0.02, lerp(0.11, 0.24, spr), run);
@@ -59,12 +59,20 @@ function gait(ph, v, s) {
   ground(run * lerp(0.035, 0.06, spr) * (0.5 - 0.5 * cos(2 * w + 0.6)));
   P[HX] = 0.018 * cos(w) * (1 - run) * -1;
 }
+// Standing on one hip, breathing, shifting weight now and then. People other than the player
+// (seeded variety `s.v`) also fold their arms, put a hand on the hip or clasp them behind.
 function stand(t, s, br = 1) {
-  const b = sin(t * 1.5 + s.o), slow = sin(t * 0.37 + s.o * 2), sh = slow * 0.5 + 0.5;
-  set(B.hips, 0, 0.03 * slow, 0.022 * slow); set(B.spine, 0.01 * b * br, 0, -0.02 * slow); set(B.chest, 0.018 * b * br - 0.01, 0.03 * sin(t * 0.23 + s.o), 0);
-  set(B.neck, -0.02); set(B.head, 0.02 * b, 0.22 * sin(t * 0.31 + s.o * 3) * sin(t * 0.17), 0);
-  arms(0.03 + 0.012 * b, 0.075, 0.16); set(B.handR, 0.06); set(B.handL, 0.06);
-  set(B.thighR, 0.04 + 0.05 * sh, 0.0, 0.05); set(B.shinR, -0.06 - 0.09 * sh); set(B.footR, 0.03 + 0.04 * sh, -0.12); set(B.thighL, 0.04 + 0.05 * (1 - sh), 0, -0.05); set(B.shinL, -0.06 - 0.09 * (1 - sh)); set(B.footL, 0.03 + 0.04 * (1 - sh), 0.12);
+  const b = sin(t * 1.5 + s.o), side = ss(-0.35, 0.35, sin(t * 0.21 + s.o * 2)), sw = side * 2 - 1, mid = 1 - abs(sw), l = br > 0 ? 1 : 0;
+  set(B.hips, 0, 0.05 * sw * l, 0.055 * sw * l); set(B.spine, 0.012 * b * br - 0.01, 0, -0.05 * sw * l); set(B.chest, 0.02 * b * br - 0.012, 0.04 * sin(t * 0.23 + s.o) * l, -0.012 * sw * l);
+  set(B.neck, -0.02); set(B.head, 0.02 * b - 0.02, 0.35 * sin(t * 0.31 + s.o * 3) * sin(t * 0.17) * l, 0.02 * sw * l);
+  arms(0.02 + 0.012 * b, 0.035, 0.26); add(B.armR, 0.04 * sw, -0.12); add(B.armL, -0.04 * sw, 0.12); set(B.handR, 0.1); set(B.handL, 0.1);
+  const v = l ? s.v || 0 : 0, w = v ? ss(-0.2, 0.15, sin(t * 0.16 + s.o * 5)) : 0, g = (bn, x, y, z) => { P[bn * 3] = lerp(P[bn * 3], x, w); P[bn * 3 + 1] = lerp(P[bn * 3 + 1], y, w); P[bn * 3 + 2] = lerp(P[bn * 3 + 2], z, w); };
+  if (v === 1) { g(B.armR, 0.42, 0, 0.05); g(B.foreR, 1.55, 0, -1.05); g(B.armL, 0.34, 0, -0.05); g(B.foreL, 1.42, 0, 1.05); }
+  else if (v === 2) { g(B.armR, -0.28, 0, 0.62); g(B.foreR, 0.5, 0, -1.25); }
+  else if (v === 3) { g(B.armR, -0.42, 0, 0.14); g(B.foreR, 0.35, 0, -0.75); g(B.armL, -0.42, 0, -0.14); g(B.foreL, 0.35, 0, 0.75); }
+  // The free leg bends and turns out; both stay planted.
+  const fr = 0.03 + 0.2 * max(0, -sw) * l, fl = 0.03 + 0.2 * max(0, sw) * l;
+  set(B.thighR, fr, -0.1, 0.055 + 0.02 * mid); set(B.shinR, -fr * 1.9); set(B.footR, fr * 0.9); set(B.thighL, fl, 0.1, -0.055 - 0.02 * mid); set(B.shinL, -fl * 1.9); set(B.footL, fl * 0.9);
   ground();
 }
 // Legs for clips that can be played while moving.
@@ -76,9 +84,31 @@ function sit(kind, t, s, c) {
   const hp = P[0], st = c.steer || 0;
   if (kind === 'bus') { arms(0.62, 0.02, 0.75); set(B.handR, -0.3); set(B.handL, -0.3); }
   else { arms(kind === 'bike' ? 0.72 : 0.82, kind === 'bike' ? 0.2 : 0.06, kind === 'bike' ? 0.55 : 0.72); P[B.armR * 3] += st * 0.22; P[B.armL * 3] -= st * 0.22; P[B.foreR * 3] -= st * 0.12; P[B.foreL * 3] += st * 0.12; }
-  const th = kind === 'bike' ? 1.12 : 1.42, kn = kind === 'bike' ? 1.5 : kind === 'bus' ? 1.45 : 1.02;
-  set(B.thighR, th - hp, 0, kind === 'bike' ? 0.32 : 0.1); set(B.thighL, th - hp, 0, kind === 'bike' ? -0.32 : -0.12); set(B.shinR, -kn); set(B.shinL, -kn - (kind === 'car' ? 0.1 : 0)); set(B.footR, kind === 'bike' ? 0.3 : 0.05); set(B.footL, kind === 'bike' ? 0.3 : 0.05);
+  const th = kind === 'bike' ? 1.12 : 1.64, kn = kind === 'bike' ? 1.5 : 0.62;
+  set(B.thighR, th - hp, 0, kind === 'bike' ? 0.32 : 0.1); set(B.thighL, th - hp, 0, kind === 'bike' ? -0.32 : -0.12); set(B.shinR, -kn); set(B.shinL, -kn - (kind === 'car' ? 0.06 : 0)); set(B.footR, kind === 'bike' ? 0.3 : -0.3); set(B.footL, kind === 'bike' ? 0.3 : -0.25);
   P[HX] = 0; P[HY] = 0.1 - HIP_Y; P[HZ] = 0; // the root sits on the seat
+}
+// Relaxed on a wall or bench; the root is on the seat.
+function perch(t, s) {
+  const b = sin(t * 1.5 + s.o), q = sin(t * 0.33 + s.o * 2), v = Math.floor(s.o * 3.9) % 4, look = sin(t * 0.27 + s.o * 3) * sin(t * 0.13 + s.o), swing = 0.07 * sin(t * 1.1 + s.o) * ss(0.1, 0.8, q);
+  const lean = [-0.1, 0.13, -0.42, -0.06][v];
+  set(B.hips, 0.12); set(B.spine, lean * 0.6 - 0.08 + 0.012 * b); set(B.chest, lean * 0.4 - 0.05 + 0.014 * b, 0.05 * q); set(B.neck, -lean * 0.3 + 0.02); set(B.head, -lean * 0.45 + 0.02 * b, 0.45 * look, 0);
+  const hp = P[0];
+  set(B.thighR, 1.47 - hp, 0.02, 0.09); set(B.thighL, 1.5 - hp, 0, -0.1); set(B.shinR, -1.42 + swing); set(B.shinL, -1.5 - swing); set(B.footR, -0.05); set(B.footL, -0.02);
+  arms(0.34, 0.06, 0.92); set(B.foreR, 0.92, 0, -0.22); set(B.foreL, 0.95, 0, 0.22); set(B.handR, -0.35); set(B.handL, -0.35); // hands on the thighs
+  if (v === 1) { set(B.armR, -0.42, 0, 0.3); set(B.foreR, 0.05); set(B.handR, 0.5); set(B.armL, -0.4, 0, -0.32); set(B.foreL, 0.05); set(B.handL, 0.5); set(B.shinR, -1.25 + swing); } // leaning back on both hands
+  else if (v === 2) { arms(0.68, 0.04, 1.05); set(B.foreR, 1.05, 0, -0.45); set(B.foreL, 1.0, 0, 0.45); set(B.handR, -0.2); set(B.handL, -0.2); } // elbows on knees, hands together
+  else if (v === 3) { set(B.armR, -0.2, 0, 0.3); set(B.foreR, 0.12); set(B.handR, 0.4); set(B.shinL, -1.3, 0, 0.16); set(B.shinR, -1.36, 0, -0.14); } // one hand on the wall, ankles crossed
+  P[HX] = 0; P[HY] = 0.1 - HIP_Y; P[HZ] = 0;
+}
+// On the ground: cross-legged, or knees up with the arms round them. The root is on the ground.
+function floorSit(t, s) {
+  const b = sin(t * 1.5 + s.o), look = sin(t * 0.27 + s.o * 3) * sin(t * 0.13 + s.o), knees = Math.floor(s.o * 5) % 2;
+  set(B.hips, 0.1); set(B.spine, -0.2 + 0.012 * b); set(B.chest, -0.12 + 0.014 * b); set(B.neck, 0.06); set(B.head, 0.1 + 0.02 * b, 0.45 * look);
+  const hp = P[0];
+  if (knees) { set(B.thighR, 2.2 - hp, 0, 0.05); set(B.thighL, 2.28 - hp, 0, -0.07); set(B.shinR, -1.32); set(B.shinL, -1.42); set(B.footR, -0.85); set(B.footL, -0.85); arms(0.98, 0.0, 0.45); set(B.foreR, 0.5, 0, -0.5); set(B.foreL, 0.55, 0, 0.5); }
+  else { set(B.thighR, 1.62 - hp, 0, 0.88); set(B.thighL, 1.62 - hp, 0, -0.88); set(B.shinR, -2.3, 0, 0.0); set(B.shinL, -2.2, 0, 0.0); set(B.footR, -0.5); set(B.footL, -0.5); arms(0.42, 0.24, 0.85); set(B.handR, -0.3); set(B.handL, -0.3); }
+  P[HX] = 0; P[HY] = 0.115 - HIP_Y; P[HZ] = 0;
 }
 // Lying on the back (dir 1) or on the front (dir −1); w = 0 standing … 1 down.
 function lie(w, dir, s, twist = 0) {
@@ -105,7 +135,7 @@ export const CLIPS = {
   idle: { loop: true, f: (t, s, c) => (c.speed > 0.25 ? gait(c.phase, c.speed, s) : stand(t, s)) },
   walk: { loop: true, f: (t, s, c) => gait(c.phase, max(0.5, c.speed), s) },
   run: { loop: true, f: (t, s, c) => gait(c.phase, max(2.6, c.speed), s) },
-  sprint: { loop: true, f: (t, s, c) => gait(c.phase, max(5.2, c.speed), s) },
+  sprint: { loop: true, f: (t, s, c) => gait(c.phase, max(4.4, c.speed), s) },
   flee: { loop: true, f: (t, s, c) => { gait(c.phase, max(3.4, c.speed), s); const w = 0.5 + 0.5 * sin(t * 7 + s.o); add(B.armR, 0.9 + 0.3 * w, 0, 0.35); add(B.armL, 1.0 - 0.3 * w, 0, -0.35); add(B.head, 0, 0.5 * sin(t * 2 + s.o)); } },
   jump: { dur: 0.75, f: (u, s, c) => { stand(0, s, 0); const a = k(u, [0, 0, 0.15, 0.6, 0.35, 0.1, 0.7, 0.5, 1, 0.1]); set(B.thighR, 0.3 + a * 1.1); set(B.shinR, -0.4 - a * 1.4); set(B.thighL, a * 0.5 - 0.1); set(B.shinL, -0.3 - a * 1.2); set(B.footL, -0.4); set(B.footR, -0.2); set(B.spine, -0.15); arms(0.4 + a * 0.5, 0.5, 0.9); P[HY] = -0.02; } },
   punch: { dur: 0.46, f: (u, s, c) => { base(0, s, c); const L = c.count % 2, h = k(u, [0, 0, 0.18, -0.35, 0.42, 1, 0.6, 0.9, 1, 0]), g = 1 - abs(2 * u - 1) * 0.3; set(B.hips, -0.06, (L ? -1 : 1) * 0.35 * h, 0); set(B.spine, -0.08, (L ? -1 : 1) * 0.25 * h); set(B.chest, -0.1, (L ? -1 : 1) * 0.35 * h); set(B.head, 0.1, (L ? 1 : -1) * 0.6 * h);
@@ -129,7 +159,10 @@ export const CLIPS = {
   bat: { loop: true, period: 3.2, f: (t, s) => { stand(0, s, 0); const u = (t / 3.2) % 1, sw = k(u, [0, 0, 0.45, 0, 0.58, -0.7, 0.72, 1.2, 0.85, 1.0, 1, 0]); set(B.hips, -0.15, 0.9 - 0.5 * max(0, sw)); set(B.spine, -0.35, 0.1); set(B.chest, -0.2, 0.35 * -sw); set(B.head, 0.3, -0.9 + 0.4 * max(0, sw)); set(B.thighR, 0.45, 0, 0.14); set(B.shinR, -0.55); set(B.footR, 0.15); set(B.thighL, 0.45, 0, -0.18); set(B.shinL, -0.55); set(B.footL, 0.15); set(B.armR, 0.55 + sw * 0.95, 0, -0.28); set(B.armL, 0.62 + sw * 0.95, 0, 0.36); set(B.foreR, 0.5 - 0.2 * sw); set(B.foreL, 0.42 - 0.2 * sw); ground(); } },
   bowl: { loop: true, period: 4, f: (t, s) => { const u = (t / 4) % 1; if (u < 0.45) gait(u * 6, 3.5 * ss(0, 0.15, u), s); else stand(t, s, 0); const r = k(u, [0, 0, 0.44, 0, 0.56, -3.1, 0.66, -5.6, 0.8, -6.2, 0.81, -6.283, 1, -6.283]); if (u > 0.44 && u < 0.81) { set(B.armR, -r, 0, 0.12); set(B.foreR, 0.05); set(B.armL, 1.9 * (1 - ss(0.5, 0.64, u)), 0, -0.2); set(B.spine, -0.5 * ss(0.56, 0.68, u) * (1 - ss(0.72, 0.81, u))); set(B.thighL, 0.7 * ss(0.44, 0.55, u) * (1 - ss(0.7, 0.8, u))); set(B.thighR, -0.45 * ss(0.5, 0.6, u) * (1 - ss(0.68, 0.8, u))); ground(); } } },
   field: { loop: true, f: (t, s, c) => { if (c.speed > 0.3) return gait(c.phase, c.speed, s); stand(t, s); const d = 0.5 + 0.5 * sin(t * 0.9 + s.o); set(B.hips, -0.25 * d); set(B.spine, -0.35 * d); set(B.head, 0.45 * d); set(B.thighR, 0.75 * d, 0, 0.2); set(B.shinR, -0.95 * d); set(B.footR, 0.4 * d); set(B.thighL, 0.75 * d, 0, -0.2); set(B.shinL, -0.95 * d); set(B.footL, 0.4 * d); arms(0.75 * d, 0.12, 0.4); ground(); } },
-  sitCar: { loop: true, f: (t, s, c) => sit('car', t, s, c) }, sitBike: { loop: true, f: (t, s, c) => sit('bike', t, s, c) }, sitBus: { loop: true, f: (t, s, c) => sit('bus', t, s, c) },
+  sitCar: { loop: true, f: (t, s, c) => sit('car', t, s, c) }, sitBike: { loop: true, f: (t, s, c) => sit('bike', t, s, c) }, sitBus: { loop: true, f: (t, s) => perch(t, s) },
+  sit: { loop: true, f: (t, s) => perch(t, s) },
+  sitGround: { loop: true, f: (t, s) => floorSit(t, s) },
+  eat: { dur: 2.8, f: (u, s, c) => { base(u * 2.8, s, c); const m = k(u, [0, 0, 0.14, 1, 0.24, 1, 0.38, 0.25, 0.52, 1, 0.62, 1, 0.78, 0.35, 1, 0]), chew = sin(u * 60) * (1 - m) * ss(0.2, 0.3, u) * (1 - ss(0.9, 1, u)), up = ss(0, 0.1, u) * (1 - ss(0.88, 1, u)); set(B.armR, 0.62 * up + 0.16 * m, 0, 0.1 + 0.16 * m); set(B.foreR, 0.2 + 1.05 * up + 0.92 * m, 0, -0.42 * m); set(B.handR, 0.25 * m); set(B.armL, 0.32 * up, 0, -0.05); set(B.foreL, 0.2 + 1.1 * up, 0, 0.3 * up); add(B.head, -0.16 * m + 0.015 * chew, 0.03 * chew); add(B.chest, -0.04 * m); } },
   openDoor: { dur: 0.45, f: (u, s) => { stand(0, s, 0); const a = k(u, [0, 0.1, 0.35, 1, 0.7, 0.9, 1, 0.3]); set(B.armR, 0.75 * a, 0, 0.05); set(B.foreR, 0.7 * a); set(B.chest, -0.08, -0.35 * a * (u > 0.4 ? -1 : 1)); set(B.spine, -0.08 * a); set(B.thighR, 0.25 * a); set(B.shinR, -0.3 * a); ground(); } },
   // enterCar / exitCar run from beside the seat to seated: the player code moves the root.
   enterCar: { dur: 0.62, f: (u, s, c) => { const w = ss(0.1, 0.95, u); blendTo(() => { stand(0, s, 0); const a = sin(PI * u); set(B.thighL, 1.2 * a, 0, 0.35 * a); set(B.shinL, -1.4 * a); set(B.spine, -0.35 * a); set(B.head, -0.3 * a); set(B.armR, 0.8 * a, 0, 0.3); ground(-0.12 * a); }, () => sit(c.bike ? 'bike' : 'car', 0, s, c), w); } },

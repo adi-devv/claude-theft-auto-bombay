@@ -90,7 +90,7 @@ export function buildFootpaths(G, group, F) {
       const rmin = Math.min(...r), rmax = Math.max(...r), omin = Math.min(...o), omax = Math.max(...o);
       if (rmax <= 0 || omin >= 0) { flush(); continue; }
       const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
-      if (rmin > 1.7 && omax < 0) { if (run && run[1] === x0 && run[1] - run[0] < 40) run[1] = x1; else { flush(); run = [x0, x1]; } continue; }
+      if (rmin > 0.6 && omax < 0) { if (run && run[1] === x0 && run[1] - run[0] < 40) run[1] = x1; else { flush(); run = [x0, x1]; } continue; }
       flush();
       let poly = [[x0, z0, r[0], o[0]], [x1, z0, r[1], o[1]], [x1, z1, r[2], o[2]], [x0, z1, r[3], o[3]]];
       const cut = [];
@@ -118,13 +118,13 @@ export function buildFootpaths(G, group, F) {
 
 // Top-down surface map: r grass, g sand / beaten earth, b plaza, a = 1 − rail ballast.
 export function buildSplat(G, pitches) {
-  const { map } = G.world, W = 1024, H = 1434, sx = W / (RECT.x1 - RECT.x0), sz = H / (RECT.z1 - RECT.z0);
+  const { map } = G.world, W = 768, H = 1076, sx = W / (RECT.x1 - RECT.x0), sz = H / (RECT.z1 - RECT.z0);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d', { willReadFrequently: true });
   const path = (poly) => { x.beginPath(); poly.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a - RECT.x0) * sx, (b - RECT.z0) * sz)); x.closePath(); };
   const layer = (surface, extra) => {
     x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.strokeStyle = '#fff';
-    for (const z of map.ZONES) if (z.surface === surface) { if (z.poly) path(z.poly); else { x.beginPath(); x.ellipse((z.circle.x - RECT.x0) * sx, (z.circle.z - RECT.z0) * sz, z.circle.r * sx, z.circle.r * sz, 0, 0, 7); } x.fill(); }
+    for (const z of map.ZONES) if (z.surface === surface && z.use !== 'restricted') { if (z.poly) path(z.poly); else { x.beginPath(); x.ellipse((z.circle.x - RECT.x0) * sx, (z.circle.z - RECT.z0) * sz, z.circle.r * sx, z.circle.r * sz, 0, 0, 7); } x.fill(); }
     extra?.();
     return x.getImageData(0, 0, W, H).data;
   };
@@ -132,6 +132,10 @@ export function buildSplat(G, pitches) {
   const sand = layer('sand', () => {
     // The beach slopes into the bay beyond the land outline.
     path([[-560, -770], [-612, -740], [-720, -800], [-840, -900], [-880, -1010], [-740, -1010], [-690, -920], [-640, -868], [-580, -815]]); x.fill();
+    // Desire lines worn across the maidans, corner to corner.
+    x.lineCap = 'round'; x.globalAlpha = 0.62;
+    for (const [a, b, c, d, e, f, w] of [[-222, -22, -186, 120, -134, 262, 2.0], [-226, 262, -178, 128, -132, 6, 1.6], [-222, -98, -130, -140, -92, -224, 2.0], [-224, -226, -120, -120, -50, -60, 1.6], [-46, -274, 20, -390, 40, -470, 2.0], [-116, -548, 10, -430, 128, -352, 2.0]]) { x.beginPath(); x.moveTo((a - RECT.x0) * sx, (b - RECT.z0) * sz); x.quadraticCurveTo((c - RECT.x0) * sx, (d - RECT.z0) * sz, (e - RECT.x0) * sx, (f - RECT.z0) * sz); x.lineWidth = w * sx; x.stroke(); }
+    x.globalAlpha = 1;
     for (const p of pitches) { x.save(); x.translate((p.x - RECT.x0) * sx, (p.z - RECT.z0) * sz); x.rotate(p.heading); x.globalAlpha = 0.72; x.fillRect(-1.6 * sx, -11.5 * sz, 3.2 * sx, 23 * sz); x.restore(); }
   }).slice();
   const plaza = layer('plaza').slice();
@@ -218,7 +222,7 @@ export function buildLand(G, group, F, splat) {
 }
 
 export function buildSea(G, group) {
-  const { map } = G.world, W = 384, H = 538, d8 = new Uint8Array(W * H), L = map.LAND;
+  const { map } = G.world, W = 240, H = 336, d8 = new Uint8Array(W * H), L = map.LAND;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = RECT.x0 + ((i + 0.5) / W) * (RECT.x1 - RECT.x0), z = RECT.z0 + ((j + 0.5) / H) * (RECT.z1 - RECT.z0);
     if (map.isLand(x, z)) continue;
@@ -253,12 +257,14 @@ export function buildEdges(G, chunkGeo, F, out) {
       const zone = map.zoneAt(mx + ox * 4, mz + oz * 4);
       if (zone && (zone.surface === 'sand' || zone.id === 'gateway_plaza')) continue;
       if (bay && inSandSlope(mx + ox * 12, mz + oz * 12) && mz < -790) continue;
-      const g = chunkGeo(mx, mz);
-      g.at(mx, 0, mz, h).flood(0).mat('concrete', '#b9b2a2', { seed: 9 });
-      g.box(-0.75, -3, -l / 2 - 0.05, 0, KERB + 0.62, l / 2 + 0.05, 3, { front: false, back: false });
-      g.mat('plain', '#cfc8b6').box(-0.86, KERB + 0.62, -l / 2 - 0.05, 0.08, KERB + 0.78, l / 2 + 0.05, 3, { front: false, back: false, bottom: true });
-      colliders.addBox(mx + ox * 0.4, mz + oz * 0.4, 0.42, l / 2 + 0.1, h, { y0: -3, y1: 0.95, tag: 'seawall', low: true });
-      colliders.addBox(mx + ox * 2.6, mz + oz * 2.6, 0.9, l / 2 + 0.3, h, { y0: -5, y1: 2.6, tag: 'sea', low: true });
+      const g = chunkGeo(mx, mz), wx = Math.sin(h), wz = -Math.cos(h);
+      for (const [z0, z1] of out.jets.spans(mx, mz, h, l / 2 + 0.05)) {
+        const c = -(z0 + z1) / 2, hl = (z1 - z0) / 2, ends = { front: z0 > -l / 2, back: z1 < l / 2 };
+        g.at(mx, 0, mz, h).flood(0).mat('concrete', '#b9b2a2', { seed: 9 }).box(-0.75, -3, z0, 0, KERB + 0.62, z1, 3, ends);
+        g.mat('plain', '#cfc8b6').box(-0.86, KERB + 0.62, z0, 0.08, KERB + 0.78, z1, 3, { ...ends, bottom: true });
+        colliders.addBox(mx + ox * 0.4 + wx * c, mz + oz * 0.4 + wz * c, 0.42, hl + 0.05, h, { y0: -3, y1: KERB + 0.78, tag: 'parapet', low: true, ref: { seaHeading: h - Math.PI / 2 } });
+      }
+      for (const [z0, z1] of out.jets.spans(mx + ox * 2.6, mz + oz * 2.6, h, l / 2 + 0.3, 0.7)) { const c = -(z0 + z1) / 2; colliders.addBox(mx + ox * 2.6 + wx * c, mz + oz * 2.6 + wz * c, 0.9, (z1 - z0) / 2, h, { y0: -5, y1: 2.6, tag: 'sea', low: true }); }
       if (bay) {
         const R = G.rng.at('tetra', a.x, a.z);
         for (let k = 0; k < l / 1.7; k++) for (let row = 0; row < 5; row++) {
@@ -279,12 +285,14 @@ export function buildEdges(G, chunkGeo, F, out) {
       if (inSandSlope(x, z)) continue;
       const near = roadnet.nearest(x, z, 34);
       if (near && near.road.id.startsWith('md')) continue;
-      const g = chunkGeo(x, z);
-      g.at(x, 0, z, h).flood(0).mat('rustic', '#7d766a', { seed: k & 7 }).box(-1.0, -4, -l, 0.6, 0.22, l, 2.4, { front: false, back: false });
-      g.mat('ashlar', '#a39a88').box(-1.05, 0.22, -l, -0.55, 0.6, l, 2.4, { front: false, back: false });
-      colliders.addBox(x, z, 0.9, l, h, { y0: -4, y1: 0.7, tag: 'quay', low: true });
-      const ox = -Math.cos(h), oz = -Math.sin(h);
-      colliders.addBox(x + ox * 3, z + oz * 3, 1.2, l, h, { y0: -5, y1: 2.6, tag: 'sea', low: true });
+      const g = chunkGeo(x, z), ox = -Math.cos(h), oz = -Math.sin(h), wx = Math.sin(h), wz = -Math.cos(h);
+      g.at(x, 0, z, h).flood(0).mat('rustic', '#7d766a', { seed: k & 7 }).box(-1.0, -4, -l, 0.6, 0.12, l, 2.4, { front: false, back: false });
+      for (const [z0, z1] of out.jets.spans(x, z, h, l)) {
+        const c = -(z0 + z1) / 2, hl = (z1 - z0) / 2;
+        g.mat('ashlar', '#a39a88').box(-1.05, 0.12, z0, -0.45, 0.62, z1, 2.4);
+        colliders.addBox(x + wx * c, z + wz * c, 0.9, hl, h, { y0: -4, y1: 0.62, tag: near && near.road.seaSide ? 'parapet' : 'quay', low: true, ref: { seaHeading: h - Math.PI / 2 } });
+      }
+      for (const [z0, z1] of out.jets.spans(x + ox * 3, z + oz * 3, h, l, 1.0)) { const c = -(z0 + z1) / 2; colliders.addBox(x + ox * 3 + wx * c, z + oz * 3 + wz * c, 1.2, (z1 - z0) / 2, h, { y0: -5, y1: 2.6, tag: 'sea', low: true }); }
     }
   }
 }
@@ -308,7 +316,7 @@ export function buildRail(G, chunkGeo, F, out) {
       const cut = Math.min(p.y, q.y) < -0.02;
       if (cut) strip(-r.half, r.half, 0, 'plain', '#5b5148', 2.5);
       for (let k = 0; k < r.tracks; k++) {
-        for (let u = 0; u < 5; u++) { const z = e - (u + 0.5) * (l / 5), y = y0 + (y1 - y0) * ((u + 0.5) / 5) + 0.07; g.mat('concrete', '#77706a'); g.floor(off(k) - 1.25, z - 0.14, off(k) + 1.25, z + 0.14, y, 3); }
+        for (let u = 0; u < 5; u++) { const z = e - (u + 0.5) * (l / 5), y = y0 + (y1 - y0) * ((u + 0.5) / 5) + 0.07; g.mat('concrete', '#a8a093', { seed: u }).box(off(k) - 1.3, y - 0.1, z - 0.13, off(k) + 1.3, y + 0.02, z + 0.13, 3, { back: false, left: false, right: false }); }
         for (const x of [-0.8, 0.8]) { strip(off(k) + x - 0.05, off(k) + x + 0.05, 0.22, 'metal', '#8f8a84'); g.mat('plain', '#4a3628'); g.quad([off(k) + x + 0.05, y0 + 0.05, e], [off(k) + x + 0.05, y1 + 0.05, -e], [off(k) + x + 0.05, y1 + 0.22, -e], [off(k) + x + 0.05, y0 + 0.22, e]); g.quad([off(k) + x - 0.05, y1 + 0.05, -e], [off(k) + x - 0.05, y0 + 0.05, e], [off(k) + x - 0.05, y0 + 0.22, e], [off(k) + x - 0.05, y1 + 0.22, -e]); }
       }
       // Retaining walls and parapet of the cutting; a plain boundary wall on the flat.
@@ -318,11 +326,12 @@ export function buildRail(G, chunkGeo, F, out) {
           if (F.roadDist(wx, wz) > 0.2) { g.mat('concrete', '#8d877b').box(x - 0.3, -2.0, -e, x + 0.3, KERB, e, 3); }
           continue;
         }
+        if (r.platform && !cut && s < 18) continue; // the station end stands open
         g.mat('rustic', '#6b645a', { seed: 5 });
         const lo = Math.min(y0, y1) - 0.2;
         g.box(x - 0.28, lo, -e, x + 0.28, 2.1, e, 3, { front: false, back: false });
         g.mat('plain', '#9a9384').box(x - 0.36, 2.1, -e, x + 0.36, 2.26, e, 3, { front: false, back: false, bottom: true });
-        if (s > (r.platform?.from ?? 0) + 6 || r.id !== 'western') colliders.addBox(wx, wz, 0.35, e, h, { y0: -7, y1: 2.3, tag: 'railwall' });
+        colliders.addBox(wx, wz, 0.35, e, h, { y0: -7, y1: 2.3, tag: 'railwall' });
       }
       // Overhead line: portal every 42 m, contact and messenger wires.
       const W = r.half - 0.6;
@@ -333,7 +342,17 @@ export function buildRail(G, chunkGeo, F, out) {
         for (let k = 0; k < r.tracks; k++) g.box(off(k) - 0.05, y0 + 5.7, -0.05, off(k) + 0.05, y0 + 6.9, 0.05, 2);
       }
       for (let k = 0; k < r.tracks; k++) for (const dy of [5.65, 6.7]) { g.mat('plain', '#26221f'); const o = off(k), t = 0.018; g.quad([o - t, y0 + dy, e], [o + t, y0 + dy, e], [o + t, y1 + dy, -e], [o - t, y1 + dy, -e]); g.quad([o, y0 + dy - t, e], [o, y1 + dy - t, -e], [o, y1 + dy + t, -e], [o, y0 + dy + t, e]); g.quad([o, y1 + dy - t, -e], [o, y0 + dy - t, e], [o, y0 + dy + t, e], [o, y1 + dy + t, -e]); }
+      // Side platforms against the boundary walls, under sheet roofs on brackets.
+      if (r.platform && !cut && s < r.platform.to) for (const sd of [-1, 1]) {
+        const xa = sd * (off(r.tracks - 1) + 1.32), xb = sd * (r.half - 0.28), x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), T = y0 + 0.92; if (x1 - x0 < 0.9) continue;
+        if (s < 12) { if (s < 6) { g.mat('concrete', '#a29b8c').quad([x0, y0, e], [x1, y0, e], [x1, T, -e], [x0, T, -e], 0, 0, 1, 2); g.wall(x0, -e, x0, e, y0 - 0.1, y0 + 0.05); } else g.mat('concrete', '#a29b8c').box(x0, y0, -e, x1, T, e, 2.4, { front: false, back: false }); continue; }
+        g.mat('concrete', '#a29b8c').box(x0, y0, -e, x1, T, e, 2.4, { front: false, back: false }); g.mat('plain', '#c9a227'); if (sd > 0) g.floor(x0, -e, x0 + 0.2, e, T + 0.005); else g.floor(x1 - 0.2, -e, x1, e, T + 0.005);
+        if (r.id === 'western') { const o = sd * (r.half - 0.2), q = sd * (off(r.tracks - 1) + 0.9), a = Math.min(o, q), b = Math.max(o, q), ya = o < q ? 4.5 : 4.0, yb = o < q ? 4.0 : 4.5; g.mat('container', '#7f8d92').quad([a, y0 + ya, e], [b, y0 + yb, e], [b, y0 + yb, -e], [a, y0 + ya, -e], 0, 0, 1.5, 1.5); g.quad([b, y0 + yb - 0.04, e], [a, y0 + ya - 0.04, e], [a, y0 + ya - 0.04, -e], [b, y0 + yb - 0.04, -e], 0, 0, 1.5, 1.5); if (Math.round(s / st) % 2) { g.mat('metal', '#4f5a60').box(o - 0.1, T, -0.1, o + 0.1, y0 + 4.5, 0.1, 2); } }
+        if (Math.round(s / st) % 4 === 1) { const bx = sd * (r.half - 0.62); g.mat('smooth', '#2f5a4a').box(bx - 0.22, T + 0.4, -0.9, bx + 0.22, T + 0.46, 0.9, 2, { bottom: true }); g.mat('plain', '#4a4a48').box(bx - 0.18, T, -0.75, bx + 0.18, T + 0.4, -0.65, 2).box(bx - 0.18, T, 0.65, bx + 0.18, T + 0.4, 0.75, 2); }
+        if (r.id === 'western' && Math.round(s / st) % 6 === 2) out.landmarkSigns0.push({ key: 'CHURCHGATE', x: mx + Math.cos(h) * sd * (r.half - 0.42), y: T + 2.0, z: mz + Math.sin(h) * sd * (r.half - 0.42), heading: h - sd * Math.PI / 2, w: 3.6, h: 0.62 });
+      }
       // Platforms between pairs of tracks, with steel-and-sheet canopies.
+      if (r.platform && s < 6 && !cut) for (let k = 0; k < r.tracks - 1; k += 2) { const c = (off(k) + off(k + 1)) / 2, w = r.gauge / 2 - 1.32; g.mat('concrete', '#a29b8c').quad([c - w, y0, e], [c + w, y0, e], [c + w, y0 + 0.92, -e], [c - w, y0 + 0.92, -e], 0, 0, 1, 2); g.tri([c - w, y0, -e], [c - w, y0, e], [c - w, y0 + 0.92, -e]); g.tri([c + w, y0, e], [c + w, y0, -e], [c + w, y0 + 0.92, -e]); }
       if (r.platform && s >= r.platform.from + 6 && s < r.platform.to && !cut) {
         for (let k = 0; k < r.tracks - 1; k += 2) {
           const c = (off(k) + off(k + 1)) / 2, w = r.gauge / 2 - 1.32;
@@ -348,6 +367,13 @@ export function buildRail(G, chunkGeo, F, out) {
         }
       }
     }
-    // End of the line beyond the map: a dark portal.
+    // Platforms can be walked on: a 6 m ramp at the station end, then 0.92 m up.
+    if (r.platform) out.platforms.push((x, z) => {
+      const [ax, az] = r.pts[0], [bx, bz] = r.pts[1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, s = (x - ax) * ux + (z - az) * uz; if (s < 0 || s > Math.min(r.platform.to, L)) return null;
+      const o = (x - ax) * -uz + (z - az) * ux, w = r.gauge / 2 - 1.3, rise = 0.13 + 0.92 * Math.min(1, s / 6);
+      if (Math.abs(o) > off(r.tracks - 1) + 1.32) return Math.abs(o) < r.half ? rise : null;
+      for (let k = 0; k < r.tracks - 1; k += 2) if (Math.abs(o - (off(k) + off(k + 1)) / 2) < w) return rise;
+      return null;
+    });
   }
 }

@@ -14,6 +14,8 @@ export const GLYPH = {
   arch: 'M3 21V4h18v17h-4.500v-8a4.500 4.500 0 0 0-9 0v8z',
   tower: 'M12 1.500l2.500 5.500v11h-5V7z M6.500 19h11v2.500h-11z',
   film: 'M3 5h18v14H3z M5 7h2v2H5z M5 11h2v2H5z M5 15h2v2H5z M17 7h2v2h-2z M17 11h2v2h-2z M17 15h2v2h-2z',
+  pav: 'M3 11c0-4.500 4-7 9-7s9 2.500 9 7z M2 12.500h20v2.500H2z M3.500 16.500h17c0 2.500-2 4-4 4h-9c-2 0-4-1.500-4-4z',
+  boat: 'M11 2h2v10h-2z M14 4l6 8h-6z M10 5v7H5z M2 14h20l-3 6H5z',
   train: 'M6 3h12a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3l2 3h-2.500l-2-3h-5l-2 3H5l2-3a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2z M6.500 6v5h11V6z M7 13.200h2.200v2H7z M14.800 13.200H17v2h-2.200z',
   stadium: 'M12 5c5.500 0 10 3 10 7s-4.500 7-10 7-10-3-10-7 4.500-7 10-7z M12 8.500c-3.600 0-6.500 1.500-6.500 3.500s2.900 3.500 6.500 3.500 6.500-1.500 6.500-3.500-2.900-3.500-6.500-3.500z',
   pin: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7z M12 6.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
@@ -55,6 +57,7 @@ export const C = {
 export const KIND = {
   mission: { glyph: 'tiffin', color: C.lamp }, objective: { glyph: 'target', color: C.hibiscus }, target: { glyph: 'car', color: C.hibiscus },
   arms: { glyph: 'umbrella', color: C.orchid }, food: { glyph: 'cup', color: C.leaf }, garage: { glyph: 'wrench', color: C.sea },
+  vadapav: { glyph: 'pav', color: '#ff9d3c' }, boat: { glyph: 'boat', color: C.sea },
   race: { glyph: 'flag', color: '#ff8fc0' }, checkpoint: { glyph: 'flag', color: '#ff8fc0' }, fare: { glyph: 'person', color: '#ffe06a' },
   hospital: { glyph: 'cross', color: '#ffffff' }, police: { glyph: 'shield', color: '#7fb2ff' }, waypoint: { glyph: 'pin', color: C.cream },
 };

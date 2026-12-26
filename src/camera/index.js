@@ -12,13 +12,24 @@ export default function create(G) {
   const P = G.player, I = G.input;
   let forced = null;              // mode requested through setMode, null = automatic
   let mode = 'foot', cycle = 0, yaw = P.heading, pitch = -0.12, lookT = 9, offYaw = 0, offPitch = 0;
-  let arm = 5, fov = 58, trauma = 0, t = 0, side = 0.4, back = false, orbit = 0;
+  let arm = 5, fov = 58, trauma = 0, t = 0, side = 0.4, back = false, orbit = 0, hid = false;
   const piv = new THREE.Vector3().copy(P.pos), now = { p: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 58 }, was = { p: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 58 };
   const want = new THREE.Vector3(), dir = new THREE.Vector3(), rayO = new THREE.Vector3(), rayD = new THREE.Vector3();
-  let snapNext = true, ax = 0, slowAy = 0;
+  let fresh = true, snapNext = true, ax = 0, slowAy = 0;
 
   const forward = (y, p, out) => out.set(Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
   const solid = (s) => !(s.type === 'circle' && s.r < 0.6) && s.y1 > 0.9 && !s.breakable; // posts and kerb rails do not push the camera
+  // Is a point within r of the inside of a solid shape?
+  const near = [];
+  function inside(x, y, z, r = 0.22) {
+    const C = G.world.colliders; if (!C) return false;
+    for (const s of C.query(x, z, r, near)) {
+      if (!solid(s) || y < s.y0 - 0.1 || y > s.y1 + 0.15) continue;
+      const dx = x - s.x, dz = z - s.z; if (s.type === 'circle') { if (Math.hypot(dx, dz) < s.r + r) return true; continue; }
+      if (Math.abs(dx * s.cos + dz * s.sin) < s.hx + r && Math.abs(-dx * s.sin + dz * s.cos) < s.hz + r) return true;
+    }
+    return false;
+  }
   // Longest unobstructed arm from the pivot along −dir.
   function clear(o, d, len) {
     const C = G.world.colliders;
@@ -26,7 +37,9 @@ export default function create(G) {
     let best = len;
     const rx = -d.z, rz = d.x, rl = Math.hypot(rx, rz) || 1;
     for (const k of [0, 0.3, -0.3]) { const h = C.raycast(o.x + (rx / rl) * k, o.y, o.z + (rz / rl) * k, -d.x, -d.y, -d.z, len + 0.35, solid); if (h && h.dist - 0.35 < best) best = h.dist - 0.35; }
-    return Math.max(0.35, best);
+    // Rays that start inside a shape miss it, so walk the end in until it is in the open.
+    while (best > 0.35 && inside(o.x - d.x * best, o.y - d.y * best, o.z - d.z * best)) best -= 0.25;
+    return Math.max(0.3, best);
   }
   const groundClamp = (p) => { const g = (G.world.groundY(p.x, p.z) ?? 0) + 0.32; if (p.y < g) p.y = g; };
 
@@ -67,27 +80,47 @@ export default function create(G) {
     yaw = v.heading; now.yaw = v.heading + offYaw + (back ? Math.PI : 0) + v.yawRate * 0.05; now.pitch = -0.05 + v.pitch * 0.6 + offPitch; now.roll = v.roll * (s.twoWheeler ? 0.55 : 0.5); now.fov = 66 + 10 * clamp(Math.abs(v.speed) / 45, 0, 1); piv.copy(now.p); arm = 0.5;
   }
 
+  // After a teleport: look the way the player faces if there is room behind, else turn to the
+  // nearest heading with a full arm.
+  function openYaw(len) {
+    let best = P.heading, bs = -1;
+    rayO.set(P.pos.x, P.pos.y + 1.5, P.pos.z);
+    for (let k = 0; k <= 12; k++) for (const sg of k ? [1, -1] : [1]) { const a = P.heading + sg * k * 0.262; forward(a, -0.12, dir); const f = clear(rayO, dir, len) - k * 0.12; if (f > bs + 0.05) { bs = f; best = a; } if (!k && f >= len - 0.05) return a; }
+    return wrap(best);
+  }
+  let lift = 0, sideShift = 0;
   function orbitCam(dt, aim) {
+    if (fresh) { fresh = false; yaw = openYaw(3.6); }
     const look = I.look;
     if (look.dx || look.dy) { const k = aim ? 0.62 : 1; yaw = wrap(yaw + look.dx * SENS * k); pitch = clamp(pitch - look.dy * SENS * k, -1.15, 0.85); lookT = 0; } else lookT += dt;
     if (aim && !I.locked) { yaw = wrap(yaw + I.axis('moveX') * 0.0); }
     // With no pointer lock (or an idle mouse) drift round behind the player as they move.
-    if (!aim && P.speed > 0.7 && lookT > (I.locked ? 2.5 : 0.7)) { const d = wrap(P.heading - yaw); if (Math.abs(d) < 2.5) yaw = wrap(yaw + d * (1 - Math.exp(-(P.speed > 5 ? 1.5 : 1.0) * dt))); pitch = damp(pitch, -0.14, 1, dt); }
-    const crouch = P.inCover && !aim ? 0.45 : 0, y = P.pos.y + (aim ? 1.58 : 1.5) - crouch, low = P.mode === 'dead' ? 0.6 : 0;
+    if (!aim && !P.sitting && P.speed > 0.7 && lookT > (I.locked ? 2.5 : 0.7)) { const d = wrap(P.heading - yaw); if (Math.abs(d) < 2.5) yaw = wrap(yaw + d * (1 - Math.exp(-(P.speed > 5 ? 1.5 : 1.0) * dt))); pitch = damp(pitch, -0.14, 1, dt); }
+    const crouch = P.inCover && !aim ? 0.45 : 0, y = P.pos.y + (aim ? 1.58 : 1.5) - crouch, sit = !!P.sitting, low = P.mode === 'dead' ? 0.6 : sit ? 0.72 : 0;
     side = damp(side, aim ? 0.52 : 0.28, 9, dt);
     const cy = yaw + (back && !aim ? Math.PI : 0), rx = Math.cos(cy), rz = Math.sin(cy);
     want.set(P.pos.x, y - low, P.pos.z);
-    if (snapNext) piv.copy(want); else { piv.x = damp(piv.x, want.x, 22, dt); piv.z = damp(piv.z, want.z, 22, dt); piv.y = damp(piv.y, want.y, 10, dt); }
+    if (snapNext) piv.copy(want); else { const k = aim ? 24 : 11; piv.x = damp(piv.x, want.x, k, dt); piv.z = damp(piv.z, want.z, k, dt); piv.y = damp(piv.y, want.y, 10, dt); }
+    const run = clamp(P.speed / 5.6, 0, 1);
     forward(cy, pitch, dir);
     // Shoulder offset, pulled in if there is a wall beside the player.
-    let so = side; const C = G.world.colliders, h = C?.raycast(piv.x, piv.y, piv.z, rx, 0, rz, side + 0.3, solid); if (h) so = Math.max(0, h.dist - 0.3);
+    let shift = 0, so = side; const C = G.world.colliders, h = C?.raycast(piv.x, piv.y, piv.z, rx, 0, rz, side + 0.3, solid); if (h) so = Math.max(0, h.dist - 0.3);
+    while (so > 0 && inside(piv.x + rx * so, piv.y, piv.z + rz * so)) so = Math.max(0, so - 0.1);
     rayO.set(piv.x + rx * so, piv.y, piv.z + rz * so);
-    const len = aim ? 1.55 : cycle === 1 ? 5.4 : cycle === 2 ? 2.6 : 3.7 + Math.min(0.7, P.speed * 0.1), free = clear(rayO, dir, len);
-    arm = snapNext ? free : free < arm ? damp(arm, free, 24, dt) : damp(arm, free, aim ? 12 : 4.5, dt);
+    const len = aim ? 1.55 : (sit ? 4.6 : cycle === 1 ? 5.0 : cycle === 2 ? 2.5 : 3.3) + run * 0.9;
+    let free = clear(rayO, dir, len);
+    // Tight on this side: look from straight behind, then over the other shoulder.
+    if (!aim && free < len - 0.6) for (const alt of [0, -side]) { rayD.set(piv.x + rx * alt, piv.y, piv.z + rz * alt); if (inside(rayD.x, rayD.y, rayD.z)) continue; const f = clear(rayD, dir, len); if (f > free + 0.6) { free = f; shift = alt - so; } }
+    sideShift = snapNext ? shift : damp(sideShift, shift, 6, dt); if (Math.abs(sideShift) > 0.005) { rayO.x += rx * sideShift; rayO.z += rz * sideShift; free = clear(rayO, dir, len); }
+    // Backed against a wall: rise and look down over the player rather than press into them.
+    if (!aim && free < 1.5) { let up = 0; for (const e of [0.35, 0.65, 0.95]) { forward(cy, pitch - e, want); const f = clear(rayO, want, len); if (f > free + 0.3) { free = f; up = e; } } lift = snapNext ? up : damp(lift, up, 7, dt); } else lift = snapNext ? 0 : damp(lift, 0, 4, dt);
+    if (lift > 0.01) { forward(cy, pitch - lift, dir); free = clear(rayO, dir, len); }
+    arm = snapNext || free < arm ? free : damp(arm, free, aim ? 12 : 3.2, dt); // in at once, out slowly
     now.p.copy(rayO).addScaledVector(dir, -arm); groundClamp(now.p);
-    now.yaw = cy; now.pitch = pitch; now.roll = 0;
-    const f = aim ? (P.weapon === 'rifle' ? 36 : 44) : 57 + (P.sprinting ? 6 : 0);
-    now.fov = snapNext ? f : damp(was.fov, f, aim ? 14 : 6, dt);
+    now.yaw = cy; now.pitch = pitch - lift; now.roll = 0;
+    if (!aim && run > 0.05) { const w = (P.character?.ctx?.phase ?? 0) * Math.PI * 2, b = run * run; now.p.y += Math.sin(w * 2) * 0.022 * b; now.roll = Math.sin(w) * 0.0045 * b; }
+    const f = aim ? (P.weapon === 'rifle' ? 36 : 44) : sit ? 62 : 55 + 11 * run * run;
+    now.fov = snapNext ? f : damp(was.fov, f, aim ? 14 : 4, dt);
   }
 
   function cinematic(dt) {
@@ -104,7 +137,7 @@ export default function create(G) {
       forward(now.yaw, now.pitch, rayD); out.origin = (out.origin || new THREE.Vector3()).copy(now.p).addScaledVector(rayD, Math.max(0, arm - 0.1)); out.dir = (out.dir || new THREE.Vector3()).copy(rayD);
       return out;
     },
-    snap() { snapNext = true; yaw = P.heading; offYaw = offPitch = 0; pitch = -0.12; },
+    snap() { snapNext = fresh = true; yaw = P.heading; offYaw = offPitch = 0; pitch = -0.12; },
     get mode() { return mode; }, get yaw() { return yaw; }, get pitch() { return mode === 'aim' ? pitch : 0; }, get fov() { return now.fov; }, get position() { return now.p; },
   };
 
@@ -133,6 +166,8 @@ export default function create(G) {
       if (cut || was.p.distanceToSquared(now.p) > 100) { was.p.copy(now.p); was.yaw = now.yaw; was.pitch = now.pitch; was.fov = now.fov; was.roll = now.roll || 0; snapNext = false; }
     },
     frame(alphaIn) {
+      // Too close to show the player without filling the frame: leave the figure out.
+      const rt = P.character?.root; if (rt) { const hide = !G.debugCam && !P.vehicle && P.mode !== 'cutscene' && (mode === 'foot' || mode === 'aim') && arm < 0.75; if (hide !== hid) { hid = hide; rt.visible = !hide; } }
       if (mode === 'free') return;
       const a = G.params.manual ? 1 : alphaIn, cam = G.camera;
       cam.position.lerpVectors(was.p, now.p, a);
