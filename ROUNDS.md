@@ -28,6 +28,11 @@ design calls made without asking.
   may continue till 8 without my approval."** Run rounds 1–8 back to back without asking;
   commit, tag, push and log each; after round 8 stop all work and give the full report.
   Read as "stop working", not "power off the computer" — the report says so.
+- **HARD STOP (user, 26 Dec 2026, start of round 2): "stop if my weekly limit reaches 70%".**
+  Check `get_usage` (Weekly · all models) before launching any builders, each time a builder
+  or critic reports back, and before each critic. At 70% or more: launch nothing new, stop
+  running subagents, leave the last committed build as the working build, report and wait.
+  It was 55% when round 2's seven builders launched.
 - The user wants the round-by-round task list re-posted with every reply (call
   `update_plan` with the full list in every turn).
 - Subagent token counts come from the `<usage><subagent_tokens>` figure in each completion
