@@ -43,6 +43,10 @@ const ARMS = [
   { id: 'ammo_shotgun', name: 'Shells × 18', note: 'Dockyard Pump', price: 950, ammoFor: 'shotgun', ammo: 18 },
   { id: 'ammo_rifle', name: 'Rifle rounds × 90', note: 'Bandar Carbine', price: 2200, ammoFor: 'rifle', ammo: 90 },
   { id: 'vest', name: 'Lined raincoat', note: 'Full armour', price: 4500, armour: 100 },
+  { id: 'bat', name: 'Gully Bat', note: 'English willow, almost', price: 450, weapon: 'bat', ammo: 0 },
+  { id: 'lathi', name: 'Lathi', note: 'Male bamboo, brass ends', price: 300, weapon: 'lathi', ammo: 0 },
+  { id: 'revolver', name: 'Bandobast .38 revolver', note: '18 rounds included', price: 8500, weapon: 'revolver', ammo: 18 },
+  { id: 'ammo_revolver', name: 'Revolver rounds × 24', note: 'Bandobast .38', price: 700, ammoFor: 'revolver', ammo: 24 },
 ];
 const GARAGE = [
   { id: 'repair', name: 'Panel beat & repair', note: 'Vehicle back to full health', price: 1200, repair: true },
@@ -191,6 +195,8 @@ export function createShops(G) {
       if (it.weapon && p.weapons[it.weapon].owned) off = 'Already yours';
       if (it.ammoFor && !p.weapons[it.ammoFor].owned) off = 'You need the weapon first';
       if (it.health && p.health >= p.maxHealth) off = 'You are full';
+      if (it.health && G.playerSys?.eating?.active) off = 'Finish that one first';
+      if (it.health && p.vehicle) off = 'Get out and come to the counter';
       if (it.armour && p.armour >= 100) off = 'Already wearing one';
       if (it.repair) {
         if (!p.vehicle) off = 'Bring a vehicle';
@@ -207,11 +213,10 @@ export function createShops(G) {
     if (!it) return { ok: false, msg: 'Not on the menu' };
     if (it.off) { G.audio?.play?.('deny', {}); return { ok: false, msg: it.off }; }
     G.combat.money(-it.price, `shop:${shop.kind}`);
-    if (it.health) p.health = Math.min(p.maxHealth, p.health + it.health);
-    if (it.eat && !p.vehicle) {
-      if (G.characters?.clips?.includes?.('eat')) p.character?.play?.('eat', { fade: 0.15, loop: false, restart: true });
+    if (it.health) { // eaten on the spot; the health follows bite by bite (player/eating.js)
+      if (G.playerSys?.eating) G.playerSys.eating.start(it.health); else p.health = Math.min(p.maxHealth, p.health + it.health);
       G.events.emit('player:eat', { item: it.id });
-      G.stats.vadapav = (G.stats.vadapav || 0) + 1;
+      if (it.eat) G.stats.vadapav = (G.stats.vadapav || 0) + 1;
     }
     if (it.armour) p.armour = 100;
     if (it.weapon) G.combat.give(it.weapon, it.ammo, true);
@@ -230,6 +235,6 @@ export function createShops(G) {
     list, build, buy, stock,
     // The shop whose marker the player is standing (or parked) in.
     at(x, z, pad = 0) { for (const s of list) if (Math.hypot(s.x - x, s.z - z) < s.radius + pad) return s; return null; },
-    markers: () => list.map((s) => ({ id: `shop:${s.id}`, kind: s.quick ? 'vadapav' : s.kind, x: s.x, z: s.z, label: s.name, blip: true, radius: s.radius, shop: s.id })),
+    markers: () => list.filter((s) => !s.indoor).map((s) => ({ id: `shop:${s.id}`, kind: s.quick ? 'vadapav' : s.kind, x: s.x, z: s.z, label: s.name, blip: true, radius: s.radius, shop: s.id })),
   };
 }

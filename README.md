@@ -5,12 +5,15 @@ Marine Drive to the Gateway of India, Churchgate to Crawford Market — running 
 browser on Three.js/WebGL. Every model, texture, sound and animation is generated in code;
 nothing is downloaded at runtime.
 
-> **Status: round 5.** The whole game is playable: the city and its landmarks, over twenty vehicle
-> models including boats, on-foot movement and combat, dense traffic, pedestrians, vendors, police
-> and a five-star wanted level, five story missions with armed pursuers, fares, races, shops,
-> local trains you can ride, street props that break, crash damage that builds up, a full day
-> and night with monsoon storms, HUD, minimap and full map, radio and saving. Known fault:
-> northbound Marine Drive can jam near Veer Nariman Road. It is still far
+> **Status: round 6.** The whole game is playable: the city and its landmarks, nearly thirty
+> vehicle models including supercars and boats, each with its own engine sound, on-foot movement
+> and combat with eight weapons, hidden stashes and loot from fallen gunmen, people you can talk
+> to, dense traffic, vendors, police and a five-star wanted level, seven story missions with
+> on-screen guidance and retry, fares, races, shops, rooms you can walk into (café, library,
+> museum, aquarium), local trains and a metro you can ride, street props that break, a full day
+> and night with monsoon storms, HUD, square minimap and full map, ten radio stations and
+> saving. Known faults: the last two story missions are hard without health regeneration, and
+> police rarely ram. It is still far
 > from the commercial bar it is judged against. Each round an independent critic scores it and
 > the next round fixes that critic's list; scores and usage per round are in
 > [ROUNDS.md](ROUNDS.md).
@@ -53,9 +56,13 @@ More (`veh`, `cam`, `freeze`, `wanted`, `mission`, `hud`, `q`, `manual`, `debug`
 | Fire / punch, aim | left mouse, right mouse |
 | Weapons | `1` `2` `3` `4`, reload `R` |
 | Cover | `Q` |
-| Interact (shops, missions) | `E` |
+| Interact: buy, eat, pick up, tickets, doors | `E` |
+| Talk to someone nearby, choose a line | `G`, then `1`–`6` |
+| Stuck in a vehicle: back to the road | hold `U` |
+| On a train: window seat, jump off | `C`, `Space` |
 | Taxi / auto fares | `T` |
-| Horn, headlights, radio | `H`, `L`, `R` (in a vehicle) |
+| Horn, headlights | `H`, `L` |
+| Radio: next, previous, all stations, off | `R` or `.`, `,`, `N`, `0` |
 | Camera, look back | `C`, `B` |
 | Map, pause | `M`, `Esc` |
 

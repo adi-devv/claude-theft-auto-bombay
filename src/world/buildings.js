@@ -221,11 +221,11 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
     const door = Math.floor(bays / 2);
     for (let i = 0; i < bays; i++) {
       const x0 = -hx + i * bw, dr = i === door;
-      g.mat('rustic', col).archPanel(x0, x0 + bw, 0, gh, bw * 0.56, gh * 0.52, 0.5, z0, 0.55, 3);
+      g.mat('rustic', col).archPanel(x0, x0 + bw, 0, gh, bw * 0.56, gh * 0.52, 0.5, z0, 0.55, 1.5);
       g.mat(dr ? 'door' : 'sash', dr ? col : '#d8d2c4', { seed: b.seed + i, lit: 0.55 }).wall(x0 + bw * 0.8, z0 + 0.5, x0 + bw * 0.2, z0 + 0.5, 0, gh * 0.86, 1, 1);
       if (dr) { g.mat('plain', trim); g.cbox(x0 + bw * 0.12, 0, z0 - 0.5, 0.42, gh * 0.86, 0.42, 2); g.cbox(x0 + bw * 0.88, 0, z0 - 0.5, 0.42, gh * 0.86, 0.42, 2); band(g, x0, x0 + bw, z0 - 0.3, gh * 0.86, 0.4, 0.55, trim); const q = local(b, x0 + bw / 2, z0 - 1); out.shopGlow.push(q); }
     }
-    g.mat('rustic', col); g.wall(-hx, z0, -hx, hz, 0, gh, hz / 1.5, gh / 3); g.wall(hx, hz, hx, z0, 0, gh, hz / 1.5, gh / 3);
+    g.mat('rustic', col); g.wall(-hx, z0, -hx, hz, 0, gh, hz / 0.75, gh / 1.5); g.wall(hx, hz, hx, z0, 0, gh, hz / 0.75, gh / 1.5);
     band(g, -hx, hx, z0, gh - 0.3, 0.4, 0.42, trim); band(g, -hx, hx, z0, H - fh - 0.1, 0.26, 0.3, trim); band(g, -hx, hx, z0, H - 0.1, 0.65, 1.15, trim);
     g.mat('plain', trim); for (let i = 0; i < bays * 2; i++) g.box(-hx + (i + 0.5) * bw / 2 - 0.15, H - 0.6, z0 - 0.85, -hx + (i + 0.5) * bw / 2 + 0.15, H - 0.1, z0, 3, { back: false, top: false, bottom: true });
     g.mat('ashlar', trim); for (const i of [0, 1, bays - 1, bays]) { const x = Math.max(-hx + 0.45, Math.min(hx - 0.45, -hx + i * bw)); g.box(x - 0.45, gh + 0.1, z0 - 0.32, x + 0.45, H - 0.1, z0 + 0.02, 4, { back: false, top: false }); }
@@ -236,6 +236,14 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
     return H + 1.4;
   }
 
+  // The side of a ground floor on a lane or a yard: a stone plinth, barred windows, a service door.
+  function flank(g, b, hx, za, hz, gh, col) {
+    const n = Math.max(1, Math.round((hz - za) / 3.6)), w = (hz - za) / n, o = { seed: b.seed + 9, lit: Math.max(0.35, b.lit ?? 0.35) };
+    for (const s of [-1, 1]) { const x = s * hx, wall = (z0, z1, y0, y1, u, v) => (s < 0 ? g.wall(x, z0, x, z1, y0, y1, u, v) : g.wall(x, z1, x, z0, y0, y1, u, v));
+      g.mat('ashlar', col); wall(za, hz, 0, 0.9, (hz - za) / 2.4, 0.45);
+      for (let i = 0; i < n; i++) { const a = za + i * w, door = n > 1 && i === (b.seed + (s > 0 ? 1 : 0)) % n; g.mat(door ? 'door' : 'grille', col, o); wall(a, a + w, door ? 0.02 : 0.9, gh, 1, 1); }
+    }
+  }
   function mixed(g, R, b) { // Colaba, Girgaon, Crawford
     const { hx, hz, floors, fh, col, trim, layer } = b, gh = b.gh, H = gh + floors * fh, z0 = -hz, o = { seed: b.seed, lit: b.lit }, bays = Math.max(2, Math.round((hx * 2) / 3.6)), bw = (hx * 2) / bays;
     g.mat(layer, col, o).wall(hx, z0, -hx, z0, gh, H, bays, floors);
@@ -243,7 +251,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
     const set = b.arcade ? 3.0 : 0;
     if (b.arcade) arcade(g, R, b, hx, z0, set, gh, col, 'plain');
     shops(g, R, b, -hx + 0.2, hx - 0.2, z0 + set, gh, 0.82);
-    g.mat('plain', col); g.wall(-hx, z0 + set, -hx, hz, 0, gh); g.wall(hx, hz, hx, z0 + set, 0, gh);
+    flank(g, b, hx, z0 + set, hz, gh, col);
     for (let f = 0; f <= floors; f++) band(g, -hx, hx, z0, gh + f * fh - 0.15, 0.2, f === floors ? 0.7 : 0.32, trim);
     // Projecting timber or concrete balconies, some boxed in.
     if (layer !== 'chawl') for (let f = 0; f < floors; f++) for (let i = 0; i < bays; i++) {
@@ -265,7 +273,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
     const { hx, hz, floors, fh, col, trim, layer } = b, gh = 4.4, H = gh + floors * fh, z0 = -hz, o = { seed: b.seed, lit: b.lit }, bw = 4.2, bx = Math.max(2, Math.round((hx * 2) / bw)), bz = Math.max(2, Math.round((hz * 2) / bw));
     g.mat(layer, col, o); g.wall(hx, z0, -hx, z0, gh, H, bx, floors); g.wall(-hx, hz, hx, hz, gh, H, bx, floors); g.wall(-hx, z0, -hx, hz, gh, H, bz, floors); g.wall(hx, hz, hx, z0, gh, H, bz, floors);
     if (b.podium === 'shops') shops(g, R, b, -hx, hx, z0, gh, 0.75); else { g.mat('door', col, { lit: 0.9, seed: b.seed }).wall(hx, z0, -hx, z0, 0, gh, bx, 1); }
-    g.mat('plain', col); g.wall(-hx, z0, -hx, hz, 0, gh); g.wall(hx, hz, hx, z0, 0, gh); g.wall(-hx, hz, hx, hz, 0, gh);
+    flank(g, b, hx, z0, hz, gh, col); g.mat('plain', col); g.wall(-hx, hz, hx, hz, 0, gh);
     if (layer === 'modern') for (let f = 0; f < floors; f++) for (const x of [-hx * 0.5, hx * 0.5]) { const y = gh + f * fh, w = Math.min(2, hx * 0.36); g.mat('plain', trim).box(x - w, y - 0.1, z0 - 1.4, x + w, y + 0.08, z0, 3, { back: false, bottom: true }); g.mat('plain', col).box(x - w, y + 0.08, z0 - 1.4, x + w, y + 0.95, z0 - 1.28, 3); }
     else if (layer === 'ribbon' || layer === 'grid') { g.mat('concrete', trim); const st = layer === 'grid' ? 2 : 1; for (let i = 0; i <= bx; i += st) { const x = -hx + (i * hx * 2) / bx; for (const [za, zb] of [[z0 - 0.5, z0], [hz, hz + 0.5]]) g.box(x - 0.2, gh, za, x + 0.2, H + 0.8, zb, 4); } }
     if (layer === 'office' || layer === 'modern') { for (let f = 1; f <= floors; f++) band(g, -hx, hx, z0, gh + f * fh - 0.5, 0.12, layer === 'office' ? 0.8 : 0.45, trim); if (layer === 'office' && floors < 12) { g.mat('concrete', trim); for (let i = 0; i <= bx; i++) { const x = -hx + (i * hx * 2) / bx; g.box(x - 0.07, gh, z0 - 0.75, x + 0.07, H, z0, 4, { back: false }); } } }

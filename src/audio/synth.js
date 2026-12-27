@@ -1,6 +1,7 @@
 // One-shot sound synthesis. Works on any BaseAudioContext, so the harness can render sounds
 // offline (?mute=1 creates no live AudioContext). Owner: PLAY.
 import { makeStream } from '../core/rng.js';
+import { moreSounds } from './shots.js';
 
 export function createSynth(ctx) {
   const rnd = makeStream(0x50b0);
@@ -74,13 +75,8 @@ export function createSynth(ctx) {
     crow: { len: 0.9, wet: 0.25, fn(o, t, p) { for (let i = 0; i < 2 + Math.floor(rnd.next() * 2); i++) { const s = t + i * 0.27; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500 * p; f.Q.value = 2.2; f.connect(o); tone(f, s, { type: 'sawtooth', f: 560 * p, f2: 400 * p, a: 0.02, hold: 0.06, d: 0.1, g: 0.5 }); noise(f, s, { f: 1700 * p, q: 1.5, a: 0.02, d: 0.14, g: 0.5 }); } } },
     train: { len: 4, wet: 0.8, fn(o, t, p) { for (const [f, g] of [[311, 0.16], [370, 0.14], [466, 0.1]]) { tone(o, t, { type: 'sawtooth', f: f * p, a: 0.12, hold: 0.9, d: 0.3, g }); tone(o, t + 1.6, { type: 'sawtooth', f: f * p, a: 0.12, hold: 1.4, d: 0.5, g }); } } },
     thunder: { len: 5, wet: 0.8, fn(o, t, p) { noise(o, t, { type: 'lowpass', f: 420 * p, f2: 50, a: 0.06, d: 3.4, g: 1.8, src: brown }); noise(o, t + 0.3, { type: 'lowpass', f: 200, f2: 50, a: 0.4, d: 3, g: 1.6, src: brown }); noise(o, t, { type: 'lowpass', f: 2200, f2: 200, a: 0.01, d: 0.4, g: 0.35 }); } },
-    // Horns as one-shots (AI honks); held horns are voices in engine.js.
-    horn_auto: { len: 0.4, fn(o, t, p) { for (const f of [415, 622]) tone(o, t, { type: 'square', f: f * p, a: 0.01, hold: 0.16, d: 0.05, g: 0.1 }); } },
-    horn_taxi: { len: 0.5, fn(o, t, p) { for (const f of [392, 494]) tone(o, t, { type: 'sawtooth', f: f * p, a: 0.01, hold: 0.24, d: 0.06, g: 0.12 }); } },
-    horn_car: { len: 0.5, fn(o, t, p) { for (const f of [440, 554]) tone(o, t, { type: 'sawtooth', f: f * p, a: 0.01, hold: 0.22, d: 0.06, g: 0.11 }); } },
-    horn_bus: { len: 1.1, wet: 0.3, fn(o, t, p) { for (const f of [185, 233, 277]) tone(o, t, { type: 'sawtooth', f: f * p, a: 0.05, hold: 0.55, d: 0.2, g: 0.14 }); noise(o, t, { f: 2600, q: 0.7, a: 0.03, d: 0.5, g: 0.06 }); } },
-    horn_bike: { len: 0.3, fn(o, t, p) { for (const f of [587, 698]) tone(o, t, { type: 'square', f: f * p, a: 0.006, hold: 0.1, d: 0.04, g: 0.08 }); } },
   };
+  Object.assign(S, moreSounds({ ctx, noise, tone, rnd, brown })); // vehicles, horns, later weapons
 
   // Everything leaves through this: a gentle bus compressor, a fast limiter, then a soft
   // ceiling that cannot pass ±0.97 whatever arrives. Used live and by the offline test.
@@ -110,5 +106,3 @@ export function createSynth(ctx) {
 
   return { ctx, white, brown, curve, impulse, noise, tone, env, play, createMaster, names: Object.keys(S), sounds: S, rnd };
 }
-
-export const hornFor = (type) => ({ auto: 'horn_auto', taxi: 'horn_taxi', bus: 'horn_bus', van: 'horn_taxi', bike: 'horn_bike', scooter: 'horn_bike' }[type] || 'horn_car');

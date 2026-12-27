@@ -7,14 +7,25 @@ const TAU = Math.PI * 2;
 export const H = {};
 
 // ---------- Churchgate Station ----------
+// The way through to the trains: a tiled hall with ticket windows, lamps and a sloping red band.
+function hall(g) {
+  const W = 4.6, a = -4.5, b = 14, H = 4.4;
+  g.mat('smooth', '#b9b2a2').floor(-W, a, W, b, 0.14); g.mat('plain', '#8d2a20').floor(-0.5, a, 0.5, b, 0.146); g.mat('plain', '#efe8d6').ceil(-W, a, W, b, H);
+  for (const s of [-1, 1]) {
+    const box = (u0, y0, z0, u1, y1, z1, o) => g.box(Math.min(s * u0, s * u1), y0, z0, Math.max(s * u0, s * u1), y1, z1, 2, o);
+    g.mat('smooth', '#e6dfcc'); box(W, 0, a, W + 0.2, H, b); g.mat('smooth', '#a3231b'); box(W - 0.03, 0, a, W, 1.15, b); g.mat('plain', '#1f4f94'); box(W - 0.04, 2.9, a, W, 3.2, b);
+    for (let i = 0; i < 4; i++) { const z = 1.4 + i * 2.6; if (s < 0) { g.mat('panel', '#e8ddb8', { lit: 1 }); box(W - 0.06, 1.2, z - 0.7, W, 2.2, z + 0.7); g.mat('metal', '#4f5a60'); for (let j = -3; j <= 3; j++) box(W - 0.09, 1.2, z + j * 0.2 - 0.015, W - 0.06, 2.2, z + j * 0.2 + 0.015); g.mat('smooth', '#5b4636'); box(W - 0.35, 1.05, z - 0.85, W, 1.15, z + 0.85, { bottom: true }); } else { g.mat('panel', ['#c9803a', '#4f8f7a', '#b8485a', '#5a78b0'][i], { lit: 1 }); box(W - 0.05, 1.4, z - 0.8, W, 2.6, z + 0.8); } }
+  }
+  g.mat('panel', '#fff4dc', { lit: 1 }); for (let z = a + 1.5; z < b; z += 3) g.box(-2.6, H - 0.06, z - 0.12, -1.0, H, z + 0.12, 1, { top: false, bottom: true }).box(1.0, H - 0.06, z - 0.12, 2.6, H, z + 0.12, 1, { top: false, bottom: true });
+}
 H.churchgate = (g, k, l, box) => {
   const C = '#efe9da', R = '#a3231b';
   g.flood(0.26, 1);
   // Glazed concourse under the long flat canopy.
-  g.mat('curtain', '#d5e0e2', { lit: 0.95, seed: 4 }).wall(31, -4.5, -31, -4.5, 0, 6.4, 12, 1); g.mat('plain', C); g.wall(-31, -6, -31, 14, 0, 7); g.wall(31, 14, 31, -6, 0, 7); g.wall(-31, 14, 31, 14, 0, 7); g.floor(-31, -6, 31, 14, 7);
+  g.mat('curtain', '#d5e0e2', { lit: 0.95, seed: 4 }).wall(31, -4.5, 4.6, -4.5, 0, 6.4, 5, 1).wall(-4.6, -4.5, -31, -4.5, 0, 6.4, 5, 1).wall(4.6, -4.5, -4.6, -4.5, 4.1, 6.4, 2, 1); hall(g); g.mat('plain', C); g.wall(-31, -6, -31, 14, 0, 7); g.wall(31, 14, 31, -6, 0, 7); g.wall(-31, 14, -4.6, 14, 0, 7); g.wall(4.6, 14, 31, 14, 0, 7); g.wall(-4.6, 14, 4.6, 14, 4.4, 7); g.floor(-31, -6, 31, 14, 7);
   g.mat('plain', '#fbf6e8').box(-35, 5.6, -15, 35, 6.5, -4.4, 5, { bottom: true }); g.mat('plain', R).box(-35.1, 6.5, -15.1, 35.1, 7.0, -14.5, 5).box(-35.1, 5.35, -15.1, 35.1, 5.6, -14.8, 5, { bottom: true });
   g.mat('panel', '#fff0d0', { lit: 1 }); for (let x = -30; x <= 30; x += 6) g.box(x - 2, 5.5, -11, x + 2, 5.6, -10.3, 1, { top: false, bottom: true });
-  for (let i = 0; i <= 12; i++) { const x = -31 + i * 5.1667; g.mat('plain', C).box(x - 0.55, 0, -5.3, x + 0.55, 5.6, -4.4, 4, { back: false }); g.mat('plain', R).box(x - 0.6, 1.1, -5.36, x + 0.6, 1.9, -4.4, 4, { back: false, bottom: true }); }
+  for (let i = 0; i <= 12; i++) { if (i === 6) continue; const x = -31 + i * 5.1667; g.mat('plain', C).box(x - 0.55, 0, -5.3, x + 0.55, 5.6, -4.4, 4, { back: false }); g.mat('plain', R).box(x - 0.6, 1.1, -5.36, x + 0.6, 1.9, -4.4, 4, { back: false, bottom: true }); }
   for (let i = 0; i < 12; i++) { const x = -31 + (i + 0.5) * 5.1667; g.mat('plain', i % 3 === 1 ? '#1f4f94' : R).box(x - 2, 4.2, -4.95, x + 2, 5.2, -4.5, 4, { back: false, bottom: true }); g.mat('panel', '#fff4d8', { lit: 1 }).box(x - 1.7, 4.45, -5.0, x + 1.7, 4.95, -4.96, 1); g.mat('panel', '#cfc4a8', { lit: 1 }).box(x - 1.95, 2.9, -4.7, x + 1.95, 4.1, -4.56, 1); }
   g.mat('plain', R).box(-20.2, 28.6, -2.1, 14.2, 29.4, -1.9, 4).box(-20.2, 8.2, -2.1, 14.2, 9.0, -1.9, 4);
   g.mat('smooth', '#b4b8ba'); for (let x = -30; x <= 30; x += 10) for (const e of [-1, 1]) tube(g, [[x, 0, -12.6, 0.3], [x + e * 1.9, 5.6, -12.6, 0.2]], 8);
@@ -27,7 +38,7 @@ H.churchgate = (g, k, l, box) => {
   portrait(g, l.rng, 14.6, 30.4, 8.4, 35.4, -3.06);
   g.mat('plain', C).box(-29.6, 7, -5, -22.4, 15.2, -2, 4); g.mat('plain', R).box(-29.8, 15.2, -5.3, -22.2, 15.8, -1.8, 4); k.clock(-26, 11.3, -5.2, 3); k.flag(-3, 5, 32, 9);
   l.signs.push({ key: 'CHURCHGATE', x: 0, y: 8.8, z: -14.4, w: 32, h: 3.0 }); g.mat('metal', '#8d9294'); for (const x of [-14, -5, 5, 14]) g.cbox(x, 7, -14, 0.25, 3.2, 0.25, 2);
-  g.flood(0); box(0, 4.7, 31, 9.3, 14); for (let x = -30; x <= 30; x += 10) box(x, -12.6, 0.5, 0.4, 5);
+  g.flood(0); for (const s of [-1, 1]) box(s * 17.8, 4.7, 13.2, 9.3, 14); for (let x = -30; x <= 30; x += 10) box(x, -12.6, 0.5, 0.4, 5);
 };
 
 // ---------- University: convocation hall and library ----------
@@ -267,7 +278,7 @@ export function arcadeBlock(g, k, box, hw, hd, { S, T, D, h = 20.2, bay = 4.6, o
 // ---------- Edwardian office block: rusticated base, giant pilasters, a mansard and corner turrets ----------
 export function edwardBlock(g, k, box, hw, hd, [S, T, D], h, seed) {
   const F = -hd, n = 7, w = (2 * hw) / n, B = 5.4, up = Math.max(2, Math.round((h - B) / 4)); g.flood(0.42, 6);
-  k.mass(-hw, F, hw, hd, 0, B, 'rustic', S, { bw: w, fh: B, roof: null, front: false }); k.arches(-hw, hw, 0, B, n, F, { layer: 'plain', col: S, k: 0.5, spring: 0.52, depth: 0.7, w: 0.62 }); g.mat('plain', T); for (const y of [0.9, 1.9, 2.9]) g.box(-hw, y, F - 0.08, hw, y + 0.08, F, 4, { back: false });
+  k.mass(-hw, F, hw, hd, 0, B, 'rustic', S, { bw: 1.35, fh: 1.35, roof: null, front: false }); k.arches(-hw, hw, 0, B, n, F, { layer: 'plain', col: S, k: 0.5, spring: 0.52, depth: 0.7, w: 0.62 }); g.mat('plain', T); for (const y of [0.9, 1.9, 2.9]) g.box(-hw, y, F - 0.08, hw, y + 0.08, F, 4, { back: false });
   k.mass(-hw, F, hw, hd, B, h, seed % 2 ? 'archwin' : 'sash', S, { bw: w, fh: (h - B) / up, lit: 0.5, seed: 60 + seed, roof: null });
   k.cornice(-hw, F, hw, hd, B - 0.2, 0.7, 0.55, T); k.cornice(-hw, F, hw, hd, h - 4.2, 0.35, 0.35, T); k.cornice(-hw, F, hw, hd, h - 0.4, 0.9, 1.1, T); k.parapet(-hw, F, hw, hd, h + 0.5, 1.0, T);
   for (let i = 1; i < n; i++) if (i !== 3 && i !== 4) g.mat('plain', T).box(-hw + i * w - 0.35, B + 0.5, F - 0.4, -hw + i * w + 0.35, h - 4.2, F, 4, { back: false });
@@ -278,7 +289,7 @@ export function edwardBlock(g, k, box, hw, hd, [S, T, D], h, seed) {
   for (const x of [-2 * w, 2 * w]) { g.mat('sash', S, { lit: 0.5 }).box(x - 1.2, h + 0.9, F + 0.4, x + 1.2, h + 3.6, F + 3, 2.6, { top: false }); g.mat('plain', T).gable(x - 1.5, F + 0.1, x + 1.5, F + 3.4, h + 3.6, 1.3, 'z', 3, true); }
   // Round corner turrets with copper domes.
   for (const s of [-1, 1]) {
-    const x = s * hw, z = F; g.mat('rustic', S).cyl(x, z, 2.5, 0, B, 14, 5); g.mat('sash', S, { lit: 0.5, seed: 5 }).lathe(x, z, [[2.5, B], [2.5, h + 2.8]], 14, 7, 0, TAU, up + 1); g.mat('plain', T); for (const y of [B - 0.2, h - 0.4, h + 2.6]) g.lathe(x, z, [[2.4, y], [3.1, y + 0.1], [3.1, y + 0.6], [2.4, y + 0.7]], 14, 8);
+    const x = s * hw, z = F; g.mat('rustic', S).cyl(x, z, 2.5, 0, B, 14, 11, false, 4); g.mat('sash', S, { lit: 0.5, seed: 5 }).lathe(x, z, [[2.5, B], [2.5, h + 2.8]], 14, 7, 0, TAU, up + 1); g.mat('plain', T); for (const y of [B - 0.2, h - 0.4, h + 2.6]) g.lathe(x, z, [[2.4, y], [3.1, y + 0.1], [3.1, y + 0.6], [2.4, y + 0.7]], 14, 8);
     g.mat('ribs', D).dome(x, z, 2.6, h + 3.3, { squash: 1.25, bulge: 0.06, seg: 14, ribs: 7, rows: 6 }); g.mat('plain', T).prism(x, z, 0.55, h + 6.4, h + 7.6, 6, 0.4, 0.4); g.mat('ribs', D).dome(x, z, 0.65, h + 7.6, { squash: 1.2, seg: 8, rows: 3, finial: 1.8 });
   }
   g.flood(0); box(0, 0, hw, hd, h);

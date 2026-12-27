@@ -17,6 +17,8 @@ function tyre(slip, slide, peak, fall = 2.2) {
 const SURF = { road: 1, footpath: 0.97, plaza: 0.97, block: 0.93, grass: 0.72, sand: 0.58, rail: 0.7, water: 0.3 };
 const SURF_DRAG = { road: 0, footpath: 0, plaza: 0, block: 0.1, grass: 0.55, sand: 1.5, rail: 0.9, water: 6 };
 
+const WADE = -1.2;
+
 export function initState(v) {
   Object.assign(v, {
     yawRate: 0, steer: 0, steerAngle: 0, ax: 0, ay: 0, slip: 0, slipF: 0, slipR: 0, spin: 0, rpm: 0.12, gear: 1, shiftT: 0,
@@ -126,7 +128,10 @@ export function stepVehicle(v, dt, env, full) {
   fyF = v.fyF += (fyF - v.fyF) * rl; fyR = v.fyR += (fyR - v.fyR) * rl;
 
   // ---- sum ----
-  const surfDrag = (SURF_DRAG[v.surf] || 0) * m * Math.min(1, speed / 3);
+  // Soft sand holds a car back more the faster it goes, but never so much that a weak engine cannot pull out of it.
+  const soft = v.surf === 'sand' ? Math.min(SURF_DRAG.sand, 0.32 * s.a0) + 0.055 * speed : v.wade ? Math.min(2.4, 0.38 * s.a0) + 0.5 * speed : v.surf === 'water' ? SURF_DRAG.water : Math.min(0.42 * s.a0, SURF_DRAG[v.surf] || 0);
+  if (v.surf === 'sand' && s.twoWheeler && speed > 2) v.yawRate += Math.sin(v.wheelAng * 2 + (v.id || 0)) * Math.min(1, speed / 9) * 2.6 * dt; // the front wheel hunts about
+  const surfDrag = soft * m * Math.min(1, speed / 3);
   let F = fxR + fxF * cd - fyF * sd - m * s.dragC * u * speed - Math.sign(u) * Math.min(capU, m * s.rollRes * Math.min(1, speed) + surfDrag);
   const Y = fyR + fyF * cd + fxF * sd;
   const T = a * (fyF * cd + fxF * sd) - b * fyR;
@@ -221,7 +226,8 @@ function groundSamples(v, env, fx, fz, rx, rz, full) {
   else if (Math.abs(v.speed) > 0.3) { one(v.gyi); v.gyi = (v.gyi + 1) % n; }
   if (full || v.gyi === 0 || v.surfT === undefined) { v.surf = env.surface(P.x, P.z) || 'road'; v.surfT = 0; }
   const g = v.gy, mean = (g[0] + g[1] + g[2] + g[3]) / 4;
-  v.gyMean = v.surf === 'water' ? -1.4 : mean;
+  v.wade = v.surf === 'water' && env.groundY(P.x, P.z) > WADE; // the shallows off the beach: slow, but the engine runs
+  v.gyMean = v.wade ? mean : v.surf === 'water' ? -1.4 : v.surf === 'sand' ? mean - Math.min(0.05, 0.02 + s.mass * 0.00002) : mean;
   const gp = Math.atan2((g[0] + g[1]) / 2 - (g[2] + g[3]) / 2, s.wheelbase), gr = Math.atan2((g[1] + g[3]) / 2 - (g[0] + g[2]) / 2, s.width * 0.8);
   const k = Math.abs(v.speed) > 0.5 ? 0.3 : 1; // tyres roll up a kerb, they do not teleport
   v.gPitch += (gp - v.gPitch) * k; v.gRoll += (gr - v.gRoll) * k;

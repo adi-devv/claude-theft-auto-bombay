@@ -1,0 +1,615 @@
+{
+ "suite": "sound",
+ "about": "Vehicle sound, measured rather than heard. Offline scenarios render through an OfflineAudioContext (G.audio.renderTest); live ones call G.audio.unmute(), because the harness always loads with mute=1.",
+ "scenarios": [
+  {
+   "name": "sound-engines",
+   "about": "Every vehicle type rendered offline, at tick-over and near full revs: audible, clean, and measurably its own.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "step": 5
+    },
+    {
+     "eval": "window.SE = null; (async () => { const A = __game.G.audio, out = {}; for (const t of [\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\",\"boat\",\"yacht\"]) { out[t] = { idle: await A.renderTest('engine', t, 1.6, { rpm: 0.14, load: 0, state: { speed: 0 } }), high: await A.renderTest('engine', t, 1.6, { rpm: 0.92, load: 1, state: { speed: 0 } }), live: await A.renderTest('engine', t, 1, { rpm: 0.92, load: 1, via: 'master' }) }; } window.SE = out; })(); 1"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.SE || Date.now() - t0 > 150000) { clearInterval(k); r(!!window.SE); } }, 50); })",
+     "msg": "the sounds were rendered"
+    },
+    {
+     "eval": "Object.fromEntries(Object.entries(window.SE).map(([k, v]) => [k, `idle rms ${v.idle.rms} pk ${v.idle.peak} punch ${v.idle.punch} hits ${v.idle.hits} dom ${v.idle.dom} cen ${v.idle.centroid} | high rms ${v.high.rms} pk ${v.high.peak} dom ${v.high.dom} cen ${v.high.centroid}`]))",
+     "as": "engines"
+    },
+    {
+     "assert": "Object.keys(window.SE).length === 17 && Object.values(window.SE).every((e) => [e.idle, e.high].every((q) => q.finite && q.rms > 0.01))",
+     "msg": "every engine is audible at idle and at high revs"
+    },
+    {
+     "assert": "Object.values(window.SE).every((e) => e.idle.peak < 1 && e.high.peak < 1 && e.live.peak < 1)",
+     "msg": "no engine clips, raw or through the master chain"
+    },
+    {
+     "assert": "[\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\"].every((t) => t === 'bus' || (SE.bus.idle.centroid < SE[t].idle.centroid && SE.bus.high.centroid < SE[t].high.centroid))",
+     "msg": "the bus is the lowest engine on the road"
+    },
+    {
+     "assert": "[\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\"].every((t) => ['auto', 'scooter'].includes(t) || Math.min(SE.auto.idle.centroid, SE.scooter.idle.centroid) > SE[t].idle.centroid)",
+     "msg": "auto and scooter are the thinnest engines at tick-over"
+    },
+    {
+     "assert": "SE.sports.high.centroid > SE.sedan.high.centroid * 1.4 && SE.sports.high.dom > SE.sedan.high.dom",
+     "msg": "the sports car screams well above the sedan"
+    },
+    {
+     "assert": "SE.hatch.high.centroid > SE.sedan.high.centroid * 1.12 && SE.suv.high.dom < SE.sedan.high.dom",
+     "msg": "hatchback is thinner than the sedan, SUV deeper"
+    },
+    {
+     "assert": "SE.bike.idle.hits > 4 && SE.bike.idle.hits < SE.sedan.idle.hits * 0.5",
+     "msg": "the motorbike thumps beat by beat, the sedan purrs"
+    },
+    {
+     "assert": "(() => { const k = [\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\",\"boat\",\"yacht\"], f = (t) => [SE[t].idle.centroid, SE[t].idle.dom, SE[t].high.centroid, SE[t].high.dom].map(Math.log2).concat(SE[t].idle.punch * 2); return k.every((a, i) => k.every((b, j) => j <= i || Math.hypot(...f(a).map((x, n) => x - f(b)[n])) > 0.2)); })()",
+     "msg": "no two types measure alike"
+    },
+    {
+     "assert": "Object.values(window.SE).every((e) => e.high.rms > e.idle.rms * 1.2)",
+     "msg": "every engine is louder working than idling"
+    },
+    {
+     "assert": "(() => { const r = [\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\"].map((t) => SE[t].high.rms); return Math.max(...r) / Math.min(...r) < 2.2; })()",
+     "msg": "the types sit within 7 dB of each other"
+    }
+   ]
+  },
+  {
+   "name": "sound-levels",
+   "about": "The classes kept for newcomers, and engines against the radio.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "step": 5
+    },
+    {
+     "eval": "window.SL = null; (async () => { const A = __game.G.audio, out = {}; for (const t of ['ultra', 'superbike', 'truck', 'electric']) out[t] = { idle: await A.renderTest('engine', t, 1.6, { rpm: 0.14, load: 0, state: { speed: 0 } }), high: await A.renderTest('engine', t, 1.6, { rpm: 0.92, load: 1, state: { speed: 0 } }) }; window.RL = {}; const ear = (q) => q.rms * Math.sqrt(q.mid + q.high); for (const s of A.radio.stations) RL[s.id] = ear(await A.renderTest('radio', s.id, 5)); for (const t of ['sedan', 'bus', 'sports', 'auto']) RL['eng_' + t] = +(ear(await A.renderTest('engine', t, 1.4, { rpm: 0.6, load: 0.6, state: { speed: 0 } })) * 0.26 * 0.9).toFixed(4); window.SL = out; })(); 1"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.SL || Date.now() - t0 > 150000) { clearInterval(k); r(!!window.SL); } }, 50); })",
+     "msg": "the sounds were rendered"
+    },
+    {
+     "eval": "Object.fromEntries(Object.entries(SL).map(([k, v]) => [k, `idle rms ${v.idle.rms} pk ${v.idle.peak} | high rms ${v.high.rms} pk ${v.high.peak} dom ${v.high.dom} cen ${v.high.centroid}`]))",
+     "as": "levels"
+    },
+    {
+     "eval": "RL",
+     "as": "radio"
+    },
+    {
+     "assert": "Object.values(SL).every((e) => [e.idle, e.high].every((q) => q.rms > 0.01 && q.peak < 1))",
+     "msg": "the spare classes are audible and clean"
+    },
+    {
+     "assert": "(() => { const r = Object.entries(RL).filter(([k]) => !k.startsWith('eng_')).map(([, v]) => v * 0.7).sort((a, b) => a - b), m = r[r.length >> 1]; return Object.entries(RL).every(([k, v]) => !k.startsWith('eng_') || v < m); })()",
+     "msg": "cruising engines sit under the middling station (what the ear counts: above 175 Hz)"
+    }
+   ]
+  },
+  {
+   "name": "sound-horns",
+   "about": "The horn of every type, held as a driver would, and the one-shot traffic uses.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "step": 5
+    },
+    {
+     "eval": "window.SH = null; (async () => { const A = __game.G.audio, out = {}; for (const t of [\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\",\"boat\",\"yacht\"]) { const one = t === 'sedan' ? 'horn_car' : 'horn_' + t; out[t] = { held: await A.renderTest('horn', t, 1.2), one: await A.renderTest('shot', one, 0.9), many: await A.renderTest('horn', t, 0.8, { via: 'master' }) }; } window.SH = out; })(); 1"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.SH || Date.now() - t0 > 150000) { clearInterval(k); r(!!window.SH); } }, 50); })",
+     "msg": "the sounds were rendered"
+    },
+    {
+     "eval": "Object.fromEntries(Object.entries(window.SH).map(([k, v]) => [k, `held rms ${v.held.rms} pk ${v.held.peak} dom ${v.held.dom} cen ${v.held.centroid} | one rms ${v.one.rms} pk ${v.one.peak} dom ${v.one.dom}`]))",
+     "as": "horns"
+    },
+    {
+     "assert": "Object.values(window.SH).every((h) => [h.held, h.one, h.many].every((q) => q.finite && q.rms > 0.01 && q.peak < 1))",
+     "msg": "every horn sounds, held and as a one-shot, and none clips"
+    },
+    {
+     "assert": "[\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\"].every((t) => t === 'bus' || SH.bus.held.dom < SH[t].held.dom)",
+     "msg": "the bus has the lowest horn on the road"
+    },
+    {
+     "assert": "(() => { const d = [\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\"].map((t) => SH[t].held.dom).sort((a, b) => a - b); return d.every((x, i) => !i || x / d[i - 1] > 1.02); })()",
+     "msg": "every road type has its own pitch"
+    },
+    {
+     "assert": "SH.scooter.held.dom > SH.taxi.held.dom && SH.taxi.held.dom > SH.suv.held.dom && SH.sports.held.dom > SH.sedan.held.dom",
+     "msg": "scooter above taxi above SUV; sports car above sedan"
+    },
+    {
+     "assert": "SH.auto.held.punch > SH.sedan.held.punch * 2",
+     "msg": "the auto's bulb is squeezed again and again; the car's horn holds"
+    },
+    {
+     "assert": "Object.keys(SH).every((t) => t === \"auto\" || Math.abs(SH[t].held.dom / SH[t].one.dom - 1) < 0.12)",
+     "msg": "traffic honks with the same horn the player holds"
+    }
+   ]
+  },
+  {
+   "name": "sound-unknown",
+   "about": "Types and weapons nobody wrote a sound for get one from their numbers.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "step": 5
+    },
+    {
+     "eval": "window.SU = null; (async () => { const A = __game.G.audio, out = {}; const N = {\"zz_hyper\":{\"mass\":1350,\"topSpeed\":98,\"power\":420,\"wheels\":4,\"a0\":13},\"zz_fast\":{\"mass\":1400,\"topSpeed\":64,\"power\":180,\"wheels\":4},\"zz_lorry\":{\"mass\":9000,\"topSpeed\":24,\"power\":14,\"wheels\":4},\"zz_metro\":{\"mass\":40000,\"topSpeed\":22,\"power\":80,\"wheels\":4,\"name\":\"Metro\"},\"zz_moped\":{\"mass\":110,\"topSpeed\":18,\"power\":30,\"wheels\":4,\"twoWheeler\":true},\"zz_plain\":{},\"zz_ferry\":{\"mass\":60000,\"topSpeed\":45,\"power\":80,\"wheels\":4,\"water\":true}}; for (const t in N) { const o = { spec: N[t] }; out[t] = { cls: A.voiceFor(t, N[t]).cls, idle: await A.renderTest('engine', t, 1.4, { ...o, rpm: 0.14, load: 0 }), high: await A.renderTest('engine', t, 1.4, { ...o, rpm: 0.92, load: 1, state: { speed: 0 } }), horn: await A.renderTest('horn', t, 0.8, o) }; } out.sports = { high: await A.renderTest('engine', 'sports', 1.4, { rpm: 0.92, load: 1, state: { speed: 0 } }) }; out.lift = await A.renderTest('engine', 'zz_hyper', 2, { spec: N.zz_hyper, rpm: 0.9, load: 1, steps: [[1, { load: 0, rpm: 0.85 }]] }); window.SU = out; })(); 1"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.SU || Date.now() - t0 > 150000) { clearInterval(k); r(!!window.SU); } }, 50); })",
+     "msg": "the sounds were rendered"
+    },
+    {
+     "eval": "Object.fromEntries(Object.entries(window.SU).map(([k, v]) => [k, v.high ? `${v.cls} idle ${v.idle?.rms} high rms ${v.high.rms} pk ${v.high.peak} dom ${v.high.dom} cen ${v.high.centroid} horn ${v.horn?.dom}` : v]))",
+     "as": "unknown"
+    },
+    {
+     "assert": "Object.entries(SU).every(([k, v]) => k === \"sports\" || k === \"lift\" || [v.idle, v.high, v.horn].every((q) => q.finite && q.rms > 0.01 && q.peak < 1))",
+     "msg": "every made-up type has an audible, clean engine and horn"
+    },
+    {
+     "assert": "SU.zz_hyper.cls === \"ultra\" && SU.zz_fast.cls === \"sports\" && SU.zz_lorry.cls === \"truck\" && SU.zz_metro.cls === \"electric\" && SU.zz_moped.cls === \"scooter\" && SU.zz_ferry.cls === \"yacht\"",
+     "msg": "the class follows from the numbers"
+    },
+    {
+     "assert": "SU.zz_hyper.high.centroid > SU.sports.high.centroid * 1.08 && SU.zz_hyper.high.dom > SU.sports.high.dom",
+     "msg": "an unknown supercar revs higher and harder than the sports car"
+    },
+    {
+     "assert": "SU.zz_lorry.high.centroid < SU.zz_plain.high.centroid",
+     "msg": "an unknown heavy vehicle is a diesel, below a plain car"
+    },
+    {
+     "eval": "window.SW = null; (async () => { const A = __game.G.audio, out = {}; const W = { bat: 'swing_heavy', lathi: 'swing_heavy', lathi_hit: 'thwack', knife: 'slash', knife_hit: 'stab', katta: 'katta', revolver: 'revolver', smg: 'smg', sniper: 'sniper', petrol_bomb: 'firebomb', molotov: 'firebomb', pistol: 'pistol', shotgun: 'shotgun', rifle: 'rifle' }; out.bad = []; A.unmute(); for (const n in W) if (A.soundFor(n) !== W[n]) out.bad.push(n + ':' + A.soundFor(n)); out.none = A.soundFor('no_such_sound'); out.r = {}; for (const n of new Set(Object.values(W))) out.r[n] = await A.renderTest('shot', n, 1.2, { via: 'master' }); window.SW = out; })(); 1"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.SW || Date.now() - t0 > 150000) { clearInterval(k); r(!!window.SW); } }, 50); })",
+     "msg": "the sounds were rendered"
+    },
+    {
+     "eval": "({ bad: SW.bad, none: SW.none, r: Object.fromEntries(Object.entries(SW.r).map(([k, v]) => [k, `rms ${v.rms} pk ${v.peak} cen ${v.centroid}`])) })",
+     "as": "weapons"
+    },
+    {
+     "assert": "SW.bad.length === 0 && SW.none === null",
+     "msg": "weapon ids find the sound of their class; nonsense stays silent"
+    },
+    {
+     "assert": "Object.values(SW.r).every((q) => q.finite && q.rms > 0.002 && q.peak < 1)",
+     "msg": "every weapon class sounds and none clips"
+    }
+   ]
+  },
+  {
+   "name": "sound-driving",
+   "about": "Load, gears, lift-off, damage, tyres, wind, scrape, doors and starters, each measured offline.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "step": 5
+    },
+    {
+     "eval": "window.SD = null; (async () => { const A = __game.G.audio, out = {}; const E = (n, o, s = 1.6) => A.renderTest('engine', n, s, o), R = (st, n = 'road') => A.renderTest('rig', n, 1.4, { state: st }), q = { state: { speed: 0 } };\n      out.on = await E('sedan', { rpm: 0.6, load: 1, ...q }); out.off = await E('sedan', { rpm: 0.6, load: 0, ...q });\n      out.shift = await E('sports', { rpm: 0.95, load: 1, steps: [[1, { rpm: 0.6, gear: 3 }]] }, 2);\n      out.g2 = await E('sedan', { rpm: 0.95, load: 1, ...q }); out.g3 = await E('sedan', { rpm: 0.62, load: 1, ...q });\n      out.lift = await E('sports', { rpm: 0.9, load: 1, steps: [[1, { load: 0 }]] }, 2); out.liftSedan = await E('sedan', { rpm: 0.9, load: 1, steps: [[1, { load: 0 }]] }, 2);\n      out.back = await E('sedan', { rpm: 0.4, load: 0.4, state: { gear: -1, speed: 4 } }); out.fwd = await E('sedan', { rpm: 0.4, load: 0.4, state: { gear: 1, speed: 4 } });\n      out.sick = await E('sedan', { rpm: 0.5, load: 0.8, state: { dmg: 0.95 } }, 3); out.well = await E('sedan', { rpm: 0.5, load: 0.8 }, 3);\n      out.fire1 = await E('sedan', { rpm: 0.14, load: 0, state: { fire: 0.1, speed: 0 } }); out.fire2 = await E('sedan', { rpm: 0.14, load: 0, state: { fire: 0.95, speed: 0 } });\n      out.skid = await E('sedan', { rpm: 0.3, load: 0, state: { slip: 0.9 } }); out.skidOnly = await E('sedan', { rpm: 0.3, load: 0, state: { slip: 0.9, on: 0 } }); out.skidWet = await E('sedan', { rpm: 0.3, load: 0, state: { slip: 0.9, wet: 1 } }); out.noskid = await E('sedan', { rpm: 0.3, load: 0 });\n      out.squeal = await E('bus', { rpm: 0.2, load: 0, state: { speed: 3, brake: 0.8 } }); out.nosqueal = await E('bus', { rpm: 0.2, load: 0, state: { speed: 3 } });\n      out.up = await E('taxi', { rpm: 0.6, load: 0.7, state: { dop: 1.06 } }); out.down = await E('taxi', { rpm: 0.6, load: 0.7, state: { dop: 0.94 } });\n      out.slow = await R({ speed: 5 }); out.fast = await R({ speed: 32 }); out.wet = await R({ speed: 20, wet: 1 }); out.dry = await R({ speed: 20 }); out.sand = await R({ speed: 20, surf: 'sand' }); out.scrape = await R({ speed: 20, scrape: 0.8 }); out.train = await R({ speed: 14 }, 'train'); out.trainStop = await R({ speed: 0 }, 'train');\n      out.shots = {}; for (const n of [\"tap\",\"bump\",\"crunch\",\"crash\",\"thud\",\"glass\",\"clang\",\"door_open\",\"door_shut\",\"door_tin\",\"stand\",\"airbrake\",\"airdoor\",\"start_petrol\",\"start_oldpetrol\",\"start_diesel\",\"start_bus\",\"start_sport\",\"start_kick\",\"start_button\",\"start_boat\",\"engine_off\",\"hotping\",\"rail\"]) out.shots[n] = await A.renderTest('shot', n, 1.6, { via: 'master' }); window.SD = out; })(); 1"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.SD || Date.now() - t0 > 150000) { clearInterval(k); r(!!window.SD); } }, 50); })",
+     "msg": "the sounds were rendered"
+    },
+    {
+     "eval": "Object.fromEntries(Object.entries(window.SD).filter(([k]) => k !== \"shots\").map(([k, v]) => [k, `rms ${v.rms} pk ${v.peak} dom ${v.dom} cen ${v.centroid} hits ${v.hits} punch ${v.punch}${v.env ? \" env \" + v.env.join(\" \") : \"\"}`]))",
+     "as": "driving"
+    },
+    {
+     "eval": "Object.fromEntries(Object.entries(SD.shots).map(([k, v]) => [k, `rms ${v.rms} pk ${v.peak} dom ${v.dom} cen ${v.centroid}`]))",
+     "as": "shots"
+    },
+    {
+     "assert": "SD.on.rms > SD.off.rms * 1.4 && SD.on.centroid > SD.off.centroid",
+     "msg": "throttle open is louder and brighter than throttle shut"
+    },
+    {
+     "assert": "SD.g3.dom < SD.g2.dom",
+     "msg": "the note drops with the revs after an upshift"
+    },
+    {
+     "assert": "(() => { const pop = (v) => { const e = v.env.slice(11, 17); return Math.max(...e) / Math.min(...v.env.slice(17)); }; return pop(SD.lift) > pop(SD.liftSedan) * 1.3; })()",
+     "msg": "the sports car crackles when the throttle is shut; the sedan does not"
+    },
+    {
+     "assert": "SD.back.centroid > SD.fwd.centroid",
+     "msg": "reverse gear whines"
+    },
+    {
+     "assert": "SD.sick.punch > SD.well.punch * 1.3 && SD.sick.centroid > SD.well.centroid",
+     "msg": "a wrecked engine misses beats and rattles"
+    },
+    {
+     "assert": "SD.fire2.dom > SD.fire1.dom * 1.8",
+     "msg": "the note of a burning car climbs before it blows"
+    },
+    {
+     "assert": "SD.skid.rms > SD.noskid.rms * 1.5 && SD.skidWet.rms < SD.skid.rms * 0.7 && SD.skidOnly.dom > 600 && SD.skidOnly.rms > SD.noskid.rms",
+     "msg": "tyres screech when they slide, and much less in the wet"
+    },
+    {
+     "assert": "SD.squeal.centroid > SD.nosqueal.centroid * 1.3 && SD.squeal.rms > SD.nosqueal.rms * 1.1",
+     "msg": "the bus squeals to a stop"
+    },
+    {
+     "assert": "SD.up.dom > SD.down.dom",
+     "msg": "coming at you is higher than going away"
+    },
+    {
+     "assert": "SD.fast.rms > SD.slow.rms * 3 && SD.wet.centroid > SD.dry.centroid * 1.15 && SD.sand.rms > SD.dry.rms * 1.15",
+     "msg": "wind and tyres rise with speed; wet and sand sound different"
+    },
+    {
+     "assert": "SD.scrape.rms > SD.dry.rms * 1.5 && SD.train.rms > SD.trainStop.rms * 3",
+     "msg": "metal grinds along a wall; a moving train is louder than a standing one"
+    },
+    {
+     "assert": "Object.values(SD.shots).every((q) => q.finite && q.rms > 0.002 && q.peak < 1)",
+     "msg": "every impact, door, starter and air sound is heard and none clips"
+    },
+    {
+     "assert": "SD.shots.thud.centroid < SD.shots.crunch.centroid && SD.shots.crunch.centroid < SD.shots.glass.centroid",
+     "msg": "thud below crunch below glass"
+    },
+    {
+     "assert": "Object.values(SD).every((v) => !v.peak || v.peak < 1.05)",
+     "msg": "nothing in the driving mix runs away"
+    }
+   ]
+  },
+  {
+   "name": "sound-live",
+   "about": "A live audio graph (the browser is muted, not the game): each vehicle entered gets its own voice, starter and shut-down.",
+   "params": {
+    "seed": 5,
+    "pos": "marine_n",
+    "time": 13,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "eval": "__game.G.audio.unmute()"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "assert": "__game.G.audio.running && __game.telemetry().systems.audio.context === \"running\"",
+     "msg": "a live AudioContext is running"
+    },
+    {
+     "eval": "window.LV = {}; __game.debug.god(true); (async () => { const G = __game.G, A = G.audio, z = (ms) => new Promise((r) => setTimeout(r, ms)); for (const t of [...Object.keys((await import(\"/src/vehicles/specs.js\")).SPECS)]) { const p = { ...A.plays }; __game.debug.spawnVehicle(t, true); await z(250); const a = A.voiceList().find((v) => v.own); await z(1500); const b = A.voiceList().find((v) => v.own), n = A.voiceList().length; G.playerSys.exitVehicle(true); await z(250); const c = A.voiceList().find((v) => v.own); LV[t] = { type: a?.type, vehicle: G.vehicles.at(-1)?.type, early: a?.on, on: b?.on, after: !!c, pool: n, start: Object.keys(A.plays).filter((k) => k.startsWith(\"start_\") && A.plays[k] !== p[k]), off: (A.plays.engine_off || 0) - (p.engine_off || 0) }; const v = G.vehicles.find((q) => q.type === t && q.pos.distanceTo(G.player.pos) < 25); if (v) (G.vehicleSys.remove || G.vehicleSys.despawn)?.call(G.vehicleSys, v); } window.LVD = true; })(); 1"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.LVD || Date.now() - t0 > 150000) { clearInterval(k); r(!!window.LVD); } }, 50); })",
+     "msg": "the sounds were rendered"
+    },
+    {
+     "eval": "window.LV",
+     "as": "live"
+    },
+    {
+     "assert": "window.LVD && Object.keys(LV).length >= 17 && Object.entries(LV).every(([t, v]) => v.type === t)",
+     "msg": "entering each type sets the player's voice to that type"
+    },
+    {
+     "assert": "Object.values(LV).every((v) => v.start.length === 1 && v.on && v.off === 1 && !v.after)",
+     "msg": "each one is started, runs, and is switched off again"
+    },
+    {
+     "assert": "LV.bus.start[0] === \"start_bus\" && LV.sports.start[0] === \"start_sport\" && LV.auto.start[0] === \"start_kick\" && LV.suv.start[0] === \"start_diesel\"",
+     "msg": "starters fit the vehicle"
+    },
+    {
+     "assert": "Object.values(LV).every((v) => v.pool === 6)",
+     "msg": "the pool stays at six voices"
+    }
+   ]
+  },
+  {
+   "name": "sound-drive",
+   "about": "Thirty seconds through Marine Drive traffic with the sound on: traffic voices carry their own types, the pool never grows, frames stay cheap.",
+   "params": {
+    "seed": 11,
+    "pos": "marine_n",
+    "time": 13
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "__game.debug.god(true); __game.debug.spawnVehicle(\"sedan\", true)"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "perf": 6000,
+     "label": "silent"
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "eval": "__game.G.audio.unmute()"
+    },
+    {
+     "wait": 600
+    },
+    {
+     "eval": "window.DR = { n: 0, bad: 0, types: {}, pool: new Set(), own: 0, max: 0, louder: 0, dop: [1, 1] }; const G = __game.G; window.DRT = setInterval(() => { const L = G.audio.voiceList(), o = L.find((v) => v.own); DR.n++; DR.pool.add(L.length); if (o?.type === \"sedan\") DR.own++; for (const v of L) if (v.vehicle && !v.own) { DR.types[v.type] = (DR.types[v.type] || 0) + 1; if (v.type !== v.vehicle) DR.bad++; if (o && v.gain > o.gain * 0.95) DR.louder++; DR.dop[0] = Math.min(DR.dop[0], v.dop); DR.dop[1] = Math.max(DR.dop[1], v.dop); } }, 100); 1"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "perf": 6000,
+     "label": "perf"
+    },
+    {
+     "down": "KeyA"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "up": "KeyA"
+    },
+    {
+     "wait": 5000
+    },
+    {
+     "down": "Space"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "up": "Space"
+    },
+    {
+     "wait": 6000
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "wait": 4000
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "hold": "KeyH",
+     "ms": 600
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "wait": 7000
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "eval": "clearInterval(DRT); ({ ...DR, pool: [...DR.pool], plays: __game.G.audio.plays, impacts: __game.telemetry().systems.audio.impacts, ms: __game.telemetry().systems.audio.ms })",
+     "as": "drive"
+    },
+    {
+     "assert": "__game.G.audio.running",
+     "msg": "the sound ran all the way"
+    },
+    {
+     "assert": "DR.pool.size === 1 && DR.pool.has(6)",
+     "msg": "the voice pool stays at six for the whole drive"
+    },
+    {
+     "assert": "DR.own > DR.n * 0.9",
+     "msg": "the player's engine always has a voice"
+    },
+    {
+     "assert": "Object.keys(DR.types).length >= 3 && DR.bad === 0",
+     "msg": "traffic is heard, three or more types, each with its own engine"
+    },
+    {
+     "assert": "DR.louder === 0",
+     "msg": "the player's engine is always louder than any one in traffic"
+    },
+    {
+     "assert": "DR.dop[0] < 0.97 && DR.dop[1] > 1.03",
+     "msg": "passing vehicles shift in pitch"
+    }
+   ]
+  },
+  {
+   "name": "sound-events",
+   "about": "Doors, walls, air brakes, fire: the right one-shot at the right moment.",
+   "params": {
+    "seed": 5,
+    "pos": "marine_n",
+    "time": 13,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "eval": "__game.G.audio.unmute(); __game.debug.god(true); __game.debug.spawnVehicle(\"sedan\", false)"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "eval": "__game.G.playerSys.enterVehicle(__game.G.vehicles.find((v) => v.type === \"sedan\")); 1"
+    },
+    {
+     "wait": 4500
+    },
+    {
+     "eval": "({ mode: __game.G.player.mode, plays: { ...__game.G.audio.plays } })",
+     "as": "entered"
+    },
+    {
+     "assert": "__game.G.player.mode === \"driving\" && __game.G.audio.plays.door_open >= 1 && __game.G.audio.plays.door_shut >= 1 && __game.G.audio.plays.start_petrol === 1",
+     "msg": "door opens, door shuts, the engine is started"
+    },
+    {
+     "eval": "window.EV = { scrape: 0, skid: 0, fire: 0 }; window.EVT = setInterval(() => { const A = __game.G.audio, o = A.voiceList().find((v) => v.own); EV.scrape = Math.max(EV.scrape, A.rig.scraping); EV.skid = Math.max(EV.skid, o?.slip || 0); EV.fire = Math.max(EV.fire, ...A.voiceList().map((v) => v.fire)); }, 50); 1"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = G.player.vehicle, C = G.world.colliders; const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), rx = Math.cos(v.heading), rz = Math.sin(v.heading); const q = [v.pos.x, v.pos.z, v.heading]; window.WALL = C.addBox(v.pos.x + fx * 30 + rx * (v.hx + 0.4), v.pos.z + fz * 30 + rz * (v.hx + 0.4), 0.2, 40, v.heading, { y0: -2, y1: 5, tag: \"testwall\" }); return q; })()",
+     "as": "wall"
+    },
+    {
+     "down": [
+      "KeyW",
+      "KeyD"
+     ]
+    },
+    {
+     "wait": 3500
+    },
+    {
+     "up": [
+      "KeyW",
+      "KeyD"
+     ]
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "down": [
+      "Space",
+      "KeyA"
+     ]
+    },
+    {
+     "wait": 1200
+    },
+    {
+     "up": [
+      "Space",
+      "KeyA"
+     ]
+    },
+    {
+     "eval": "({ ...EV, impacts: __game.telemetry().systems.audio.impacts })",
+     "as": "wall-run"
+    },
+    {
+     "assert": "EV.scrape > 0.2",
+     "msg": "sliding along a wall grinds"
+    },
+    {
+     "assert": "EV.skid > 0.2",
+     "msg": "the handbrake makes the tyres screech"
+    },
+    {
+     "eval": "__game.G.playerSys.exitVehicle(true); __game.debug.spawnVehicle(\"bus\", true); 1"
+    },
+    {
+     "wait": 1800
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "wait": 4500
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "wait": 2600
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "__game.G.audio.plays.airdoor >= 1 && __game.G.audio.plays.airbrake >= 1",
+     "msg": "the bus hisses: doors, then brakes when it stops"
+    },
+    {
+     "eval": "__game.G.playerSys.exitVehicle(true); __game.debug.spawnVehicle(\"taxi\", false); (() => { const v = __game.G.vehicles.filter((q) => q.type === \"taxi\").at(-1); v.damage(920, { kind: \"bullet\" }); return v.health; })()",
+     "as": "hp"
+    },
+    {
+     "wait": 5000
+    },
+    {
+     "assert": "EV.fire > 0.5 && __game.G.audio.plays.hotping > 8",
+     "msg": "a burning car whistles and pings faster until it blows"
+    },
+    {
+     "eval": "clearInterval(EVT); ({ ...EV, plays: __game.G.audio.plays })",
+     "as": "events"
+    }
+   ]
+  }
+ ]
+}

@@ -63,15 +63,29 @@ const M = {
   tetra() { const g = new PG(); g.mat('#8f8a80', 0.95); const c = [[0, 1, 0], [0.943, -0.333, 0], [-0.471, -0.333, 0.816], [-0.471, -0.333, -0.816]]; for (const [x, y, z] of c) { g.tube([0, 0, 0], [x * 1.05, y * 1.05, z * 1.05], 0.36, 0.25, 6); const i = g.v(x * 1.07, y * 1.07, z * 1.07, x, y, z), k0 = g.p.length / 3; const u = Math.abs(y) > 0.9 ? [1, 0, 0] : [0, 1, 0], a = [y * u[2] - z * u[1], z * u[0] - x * u[2], x * u[1] - y * u[0]], l = Math.hypot(...a), A = a.map((q) => q / l), Bv = [y * A[2] - z * A[1], z * A[0] - x * A[2], x * A[1] - y * A[0]]; for (let k = 0; k <= 6; k++) { const t = (k / 6) * 6.2832; g.v(...[0, 1, 2].map((q) => [x, y, z][q] * 1.05 + (A[q] * Math.cos(t) + Bv[q] * Math.sin(t)) * 0.25), x, y, z); } for (let k = 0; k < 6; k++) g.i.push(i, k0 + k, k0 + k + 1); } return g.build(); },
   umbrella() { const g = new PG(); g.mat('#d8d2c4', 0.6).tube([0, 0, 0], [0, 2.5, 0], 0.03, 0.03, 5); for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832, b = ((k + 1) / 8) * 6.2832; g.mat(k % 2 ? '#c4301f' : '#efe6d0', 0.8); const p = [Math.sin(a) * 1.3, 2.05, Math.cos(a) * 1.3], q = [Math.sin(b) * 1.3, 2.05, Math.cos(b) * 1.3], t = [0, 2.6, 0]; g.quad(p, q, t, t); g.quad(q, p, t, t); } return g.build(); },
 };
-function tree(R, h, spread, cards, dark, big = 1) {
-  const g = new PG(true); g.mat('#8a745c', 0.9); g.s.m = [0, 0, 0, 0]; const th = h * 0.42;
-  g.tube([0, 0, 0], [0.12, th * 0.6, 0.05], 0.34, 0.24, 8).tube([0.12, th * 0.6, 0.05], [0, th, 0], 0.24, 0.2, 7);
-  const tips = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + R.range(-0.3, 0.3), l = spread * R.range(0.45, 0.72), t = [Math.sin(a) * l, th + h * R.range(0.18, 0.36), Math.cos(a) * l]; g.tube([0, th * 0.92, 0], t, 0.14, 0.05, 5); tips.push(t); } tips.push([0, h * 0.8, 0]);
-  for (let i = 0; i < cards; i++) {
-    const t = tips[i % tips.length], r = spread * 0.42, x = t[0] + R.range(-r, r), y = t[1] + R.range(-0.1, 0.17) * h, z = t[2] + R.range(-r, r), s = spread * R.range(0.24, 0.36) * big, a = R.range(0, 6.283), tl = R.range(-0.9, 0.9), sh = 0.55 + 0.6 * Math.min(1, Math.max(0, (y - th) / (h * 0.5)));
-    const ux = [Math.cos(a), 0, Math.sin(a)], uy = [-Math.sin(a) * Math.sin(tl), Math.cos(tl), Math.cos(a) * Math.sin(tl)];
-    g.s = { c: [dark[0] * sh, dark[1] * sh, dark[2] * sh], m: [0.35 + y * 0.05, 1, 0, 0] }; const P = (i1, j1) => [x + (ux[0] * i1 + uy[0] * j1) * s, y + (ux[1] * i1 + uy[1] * j1) * s, z + (ux[2] * i1 + uy[2] * j1) * s];
-    const nl = [x * 0.7, (y - th * 0.9) * 1.2 + 0.4, z * 0.7]; g.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), [0.01, 0.02, 0.49, 0.98], nl);
+// A crown is a handful of leafy masses at the ends of the boughs: a dark solid heart inside each, leaf
+// clusters over it. Normals follow the mass, not the card, so a crown shades like one round thing.
+// aMat of leaves: sway, 1 = leaf, 1 = never fade edge-on, metres the shadow lookup is pushed outwards.
+function tree(R, h, spread, cards, dark, far = false) {
+  const g = new PG(true); g.mat('#8a745c', 0.9); g.s.m = [0, 0, 0, 0]; const th = h * 0.40;
+  g.tube([0, 0, 0], [0.12, th * 0.6, 0.05], 0.34, 0.24, far ? 5 : 8).tube([0.12, th * 0.6, 0.05], [0, th, 0], 0.24, 0.2, far ? 5 : 7);
+  const lobes = [], r0 = spread * 0.40; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + R.range(-0.3, 0.3), l = spread * R.range(0.50, 0.68), t = [Math.sin(a) * l, th + h * R.range(0.17, 0.32), Math.cos(a) * l]; g.tube([0, th * 0.92, 0], t, 0.14, 0.05, far ? 3 : 5); lobes.push([...t, r0 * R.range(0.85, 1.1)]); }
+  lobes.push([R.range(-0.3, 0.3), h * 0.78, R.range(-0.3, 0.3), r0 * 1.15], [spread * 0.2, h * 0.66, -spread * 0.15, r0 * 1.1]);
+  const FL = 0.74, mid = th + h * 0.22, up = (y) => Math.min(1, Math.max(0, (y - th) / (h * 0.52)));
+  const put = (L, d, k) => [L[0] + d[0] * L[3] * k, L[1] + d[1] * L[3] * k * FL, L[2] + d[2] * L[3] * k];
+  const nrm = (p, d) => { const c = [p[0], (p[1] - mid) * 1.3, p[2]], l = Math.hypot(...c) || 1; return [d[0] * 0.75 + (c[0] / l) * 0.5, d[1] * 0.75 + (c[1] / l) * 0.5 + 0.18, d[2] * 0.75 + (c[2] / l) * 0.5]; };
+  const per = Math.round(cards / lobes.length), sg = far ? 5 : 7, rg = far ? 3 : 4;
+  for (const L of lobes) {
+    const k0 = g.p.length / 3; // the heart
+    for (let a = 0; a <= rg; a++) for (let b = 0; b <= sg; b++) { const t = (a / rg) * Math.PI, q = (b / sg) * 6.2832, d = [Math.sin(t) * Math.sin(q), Math.cos(t), Math.sin(t) * Math.cos(q)], p = put(L, d, far ? 0.80 : 0.68), sh = 0.36 + 0.26 * up(p[1]), n = nrm(p, d), l = Math.hypot(...n); g.s = { c: dark.map((c) => c * sh), m: [0.35 + p[1] * 0.05, 1, 1, r0 * 0.7] }; g.v(...p, ...n.map((v) => v / l), 0.22 + 0.06 * Math.sin(q), 0.44 + 0.12 * (a / rg)); }
+    for (let a = 0; a < rg; a++) for (let b = 0; b < sg; b++) { const i = k0 + a * (sg + 1) + b; g.i.push(i, i + sg + 1, i + 1, i + 1, i + sg + 1, i + sg + 2); }
+    for (let i = 0; i < per; i++) {
+      const y = 1 - (2 * (i + 0.5)) / per, q = i * 2.39996 + R.range(-0.4, 0.4), rr = Math.sqrt(1 - y * y), d = [rr * Math.sin(q), y, rr * Math.cos(q)], p = put(L, d, R.range(0.80, 1.02)), s = L[3] * (far ? R.range(0.62, 0.8) : R.range(0.40, 0.56));
+      let c = [d[0] * 0.65 + R.range(-0.8, 0.8), d[1] * 0.65 + R.range(-0.8, 0.8), d[2] * 0.65 + R.range(-0.8, 0.8)]; const cl = Math.hypot(...c) || 1; c = c.map((v) => v / cl);
+      const w = Math.abs(c[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]; let ux = [c[1] * w[2] - c[2] * w[1], c[2] * w[0] - c[0] * w[2], c[0] * w[1] - c[1] * w[0]]; const ul = Math.hypot(...ux); ux = ux.map((v) => v / ul); const uy = [c[1] * ux[2] - c[2] * ux[1], c[2] * ux[0] - c[0] * ux[2], c[0] * ux[1] - c[1] * ux[0]];
+      const sh = (0.68 + 0.32 * up(p[1])) * (0.72 + 0.28 * (d[1] * 0.5 + 0.5)) * R.range(0.84, 1.14), warm = R.range(0.94, 1.14); g.s = { c: [dark[0] * sh * warm, dark[1] * sh, dark[2] * sh], m: [0.35 + p[1] * 0.05, 1, 0, r0 * 0.7] };
+      const P = (a, b) => [p[0] + (ux[0] * a + uy[0] * b) * s, p[1] + (ux[1] * a + uy[1] * b) * s, p[2] + (ux[2] * a + uy[2] * b) * s]; g.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), [0.01, 0.02, 0.49, 0.98], nrm(p, d));
+    }
   }
   return g.build();
 }
@@ -90,7 +104,7 @@ function palm(R, h, fronds = 17, n = 7, seg = 7, parts = 4) {
   for (let i = 0; i < n; i++) { const t = (i + 1) / n, q = [lean * t * t, h * t, 0.2 * Math.sin(t * 3)]; g.s = { c: i % 2 ? [0.17, 0.14, 0.10] : [0.21, 0.175, 0.13], m: [0, 0, 0, 0] }; g.tube(p, q, 0.2 - 0.07 * (i / n), 0.2 - 0.07 * t, seg); p = q; }
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * 6.283 * 3.1 + R.range(-0.2, 0.2), up = 0.95 - (i / fronds) * 1.35, L = 3.1 * R.range(0.85, 1.1), dx = Math.sin(a), dz = Math.cos(a), sx = dz, sz = -dx; let o = [...p], pit = up;
-    for (let k = 0; k < parts; k++) { const l = L / parts, q = [o[0] + dx * Math.cos(pit) * l, o[1] + Math.sin(pit) * l, o[2] + dz * Math.cos(pit) * l], w = 0.72, b = 0.95 - k * 0.04; g.s = { c: [0.95 * b, 1.0 * b, 0.8 * b], m: [0.6 + k * 0.5, 1, 0, 0] }; const dr = 0.16; g.quad([o[0] - sx * w, o[1] - dr, o[2] - sz * w], [q[0] - sx * w, q[1] - dr, q[2] - sz * w], [q[0], q[1], q[2]], [o[0], o[1], o[2]], [0.5 + k / (2 * parts), 0.05, 0.5 + (k + 1) / (2 * parts), 0.5], [0, 1, 0]); g.quad([o[0], o[1], o[2]], [q[0], q[1], q[2]], [q[0] + sx * w, q[1] - dr, q[2] + sz * w], [o[0] + sx * w, o[1] - dr, o[2] + sz * w], [0.5 + k / (2 * parts), 0.5, 0.5 + (k + 1) / (2 * parts), 0.95], [0, 1, 0]); o = q; pit -= 1.68 / parts; }
+    for (let k = 0; k < parts; k++) { const l = L / parts, q = [o[0] + dx * Math.cos(pit) * l, o[1] + Math.sin(pit) * l, o[2] + dz * Math.cos(pit) * l], w = 0.72, b = 0.95 - k * 0.04; g.s = { c: [0.92 * b, 0.86 * b, 0.8 * b], m: [0.6 + k * 0.5, 1, 1, 0.5] }; const dr = 0.30; g.quad([o[0] - sx * w, o[1] - dr, o[2] - sz * w], [q[0] - sx * w, q[1] - dr, q[2] - sz * w], [q[0], q[1], q[2]], [o[0], o[1], o[2]], [0.5 + k / (2 * parts), 0.05, 0.5 + (k + 1) / (2 * parts), 0.5], [0, 1, 0]); g.quad([o[0], o[1], o[2]], [q[0], q[1], q[2]], [q[0] + sx * w, q[1] - dr, q[2] + sz * w], [o[0] + sx * w, o[1] - dr, o[2] + sz * w], [0.5 + k / (2 * parts), 0.5, 0.5 + (k + 1) / (2 * parts), 0.95], [0, 1, 0]); o = q; pit -= 1.68 / parts; }
   }
   return g.build();
 }
@@ -136,8 +150,8 @@ function signGeo(d = 0.12) { // unit board: x −.5..5, y −.5..5, front faces 
   const g = new THREE.BoxGeometry(1, 1, d), n = g.attributes.normal, uv = g.attributes.uv; g.setAttribute('uv2f', new THREE.BufferAttribute(new Float32Array(uv.array), 2)); void n; return g;
 }
 
-// The same tree with a third of the cards, each larger: what stands beyond lodR.
-const LOD = { lodR: 95 };
+// The same tree with fewer, larger clusters: what stands beyond lodR.
+const LOD = { lodR: 80 }, RAIN = [0.86, 1.02, 0.76], NEEM = [1.08, 1.20, 0.86];
 
 export function createProps(G, F, group, out) {
   const { roadnet, map, colliders, spawnPoints } = G.world, prop = propMaterial(), leafTex = createFoliageTexture(G.rng.stream('leaf')), leaf = foliageMaterial(leafTex), R0 = G.rng.stream('trees');
@@ -145,7 +159,7 @@ export function createProps(G, F, group, out) {
   mk('lamp', M.lamp(), prop, 420); mk('lamp2', M.lamp2(), prop, 900); mk('heritage', M.heritage(), prop, 220); mk('signal', M.signal(), prop, 220); mk('gantry', M.gantry(), prop, 320); mk('disc', M.disc(), prop, 260, { shadow: false, color: true });
   mk('bench', M.bench(), prop, 130); mk('bollard', M.bollard(), prop, 110); mk('stall', M.stall(), prop, 160); mk('vada', M.vada(), prop, 160); mk('rack', M.rack(), prop, 130); mk('bags', M.bags(), prop, 130); mk('curio', M.curio(), prop, 130); mk('shelter', M.shelter(), prop, 220); mk('plate', M.plate(), prop, 120); mk('hoarding', M.hoarding(), prop, 320); mk('bin', M.bin(), prop, 90); mk('tetra', M.tetra(), prop, 115, { shadow: false }); mk('umbrella', M.umbrella(), prop, 170);
   const RL = G.rng.stream('trees-far');
-  mk('rain', tree(R0, 11, 5.6, 84, [0.50, 0.68, 0.36]), leaf, 330, { far: tree(RL, 11, 5.6, 22, [0.50, 0.68, 0.36], 1.75), ...LOD }); mk('neem', tree(R0, 8, 3.4, 56, [0.66, 0.80, 0.42]), leaf, 280, { far: tree(RL, 8, 3.4, 16, [0.66, 0.80, 0.42], 1.75), ...LOD }); mk('palm', palm(R0, 10.5), leaf, 520, { far: palm(RL, 10.5, 9, 3, 4, 2), ...LOD });
+  mk('rain', tree(R0, 11, 5.6, 208, RAIN), leaf, 330, { far: tree(RL, 11, 5.6, 64, RAIN, true), ...LOD }); mk('neem', tree(R0, 8, 3.4, 160, NEEM), leaf, 280, { far: tree(RL, 8, 3.4, 56, NEEM, true), ...LOD }); mk('palm', palm(R0, 10.5), leaf, 520, { far: palm(RL, 10.5, 13, 4, 4, 3), ...LOD });
   mk('bikes', DRESS.bikes(), prop, 120, { color: true }); mk('handcart', DRESS.handcart(), prop, 120); mk('kiosk', DRESS.kiosk(), prop, 170, { color: true }); mk('katta', DRESS.katta(), prop, 150, { shadow: false }); mk('feeder', DRESS.feeder(), prop, 130); mk('barricade', DRESS.barricade(), prop, 140);
   mk('cargo', DRESS.cargo(), prop, 140, { color: true }); mk('lorry', DRESS.lorry(), prop, 260, { color: true }); mk('railing', DRESS.railing(), prop, 130, { shadow: false }); mk('span', DRESS.span(), prop, 170, { shadow: false });
   mk('planter', M.planter(), prop, 140, { shadow: false });

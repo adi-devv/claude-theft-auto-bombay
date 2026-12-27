@@ -1,5 +1,8 @@
 // The heads-up display. DOM writes happen only when a value changes. Owner: PLAY.
 import { C, svg } from './glyphs.js';
+import { createHints } from './hints.js';
+import { metres } from './pointer.js';
+import { castOf } from '../missions/cast.js';
 
 export const rupees = (n) => Math.round(n).toLocaleString('en-IN');
 export const clockText = (h) => { const m = Math.floor(h * 60) % 1440, hh = Math.floor(m / 60); return `${hh % 12 || 12}:${String(m % 60).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -18,24 +21,26 @@ export function createHud(G, root, map) {
   const beacon = '<svg viewBox="0 0 24 21"><path fill="currentColor" d="M3.500 14.500a8.500 10 0 0 1 17 0z"/><path class="rim" d="M3.500 14.500a8.500 10 0 0 1 17 0z"/><path fill="#f7ecd6" d="M1.500 16h21v3.500h-21z"/><path fill="#ffffff66" d="M7 12.500a5 6 0 0 1 4-5.500l.400 1.300a4 4.800 0 0 0-2.900 4.200z"/></svg>';
   el.innerHTML = `
     <div class="hurt"></div><div class="from"></div>
-    <div class="tl"><div class="job"><div class="name"></div><div class="obj"></div><div class="row"><div class="timer"></div><div class="far"></div></div><div class="bars"></div></div><div class="toasts" style="display:flex;flex-direction:column;gap:.4em"></div></div>
+    <div class="tl"><div class="job"><div class="name"></div><div class="obj"></div><div class="row"><small class="clk"></small><div class="timer"></div><div class="far"></div></div><div class="bars"></div><div class="tip"></div></div><div class="hints"></div><div class="whois"></div><div class="toasts" style="display:flex;flex-direction:column;gap:.4em"></div></div>
     <div class="tr sh"><div class="cash"><small>₹</small><span></span></div><div class="clock"></div><div class="heat"><div class="lamps">${beacon.repeat(5)}</div><p></p></div><div class="delta"></div></div>
     <div class="bl"><div class="place sh"><h2></h2><p></p></div><div class="place road"><span class="plate"></span></div>
       <div class="mapbox"><canvas class="mini"></canvas><div class="sill"><span class="h">${svg('cross')}<b></b></span><span class="a">${svg('shield')}<b></b></span></div></div></div>
     <div class="br"><div class="fan sh"><canvas></canvas><div class="v"></div><div class="r"></div></div>
       <div class="gun"><div><div class="n"></div><div class="w"></div><div class="rl"></div></div><div class="ic"></div></div></div>
+    <div class="dial"></div><div class="plaque"></div>
     <div class="bc"><div class="prompt"><kbd></kbd><span></span></div><div class="sub"></div></div>
     <div class="xh"><u></u><i></i><i></i><i></i><i></i></div><div class="hm"></div><div class="count sh"></div>`;
   root.appendChild(el);
   const $ = (s) => el.querySelector(s);
   const ui = {
-    job: $('.job'), name: $('.job .name'), obj: $('.job .obj'), timer: $('.job .timer'), far: $('.job .far'), bars: $('.job .bars'), toasts: $('.toasts'),
+    job: $('.job'), name: $('.job .name'), obj: $('.job .obj'), timer: $('.job .timer'), far: $('.job .far'), bars: $('.job .bars'), clk: $('.job .clk'), tip: $('.job .tip'), toasts: $('.toasts'), whois: $('.whois'), dial: $('.dial'), plaque: $('.plaque'),
     cash: $('.cash span'), delta: $('.delta'), clock: $('.clock'), heat: $('.heat'), heatText: $('.heat p'), lamps: [...el.querySelectorAll('.heat svg')],
     district: $('.place'), dName: $('.place h2'), dLocal: $('.place p'), road: $('.place.road'), plate: $('.plate'),
     gun: $('.gun'), gunIcon: $('.gun .ic'), gunN: $('.gun .n'), gunW: $('.gun .w'), gunR: $('.gun .rl'),
     fan: $('.fan'), fanC: $('.fan canvas'), fanV: $('.fan .v'), fanR: $('.fan .r'), mini: $('.mini'), hp: $('.sill .h'), hpN: $('.sill .h b'), arN: $('.sill .a b'), ar: $('.sill .a'),
     prompt: $('.prompt'), pKey: $('.prompt kbd'), pText: $('.prompt span'), sub: $('.sub'), xh: $('.xh'), xi: [...el.querySelectorAll('.xh i')], hm: $('.hm'), hurt: $('.hurt'), from: $('.from'), count: $('.count'),
   };
+  const hints = createHints(G, $('.hints'));
   // Write-if-changed helpers.
   const memo = new Map();
   const put = (k, v, fn) => { if (memo.get(k) !== v) { memo.set(k, v); fn(v); } };
@@ -46,12 +51,16 @@ export function createHud(G, root, map) {
   const subs = []; let sub = null;
   const toasts = [];
   let deltaSum = 0, deltaT = 0;
+  let dialT = 0, dialFull = false, whoT = 0, place = null;
+  const cards = [];
+  // The first time somebody speaks: their name and trade, once per saved game.
+  function introduce(who) { const p = castOf(who); if (!p || G.stats[`met_${p.name}`]) return; G.stats[`met_${p.name}`] = 1; cards.push(p); }
   const callout = { district: null, road: null, roadT: 0, roadCand: null, dT: 0, rT: 0, x: 0, z: 0 };
 
   function fmtTimer(t) { const s = Math.max(0, t); return s < 10 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
 
   const api = {
-    el, toasts, callout, get subtitle() { return sub; },
+    el, toasts, callout, hints, get subtitle() { return sub; },
     say(who, line, dur) { subs.push({ who, line, t: dur || Math.max(2.2, 1.3 + line.length * 0.052) }); if (subs.length > 9) subs.shift(); },
     clearSubs() { subs.length = 0; sub = null; },
     toast(msg, kind = 'info') {
@@ -63,34 +72,59 @@ export function createHud(G, root, map) {
       while (toasts.length > 5) toasts.shift().d.remove();
     },
     cashChanged(delta) { if (!delta) return; deltaSum = deltaT > 0 && Math.sign(deltaSum) === Math.sign(delta) ? deltaSum + delta : delta; deltaT = 1.8; ui.delta.textContent = `${deltaSum > 0 ? '+' : '−'}₹${rupees(Math.abs(deltaSum))}`; ui.delta.className = 'delta'; void ui.delta.offsetWidth; ui.delta.className = `delta on${deltaSum < 0 ? ' neg' : ''}`; },
+    // The radio dial: the station and its neighbours, or the whole band when the picker is open.
+    dial(full = false) { dialFull = full; dialT = full ? 9 : 2.6; api.drawDial(); },
+    dialOff() { dialT = 0; dialFull = false; },
+    get dialOpen() { return dialT > 0 && dialFull; },
+    get dialUp() { return dialT > 0; },
+    drawDial() {
+      const R = G.audio?.radio; if (!R) return;
+      const all = [{ id: null, name: 'Off', style: 'engine and rain' }, ...R.stations], at = Math.max(0, all.findIndex((s) => s.id === R.id)), n = all.length;
+      const rows = dialFull ? all : [all[(at + n - 1) % n], all[at], all[(at + 1) % n]];
+      ui.dial.classList.toggle('full', dialFull);
+      ui.dial.innerHTML = `${rows.map((s) => `<div class="${s === all[at] ? 'sel' : ''}"><b>${esc(s.name)}</b><small>${esc(s.style)}</small></div>`).join('')}<p><kbd>,</kbd><kbd>.</kbd> tune <kbd>N</kbd> ${dialFull ? 'close' : 'all'} <kbd>0</kbd> off</p>`;
+    },
+    get place() { return place; }, get card() { return whoT > 0 ? ui.whois.textContent : null; },
     count(t) { ui.count.textContent = t; ui.count.classList.remove('go'); void ui.count.offsetWidth; ui.count.classList.add('go'); },
 
     update(dt) {
+      hints.update(dt);
+      cls(ui.job.parentNode, 'tlWho', 'who', whoT > 0);
       if (sub) { sub.t -= dt; if (sub.t <= 0) sub = null; }
-      if (!sub && subs.length) sub = subs.shift();
+      if (!sub && subs.length) { sub = subs.shift(); introduce(sub.who); }
+      if (whoT > 0) { whoT -= dt; if (whoT <= 0) ui.whois.classList.remove('on'); } else if (cards.length) { const p = cards.shift(); whoT = 4.2; ui.whois.innerHTML = `<b>${esc(p.name)}</b><small>${esc(p.role)}</small>`; ui.whois.style.borderColor = p.color; ui.whois.classList.add('on'); }
+      dialT = Math.max(0, dialT - dt); cls(ui.dial, 'dialOn', 'on', dialT > 0 && !!G.player.vehicle);
+      // Indoors the room is the place; on a train, the station is.
+      const room = G.world.interiors?.inside || null, train = G.player.mode === 'train' && !room;
+      const was = place; place = room ? room.name : train ? G.missions?.trains?.ride?.station?.name || (was && was !== 'x' ? was : 'Local train') : null;
+      cls(el, 'indoors', 'indoors', !!room);
+      if (place !== was) { if (place) { callout.district = callout.road = callout.roadCand = null; callout.rT = 0; callout.dT = 5; ui.dName.textContent = place; ui.dLocal.textContent = ''; } else { callout.x = 1e9; } }
+      let pq = null; if (room) { let bd = 1.8; for (const q of room.plaques || []) { const d = Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z); if (d < bd) { bd = d; pq = q; } } }
+      put('plaque', pq, () => { ui.plaque.classList.toggle('on', !!pq); if (pq) ui.plaque.innerHTML = `<b>${esc(pq.title)}</b><p>${esc(pq.text)}</p>`; });
       // At the wheel only one notice shows at a time, at the top centre; on foot up to three stack.
-      const wheel = !!G.player.vehicle, room = wheel ? 1 : 3;
+      const wheel = !!G.player.vehicle, slots = wheel ? 1 : 3;
       cls(ui.toasts, 'toastsTop', 'top', wheel);
-      if (toasts.length > room && toasts[0].up && toasts[0].t > 1.5) toasts[0].t = 1.5;
-      for (let i = 0; i < toasts.length; i++) { const q = toasts[i]; if (!q.up && i < room) { q.up = true; ui.toasts.appendChild(q.d); } else if (q.up && i >= room) { q.up = false; q.d.remove(); } }
+      if (toasts.length > slots && toasts[0].up && toasts[0].t > 1.5) toasts[0].t = 1.5;
+      for (let i = 0; i < toasts.length; i++) { const q = toasts[i]; if (!q.up && i < slots) { q.up = true; ui.toasts.appendChild(q.d); } else if (q.up && i >= slots) { q.up = false; q.d.remove(); } }
       for (let i = toasts.length - 1; i >= 0; i--) { const q = toasts[i]; if (!q.up) continue; q.t -= dt; if (q.t < 0.3) q.d.classList.add('out'); if (q.t <= 0) { q.d.remove(); toasts.splice(i, 1); } }
       deltaT = Math.max(0, deltaT - dt);
       callout.dT = Math.max(0, callout.dT - dt); callout.rT = Math.max(0, callout.rT - dt);
       // A jump (teleport, respawn, restarted job): forget the old street at once and read the new one.
       const at = G.player.pos, jumped = Math.hypot(at.x - callout.x, at.z - callout.z) > 12;
       callout.x = at.x; callout.z = at.z;
-      if (jumped) { callout.road = callout.roadCand = null; callout.rT = callout.dT = 0; }
-      if (jumped || G.time.step % 15 === 0) {
+      if (jumped) { callout.road = callout.roadCand = null; callout.rT = 0; if (!place) callout.dT = 0; }
+      if (!place && (jumped || G.time.step % 15 === 0)) {
         // Where are we? Districts by nearest centre with some stickiness, roads once settled on one.
         const p = G.player.pos;
         let best = null, bd = Infinity, cur = Infinity;
         for (const d of G.world.map.DISTRICTS) { const e = Math.hypot(d.x - p.x, d.z - p.z); if (e < bd) { bd = e; best = d; } if (d.id === callout.district) cur = e; }
         if (best && best.id !== callout.district && (jumped || bd < cur - 25)) { callout.district = best.id; callout.dT = 5; ui.dName.textContent = best.name; ui.dLocal.textContent = MARATHI[best.id] || ''; }
-        const n = G.world.roadnet.nearest(p.x, p.z, 22), name = n?.road.name || null;
+        // The road you are on, not the nearest one across a corner; and never the district's name over again.
+        const n = G.world.roadnet.nearest(p.x, p.z, 22), name = n?.road.name || null, same = name === G.world.map.DISTRICTS.find((d) => d.id === callout.district)?.name;
         if (name !== callout.roadCand) { callout.roadCand = name; callout.roadT = 0; } else callout.roadT += 0.25;
         if (jumped) callout.roadT = 1;
         if (!name && callout.roadT > 0.7) { callout.road = null; callout.rT = 0; }
-        if (name && name !== callout.road && callout.roadT > 0.7) { callout.road = name; callout.rT = 4.2; ui.plate.textContent = name; }
+        if (name && name !== callout.road && callout.roadT > 0.7) { callout.road = name; callout.rT = same ? 0 : 4.2; ui.plate.textContent = name; }
       }
     },
 
@@ -105,16 +139,19 @@ export function createHud(G, root, map) {
       cls(ui.heat, 'cool', 'cool', G.wantedSys?.searching || G.wantedSys?.cooling);
 
       // the job
-      cls(ui.job, 'jobOn', 'on', !!M.objective);
-      if (M.objective) {
-        text(ui.name, 'jobName', M.title || ''); text(ui.obj, 'jobObj', M.objective);
-        const has = M.state?.hasTimer;
+      // Always something to do: the job's step, or the way to the next one (missions/guide.js).
+      const gd = G.missions?.guide?.view, busy = !!M.objective;
+      cls(ui.job, 'jobOn', 'on', busy || !!gd?.text);
+      if (busy || gd?.text) {
+        text(ui.name, 'jobName', busy ? M.title || '' : gd.title); text(ui.obj, 'jobObj', busy ? M.objective : gd.text);
+        text(ui.tip, 'jobTip', busy ? '' : gd?.tip || '');
+        const has = busy && M.state?.hasTimer;
+        text(ui.clk, 'clk', has ? M.state.clock || 'Time left' : '');
         text(ui.timer, 'timer', has ? fmtTimer(M.timer) : '');
         cls(ui.timer, 'timerLow', 'low', has && M.timer < 10 && !String(M.id).startsWith('race'));
-        const t = map.gps.target;
-        text(ui.far, 'far', t && map.gps.dist > 12 ? (map.gps.dist > 950 ? `${(map.gps.dist / 1000).toFixed(1)} km` : `${Math.round(map.gps.dist / 10) * 10} m`) : '');
-        const bars = M.state?.bars || [];
-        put('bars', bars.map((b) => `${b.label}${Math.round(b.value * 100)}${b.tone}`).join('|'), () => { ui.bars.innerHTML = bars.map((b) => `<div class="bar"><span>${esc(b.label)}</span><i><b style="transform:scaleX(${b.value.toFixed(3)});background:${TONE[b.tone] || C.lamp}"></b></i></div>`).join(''); });
+        text(ui.far, 'far', gd?.target && gd.dist !== null ? `${metres(gd.dist)} away` : '');
+        const bars = (busy && M.state?.bars) || [];
+        put('bars', bars.map((b) => `${b.label}${Math.round(b.value * 100)}${b.tone}${b.note || ''}`).join('|'), () => { ui.bars.innerHTML = bars.map((b) => `<div class="bar"><span>${esc(b.label)}<em>${esc(b.note || `${Math.round(b.value * 100)}%`)}</em></span><i><b style="transform:scaleX(${b.value.toFixed(3)});background:${TONE[b.tone] || C.lamp}"></b></i></div>`).join(''); });
       }
 
       // weapon
@@ -131,7 +168,7 @@ export function createHud(G, root, map) {
       put('ar', Math.ceil(p.armour), (a) => { ui.arN.textContent = String(a); ui.ar.style.opacity = a > 0 ? 1 : 0.35; });
 
       // place names
-      cls(ui.district, 'dOn', 'on', callout.dT > 0); cls(ui.road, 'rOn', 'on', callout.rT > 0);
+      cls(ui.district, 'dOn', 'on', callout.dT > 0); cls(ui.road, 'rOn', 'on', callout.rT > 0 && !place);
 
       // subtitles and prompt
       put('sub', sub ? `${sub.who}|${sub.line}` : '', () => { ui.sub.classList.toggle('on', !!sub); if (sub) ui.sub.innerHTML = `${sub.who ? `<b>${esc(sub.who)}</b>` : ''}${esc(sub.line)}`; });
@@ -143,7 +180,7 @@ export function createHud(G, root, map) {
       cls(ui.fan, 'fanOn', 'on', !!v);
       if (v) { text(ui.fanV, 'veh', vehicleName(v)); text(ui.fanR, 'radio', G.audio?.radio?.id ? G.audio.radio.name : ''); drawFan(v, em); }
 
-      const dpr = Math.min(2, window.devicePixelRatio || 1), c = ui.mini, cw = Math.round(18 * em * dpr), chh = Math.round(19.6 * em * dpr);
+      const dpr = Math.min(2, window.devicePixelRatio || 1), c = ui.mini, cw = Math.round(18 * em * dpr), chh = Math.round(17.3 * em * dpr);
       if (c.width !== cw || c.height !== chh) { c.width = cw; c.height = chh; }
       map.drawMini(c.getContext('2d'), cw, chh, em * dpr, heading, dt);
     },

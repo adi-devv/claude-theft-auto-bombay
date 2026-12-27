@@ -2,6 +2,7 @@
 // marker/timer, enter(c) and step(c, dt) → true (next) | { fail: 'why' } | nothing. Owner: PLAY.
 import { lanePath, pathHeading, ghost, createDriver } from './driver.js';
 import { createGang, createCrew, gangTally } from './gang.js';
+import { adviceFor, callName } from './guide.js';
 
 export function createEngine(G, hooks) {
   const net = G.world.roadnet;
@@ -24,6 +25,13 @@ export function createEngine(G, hooks) {
     },
     // A point in a lane; lane 0 is kerbside.
     lane(roadId, f, dir = 1, lane = 0) { const r = net.road(roadId); return net.lane(r, dir, Math.min(lane, r.lanes - 1), r.sA + (r.sB - r.sA) * f); },
+    // The footpath beside a place in a lane, facing the road: where somebody waits for a car.
+    kerbBy(p) {
+      const n = net.nearest(p.x, p.z, 60); if (!n) return { x: p.x, z: p.z };
+      const r = n.road, a = net.offsetPoint(r, n.s, r.half + 1.2), b = net.offsetPoint(r, n.s, -(r.half + 1.2)), q = Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b;
+      return { x: q.x, z: q.z };
+    },
+    near(p) { const n = net.nearest(p.x, p.z, 200), r = n.road; return [r.id, Math.min(0.95, Math.max(0.05, (n.s - r.sA) / (r.sB - r.sA)))]; },
     node(id) { const n = net.nodes.get(id); return { x: n.x, z: n.z }; },
     path: (stops, o) => lanePath(net, stops, o),
     roadDist(a, b) { const r = net.route(a.x, a.z, b.x, b.z); return r ? r.length : Math.hypot(a.x - b.x, a.z - b.z); },
@@ -50,10 +58,11 @@ export function createEngine(G, hooks) {
       },
       unmark(m) { const drop = (a, q) => { const i = a.indexOf(q); if (i >= 0) a.splice(i, 1); }; for (const q of m ? [m] : [...c.markers]) { drop(c.markers, q); drop(G.markers, q); } },
       countdown(sec) { c.timer = sec; },
-      bar(id, label, value, tone = 'lamp') {
+      // `note` is the reading beside the label, with its unit; a share of the whole if left out.
+      bar(id, label, value, tone = 'lamp', note = null) {
         let b = c.bars.find((q) => q.id === id);
         if (!b) c.bars.push((b = { id, label, value, tone }));
-        b.label = label; b.value = Math.min(1, Math.max(0, value)); b.tone = tone;
+        b.label = label; b.value = Math.min(1, Math.max(0, value)); b.tone = tone; b.note = note;
       },
       nobar(id) { c.bars = c.bars.filter((b) => id && b.id !== id); G.mission.state.bars = c.bars; },
       vehicle(type, p, heading = p.heading || 0, o = {}) {
@@ -74,6 +83,13 @@ export function createEngine(G, hooks) {
         k.v.tags?.add?.('owned');
         c.kept.push(k);
         return k.v;
+      },
+      // At a checkpoint: the job's vehicle in the road there, with the player at the wheel.
+      ride(key, type, p, o) {
+        const P = G.player; if (P.vehicle) G.playerSys?.exitVehicle?.(true);
+        const h = p.heading || 0; G.playerSys?.teleport?.(p.x + Math.cos(h) * 2, p.z + Math.sin(h) * 2, h);
+        const v = c.keep(key, type, p, o); if (!v.ghost) G.playerSys?.enterVehicle?.(v, true);
+        return v;
       },
       drive(v, pts, o) { const d = createDriver(G, v, pts, o); c.drivers.push(d); return d; },
       person(role, p, o = {}) {
@@ -98,6 +114,20 @@ export function createEngine(G, hooks) {
     };
     c.tally0 = { ...gangTally };
     return c;
+  }
+
+  // Out of the vehicle in a driving stage (`wheels`: true, or the type the job needs): the line
+  // says to get back in and a marker leads to it. `first` puts it ahead of the destination.
+  function wayBack(c, st) {
+    const P = G.player, v = P.vehicle, type = typeof st.wheels === 'string' ? st.wheels : null;
+    if (v) { c.rode = v; if (type && v.type === type) c.rodeType = v; }
+    const kept = c.kept.map((k) => k.v).find((q) => !type || q.type === type), ride = (type ? c.rodeType : c.rode) || kept;
+    const goal = c.markers.find((m) => m !== c.backMark && m.route !== false);
+    const need = st.wheels && ride && !ride.ghost && P.mode !== 'entering' && (!v || (type && v.type !== type)) && !ride.destroyed && G.vehicles.includes(ride) && c.dist(ride) < 200 && !(goal && c.dist(goal) < 40);
+    if (need && (!c.backMark || c.backMark.of !== ride || !c.markers.includes(c.backMark))) { if (c.backMark) c.unmark(c.backMark); c.backMark = c.mark(ride, { kind: 'target', label: `Your ${callName(ride)}`, route: false, first: true }); }
+    if (!need && c.backMark) { c.unmark(c.backMark); c.backMark = null; }
+    if (need) { c.backMark.x = ride.pos.x; c.backMark.z = ride.pos.z; }
+    G.mission.objective = need ? `Get back in the ${callName(ride)}: press F beside it` : c.objective;
   }
 
   // Is something standing against the kept vehicle's doors, or right in front of it?
@@ -138,7 +168,7 @@ export function createEngine(G, hooks) {
   function enterStage(i) {
     const c = run.c, st = run.def.stages[i];
     if (i) c.split.push(Math.round(c.t));
-    run.i = i; c.t = 0; c.timer = null; c.unmark(); c.bars = [];
+    run.i = i; c.t = 0; c.timer = null; c.unmark(); c.backMark = null; c.bars = [];
     G.mission.stage = i; G.mission.stages = run.def.stages.length; G.mission.state.bars = c.bars;
     if (st.timer) c.timer = typeof st.timer === 'function' ? st.timer(c) : st.timer;
     c.objective = '';
@@ -148,6 +178,9 @@ export function createEngine(G, hooks) {
     G.events.emit('mission:stage', { id: run.def.id, stage: i, objective: c.objective });
     if (i > 0) G.audio?.play?.('stage', { gain: 0.7 });
   }
+
+  // The last stage, up to the one that was blown, that can be picked up again.
+  const checkpoint = (def, i) => Math.max(0, ...Object.keys(def.resume || {}).map(Number).filter((k) => k <= i));
 
   function finish() {
     const { c, def } = run;
@@ -168,22 +201,24 @@ export function createEngine(G, hooks) {
     get active() { return run?.def.id || null; },
     get run() { return run; },
     get report() { return report; },
-    start(def) {
+    // `from`: { stage, old } picks a job up again at a checkpoint (see `resume` in the stories).
+    start(def, from = null) {
       if (run) return false;
       run = { def, i: 0, c: context(def) };
       Object.assign(G.mission, { id: def.id, title: def.title, stage: 0, objective: '', timer: 0, state: {} });
-      G.events.emit('mission:started', { id: def.id, title: def.title });
-      for (const [who, text] of def.brief || []) run.c.say(who, text);
-      enterStage(0);
+      G.events.emit('mission:started', { id: def.id, title: def.title, giver: def.giver, why: def.why || '' });
+      if (from) def.resume[from.stage](run.c, from.old || {});
+      else for (const [who, text] of def.brief || []) run.c.say(who, text);
+      enterStage(from ? from.stage : 0);
       return true;
     },
     fail(reason) {
       if (!run) return;
       G.ui?.clearSubtitles?.();
-      const def = finish();
+      const at = checkpoint(run.def, run.i), old = run.c.data, def = finish();
       G.stats.missionsFailed = (G.stats.missionsFailed || 0) + 1;
-      G.events.emit('mission:failed', { id: def.id, title: def.title, reason });
-      hooks.failed(def, reason);
+      G.events.emit('mission:failed', { id: def.id, title: def.title, reason, tip: adviceFor(reason), retry: true });
+      hooks.failed(def, reason, at ? { stage: at, old } : null);
     },
     pass() {
       if (!run) return;
@@ -219,6 +254,9 @@ export function createEngine(G, hooks) {
       G.mission.timer = c.timer === null ? 0 : c.timer;
       G.mission.state.bars = c.bars;
       G.mission.state.hasTimer = c.timer !== null;
+      for (const m of c.markers) if (m.moving && m.of) { m.x = m.of.pos.x; m.z = m.of.pos.z; }
+      wayBack(c, st);
+      G.mission.state.clock = st.clock || 'Time left';
       if (r && r.fail) return this.fail(r.fail);
       if (r === true) { if (run.i + 1 < run.def.stages.length) enterStage(run.i + 1); else this.pass(); }
     },

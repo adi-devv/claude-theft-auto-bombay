@@ -15,6 +15,7 @@ import { bakeLight } from './bake.js';
 import { planJetties, buildJetties } from './waterfront.js';
 import { buildDocks } from './docks.js';
 import { createShore } from './shore.js';
+import { createInteriors } from './interiors.js';
 
 const CH = 128;
 const NEAR = 225, HEAVY = 150; // metres from the camera to a chunk's edge where full detail switches on; dense chunks later
@@ -23,7 +24,7 @@ export default function create(G) {
   const W = G.world, { map, roadnet, colliders } = W;
   const group = new THREE.Group(); group.name = 'city'; group.matrixAutoUpdate = false;
   const chunks = new Map(), stats = { buildings: 0, landmarks: 0, nearTris: 0, farTris: 0, ms: {} };
-  let props, city, tick = 0, warm = null;
+  let props, city, rooms = null, tick = 0, warm = null;
   const free = function () { this.array = null; }; // the GPU has it; give the heap back
 
   const chunk = (x, z) => { const i = Math.floor(x / CH), j = Math.floor(z / CH), k = `${i},${j}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = { near: new Geo(), far: new Geo(), todo: [], i, j })); return c; };
@@ -115,7 +116,7 @@ export default function create(G) {
       });
       W.landmarks = L.records; for (const m of L.masses) out.masses.push({ ...m, landmark: true }); out.landmarkSigns = [...L.signs, ...out.landmarkSigns0]; lap('landmarks'); await pause();
 
-      const bl = createBuildings(G, F, nearGeo, farGeo, out, (x, z, fn) => { chunk(x, z).todo.push(fn); }); bl.streets(); lap('streets'); await pause(); buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }); bl.blocks(); walls(); bl.beyond(); stats.buildings = bl.count; lap('blocks'); await pause();
+      const bl = createBuildings(G, F, nearGeo, farGeo, out, (x, z, fn) => { chunk(x, z).todo.push(fn); }); bl.streets(); lap('streets'); await pause(); buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }); bl.blocks(); walls(); bl.beyond(); rooms = createInteriors(G, nearGeo); rooms.place(); stats.buildings = bl.count; lap('blocks'); await pause();
       for (const c of chunks.values()) {
         c.cx = (c.i + 0.5) * CH; c.cz = (c.j + 0.5) * CH; stats.farTris += c.far.tris;
         const f = build(c.far); c.detail = !!(c.near.v || c.todo.length); if (!c.detail) c.near = null; c.far = f && mesh(f, { name: 'far' }); if (f) c.shadow = mesh(f, { shadowOnly: true, name: 'shadow' });
@@ -133,6 +134,7 @@ export default function create(G) {
       const platform = (x, z) => { for (const f of out.platforms) { const y = f(x, z); if (y !== null) return y; } return null; };
       W.surface = (x, z) => { const s = surf(x, z); if (s !== 'road' && s !== 'footpath' && (out.jets.inside(x, z) || platform(x, z) !== null)) return 'plaza'; return s === 'water' && ((slope(x, z) && beachY(G, x, z) > -0.7) || (shore.inside(x, z) && shore.height(x, z) > -1.2 && shore.height(x, z) !== null)) ? 'sand' : s; };
       W.groundY = (x, z) => out.jets.inside(x, z) ? out.jets.top : platform(x, z) ?? (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z));
+      rooms.open();
       W.landmark = (id) => W.landmarks.find((l) => l.id === id) || null;
       for (const [x, z] of [[252, 510], [262, 560], [250, 600], [274, 535], [286, 590], [246, 640], [268, 660], [300, 560]]) W.spawnPoints.boats.push({ x, z, heading: G.rng.at('boat', x, z).range(-0.6, 0.6) + 0.3 });
       stats.count = { lamps: lamps.length, signs: out.signs.length, vendors: W.spawnPoints.vendors.length, parking: W.spawnPoints.parking.length, trees: out.treeAt.length, dressed: out.dressed?.placed };
@@ -140,8 +142,10 @@ export default function create(G) {
       await painted; lap('tiles');
     },
 
+    update(dt) { rooms?.update(dt); },
+
     frame() {
-      if (!props) return;
+      if (!props) return; rooms?.frame();
       const hr = G.time.clock ?? 12; shopOpen.value = hr < 0.5 ? 0.6 : hr < 6.5 ? 0.1 : hr < 9 ? 0.6 : hr < 23 ? 1 : 0.8;
       const p = G.camera.position, pp = G.params?.cam ? p : G.player?.pos ?? p; props.frame();
       const h = CH / 2; let next = null, nd = 1e9;
@@ -156,6 +160,6 @@ export default function create(G) {
       else if (next && !next.detail && !next.ready) { warm = next; next.near.geometry.setDrawRange(0, 0); next.near.frustumCulled = false; next.near.visible = true; }
       if (tick++ % 20 === 0) { let sea = !map.isLand(p.x, p.z); for (let i = 0; i < 8 && !sea; i++) sea = !map.isLand(p.x + Math.sin(i * 0.785) * 60, p.z + Math.cos(i * 0.785) * 60); W.nearSea = sea; }
     },
-    telemetry: () => stats,
+    telemetry: () => ({ ...stats, interiors: rooms?.telemetry() }),
   };
 }

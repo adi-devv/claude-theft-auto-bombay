@@ -669,7 +669,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; window.maxRoll = Math.max(window.maxRoll || 0, Math.abs(v.roll) * 57.3); window.maxLift = Math.max(window.maxLift || 0, Math.abs(v.tip) * 57.3); const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; window.maxRoll = Math.max(window.maxRoll || 0, Math.abs(v.roll) * 57.3); window.maxLift = Math.max(window.maxLift || 0, Math.abs(v.tip) * 57.3); const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('auto', 5000, -9000, 0), true); 0"
@@ -853,7 +853,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('taxi', 5000, -9000, 0), true); 0"
@@ -1022,7 +1022,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('bus', 5000, -9000, 0), true); 0"
@@ -1184,7 +1184,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('scooter', 5000, -9000, 0), true); 0"
@@ -1342,7 +1342,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('bike', 5000, -9000, 0), true); 0"
@@ -1500,7 +1500,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('hatch', 5000, -9000, 0), true); 0"
@@ -1669,7 +1669,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan', 5000, -9000, 0), true); 0"
@@ -1838,7 +1838,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('suv', 5000, -9000, 0), true); 0"
@@ -2007,7 +2007,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sports', 5000, -9000, 0), true); 0"
@@ -2176,7 +2176,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('police', 5000, -9000, 0), true); 0"
@@ -2345,7 +2345,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('van', 5000, -9000, 0), true); 0"
@@ -2514,7 +2514,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan2', 5000, -9000, 0), true); 0"
@@ -2683,7 +2683,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan3', 5000, -9000, 0), true); 0"
@@ -2852,7 +2852,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sports2', 5000, -9000, 0), true); 0"
@@ -3021,7 +3021,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sports3', 5000, -9000, 0), true); 0"
@@ -3429,7 +3429,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0)"
@@ -3527,7 +3527,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan', 5000, -9000, 0), true); window.V = __game.G.player.vehicle; put(75); __game.G.world.colliders.addBox(5000, -9040, 12, 1, 0, { y0: 0, y1: 3, tag: 'test' }); 0"
@@ -3643,7 +3643,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('taxi', 5000, -9000, 0), true); put(50); window.HIT = 0; __game.G.world.colliders.addCircle(5000, -9015, 0.3, { y0: 0, y1: 1.2, breakable: true, tag: 'test', ref: { onBreak: () => HIT++ } }); 0"
@@ -3811,7 +3811,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.player.god = true; __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan', 5000, -9000, 0), true); window.V = __game.G.player.vehicle; __game.G.world.colliders.addBox(5000, -9012, 14, 1, 0, { y0: 0, y1: 3, tag: 'wall' }); window.HR = { log: [] }; window.hit = (kmh) => { window.H0 = V.health; put(kmh); }; window.note = (kmh) => HR.log.push({ kmh, took: +(H0 - V.health).toFixed(0), left: +V.health.toFixed(0), dent: +V.dent[0].toFixed(2), crack: +V.crack.toFixed(2), lost: V.lost, fire: V.onFire, gone: V.destroyed }); 0"
@@ -3983,7 +3983,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan', 5000, -9000, 0), true); window.V = __game.G.player.vehicle; window.KR = {}; window.lay = (tag, box) => { put(50); V.repair(); const C = __game.G.world.colliders; window.Q = box ? C.addBox(5000, -9006, box[0], box[1], 0, { y0: 0, y1: 1.2, tag }) : C.addCircle(5000, -9006, 0.16, { y0: 0, y1: 4, tag }); }; window.took = (tag) => { KR[tag] = { lossPct: +(100 * (1 - V.speed * 3.6 / 50)).toFixed(1), health: +(1000 - V.health).toFixed(1), gone: !Q.cells }; if (Q.cells) __game.G.world.colliders.remove(Q); }; 0"
@@ -4444,7 +4444,7 @@
       },
       "steps": [
         {
-          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); }; })()"
+          "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
         },
         {
           "eval": "(() => { const G = __game.G; __game.debug.teleport(5000, -9000, 0); const T = ['taxi','hatch','sedan','suv','van','auto','bus','police','bike','scooter','sports','sedan2','sedan3','sports2','sports3']; window.F = []; for (let i = 0; i < 28; i++) F.push(G.vehicleSys.spawn(T[i % 15], 4980 + (i % 7) * 7, -9010 - Math.floor(i / 7) * 14, 0, { driver: 'ai' })); setInterval(() => F.forEach((v, i) => { v.ctrl.throttle = v.speed < 9 ? 0.6 : 0; v.ctrl.steer = 0.5 + 0.2 * (i % 3); }), 50); })()"
@@ -4561,6 +4561,174 @@
         },
         {
           "eval": "(() => { const S = __game.G.systems.vehicles.instance, t0 = performance.now(); for (let i = 0; i < 200; i++) S.update(1 / 60); const t1 = performance.now(); for (let i = 0; i < 200; i++) S.frame(1); const t2 = performance.now(); console.warn('VEL ' + JSON.stringify({ updateMs: +((t1 - t0) / 200).toFixed(3), frameMs: +((t2 - t1) / 200).toFixed(3) })); })()"
+        }
+      ]
+    },
+    {
+      "name": "coach-inside",
+      "about": "A local's coach from the inside (doorway, window seat, end wall) by day and at night, and its closed side from the platform.",
+      "params": {
+        "manual": 1,
+        "pos": "churchgate",
+        "time": 12,
+        "weather": "clear",
+        "traffic": 0.3,
+        "peds": 0.4
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, T = G.trains; let n = 0, tr; while (!(tr = T.list.find((t) => t.line === 'western' && t.doorsOpen && t.dwell > 12)) && n++ < 400) __game.step(30); window.TR = tr; const c = T.coachAt(tr, 3, {}); for (const s of [1, -1]) { const x = c.x + 2.4 * s * Math.cos(c.h), z = c.z + 2.4 * s * Math.sin(c.h); if (G.world.groundY(x, z) > c.y + 0.4) { G.playerSys.teleport(x, z, c.h - s * Math.PI / 2); __game.step(3); break; } } const ok = T.board(tr); __game.step(40); return { ok, aboard: T.aboard && { coach: T.aboard.coach, x: T.aboard.x, z: T.aboard.z } }; })()",
+          "as": "board"
+        },
+        {
+          "assert": "__game.G.player.mode === 'train'",
+          "msg": "aboard"
+        },
+        {
+          "shot": "doorway",
+          "settle": 0
+        },
+        {
+          "down": "KeyC"
+        },
+        {
+          "step": 3
+        },
+        {
+          "up": "KeyC"
+        },
+        {
+          "step": 60
+        },
+        {
+          "shot": "seat",
+          "settle": 0
+        },
+        {
+          "eval": "window.EYE = (x, y, z, yaw, pitch, fov) => { const T = __game.G.trains, a = T.aboard, c = T.coachAt(a.train, a.coach, {}), ch = Math.cos(c.h), sh = Math.sin(c.h); __game.debug.cam(c.x + x * ch - z * sh, c.y + y, c.z + x * sh + z * ch, c.h * 180 / Math.PI + yaw, pitch, fov); __game.step(2); }; EYE(0.1, 2.2, 9.0, 0, -4, 66)"
+        },
+        {
+          "shot": "length",
+          "settle": 0
+        },
+        {
+          "eval": "EYE(-0.4, 2.1, 4.4, 55, 4, 70)"
+        },
+        {
+          "shot": "window",
+          "settle": 0
+        },
+        {
+          "eval": "(() => { __game.debug.setTime(21.5); __game.step(240); EYE(0.1, 2.2, 9.0, 0, -4, 66); })()"
+        },
+        {
+          "shot": "length-night",
+          "settle": 0
+        },
+        {
+          "eval": "(() => { __game.debug.setTime(12); __game.step(10); const s = Math.sign(__game.G.trains.aboard.x); EYE(s * 5.2, 2.6, 6.5, s > 0 ? -58 : 58, -4, 62); })()"
+        },
+        {
+          "shot": "side",
+          "settle": 0
+        },
+        {
+          "eval": "__game.telemetry().draw",
+          "as": "draw"
+        },
+        {
+          "assert": "__game.telemetry().draw.programs <= 40 && __game.telemetry().draw.calls <= 600 && __game.telemetry().draw.triangles <= 1.5e6",
+          "msg": "inside the budgets"
+        }
+      ]
+    },
+    {
+      "name": "damage-look",
+      "about": "Knocked cars close up: scraped paint, primer and steel at the chips, glass cracked from the point of impact; by day and under street light.",
+      "params": {
+        "pos": "oval",
+        "time": 15,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0,
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G, D = [['taxi', [0.3, 0.75, 0.5, 0.3], 0.55], ['sedan', [0.55, 0.3, 0.2, 0.6], 0.35], ['suv', [0.8, 0.9, 0.4, 0.4], 0.75], ['hatch', [0.25, 0.4, 0.1, 0.2], 0.2]]; D.forEach(([t, d, c], i) => { const v = G.vehicleSys.spawn(t, -150 + i * 3.6, 100, i % 2 ? Math.PI + 0.4 : 0.4, {}); for (let k = 0; k < 4; k++) v.dent[k] = d[k]; v.crack = c; }); __game.debug.cam(-148.6, 2.0, 107, 0, -10, 58); })()"
+        },
+        {
+          "step": 20
+        },
+        {
+          "shot": "row"
+        },
+        {
+          "eval": "__game.debug.cam(-150.4, 1.75, 104.6, 4, -13, 50)"
+        },
+        {
+          "step": 4
+        },
+        {
+          "shot": "taxi-rear"
+        },
+        {
+          "eval": "__game.debug.cam(-147.6, 1.75, 104.4, 12, -13, 50)"
+        },
+        {
+          "step": 4
+        },
+        {
+          "shot": "sedan-front"
+        },
+        {
+          "eval": "__game.debug.setTime(20.5); __game.debug.cam(-148.6, 2.0, 107, 0, -10, 58)"
+        },
+        {
+          "step": 240
+        },
+        {
+          "shot": "night"
+        }
+      ]
+    },
+    {
+      "name": "lamp-out",
+      "about": "A lamp post knocked down at night goes dark; nothing near the car can lose its collision and stay standing.",
+      "params": {
+        "pos": "-476,-120,0",
+        "time": 21.5,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0,
+        "manual": 1
+      },
+      "steps": [
+        {
+          "eval": "const G = __game.G; G.playerSys.enterVehicle(G.vehicleSys.spawn('sedan', -476, -120, 0), true); window.V = G.player.vehicle; window.SM = {}; window.aim = (tag) => { const C = G.world.colliders; let best = null, bd = 1e9; for (const q of C.shapes) { if (q.tag !== tag) continue; const d = Math.hypot(q.x + 476, q.z + 120); if (d > bd) continue; for (let a = 0; a < 6.28; a += 0.39) { const sx = q.x - Math.sin(a) * 11, sz = q.z + Math.cos(a) * 11; let ok = true; for (let t = 0; t <= 20 && ok; t += 1) { const x = sx + Math.sin(a) * t, z = sz - Math.cos(a) * t; if (Math.abs(t - 11) > 1.6 + q.bound && C.blocked(x, z, 1.3)) ok = false; } if (ok) { best = { q, a, sx, sz }; bd = d; break; } } } if (!best) return SM[tag] = 'none found'; window.Q = best.q; __game.debug.teleport(best.sx, best.sz, best.a * 57.2958); V.vel.set(Math.sin(best.a) * 16.7, 0, -Math.cos(best.a) * 16.7); V.speed = 16.7; const s = best.a + 1.15; __game.debug.cam(best.q.x + Math.sin(s) * 11, 2.6 + (G.world.groundY(best.q.x, best.q.z) || 0), best.q.z - Math.cos(s) * 11, (s + Math.PI) * 57.2958, -4, 60); SM[tag] = { x: best.q.x, z: best.q.z }; }; window.res = (tag) => { if (SM[tag].x === undefined) return; const r = G.vehicleSys.street.records.at(-1); Object.assign(SM[tag], { gone: !Q.cells, kmh: +(V.speed * 3.6).toFixed(1), drawn: r ? r.parts.reduce((n, p) => n + Math.min(p.base.length, p.slots?.length || 0), 0) : 0 }); }; 0"
+        },
+        {
+          "eval": "aim('lamp'); __game.debug.cam(Q.x + 9, 3.4, Q.z + 16, -28, 5, 62); __game.step(1); 0"
+        },
+        {
+          "shot": "before",
+          "settle": 0
+        },
+        {
+          "eval": "__game.step(150); window.R = __game.G.vehicleSys.street.records.find((r) => Math.hypot(r.x - SM.lamp.x, r.z - SM.lamp.z) < 0.5); import('/src/vehicles/street.js').then((m) => { window.KO = m.kindOf; }); ({ kind: SM.lamp, n: R?.glows?.length, a: R?.a })",
+          "as": "fell"
+        },
+        {
+          "shot": "after",
+          "settle": 0
+        },
+        {
+          "assert": "R && R.glows && R.glows.length > 0 && R.a > 1",
+          "msg": "the post fell and its glow went out"
+        },
+        {
+          "eval": "(() => { const kindOf = window.KO, out = {}, G = __game.G; let n = 0, bad = 0; for (const [x, z] of [[-476, -120], [60, -20], [150, 420], [262, -480], [-300, -150], [90, 640]]) { __game.debug.teleport(x, z, 0); __game.debug.cam(x, 6, z, 0, -30, 60); __game.step(6); for (const q of G.world.colliders.shapes) { const k = kindOf(q); if (!k || Math.hypot(q.x - x, q.z - z) > 38) continue; n++; if (!G.vehicleSys.street.visible(q, k)) { bad++; out[q.tag] = (out[q.tag] || 0) + 1; } } } return { n, bad, out }; })()",
+          "as": "unseen"
         }
       ]
     }

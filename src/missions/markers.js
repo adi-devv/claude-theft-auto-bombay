@@ -49,7 +49,7 @@ export function createMarkerVisuals(G) {
   // Blending and offsets are render state, so these materials all compile to the same program.
   const material = (kind, more) => new THREE.ShaderMaterial({
     uniforms: { ...uniforms, uKind: { value: kind } }, transparent: true, depthWrite: false, ...more,
-    vertexShader: `attribute vec4 iPos, iCol; uniform float uTime; uniform int uKind; varying vec2 vP; varying vec3 vC; varying float vA;
+    vertexShader: `attribute vec4 iPos, iCol; uniform float uTime, uNight; uniform int uKind; varying vec2 vP; varying vec3 vC; varying float vA;
       void main(){ vC = iCol.rgb; vA = 1.0;
         if (uKind == 0) { vP = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(iPos.xyz + vec3(position.x, 0.06, position.z) * iPos.w * 1.25, 1.0); }
         else if (uKind == 1) { float n = floor(iCol.a + 0.5);
@@ -58,8 +58,8 @@ export function createMarkerVisuals(G) {
           float s = 0.4 * clamp(-mv.z / 20.0, 0.8, 4.2); vA = smoothstep(6.5, 13.0, -mv.z); // gone before it can fill the view
           mv.y += max(0.0, s - 0.4) * 1.4;
           mv.xy += position.xy * s; gl_Position = projectionMatrix * mv; }
-        else { vP = uv; vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 0.1 + position.y * 34.0, iPos.z, 1.0);
-          vA = smoothstep(7.0, 24.0, -mv.z); mv.x += position.x * 0.4 * clamp(-mv.z / 60.0, 0.45, 5.0); gl_Position = projectionMatrix * mv; } }`,
+        else { vP = uv; vec4 mv0 = viewMatrix * vec4(iPos.xyz, 1.0); vec4 mv = viewMatrix * vec4(iPos.x, iPos.y + 0.1 + position.y * 34.0 * clamp(-mv0.z / 90.0, 1.0, 2.4), iPos.z, 1.0);
+          vA = smoothstep(7.0, 24.0, -mv.z); mv.x += position.x * mix(1.7, 0.8, uNight) * clamp(-mv.z / 60.0, 0.4, 7.0); gl_Position = projectionMatrix * mv; } }`,
     fragmentShader: `uniform sampler2D uMap; uniform float uTime, uNight; uniform int uKind; varying vec2 vP; varying vec3 vC; varying float vA;
       void main(){
         float r = length(vP), w = fwidth(r) * 1.2; vec2 t = texture2D(uMap, vP).rg;
@@ -74,8 +74,10 @@ export function createMarkerVisuals(G) {
           gl_FragColor = vec4(mix(vC * 1.05, vec3(0.012, 0.008, 0.02), smoothstep(0.4, 0.6, t.g)), smoothstep(0.35, 0.6, t.r) * vA); }
         else { float x = abs(vP.x - 0.5) * 2.0, bead = fract(vP.y * 14.0 - uTime * 0.5) - 0.5;
           float lamp = smoothstep(0.42, 0.0, length(vec2(x, bead * 1.6)));
-          float f = (lamp * 1.1 + smoothstep(0.2, 0.0, x) * 0.45) * pow(1.0 - vP.y, 1.3) * vA;
-          gl_FragColor = vec4(vC * f, f); }
+          float f = (lamp * 0.35 + smoothstep(0.42, 0.26, x) * 0.62 + smoothstep(1.0, 0.3, x) * 0.2) * pow(1.0 - vP.y, mix(0.35, 0.7, uNight)) * vA;
+          // A dark edge inside the glow keeps the shaft legible against a bright sky.
+          float rim = smoothstep(0.3, 0.42, x) * (1.0 - smoothstep(0.55, 0.8, x)) * (1.0 - uNight) * 0.85;
+          gl_FragColor = vec4(vC * mix(1.0, 0.25, rim) * (1.0 + uNight * 0.5), min(0.9, f + rim * 0.75 * vA * (1.0 - vP.y))); }
         ${OUT} }`,
   });
 
@@ -88,7 +90,7 @@ export function createMarkerVisuals(G) {
   const bPos = new THREE.InstancedBufferAttribute(new Float32Array(4 * 4), 4), bCol = new THREE.InstancedBufferAttribute(new Float32Array(4 * 4), 4);
   const beamPlane = new THREE.PlaneGeometry(1, 1); beamPlane.translate(0, 0.5, 0);
   const beamGeo = geometry(beamPlane, { iPos: bPos, iCol: bCol });
-  const beam = new THREE.Mesh(beamGeo, material(2, { blending: THREE.AdditiveBlending }));
+  const beam = new THREE.Mesh(beamGeo, material(2, { depthTest: false })); // seen over the rooftops: it is a guide, not a lamp
   for (const m of [ring, tile, beam]) { m.frustumCulled = false; m.visible = false; G.scene.add(m); }
   ring.renderOrder = 2; beam.renderOrder = 3; tile.renderOrder = 4;
 
@@ -111,7 +113,14 @@ export function createMarkerVisuals(G) {
         n++;
         if (main && b < 4 && d2 > 49) { bPos.setXYZW(b, m.x, y, m.z, 1); bCol.setXYZW(b, col.r, col.g, col.b, 0); b++; }
       }
-      ringGeo.instanceCount = tileGeo.instanceCount = n; ring.visible = tile.visible = n > 0;
+      // Dropped money and weapons get a small ring to catch the eye, without a tile. Hidden finds do not.
+      let g = n;
+      if (!hide) for (const p of G.pickups) {
+        if (!p.drop || p.stash || g >= MAX || (p.kind !== 'cash' && p.kind !== 'weapon') || (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 > 2500) continue;
+        col.set(p.kind === 'cash' ? '#9ad17f' : '#ff8b4a');
+        iPos.setXYZW(g, p.x, G.world.groundY(p.x, p.z), p.z, 0.5 + Math.sin(G.time.t * 3 + p.x) * 0.06); iCol.setXYZW(g, col.r, col.g, col.b, 0); g++;
+      }
+      ringGeo.instanceCount = g; tileGeo.instanceCount = n; ring.visible = g > 0; tile.visible = n > 0; n = g;
       beamGeo.instanceCount = b; beam.visible = b > 0;
       if (n) { iPos.needsUpdate = true; iCol.needsUpdate = true; }
       if (b) { bPos.needsUpdate = true; bCol.needsUpdate = true; }

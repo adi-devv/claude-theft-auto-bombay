@@ -26,11 +26,24 @@ const FX_VS = GLOBAL_GLSL + /* glsl */`
     if ( uFx < 0.5 ) {
       vec4 mv = viewMatrix * vec4( aPos.xyz, 1.0 );
       float dist = length( mv.xyz );
+      if ( aCol.a > 2.5 ) {
+        // A promenade lamp's reflection in the bay: a broken column of light lying on the water,
+        // from the shore towards the eye. aCol.a - 3 = which way the sea is, aPos.w = how far off.
+        float an = ( aCol.a - 3.0 ) * 6.2832; vec2 to = cameraPosition.xz - aPos.xz; float D = length( to ); to /= max( D, 0.1 );
+        float face = dot( to, vec2( cos( an ), sin( an ) ) ), s0 = aPos.w / max( face, 0.12 );
+        float len = min( 26.0 + D * 0.42, D * 0.86 - s0 ), k = position.y * 0.5 + 0.5, wid = max( 0.9 + D * 0.0035, D * uPx * 3.2 ) * ( 0.7 + 0.9 * k );
+        vec2 g = aPos.xz + to * ( s0 + len * k ) + vec2( - to.y, to.x ) * position.x * wid;
+        vP = vec2( position.x, k ); vM = vec4( 1.0, len * k, aPos.x + aPos.z, 0.0 );
+        vC.rgb = aCol.rgb * uLamp * smoothstep( 0.10, 0.35, face ) * exp( - sbB.x * D * 0.75 );
+        gl_Position = len < 4.0 || face < 0.10 || uLamp <= 0.0 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( g.x, aPos.y, g.y, 1.0 );
+        return;
+      }
+      float neck = step( 1.5, aCol.a );                   // the Queen's Necklace: reads as a chain a mile off
       float lamp = aCol.a > 0.5 ? uLamp : 1.0;           // a = 1: street furniture, lit at dusk
       float size = aPos.w * ( 1.0 + sbB.w * 0.35 + uRain * 0.4 );
-      float far = step( 0.5, aCol.a ) * smoothstep( 120.0, 420.0, dist );
-      size = max( size, dist * uPx * mix( 2.6, 4.6, far ) );
-      vC.rgb = aCol.rgb * lamp * ( 1.0 + far * 1.4 ) * exp( - sbB.x * dist * 0.75 );
+      float far = step( 0.5, aCol.a ) * smoothstep( 120.0 - 70.0 * neck, 420.0 - 200.0 * neck, dist );
+      size = max( size, dist * uPx * mix( 2.6 + neck * 2.4, 4.6 + neck * 4.4, far ) );
+      vC.rgb = aCol.rgb * lamp * ( 1.0 + far * ( 1.4 + neck * 3.2 ) ) * exp( - sbB.x * dist * 0.75 );
       mv.xyz *= 1.0 - min( 0.5, 0.55 / dist );            // pull in front of the fitting itself
       mv.xy += position.xy * size;
       gl_Position = projectionMatrix * mv;
@@ -103,7 +116,11 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
   uniform sampler2D uPuff, uPrev, uNoise; uniform vec2 uRes; uniform vec3 uSunV, uSunC, uLight; uniform float uFx;
   varying vec2 vP; varying vec4 vC; varying vec4 vM; varying vec4 vR; varying float vFog;
   void main() {
-    if ( uFx < 0.5 ) {
+    if ( uFx < 0.5 && vM.x > 0.5 ) {
+      float b = 0.5 + 0.5 * sin( vM.y * 1.3 + vM.z - uTime * 1.7 ), b2 = 0.5 + 0.5 * sin( vM.y * 0.47 - vM.z * 0.7 + uTime * 1.1 );
+      float e = 1.0 - abs( vP.x + ( b2 - 0.5 ) * 0.12 );
+      gl_FragColor = vec4( vC.rgb * max( e, 0.0 ) * ( 0.40 + 0.35 * b * b2 ) * smoothstep( 0.0, 0.04, vP.y ) * ( 1.0 - vP.y ) * ( 1.0 - vP.y ), 1.0 );
+    } else if ( uFx < 0.5 ) {
       float r = length( vP );
       if ( r > 1.0 ) discard;
       float f = 1.0 - r;
@@ -123,7 +140,7 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
           vec2 nu = vP * 0.16 * vR.x + vP.yx * 0.16 * vec2( - vR.y, vR.y ) + vM.x * 7.3 + vec2( 0.0, - age * 0.10 );
           float nz = texture2D( uNoise, nu ).g * 0.62 + texture2D( uNoise, nu * 2.9 + 0.37 ).g * 0.38, tear = ( nz - 0.5 ) * 2.2;
           float cut = age * 0.70 + 0.04, bil = t.b * ( 0.80 + 0.20 * n.y ) * ( 0.62 + 0.76 * nz ), heat = clamp( t.a * 0.55 + bil * 0.55 + tear * 0.42 - age * 1.15 + 0.02, 0.0, 1.0 );
-          a = smoothstep( cut, cut + 0.30, t.a + tear * 0.34 ) * smoothstep( 0.0, 0.10, t.a );
+          a = smoothstep( cut, cut + 0.52, t.a + tear * 0.34 ) * smoothstep( 0.0, 0.10, t.a );
           vec3 fl = mix( vec3( 0.055, 0.010, 0.004 ), vec3( 1.15, 0.17, 0.016 ), smoothstep( 0.10, 0.46, heat ) );
           fl = mix( fl, vec3( 3.2, 1.05, 0.15 ), smoothstep( 0.42, 0.76, heat ) );
           fl = mix( fl, vec3( 9.0, 5.6, 2.2 ), smoothstep( 0.72, 1.0, heat ) );
@@ -132,7 +149,7 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
         } else {
           float cut = age * 0.38, big = smoothstep( 0.25, 0.8, vR.z );
           vec2 nu = vP * 0.15 * vR.x + vP.yx * 0.15 * vec2( - vR.y, vR.y ) + vM.x * 5.1; float nz = texture2D( uNoise, nu ).g * 0.65 + texture2D( uNoise, nu * 3.1 ).g * 0.35;
-          a = smoothstep( cut, cut + 0.58, t.a + ( nz - 0.5 ) * 0.75 * big ) * smoothstep( 0.0, 0.12, t.a );
+          a = smoothstep( cut, cut + 0.80, t.a + ( nz - 0.5 ) * 0.75 * big ) * smoothstep( 0.0, 0.12, t.a );
           t.b *= mix( 1.0, 0.55 + 0.9 * nz, big );
           float wrap = clamp( dot( n, uSunV ) * 0.6 + 0.4, 0.0, 1.0 );
           vec3 alb = vC.rgb / max( uLight, vec3( 1e-3 ) );
@@ -243,6 +260,25 @@ export function createGlows(G, capacity = 3072) {
       mesh.visible = top > 0;
       if (hi > lo) { range(aP, lo, hi); range(aC, lo, hi); lo = 1e9; hi = -1; }
     },
+    // Marine Drive's promenade lamps become the necklace, each with its reflection in the bay.
+    necklace(W) {
+      if (!W?.map) return;
+      const sea = (x, z) => !W.map.isLand(x, z);
+      const n = top;
+      for (let i = 0; i < n; i++) {
+        const k = i * 4, x = pos[k], y = pos[k + 1], z = pos[k + 2];
+        if (col[k + 3] !== 1 || Math.abs(y - 4.6) > 0.3 || x > -200 || z > 420) continue;
+        let best = null;
+        for (let a = 0; a < 24; a++) for (let d = 6; d <= 44; d += 2) { const t = (a / 24) * Math.PI * 2; if (sea(x + Math.cos(t) * d, z + Math.sin(t) * d)) { if (!best || d < best.d) best = { d, sx: 0, sz: 0 }; if (d <= best.d + 4) { best.sx += Math.cos(t); best.sz += Math.sin(t); } break; } }
+        if (!best) continue;
+        col[k + 3] = 2;
+        const j = top < capacity ? top++ : -1; if (j < 0) return;
+        const m = j * 4, an = (Math.atan2(best.sz, best.sx) / (Math.PI * 2) + 1) % 1;
+        pos[m] = x; pos[m + 1] = -1.3 /* the sea stands at -1.55 */; pos[m + 2] = z; pos[m + 3] = best.d + 3;
+        col[m] = 1.5; col[m + 1] = 0.98; col[m + 2] = 0.46; col[m + 3] = 3 + Math.min(0.999, an);
+      }
+      lo = 0; hi = top;
+    },
     get count() { return top - free.length; },
   };
 }
@@ -297,7 +333,7 @@ const KINDS = {
   mist: { n: 2, life: [0.22, 0.45], size: [0.07, 0.14], grow: 0.5, speed: [0.3, 1.0], up: 0.3, grav: -1.5, drag: 2.5, color: [0.20, 0.010, 0.010], alpha: 0.5, add: 0, shape: 0 },
   'rain-splash': { n: 4, life: [0.12, 0.28], size: [0.006, 0.013], grow: 0, speed: [0.6, 1.6], up: 1.3, grav: -9.8, drag: 0.2, color: [0.6, 0.66, 0.72], alpha: 0.5, add: 0, shape: 3 },
   // Used by combat/fx.js: exact velocities, no scatter. Tracer streaks are 5 m long, others 2.5 m at most.
-  tracer: { n: 1, life: [1, 1], size: [0.011, 0.011], grow: 0, speed: [1, 1], up: 0, grav: 0, drag: 0, color: [15.0, 9.6, 4.0], alpha: 0.95, add: 1, shape: 1 },
+  tracer: { n: 1, life: [1, 1], size: [0.022, 0.022], grow: 0, speed: [1, 1], up: 0, grav: 0, drag: 0, color: [34.0, 19.0, 7.0], alpha: 0.95, add: 1, shape: 1 },
   muzzle: { n: 1, life: [0.05, 0.05], size: [1, 1], grow: 0, speed: [0, 0], up: 0, grav: 0, drag: 0, color: [14.0, 7.5, 2.6], alpha: 1, add: 1, shape: 4 },
   flashball: { n: 1, life: [0.12, 0.12], size: [1, 1], grow: 0, speed: [0, 0], up: 0, grav: 0, drag: 0, color: [9.0, 5.0, 2.0], alpha: 1, add: 1, shape: 5 },
 };

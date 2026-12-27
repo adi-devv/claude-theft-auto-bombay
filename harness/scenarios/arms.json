@@ -1,0 +1,750 @@
+{
+ "suite": "arms",
+ "about": "Weapons, wounds, money, food and police fire (round 6).",
+ "defaults": {
+  "seed": 1947,
+  "freeze": 1
+ },
+ "before": [
+  {
+   "eval": "(() => { const g = __game, G = g.G, p = G.player; const H = window.H = { ev: [] }; H.s = (n) => g.step(n);\n for (const t of ['weapon:fired','ped:hit','ped:killed','player:damaged','pickup:taken','stash:found','cash:changed','crime','wanted:changed','fire:started','player:eat']) G.events.on(t, (e) => H.ev.push([t, e, G.time.t]));\n H.n = (t, f) => H.ev.filter((e) => e[0] === t && (!f || f(e[1]))).length;\n H.tap = (a) => { G.input.inject(a, true); H.s(3); G.input.inject(a, false); H.s(2); };\n H.until = (f, max = 600, each) => { let n = 0; while (!f() && n < max) { if (each) each(n); H.s(2); n += 2; } return !!f(); };\n // The middle of a wide footpath, with a person d metres in front, both facing.\n H.stand = (road = 'dn2', f = 0.4) => { const k = G.missions.engine.kit.lane(road, f, 1); g.debug.teleport(k.x, k.z, k.heading * 180 / Math.PI); H.s(20); p.heading = k.heading; H.h = p.heading; return k; };\n H.foe = (d, o = {}, role = 'thug') => G.pedSys.spawn(role, p.pos.x + Math.sin(p.heading) * d, p.pos.z - Math.cos(p.heading) * d, p.heading + Math.PI, { mission: true, persistent: true, ...o });\n H.side = (dist = 3, h = 1.35, fwd = 0.6, fov = 42, a = 1.25) => { const b = p.heading + a, x = p.pos.x + Math.sin(p.heading) * fwd, z = p.pos.z - Math.cos(p.heading) * fwd, cx = x + Math.sin(b) * dist, cz = z - Math.cos(b) * dist; g.debug.cam(cx, p.pos.y + h, cz, Math.atan2(x - cx, -(z - cz)) * 180 / Math.PI, -7, fov); };\n H.look = (x, z, dist = 3, h = 1.6, fov = 45, a = 0.8) => { const cx = x + Math.sin(a) * dist, cz = z - Math.cos(a) * dist; g.debug.cam(cx, p.pos.y + h, cz, Math.atan2(x - cx, -(z - cz)) * 180 / Math.PI, -Math.atan2(h - 0.2, dist) * 57.3, fov); };\n H.shoot = (q, y, w = 'pistol', lat = 0) => { const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz), o = { x: p.pos.x + dx / d * 0.6 - dz / d * lat, y: q.pos.y + y, z: p.pos.z + dz / d * 0.6 + dx / d * lat }; return G.combat.fire('player', w, o, { x: dx / d, y: 0, z: dz / d }, { spreadMul: 0 }); };\n p.god = false; })()"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "arms-new-game",
+   "about": "Fists, small change, and nothing that heals by itself.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(60); return { w: p.weapon, owned: Object.keys(p.weapons).filter((k) => p.weapons[k].owned), cash: p.cash, free: G.pickups.map((q) => [q.kind, q.weapon, q.stash]) }; })()",
+     "as": "start"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return p.weapon === 'fist' && Object.keys(p.weapons).filter((k) => p.weapons[k].owned).join() === 'fist' && p.cash <= 100; })()",
+     "msg": "fists only, under 100 rupees"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return G.pickups.filter((q) => !q.stash && (q.kind === 'cash' || q.kind === 'weapon' || q.kind === 'health')).length === 0 && G.pickups.filter((q) => q.kind === 'cash').length <= 3; })()",
+     "msg": "no free money, food or guns lying in the open"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; p.health = 30; H.c = p.cash; H.s(60 * 25); return p.health; })()",
+     "as": "later"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return p.health === 30 && p.cash === H.c; })()",
+     "msg": "25 quiet seconds bring back no health and bring no money"
+    }
+   ]
+  },
+  {
+   "name": "arms-melee",
+   "about": "Each weapon in the hand, used with the fire key on somebody in front.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand(); H.s(330); return p.pos.x; })()"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('bat', 12, true); G.combat.select('bat'); G.input.inject('aim', false); p.heading = H.h; H.q = H.foe(1.25, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.6, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "bat-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 1.25; H.q.pos.z = p.pos.z - Math.cos(H.h) * 1.25; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(11); break; } return H.q.health; })()"
+    },
+    {
+     "shot": "bat-back",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.until(() => H.q.health < H.hp, 40); H.s(2); })()"
+    },
+    {
+     "shot": "bat-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['bat'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['bat'].clip }; return H.r['bat']; })()",
+     "as": "bat"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['bat'].w === 'bat' && H.r['bat'].lost > 10; })()",
+     "msg": "bat equipped, used by key, and it hurt"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('lathi', 12, true); G.combat.select('lathi'); G.input.inject('aim', false); p.heading = H.h; H.q = H.foe(1.25, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.6, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "lathi-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 1.25; H.q.pos.z = p.pos.z - Math.cos(H.h) * 1.25; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(11); break; } return H.q.health; })()"
+    },
+    {
+     "shot": "lathi-back",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.until(() => H.q.health < H.hp, 40); H.s(2); })()"
+    },
+    {
+     "shot": "lathi-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['lathi'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['lathi'].clip }; return H.r['lathi']; })()",
+     "as": "lathi"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['lathi'].w === 'lathi' && H.r['lathi'].lost > 10; })()",
+     "msg": "lathi equipped, used by key, and it hurt"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('knife', 12, true); G.combat.select('knife'); G.input.inject('aim', false); p.heading = H.h; H.q = H.foe(1.25, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.6, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "knife-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 1.25; H.q.pos.z = p.pos.z - Math.cos(H.h) * 1.25; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(11); break; } return H.q.health; })()"
+    },
+    {
+     "shot": "knife-back",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.until(() => H.q.health < H.hp, 40); H.s(2); })()"
+    },
+    {
+     "shot": "knife-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['knife'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['knife'].clip }; return H.r['knife']; })()",
+     "as": "knife"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['knife'].w === 'knife' && H.r['knife'].lost > 10; })()",
+     "msg": "knife equipped, used by key, and it hurt"
+    }
+   ]
+  },
+  {
+   "name": "arms-guns-a",
+   "about": "Each weapon in the hand, used with the fire key on somebody in front.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand(); H.s(330); return p.pos.x; })()"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('pistol', 12, true); G.combat.select('pistol'); G.input.inject('aim', true); p.heading = H.h; H.q = H.foe(6, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.2, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "pistol-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 6; H.q.pos.z = p.pos.z - Math.cos(H.h) * 6; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(1); H.s(40); } return H.q.health; })()"
+    },
+    {
+     "shot": "pistol-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['pistol'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['pistol'].clip }; return H.r['pistol']; })()",
+     "as": "pistol"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['pistol'].w === 'pistol' && H.r['pistol'].lost > 10; })()",
+     "msg": "pistol equipped, used by key, and it hurt"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('katta', 12, true); G.combat.select('katta'); G.input.inject('aim', true); p.heading = H.h; H.q = H.foe(6, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.2, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "katta-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 6; H.q.pos.z = p.pos.z - Math.cos(H.h) * 6; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(1); H.s(40); } return H.q.health; })()"
+    },
+    {
+     "shot": "katta-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['katta'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['katta'].clip }; return H.r['katta']; })()",
+     "as": "katta"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['katta'].w === 'katta' && H.r['katta'].lost > 10; })()",
+     "msg": "katta equipped, used by key, and it hurt"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('revolver', 12, true); G.combat.select('revolver'); G.input.inject('aim', true); p.heading = H.h; H.q = H.foe(6, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.2, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "revolver-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 6; H.q.pos.z = p.pos.z - Math.cos(H.h) * 6; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(1); H.s(40); } return H.q.health; })()"
+    },
+    {
+     "shot": "revolver-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['revolver'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['revolver'].clip }; return H.r['revolver']; })()",
+     "as": "revolver"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['revolver'].w === 'revolver' && H.r['revolver'].lost > 10; })()",
+     "msg": "revolver equipped, used by key, and it hurt"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('shotgun', 12, true); G.combat.select('shotgun'); G.input.inject('aim', true); p.heading = H.h; H.q = H.foe(6, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.2, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "shotgun-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 6; H.q.pos.z = p.pos.z - Math.cos(H.h) * 6; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(1); H.s(40); } return H.q.health; })()"
+    },
+    {
+     "shot": "shotgun-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['shotgun'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['shotgun'].clip }; return H.r['shotgun']; })()",
+     "as": "shotgun"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['shotgun'].w === 'shotgun' && H.r['shotgun'].lost > 10; })()",
+     "msg": "shotgun equipped, used by key, and it hurt"
+    }
+   ]
+  },
+  {
+   "name": "arms-guns-b",
+   "about": "Each weapon in the hand, used with the fire key on somebody in front.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand(); H.s(330); return p.pos.x; })()"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('smg', 12, true); G.combat.select('smg'); G.input.inject('aim', true); p.heading = H.h; H.q = H.foe(6, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.2, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "smg-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 6; H.q.pos.z = p.pos.z - Math.cos(H.h) * 6; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(1); H.s(40); } return H.q.health; })()"
+    },
+    {
+     "shot": "smg-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['smg'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['smg'].clip }; return H.r['smg']; })()",
+     "as": "smg"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['smg'].w === 'smg' && H.r['smg'].lost > 10; })()",
+     "msg": "smg equipped, used by key, and it hurt"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('rifle', 12, true); G.combat.select('rifle'); G.input.inject('aim', true); p.heading = H.h; H.q = H.foe(6, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.2, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "rifle-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 6; H.q.pos.z = p.pos.z - Math.cos(H.h) * 6; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(1); H.s(40); } return H.q.health; })()"
+    },
+    {
+     "shot": "rifle-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['rifle'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['rifle'].clip }; return H.r['rifle']; })()",
+     "as": "rifle"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['rifle'].w === 'rifle' && H.r['rifle'].lost > 10; })()",
+     "msg": "rifle equipped, used by key, and it hurt"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; for (const q of [...G.peds]) q.remove(); p.pos.x += 0; G.combat.give('sniper', 12, true); G.combat.select('sniper'); G.input.inject('aim', true); p.heading = H.h; H.q = H.foe(6, { health: 400 }); H.s(40); p.heading = H.h; H.side(2.2, 1.45, 0.5); H.s(2); H.hp = H.q.health; return p.weapon; })()"
+    },
+    {
+     "shot": "sniper-hold",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); for (let i = 0; i < 6 && !(H.q.health < H.hp); i++) { p.heading = H.h; H.q.pos.x = p.pos.x + Math.sin(H.h) * 6; H.q.pos.z = p.pos.z - Math.cos(H.h) * 6; G.input.inject('fire', true); H.s(2); G.input.inject('fire', false); H.s(1); H.s(40); } return H.q.health; })()"
+    },
+    {
+     "shot": "sniper-use",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(50); (H.r ||= {})['sniper'] = { w: p.weapon, lost: H.hp - H.q.health, clip: p.weapons['sniper'].clip }; return H.r['sniper']; })()",
+     "as": "sniper"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.r['sniper'].w === 'sniper' && H.r['sniper'].lost > 10; })()",
+     "msg": "sniper equipped, used by key, and it hurt"
+    }
+   ]
+  },
+  {
+   "name": "arms-petrol",
+   "about": "Thrown with the key; burns for a while, hurts and scares.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand(); G.combat.give('petrol', 3, true); G.combat.select('petrol'); H.q = H.foe(9, { health: 300 }); H.by = G.pedSys.spawn('civilian', p.pos.x + Math.sin(H.h) * 14, p.pos.z - Math.cos(H.h) * 14, H.h, {}); H.s(20); p.heading = H.h; H.side(2.8, 1.45, 0.4); H.s(2); G.input.inject('fire', true); H.s(3); G.input.inject('fire', false); H.s(14); })()"
+    },
+    {
+     "shot": "petrol-wind",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(12); })()"
+    },
+    {
+     "shot": "petrol-throw",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.until(() => G.combat.thrown.fires.length, 200); H.s(40); H.look(H.q.pos.x, H.q.pos.z, 6, 2); H.s(2); return [G.combat.thrown.stats, H.q.health, H.by.state]; })()",
+     "as": "fire"
+    },
+    {
+     "shot": "petrol-fire",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.n('fire:started') === 1 && H.q.health < 300 && ['flee', 'cower'].includes(H.by.state); })()",
+     "msg": "a burning patch hurts one and scares another"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(60 * 9); return G.combat.thrown.fires.length; })()"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return G.combat.thrown.fires.length === 0; })()",
+     "msg": "it burns out"
+    }
+   ]
+  },
+  {
+   "name": "arms-scope",
+   "about": "Aiming the .303 looks down its scope.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand(); H.q = H.foe(45, { health: 100 }); G.combat.give('sniper', 5, true); G.combat.select('sniper'); H.s(20); G.input.inject('aim', true); H.s(40); return [G.camera.zoom, G.combat.scoped]; })()",
+     "as": "scoped"
+    },
+    {
+     "shot": "scope",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return G.combat.scoped && G.camera.zoom > 3; })()",
+     "msg": "the lens narrows"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('aim', false); H.s(30); })()"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return !G.combat.scoped && G.camera.zoom === 1 && p.character.root.visible; })()",
+     "msg": "and opens again"
+    }
+   ]
+  },
+  {
+   "name": "arms-hidden",
+   "about": "Every hidden thing can be stood on; one is taken with E and stays found after a save and load.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; const m = new Map(); G.save.storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };\n const T = G.combat.stash; H.bad = T.spots.filter((s) => G.world.colliders.blocked(s.x, s.z, 0.4) || ['road', 'water'].includes(G.world.surface(s.x, s.z))).map((s) => s.id); H.x = T.spots.find((s) => s.weapon === 'bat'); g.debug.teleport(H.x.x + 0.9, H.x.z, 270); H.s(40); { let b = null, bd = 0; for (let k = 0; k < 16; k++) { const a = k * 0.3927, h = G.world.colliders.raycast(H.x.x, 1.6, H.x.z, Math.sin(a), 0, -Math.cos(a), 5), d = h ? h.dist : 5; if (d > bd) { bd = d; b = a; } } H.look(H.x.x, H.x.z, Math.max(1, bd - 0.5), 2.2, 55, b); } H.s(3); return { n: T.spots.length, bad: H.bad, dens: T.dens.length, prompt: G.missions.prompt.text, at: T.spots.map((s) => [s.id, s.x | 0, s.z | 0, G.world.surface(s.x, s.z)]) }; })()",
+     "as": "spots"
+    },
+    {
+     "shot": "hidden-bat",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return G.combat.stash.spots.length >= 12 && !H.bad.length; })()",
+     "msg": "about a dozen places, all reachable ground"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return /Take the Gully Bat/.test(G.missions.prompt.text) && !p.weapons.bat.owned; })()",
+     "msg": "it is offered, not forced on you"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.tap('interact'); H.own = p.weapons.bat.owned; H.f = [...G.combat.stash.found]; G.save.save(true); p.weapons.bat.owned = false; G.combat.stash.found.clear(); G.save.load(); H.s(5); return [H.own, H.f, [...G.combat.stash.found]]; })()",
+     "as": "found"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.own && H.f.length === 1 && G.combat.stash.found.has(H.x.id) && p.weapons.bat.owned && !G.pickups.some((q) => q.stash === H.x.id); })()",
+     "msg": "taken with a key; still found and still owned after loading"
+    }
+   ]
+  },
+  {
+   "name": "arms-drops",
+   "about": "A man with a katta dies: gun and money lie there and both are collected on foot.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand(); H.q = H.foe(5, { weapon: 'katta', armed: true }); H.s(20); H.c = p.cash; H.shoot(H.q, 1.2, 'sniper'); H.s(14); H.look(H.q.pos.x, H.q.pos.z, 4, 1.2, 45, H.h + 1.4); H.s(1); return H.q.character.clip; })()",
+     "as": "fall"
+    },
+    {
+     "shot": "death-mid",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(80); H.d = G.pickups.filter((k) => k.drop && !k.stash).map((k) => ({ k, kind: k.kind, w: k.weapon, a: k.amount })); H.look(H.q.pos.x, H.q.pos.z, 2.8, 1.7, 48); H.s(2); return H.d.map((d) => [d.kind, d.w, d.a]); })()",
+     "as": "left"
+    },
+    {
+     "shot": "drops",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.d.some((d) => d.kind === 'cash' && d.a > 0) && H.d.some((d) => d.w === 'katta' && d.a >= 1) && p.cash === H.c && !p.weapons.katta.owned; })()",
+     "msg": "the gun and a fold of notes are on the ground, nothing arrived by itself"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; const c = H.d.find((d) => d.kind === 'cash').k, w = H.d.find((d) => d.w === 'katta').k; H.a = c.amount; g.debug.teleport(c.x, c.z, 0); H.s(40); g.debug.teleport(w.x, w.z, 0); H.s(10); H.tap('interact'); H.s(5); return [p.cash - H.c, p.weapon]; })()",
+     "as": "got"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return p.cash - H.c === H.a && p.weapons.katta.owned && p.weapon === 'katta'; })()",
+     "msg": "walked over the notes, took the gun with E"
+    }
+   ]
+  },
+  {
+   "name": "arms-wounds",
+   "about": "Head, leg and arm.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand(); H.leg = H.foe(5, { weapon: 'pistol', armed: true }); H.s(10); H.leg.hostile = false; H.leg.state = 'idle'; H.shoot(H.leg, 0.45); H.s(20); H.look(H.leg.pos.x, H.leg.pos.z, 3.4, 1.3); H.s(1); return [H.leg.state, H.leg.health, H.leg.limp]; })()",
+     "as": "leg"
+    },
+    {
+     "shot": "leg-hit",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.leg.health > 60 && H.leg.limp && H.leg.state === 'fall'; })()",
+     "msg": "a leg shot drops them without killing"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(120); H.leg.hostile = false; H.leg.flee(p.pos.x, p.pos.z); H.s(60); H.v = Math.hypot(H.leg.vel.x, H.leg.vel.z); H.look(H.leg.pos.x, H.leg.pos.z, 3.4, 1.3); H.s(1); return [H.v, H.leg.character?.clip, H.leg.state]; })()",
+     "as": "limp"
+    },
+    {
+     "shot": "limping",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.v > 0.4 && H.v < 3.2; })()",
+     "msg": "and they get away only at a limp"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.leg.remove(); H.stand(); H.arm = []; for (let i = 0; i < 6; i++) { const q = H.foe(5, { weapon: 'pistol', armed: true }); H.s(2); H.shoot(q, 1.25, 'pistol', 0.32); H.arm.push([q.health > 0, !!q.armed]); q.remove(); H.s(2); } return H.arm; })()",
+     "as": "arm"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.arm.every((a) => a[0]) && H.arm.some((a) => !a[1]); })()",
+     "msg": "arm shots do not kill and some drop the gun"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; const q = H.hd = H.foe(5); H.s(4); H.shoot(q, 1.62); H.s(18); H.look(q.pos.x, q.pos.z, 3.6, 1.2, 45, H.h + 1.4); H.s(1); return [q.health, q.character.clip]; })()",
+     "as": "head"
+    },
+    {
+     "shot": "head-shot",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.hd.dead; })()",
+     "msg": "one round to the head kills"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; const q = H.sg = H.foe(4); q.seed = 5; H.s(4); H.x0 = q.pos.z; H.y0 = q.pos.x; H.shoot(q, 1.2, 'shotgun'); H.s(20); H.look(q.pos.x, q.pos.z, 3.8, 1.2, 45, H.h + 1.4); H.s(1); return [q.dead, q.character.clip]; })()",
+     "as": "shotgun"
+    },
+    {
+     "shot": "thrown-back",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(80); H.moved = Math.hypot(H.sg.pos.x - H.y0, H.sg.pos.z - H.x0); H.look(H.sg.pos.x, H.sg.pos.z, 3.4, 1.8); H.s(1); return [H.moved, H.sg.character.clip]; })()",
+     "as": "after"
+    },
+    {
+     "shot": "dying",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.sg.dead && H.moved > 0.8; })()",
+     "msg": "a shotgun throws the body back"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(400); return H.sg.character.clip; })()",
+     "as": "still"
+    },
+    {
+     "shot": "still",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return /^(still|die|dead)/.test(H.sg.character.clip); })()",
+     "msg": "and goes still in the end"
+    }
+   ]
+  },
+  {
+   "name": "arms-witness",
+   "about": "A bystander at a distance rings the police.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand(); H.q = H.foe(4, {}, 'civilian'); H.w = G.pedSys.spawn('civilian', p.pos.x + Math.sin(H.h) * 22, p.pos.z - Math.cos(H.h) * 22, H.h + 3, {}); H.s(4); H.shoot(H.q, 1.62); H.s(60 * 4 + 30); H.look(H.w.pos.x, H.w.pos.z, 3.2, 1.5); H.s(1); H.k = H.w.clip; return [H.w.state, H.w.clip]; })()",
+     "as": "ring"
+    },
+    {
+     "shot": "witness",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.s(60 * 4); return [H.n('crime', (e) => e.type === 'report'), p.wanted]; })()",
+     "as": "stars"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.k === 'phone' && H.n('crime', (e) => e.type === 'report') === 1 && p.wanted >= 1; })()",
+     "msg": "the call goes through and there is heat"
+    }
+   ]
+  },
+  {
+   "name": "arms-food",
+   "about": "Vada pav: paid for, eaten over two seconds, healed after; no cash no food.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; const s = H.shop = G.shops.list.find((q) => q.quick); p.cash = 45; p.health = 40; g.debug.teleport(s.x, s.z, s.heading * 57.2958 + 180); H.s(120); H.near = p.health; H.tap('interact'); H.at = [p.cash, p.health, p.eating]; H.s(12); H.side(2.1, 1.5, 0.1, 40, 0.5); H.s(2); return [H.near, H.at]; })()",
+     "as": "buy"
+    },
+    {
+     "shot": "eating",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.near === 40 && H.at[0] === 25 && H.at[1] < 45 && H.at[2]; })()",
+     "msg": "standing there does nothing; the key pays and starts the meal"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.t = 0; while (p.eating && H.t < 300) { H.s(1); H.t++; } H.s(300); return [H.t / 60, p.health]; })()",
+     "as": "eaten"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.t > 60 && H.t < 150 && Math.round(p.health) === 65; })()",
+     "msg": "about two seconds, then +25 over the next few"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; p.cash = 45; p.health = 40; H.tap('interact'); H.s(30); G.input.inject('jump', true); H.s(2); G.input.inject('jump', false); H.s(300); H.cut = p.health; p.cash = 5; p.health = 40; g.debug.teleport(H.shop.x, H.shop.z, 0); H.s(20); H.tap('interact'); H.s(400); return [H.cut, p.health, p.cash]; })()",
+     "as": "cut"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.cut > 40 && H.cut < 62 && p.health === 40 && p.cash === 5; })()",
+     "msg": "broken off early gives less; without the money nothing"
+    }
+   ]
+  },
+  {
+   "name": "arms-den",
+   "about": "Men in a back lane mind their own business until touched; the collector carries the takings.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 1,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; const d = H.d = G.combat.stash.dens[0]; g.debug.teleport(d.x + 50, d.z, 0); H.s(30); H.m = [...d.men]; const t = H.m[0]; if (!t) return 'none'; g.debug.teleport(d.x + 8.5, d.z, 270); p.god = true; H.s(120); H.calm = H.m.every((q) => !q.hostile); H.look(d.x, d.z, 4.6, 1.6, 50); H.s(2); return [H.m.map((q) => [q.weapon, q.armed, G.combat.people.purse(q)]), H.calm]; })()",
+     "as": "den"
+    },
+    {
+     "shot": "den",
+     "settle": 40
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.m.length >= 2 && H.calm && H.m.some((q) => G.combat.people.purse(q) >= 1600); })()",
+     "msg": "armed, quiet, and one with the money"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; g.debug.cam(null); H.m[0].damage(5, { by: 'player', weapon: 'fist' }); p.god = false; H.until(() => H.n('player:damaged') > 0, 900); return [H.n('player:damaged'), H.m.map((q) => q.state)]; })()",
+     "as": "fight"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.m.every((q) => q.hostile) && H.n('player:damaged') > 0; })()",
+     "msg": "touch one and they all come"
+    }
+   ]
+  },
+  {
+   "name": "arms-police",
+   "about": "Officers never fire from a seat; the car stops, they get out, and then they do.",
+   "params": {
+    "manual": 1,
+    "traffic": 0.4,
+    "peds": 0,
+    "time": 12,
+    "weather": "clear",
+    "pos": "flora",
+    "hud": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand('mk1', 0.5); H.seated = 0; H.shots = 0; H.first = null; G.events.on('weapon:fired', (e) => { if (e.by?.role !== 'cop') return; H.shots++; if (e.by.vehicle || !G.peds.includes(e.by)) H.seated++; if (H.first === null) H.first = G.police.telemetry().dismounts; });\n g.debug.spawnVehicle('suv', true); p.god = true; H.s(10); g.debug.setWanted(3); H.s(60 * 4); H.drive = 0; G.input.inject('forward', true); for (let i = 0; i < 12; i++) { H.s(60); if (p.vehicle) p.vehicle.health = 1000; } G.input.inject('forward', false); H.mid = [H.shots, H.seated]; G.input.inject('jump', true); H.until(() => H.shots > 3, 60 * 60, () => { if (p.vehicle) p.vehicle.health = 1000; }); return [H.mid, H.shots, H.seated, H.first, G.police.telemetry()]; })()",
+     "as": "police"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.shots > 3 && H.seated === 0; })()",
+     "msg": "shots only from officers on their feet"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; const o = G.peds.find((q) => q.role === 'cop' && !q.dead); H.look(o.pos.x, o.pos.z, 5, 1.9, 50); H.s(2); return [o.weapon, !!o.cover]; })()",
+     "as": "officer"
+    },
+    {
+     "shot": "police-out",
+     "settle": 40
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; const gun = { role: 'cop', pos: p.pos, vehicle: {} }; H.no = G.combat.fire(gun, 'pistol', { x: p.pos.x + 5, y: 1.4, z: p.pos.z }, { x: 1, y: 0, z: 0 }); return H.no; })()"
+    },
+    {
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.no === null; })()",
+     "msg": "the gun itself refuses a seated officer"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; G.input.inject('jump', false); g.debug.setWanted(1); H.w1 = []; return 1; })()"
+    }
+   ]
+  }
+ ]
+}

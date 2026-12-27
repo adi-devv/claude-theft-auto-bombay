@@ -83,21 +83,23 @@ export function createPlateAtlas(roadNames) {
 export function createFoliageTexture(rng) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
   const x = c.getContext('2d', { willReadFrequently: true }); x.scale(2, 2);
-  // A rounded clump of small leaves: dark and dense at the heart, lighter and looser at the rim.
-  const lobe = Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * 6.283 + rng.next() * 0.5, r = 44 + rng.next() * 14; return [128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 38 + rng.next() * 14]; }); lobe.unshift([128, 128, 62]);
-  for (let i = 0; i < 1050; i++) {
-    const t = i / 1050, L = lobe[i % 8], a = rng.next() * 6.283, r = Math.pow(rng.next(), 0.55) * L[2], px = L[0] + Math.cos(a) * r, py = L[1] + Math.sin(a) * r, h = Math.atan2(py - 128, px - 128) + (rng.next() - 0.5) * 2.2, s = 9 + rng.next() * 6, v = 58 + t * 78 + rng.next() * 26, w = rng.next() * 0.1;
-    x.fillStyle = `rgb(${v * (0.62 + w) | 0},${v * 0.94 | 0},${v * 0.36 | 0})`; x.beginPath(); x.ellipse(px, py, s * 0.62, s * 0.27, h, 0, 6.283); x.fill();
+  // A loose spray of separate leaves: shaded ones behind, lit ones in front, gaps at the rim.
+  const lobe = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * 6.283 + rng.next() * 0.5, r = 58 + rng.next() * 18; return [128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 34 + rng.next() * 12]; }); lobe.unshift([128, 128, 62]);
+  for (let i = 0; i < 620; i++) {
+    const t = i / 620, L = lobe[i % 10], a = rng.next() * 6.283, r = Math.sqrt(rng.next()) * L[2], px = L[0] + Math.cos(a) * r, py = L[1] + Math.sin(a) * r, h = Math.atan2(py - 128, px - 128) + (rng.next() - 0.5) * 2.0, s = 8 + rng.next() * 5, v = 44 + t * 62 + rng.next() * 30, w = rng.next() * 0.12;
+    x.save(); x.translate(px, py); x.rotate(h);
+    for (const [e, k] of [[-1, 0.86], [1, 1.08]]) { const q = v * k; x.fillStyle = `rgb(${q * (0.76 + w) | 0},${q * 0.96 | 0},${q * 0.46 | 0})`; x.beginPath(); x.moveTo(-s, 0); x.quadraticCurveTo(-s * 0.1, e * s * 0.72, s, 0); x.closePath(); x.fill(); }
+    x.restore();
   }
   x.save(); x.translate(256, 0); // frond: midrib along x at y = 128
   for (let i = 0; i < 64; i++) {
     const u = i / 63, px = 6 + u * 244, l = 112 * Math.sin(Math.min(1, u * 1.35 + 0.12) * Math.PI) * 0.9 + 12;
-    for (const s of [-1, 1]) { const v = 78 + rng.next() * 60; x.strokeStyle = `rgb(${v * 0.68 | 0},${v | 0},${v * 0.36 | 0})`; x.lineWidth = 4.2; x.beginPath(); x.moveTo(px, 128); x.quadraticCurveTo(px + 14, 128 + s * l * 0.5, px + 26 + rng.next() * 8, 128 + s * l); x.stroke(); }
+    for (const s of [-1, 1]) { const v = 78 + rng.next() * 60; x.strokeStyle = `rgb(${v * 0.76 | 0},${v * 0.94 | 0},${v * 0.42 | 0})`; x.lineWidth = 3.4; x.beginPath(); x.moveTo(px, 128); x.quadraticCurveTo(px + 14, 128 + s * l * 0.5, px + 26 + rng.next() * 8, 128 + s * l); x.stroke(); }
   }
   x.strokeStyle = 'rgb(120,120,60)'; x.lineWidth = 6; x.beginPath(); x.moveTo(0, 128); x.lineTo(250, 128); x.stroke(); x.restore();
   // Bleed colour under the transparent texels so mips do not go black at the edges.
   const im = x.getImageData(0, 0, 1024, 512), d = im.data;
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 58; d[i + 1] = 92; d[i + 2] = 34; }
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = 62; d[i + 1] = 78; d[i + 2] = 37; }
   const t = new THREE.DataTexture(new Uint8Array(d.buffer), 1024, 512, THREE.RGBAFormat);
   t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
   return t;

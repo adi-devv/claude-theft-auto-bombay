@@ -1,5 +1,6 @@
 // G.playerSys: on-foot control, entering and leaving vehicles, driving input, and the poses
 // for aiming, cover, melee, being hit, wasted and busted. Contract: sections 4.3 and 4.4.
+import { createExtras } from './extras.js';
 import * as THREE from 'three';
 import { createCharacters } from './characters.js';
 
@@ -9,7 +10,8 @@ const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const R = 0.32;                       // player collision radius
 const GRIPS = { scooter: [0.267, 0.993, -0.315], bike: [0.31, 1.043, -0.345] }; // the right handlebar grip, in the vehicle's frame
 const WALK = 1.4, RUN = 3.05, SPRINT = 6.95, AIM = 1.4, COVER = 1.3; // 5, 11 and 25 km/h
-const LONG = { shotgun: 1, rifle: 1 };
+import { LONG, WEAPONS } from '../combat/weapons.js';
+import { createEating } from './eating.js';
 
 export default function create(G) {
   const P = G.player, I = G.input;
@@ -18,13 +20,15 @@ export default function create(G) {
   const lean = { f: 0, s: 0, pf: 0, ps: 0 }; // body lean into acceleration and turns, radians
   const safe = { x: P.pos.x, z: P.pos.z, h: P.heading, t: 0 };
   const prev = { x: P.pos.x, y: 0, z: P.pos.z, h: P.heading };
+  const stage = { x: 0, y: 0, z: 0, h: 0 }; // where the figure's feet are worked out
   const vis = { h: P.heading };       // heading as drawn
   const res = {}, found = [], tmp = new THREE.Vector3(), q4 = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const counters = { enters: 0, exits: 0, pullOuts: 0, bails: 0 };
   const gy = (x, z) => G.world.groundY(x, z) ?? 0;
   const syncPrev = () => { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; vis.h = P.heading; lean.f = lean.s = lean.pf = lean.ps = 0; };
   const hurt = (amount, by, kind) => { if (G.combat?.damagePlayer) G.combat.damagePlayer(amount, { by, kind }); else if (!P.god) P.health = Math.max(0, P.health - amount); };
-  const gun = () => P.weapon && P.weapon !== 'fist' && P.weapons[P.weapon]?.owned;
+  const arm = () => WEAPONS[P.weapon] || WEAPONS.fist, gun = () => !arm().melee && !arm().thrown && P.weapons[P.weapon]?.owned; // a gun, not a stick or a bottle
+  const eating = createEating(G); let loading = false;
 
   // ---------- on foot ----------
   function collide(skip = null) {
@@ -67,7 +71,7 @@ export default function create(G) {
     P.sprinting = moving && I.down('sprint') && !P.aiming && !P.inCover;
     holdT = moving ? holdT + dt : 0;
     let sp = !moving ? 0 : P.aiming ? AIM : P.inCover ? COVER : P.sprinting ? SPRINT : walkKey || holdT < 0.16 ? WALK : RUN;
-    if (punchT > 0) sp *= 0.25; if (reloadT > 0) sp = Math.min(sp, RUN * 0.7);
+    if (P.talking) sp = 0; if (punchT > 0) sp *= 0.25; if (eating.active) sp = Math.min(sp, WALK * 0.7); if (reloadT > 0) sp = Math.min(sp, RUN * 0.7);
     const dir = camYaw() + Math.atan2(mx, my), was = Math.hypot(P.vel.x, P.vel.z), h0 = P.heading;
     let v = was;
     if (P.aiming || P.inCover || airborne) { // strafing: the body faces the aim, the feet go anywhere
@@ -97,11 +101,16 @@ export default function create(G) {
     collide(); vertical(dt); water(dt);
     v = Math.hypot(P.pos.x - prev.x, P.pos.z - prev.z) / dt; P.speed = v; // what was really covered
     cover();
-    if (I.pressed('fire') && !gun() && punchT <= 0 && !airborne) { punchT = 0.42; if (!moving) faceTarget(); ch.play('punch', { fade: 0.06, restart: true }); }
-    if (I.pressed('reload') && gun() && reloadT <= 0) { reloadT = 1.3; ch.play('reload', { fade: 0.12, restart: true }); }
+    if (I.pressed('fire') && !gun() && punchT <= 0 && !airborne && (arm().melee || P.weapons[P.weapon].clip > 0)) {
+      const w = arm(); punchT = w.interval;
+      if (w.thrown) { P.heading = camYaw(); ch.play('throwOver', { fade: 0.06, restart: true }); } else { if (!moving) faceTarget(); ch.play(w.swing, { fade: 0.06, restart: true, speed: w.id === 'lathi' ? 1.05 : 1 }); }
+    }
+    const busyLoading = gun() && !!G.combat?.reloading;
+    if (busyLoading && !loading) { reloadT = arm().reload; ch.play('reload', { fade: 0.12, restart: true, speed: 1.3 / reloadT }); } else if (!busyLoading && loading) reloadT = Math.min(reloadT, 0.05);
+    loading = busyLoading; ch.gripped = !!(arm().melee && P.weapon !== 'fist') || !!arm().thrown;
     ch.aimPitch = G.cameraSys?.pitch ?? 0; ch.carry = gun() && LONG[P.weapon] ? 'long' : null;
     // Clip selection; one-shots run to their end.
-    const one = punchT > 0 || reloadT > 0 || airborne || (ch.clip === 'hit' && !ch.finished) || (ch.clip.startsWith('fire') && !ch.finished) || (ch.clip === 'eat' && !ch.finished && v < 1.2);
+    const one = punchT > 0 || reloadT > 0 || airborne || (ch.clip === 'hit' && !ch.finished) || (ch.clip.startsWith('fire') && !ch.finished) || (eating.active && ch.clip === 'eat');
     if (!one) {
       if (P.aiming) ch.play(LONG[P.weapon] ? 'aimLong' : 'aimPistol', { fade: 0.14 });
       else if (P.inCover) ch.play('cover', { fade: 0.2 });
@@ -164,7 +173,7 @@ export default function create(G) {
     if (!s.up && s.t > 0.5 && (I.axis('moveX') || I.axis('moveY') || I.pressed('jump') || I.pressed('interact') || I.pressed('enterExit') || I.pressed('fire'))) { s.up = 1; s.t = 0; ch.play('idle', { fade: 0.45 }); }
     const w = s.up ? 1 - ease(s.t / 0.55) : ease(s.t / 0.6), hop = Math.sin(Math.PI * w) * 0.12;
     P.pos.set(s.fx + (s.x - s.fx) * w, s.fy + (s.y - s.fy) * w + hop, s.fz + (s.z - s.fz) * w); P.heading = wrap(s.fh + wrap(s.face - s.fh) * w);
-    if (!s.up && s.t > 0.6) { ch.play('sit'); if (P.health > 0 && P.health < P.maxHealth) P.health = Math.min(P.maxHealth, P.health + 1.5 * dt); }
+    if (!s.up && s.t > 0.6) { ch.play('sit'); if (P.health > 0 && P.health < 65) P.health = Math.min(65, P.health + 1.5 * dt); } // sitting down for a rest helps a little; the rest has to be eaten
     if (s.up && s.t >= 0.55) { leaveSeat(); P.pos.y = gy(P.pos.x, P.pos.z); }
   }
   function leaveSeat() { seat = null; P.sitting = false; sitCd = 0.4; vy = 0; airborne = false; }
@@ -426,6 +435,7 @@ export default function create(G) {
     teleport(x, z, heading); ch.root.visible = true; ch.play('idle', { fade: 0, restart: true });
   }
 
+  const extras = createExtras(G);
   function stop(mode, clip) {
     if (P.mode === mode) return;
     if (P.vehicle) exitVehicle(true); else if (seq?.v) seq.v.doorTarget = 0;
@@ -435,7 +445,7 @@ export default function create(G) {
 
   const ofPlayer = (by) => by === 'player' || by === P || by === ch || by?.character === ch;
 
-  const api = { teleport, enterVehicle, exitVehicle, respawn, throwOff, hitByVehicle, syncToVehicle, knock, prompt: null };
+  const api = { teleport, enterVehicle, exitVehicle, respawn, throwOff, hitByVehicle, syncToVehicle, knock, eating, prompt: null };
 
   return {
     name: 'player',
@@ -449,11 +459,12 @@ export default function create(G) {
       const alt = (on) => (e) => { if (e.code === 'AltLeft') { walkKey = on; e.preventDefault(); } };
       globalThis.addEventListener?.('keydown', alt(true)); globalThis.addEventListener?.('keyup', alt(false)); globalThis.addEventListener?.('blur', () => { walkKey = false; });
       G.events.on('player:wasted', () => stop('dead', 'dead'));
-      G.events.on('player:busted', () => stop('busted', 'handsUp'));
+      G.events.on('player:busted', () => { stop('busted', 'arrest'); extras.arrest(); });
       G.events.on('player:damaged', (e) => { const n = e?.amount ?? 5; if (P.mode !== 'foot' || down || P.health <= 0 || n < 1 || seat) return; const armed = P.aiming || fireT > 0 || punchT > 0 || reloadT > 0; if (armed || n <= 3) ch.flinch(Math.min(1, 0.45 + n / 25), G.time.step & 1 ? -1 : 1); else if (ch.clip !== 'hit') ch.play('hit', { fade: 0.05, restart: true }); });
-      G.events.on('weapon:fired', (e) => { if (P.mode !== 'foot' || !ofPlayer(e?.by) || e.weapon === 'fist') return; fireT = 0.7; ch.play(LONG[e.weapon] ? 'fireLong' : 'firePistol', { fade: 0.03, restart: true }); });
+      G.events.on('weapon:fired', (e) => { if (P.mode !== 'foot' || !ofPlayer(e?.by) || e.weapon === 'fist' || e.class === 'thrown') return; fireT = 0.7; ch.play(LONG[e.weapon] ? 'fireLong' : 'firePistol', { fade: 0.03, restart: true }); });
     },
     update(dt) {
+      eating.update(dt);
       if (P.mode !== 'driving' || !P.vehicle) { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; lean.pf = lean.f; lean.ps = lean.s; if (P.mode !== 'foot' || down) lean.f = lean.s = 0; }
       if (P.mode !== 'foot' && P.mode !== 'train') api.prompt = null;
       switch (P.mode) {
@@ -466,7 +477,9 @@ export default function create(G) {
         default: // 'cutscene': whoever set it moves the player
           if (P.vehicle) driving(dt);
       }
-      ch.update(dt, P.mode === 'driving' ? 0 : P.speed);
+      stage.x = P.pos.x; stage.y = P.pos.y; stage.z = P.pos.z; stage.h = P.heading; ch.place = P.mode === 'foot' ? stage : null;
+      ch.ctx.dir = P.mode === 'foot' && (P.aiming || P.inCover) && P.speed > 0.3 ? wrap(Math.atan2(P.vel.x, -P.vel.z) - P.heading) : 0;
+      ch.update(dt, P.mode === 'driving' ? 0 : P.speed); extras.update(dt);
     },
     frame(alphaIn) {
       const alpha = G.params.manual ? 1 : alphaIn, v = P.vehicle;

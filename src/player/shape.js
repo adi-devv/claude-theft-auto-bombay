@@ -116,7 +116,7 @@ function head(b, o, low) {
   const f = o.female ? 1 : 0, G = headGrid(f, low), st = o.hair, n = low ? 8 : 20, far = low === true;
   b.use('skin').loft([{ x: 0, y: 1.43, z: 0.02, rx: 0.07, rz: 0.062, w: mix(B.chest, B.neck, 0.3) }, { x: 0, y: 1.475, z: 0.016, rx: 0.056 - f * 0.007, rz: 0.055 - f * 0.006, w: mix(B.chest, B.neck, 0.7) }, { x: 0, y: 1.515, z: 0.01, rx: 0.053 - f * 0.008, rz: 0.054 - f * 0.007, w: [[B.neck, 1]] }, { x: 0, y: 1.555, z: 0.008, rx: 0.053 - f * 0.007, rz: 0.057 - f * 0.005, w: mix(B.neck, B.head, 0.6) }, { x: 0, y: 1.6, z: 0.012, rx: 0.054, rz: 0.062, w: HEAD }], n, { capA: false, capB: false });
   if (!far) for (const s of [1, -1]) ear(b.use('skin'), s, low);
-  if (!low) for (const s of [1, -1]) b.use('eye').ball(s * 0.031, 1.6395, -0.0765, 0.0152, 0.0128, 0.0126, HEAD, 18, 12); // seen through the lids (detail.js)
+  if (!low) for (const s of [1, -1]) b.use('eye').ball(s * 0.031, 1.6395, -0.0706, 0.0156, 0.0134, 0.0127, HEAD, 18, 12); // seen through the lids (detail.js)
   const rec = RECEDE(o), line = (p) => hairline(p, f, rec);
   const cover = [], K = { short: [0.012, 0.005], quiff: [0.017, 0.0045], crop: [0.0065, 0.0035], wavy: [0.019, 0.011], bun: [0.009, 0.008], long: [0.013, 0.012], braid: [0.01, 0.009] }[st];
   const lap = far ? 0 : 0.014; // the near builds run on past the hairline; the shader feathers them
@@ -171,19 +171,19 @@ function arm(b, s, o, low) {
   }
   // Hand: palm with the heel of the thumb, four separate fingers on their own hinges, nails.
   const H = [[Ha, 1]], h = 1 - f * 0.12, P = (dx, y, z) => ({ x: x(0.226 - dx), y: 0.885 - (0.885 - y) * h, z: z * h });
-  b.use('skin').loft([{ ...P(0, 0.9, 0), rx: 0.0245 * bulk, rz: 0.0235 * bulk, w: mix(Fo, Ha, 0.6) }, { ...P(0, 0.885, -0.002), rx: 0.0215 * bulk, rz: 0.0245 * bulk, w: mix(Fo, Ha, 0.85) }, { ...P(0.001, 0.865, -0.004), rx: 0.0185, rz: 0.031 * h, w: H, e: 2.3 }, { ...P(0.003, 0.838, -0.004), rx: 0.0165, rz: 0.0395 * h, w: H, e: 2.6 }, { ...P(0.004, 0.812, -0.003), rx: 0.0132, rz: 0.0415 * h, w: H, e: 2.8 }, { ...P(0.0045, 0.8, -0.003), rx: 0.0098, rz: 0.04 * h, w: H, e: 2.8 }, { ...P(0.005, 0.791, -0.003), rx: 0.0062, rz: 0.0375 * h, w: H, e: 2.8 }], low ? 7 : 14);
+  b.use('skin').loft([{ ...P(0, 0.9, 0), rx: 0.0245 * bulk, rz: 0.0235 * bulk, w: mix(Fo, Ha, 0.6) }, { ...P(0, 0.885, -0.002), rx: 0.0215 * bulk, rz: 0.0245 * bulk, w: mix(Fo, Ha, 0.85) }, { ...P(0.001, 0.865, -0.004), rx: 0.0185, rz: 0.031 * h, w: H, e: 2.3 }, { ...P(0.003, 0.838, -0.004), rx: 0.0165, rz: 0.0395 * h, w: H, e: 2.6 }, { ...P(0.004, 0.812, -0.003), rx: 0.0132, rz: 0.0415 * h, w: H, e: 2.8 }, { ...P(0.0045, 0.8, -0.003), rx: 0.0098, rz: 0.04 * h, w: H, e: 2.8 }, { ...P(0.005, 0.791, -0.003), rx: 0.0062, rz: 0.0375 * h, w: H, e: 2.8 }], low ? 7 : 22);
   if (low === true) { b.loft([{ ...P(0.006, 0.79, -0.004), rx: 0.011, rz: 0.034, w: H }, { ...P(0.026, 0.72, -0.004), rx: 0.009, rz: 0.028, w: H }], 5); return; }
   const G1 = s > 0 ? B.fingR : B.fingL, G2 = s > 0 ? B.tipR : B.tipL;
   for (let i = 0; i < 4; i++) {
     const F1 = i || s < 0 ? G1 : B.indR, F2 = i || s < 0 ? G2 : B.indTipR; // the trigger finger has its own hinges
-    const z0 = -0.0345 + i * 0.0212, y0 = [0.8, 0.797, 0.799, 0.806][i], len = [0.07, 0.079, 0.073, 0.057][i], r = [0.008, 0.0083, 0.0079, 0.0069][i], c = 0.3 + i * 0.1, q = (t) => P(0.004 + c * len * 0.5 * t * t, y0 - len * t, z0 + (i - 1.35) * 0.004 * t);
-    const rows = low ? [[-0.1, 1], [0.48, 1], [0.8, 0.9], [1, 0.55]] : [[-0.16, 0.9], [0.02, 1.06], [0.24, 0.94], [0.45, 1.03], [0.52, 1.02], [0.66, 0.89], [0.76, 0.93], [0.9, 0.86], [0.97, 0.66], [1, 0.32]];
-    b.use('skin').loft(rows.map(([t, k]) => ({ ...q(t), rx: r * k * 0.97, rz: r * k, w: t < 0 ? H : t < 0.1 ? mix(Ha, F1, 0.6) : t < 0.4 ? [[F1, 1]] : t < 0.5 ? mix(F1, F2, 0.35) : t < 0.6 ? mix(F1, F2, 0.75) : [[F2, 1]] })), low ? 4 : 8);
+    const z0 = -0.0345 + i * 0.0212, y0 = [0.8, 0.797, 0.799, 0.806][i], len = [0.075, 0.084, 0.078, 0.062][i], r = [0.0089, 0.0092, 0.0088, 0.0077][i], c = 0.3 + i * 0.1, q = (t) => P(0.004 + c * len * 0.5 * t * t, y0 - len * t, z0 + (i - 1.35) * 0.004 * t);
+    const rows = low ? [[-0.1, 1], [0.48, 1], [0.8, 0.9], [1, 0.55]] : [[-0.16, 0.9], [0.02, 1.06], [0.24, 0.97], [0.45, 1.02], [0.52, 1.02], [0.66, 0.93], [0.76, 0.94], [0.9, 0.86], [0.96, 0.7], [0.99, 0.45], [1.004, 0.15]];
+    b.use('skin').loft(rows.map(([t, k]) => ({ ...q(t), rx: r * k * 0.97, rz: r * k, w: t < 0 ? H : t < 0.1 ? mix(Ha, F1, 0.6) : t < 0.4 ? [[F1, 1]] : t < 0.5 ? mix(F1, F2, 0.35) : t < 0.6 ? mix(F1, F2, 0.75) : [[F2, 1]] })), low ? 4 : 12);
     if (!low) { const j = q(0); b.use('skin').ball(j.x - s * 0.0012, j.y + 0.004, j.z, 0.0088, 0.017, r * 1.36, mix(Ha, F1, 0.5), 10, 7); } // knuckle: fills the bend of a closed hand
     if (!low) { const p = q(0.9); b.use('nail').ball(p.x + s * r * 0.66, p.y, p.z, 0.0024, 0.0058, r * 0.62, [[F2, 1]], 8, 5); }
   }
   const T = [[0.0, 0.874, -0.016, 0.012, 0.0135], [0.008, 0.85, -0.033, 0.0135, 0.0142], [0.015, 0.826, -0.047, 0.0112, 0.0112], [0.019, 0.81, -0.053, 0.0102, 0.0105], [0.0235, 0.79, -0.057, 0.0094, 0.0098], [0.0255, 0.78, -0.058, 0.0075, 0.0078], [0.0265, 0.775, -0.0585, 0.004, 0.0042]];
-  b.use('skin').loft((low ? [T[0], T[1], T[3], T[5]] : T).map(([dx, y, z, rx, rz]) => ({ ...P(dx, y, z), rx, rz, w: H })), low ? 5 : 9);
+  b.use('skin').loft((low ? [T[0], T[1], T[3], T[5]] : T).map(([dx, y, z, rx, rz]) => ({ ...P(dx, y, z), rx, rz, w: H })), low ? 5 : 14);
   if (!low) { const p = P(0.0215, 0.788, -0.0655); b.use('nail').ball(p.x, p.y, p.z, 0.0055, 0.0066, 0.0024, H, 8, 5); }
 }
 

@@ -2,6 +2,8 @@
 // +X right, front facade faces −Z, origin at the footprint centre, y = 0 at footpath level.
 import { Geo, rgb } from './geo.js';
 import { H, arcadeBlock, edwardBlock, giantWheel, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
+import { S as SHARED } from '../render/shared.js';
+import { createLettering } from './lm-lettering.js';
 import { I, blackHorse, wellington, portMemorial, gatehouse, runFountains } from './lm-icons.js';
 
 // ---------- shared vocabulary ----------
@@ -59,7 +61,8 @@ B.taj = (g, k, l, box) => {
   k.mass(-W, F + 17, -W + 17, 29, 0, 25, 'archwin', S, { bw: 3.8, fh: 4.4, lit: 0.5, seed: 12 }); k.mass(W - 17, F + 17, W, 29, 0, 25, 'archwin', S, { bw: 3.8, fh: 4.4, lit: 0.5, seed: 13 });
   k.mass(-W + 17, 13, W - 17, 29, 0, 25, 'archwin', S, { bw: 3.8, fh: 4.4, lit: 0.4, seed: 14 });
   // Ground-floor arcade.
-  k.arches(-W + 5, -9, 0, 5.4, 8, F - 1.2, { layer: 'ashlar', col: C, k: 0.5, depth: 1.0, lit: 0.8 }); k.arches(9, W - 5, 0, 5.4, 8, F - 1.2, { layer: 'ashlar', col: C, k: 0.5, depth: 1.0 });
+  // Glazed and lit behind the arches, never a black hole: shopfronts in the arcade, the lobby doors in the porch.
+  for (const [a, b] of [[-W + 5, -9], [9, W - 5]]) { k.arches(a, b, 0, 5.4, 8, F - 1.2, { layer: 'ashlar', col: C, k: 0.5, depth: 1.0, dark: false }); g.mat('archwin', '#e9dcc0', { lit: 1, seed: 61 }).wall(b, F - 0.15, a, F - 0.15, 0, 5.4, 8, 1); g.mat('panel', '#ffb865', { lit: 1 }); for (let i = 0; i < 8; i++) g.cbox(a + (i + 0.5) * (b - a) / 8, 4.2, F - 0.5, 0.32, 0.42, 0.2, 1); }
   k.cornice(-W, F, W, F + 17, 5.3, 0.4, 1.3, C); k.cornice(-W, F, W, F + 17, 16.2, 0.35, 0.5, C); k.cornice(-W, F, W, 29, 24.8, 0.7, 1.0, C);
   // Stacked bay windows with balconies between them.
   for (let i = 0; i < 10; i++) {
@@ -88,7 +91,8 @@ B.taj = (g, k, l, box) => {
   }
   // The great central dome on its arcaded drum.
   k.mass(-9, F - 2.2, 9, F + 19, 0, 31.5, 'archwin', C, { bw: 3.6, fh: 4.5, lit: 0.62, seed: 41 }); k.cornice(-9, F - 2.2, 9, F + 19, 31.2, 0.7, 0.9, '#efe6d2');
-  k.arches(-6, 6, 0, 8.4, 1, F - 3, { w: 0.56, k: 0.6, depth: 0.8, layer: 'ashlar', col: C });
+  k.arches(-6, 6, 0, 8.4, 1, F - 3, { w: 0.56, k: 0.6, depth: 0.8, layer: 'ashlar', col: C, dark: false });
+  g.mat('archwin', '#efe6d2', { lit: 1, seed: 62 }).wall(4.2, F - 2.05, -4.2, F - 2.05, 0, 7.6, 3, 1); g.mat('panel', '#ffc27a', { lit: 1 }).wall(1.5, F - 2.1, -1.5, F - 2.1, 0, 3.4, 1, 1); g.mat('plain', '#efe6d2').box(-4.4, 7.6, F - 3, 4.4, 8.0, F - 2, 2, { back: false }); for (const x of [-2.6, 2.6]) g.mat('panel', '#ffb865', { lit: 1 }).cbox(x, 5.4, F - 2.4, 0.4, 0.55, 0.25, 1);
   for (const x of [-9, 9]) for (const z of [F - 2.2, F + 19]) k.turret(x, z, 1.7, 26, 36, { cap: 'dome', capH: 2.4, col: C, capCol: R });
   const cz = F + 8.4;
   g.mat('verandah', C, { lit: 0.8, seed: 3 }).prism(0, cz, 9.6, 31.9, 41, 16, 1, 1.6, 0); g.mat('plain', '#efe6d2').prism(0, cz, 10.4, 40.7, 41.6, 16, 1, 0.3, 0);
@@ -156,7 +160,7 @@ export function cstShed(g, colliders) {
     }
     for (let z = z1; z <= z0; z += 15.5) { g.mat('metal', '#5d6668'); g.cbox(cx - r, 0, z, 0.35, 6.5, 0.35, 2); g.cbox(cx + r, 0, z, 0.35, 6.5, 0.35, 2); g.box(cx - r, 6.2, z - 0.1, cx + r, 6.5, z + 0.1, 1, { bottom: true }); }
   }
-  colliders.addBox(242.5, -575, 0.4, 62, 0, { y1: 6, tag: 'shed' });
+  colliders.addBox(242.5, -587, 0.4, 50, 0, { y1: 6, tag: 'shed' }); // open towards the street end: the way in to the platforms
 }
 
 B.bmc = (g, k, l, box) => {
@@ -288,7 +292,6 @@ B.eros = (g, k, l, box) => {
   // Ziggurat crown.
   [[8.6, 20.5, 23], [7, 23, 26], [5.4, 26, 29.4], [3.8, 29.4, 33], [2.3, 33, 36.4], [1.1, 36.4, 39]].forEach(([r, a, b], i) => { g.mat('plain', i % 2 ? R : C).cyl(0, zc, r, a, b, 20, 8); g.mat('panel', '#ffc98a', { lit: 1 }).lathe(0, zc, [[r + 0.04, b - 0.32], [r + 0.04, b - 0.1]], 20, 6); });
   g.mat('plain', R); for (let i = 0; i < 6; i++) { const a = Math.PI * 0.55 + (i / 5) * Math.PI * 0.9; g.push(Math.sin(a) * 8.05, 0, zc + Math.cos(a) * 8.05, -a + Math.PI).box(-0.35, 4.8, -0.55, 0.35, 24.5, 0.4, 4).pop(); }
-  l.signs.push({ key: 'EROS', x: 0, y: 14.6, z: zc - 9.2, w: 10.5, h: 2.1 }); l.signs.push({ key: 'EROS', x: 0, y: 25.2, z: zc - 7.4, w: 6, h: 1.4 });
   g.flood(0); box(0, zc, 8, 8, 36); for (const s of [-1, 1]) { const h = s * 0.72, cx = s * 13, cz = 6.5; box(s * 4 + cx * Math.cos(h) - cz * Math.sin(h), -13 + cx * Math.sin(h) + cz * Math.cos(h), 13, 6.6, 21, h); }
 };
 
@@ -303,7 +306,7 @@ B.wr_hq = (g, k, l, box) => {
 
 B.townhall = (g, k, l, box) => {
   const W = '#ece6d8', T = '#f6f2e8'; g.flood(0.92, 1); const Y = 6.4;
-  k.mass(-40, -5, 40, 17, 0, Y, 'rustic', '#d8d0be', { bw: 4, fh: 3.2, roof: null }); k.mass(-39, -3, 39, 16, Y, 18, 'shutter', W, { bw: 4.4, fh: 11.6, lit: 0.45, seed: 4, roof: null }); k.cornice(-39, -5, 39, 16, 17.6, 1.6, 0.9, T); g.mat('roof', '#a59c8c').floor(-39.5, -5.5, 39.5, 16.5, 19.25); g.mat('tiles', '#cda594').hip(-30, -2, 30, 14, 19.2, 3.6, null, 3);
+  k.mass(-40, -5, 40, 17, 0, Y, 'rustic', '#d8d0be', { bw: 1.6, fh: 1.6, roof: null }); k.mass(-39, -3, 39, 16, Y, 18, 'shutter', W, { bw: 4.4, fh: 11.6, lit: 0.45, seed: 4, roof: null }); k.cornice(-39, -5, 39, 16, 17.6, 1.6, 0.9, T); g.mat('roof', '#a59c8c').floor(-39.5, -5.5, 39.5, 16.5, 19.25); g.mat('ribs', '#8b9094').hip(-34, -2.5, 34, 14.5, 19.2, 2.2, null, 3);
   // Thirty steps.
   g.mat('steps', '#dcd5c5'); for (let i = 0; i < 15; i++) { const y = (Y * (i + 1)) / 15, z = -19 + i * 0.8; g.box(-19, y - Y / 15, z, 19, y, z + 0.8, 3, { back: false, left: false, right: false }); }
   g.mat('ashlar', W); for (const s of [-1, 1]) g.box(s < 0 ? -20.4 : 19, 0, -18, s < 0 ? -19 : 20.4, Y + 0.6, -6, 3); g.floor(-19, -7, 19, -3, Y);
@@ -395,8 +398,11 @@ export const kalaGhoda = (g, colliders, x, z, heading) => blackHorse(g, collider
 
 // Works that belong to a landmark's setting; they share its mesh, so they cost no draw call.
 const SETTING = {
-  regal_cinema(g, k, c) { const s = c.site(22, 574, 13, 8, 1.47, 'causeway_block', 26); if (s) arcadeBlock(g, k, s.box, 13, 8, { S: '#efdcae', T: '#fffaf0', D: '#a8432c', h: 15.8, bay: 4.2, onion: false, arch: 0.5, wall: 'verandah', awn: 1 });
-    for (const [x, z, hd, hw, o] of [[74, 566, -1.65, 12, { S: '#e9b98a', T: '#fff4dc', D: '#3f7f6c', h: 15.8, arch: 0.5, wall: 'shutter', awn: 2 }], [26, 690, 1.47, 11, { S: '#cfd8c4', T: '#fffaf0', D: '#b5503a', h: 15.8, arch: 0.85, wall: 'verandah', awn: 3 }], [84, 688, -1.67, 11, { S: '#f0d38c', T: '#fff8e6', D: '#8a3a2c', h: 20.2, arch: 0.5, wall: 'archwin', awn: 4 }]]) { const b = c.site(x, z, hw, 8, hd, 'causeway_block', 16); if (b) arcadeBlock(g, k, b.box, hw, 8, { bay: 4.2, onion: false, ...o }); }
+  regal_cinema(g, k, c) {
+    // A block takes a narrower front, then a plot further off, before it is given up.
+    const plot = (x, z, w, d, hd, reach) => { for (const [e, more, last] of [[0, 0], [2, 0], [4, 6], [6, 14, 1]]) { const p = c.site(x, z, w - e, d - e / 4, hd, 'causeway_block', reach + more, !last); if (p) return { ...p, hw: w - e, hd: d - e / 4 }; } return null; };
+    const s = plot(22, 574, 13, 8, 1.47, 26); if (s) arcadeBlock(g, k, s.box, s.hw, s.hd, { S: '#efdcae', T: '#fffaf0', D: '#a8432c', h: 15.8, bay: 4.2, onion: false, arch: 0.5, wall: 'verandah', awn: 1 });
+    for (const [x, z, hd, hw, o] of [[74, 566, -1.65, 12, { S: '#e9b98a', T: '#fff4dc', D: '#3f7f6c', h: 15.8, arch: 0.5, wall: 'shutter', awn: 2 }], [26, 690, 1.47, 11, { S: '#cfd8c4', T: '#fffaf0', D: '#b5503a', h: 15.8, arch: 0.85, wall: 'verandah', awn: 3 }], [84, 688, -1.67, 11, { S: '#f0d38c', T: '#fff8e6', D: '#8a3a2c', h: 20.2, arch: 0.5, wall: 'archwin', awn: 4 }]]) { const b = plot(x, z, hw, 8, hd, 16); if (b) arcadeBlock(g, k, b.box, b.hw, b.hd, { bay: 4.2, onion: false, ...o }); }
     g.at(32, 0.14, 410, 0); wellington(g); c.colliders.addCircle(32, 410, 6.6, { y1: 8, tag: 'landmark', ref: { id: 'regal_cinema' } }); c.lamp(32, 402); c.lamp(32, 418); },
   // Two arcaded Gothic blocks facing each other across D. N. Road, below the Flora end.
   flora_fountain(g, k, c) { for (const [x, z, hd, o] of [[60, -166, 2.06, { S: '#d9b27c', T: '#f4e4bd', D: '#b5503a' }], [104, -146, 5.2, { S: '#a99478', T: '#eadcb8', D: '#8d8f86' }]]) { const s = c.site(x, z, 17, 9, hd, 'dn_block', 26); if (s) arcadeBlock(g, k, s.box, 17, 9, o); } },
@@ -445,16 +451,17 @@ export function buildLandmarks(G, F, add) {
   const lamp = (x, z, power = 0.2) => { if (G.render?.spillLight) G.render.spillLight(x, z, { reach: 13, color: 0xffc890, power }); else out.lamps.push({ x, y: -9, z }); };
   night = { lamp, glow }; runFountains(G);
   // Nearest clear plot to (x, z) for an extra building; claims it and moves the pen there.
-  const site = (g, x, z, hx, hz, heading, id, reach) => {
+  const site = (g, x, z, hx, hz, heading, id, reach, quiet = false) => {
     const c = Math.cos(heading), s = Math.sin(heading), fits = (px, pz) => {
       for (const a of [-1, -0.5, 0, 0.5, 1]) for (const b of [-1, 0, 1]) { const qx = px + a * hx * c - b * hz * s, qz = pz + a * hx * s + b * hz * c; if (F.outerDist(qx, qz) < 0.3 || !F.isLand(qx, qz) || map.zoneAt(qx, qz)) return false; }
       return !F.overlaps(px, pz, hx, hz, heading, 0);
     };
     let best = null; for (let dx = -reach; dx <= reach; dx += 2) for (let dz = -reach; dz <= reach; dz += 2) { const d = Math.hypot(dx, dz); if (d <= reach && !(best && d >= best[2]) && fits(x + dx, z + dz)) best = [x + dx, z + dz, d]; }
-    if (!best) { console.warn(`landmarks: no plot for ${id}`); return null; }
+    if (!best) { if (!quiet) console.warn(`landmarks: no plot for ${id}`); return null; }
     const [px, pz] = best; F.claim(px, pz, hx + 0.5, hz + 0.5, heading, id); g.at(px, 0.14, pz, heading);
     return { x: px, z: pz, box: (bx, bz, ax, az, top, rot = 0) => { const wx = px + bx * c - bz * s, wz = pz + bx * s + bz * c; colliders.addBox(wx, wz, ax, az, heading + rot, { y1: top, tag: 'landmark', ref: { id } }); out.masses.push({ x: wx, z: wz, hx: ax, hz: az, heading: heading + rot, h: top }); } };
   };
+  const names = createLettering();
   for (const def of map.LANDMARKS) {
     const h = (def.heading * Math.PI) / 180, g = new Geo(), y = 0.14, l = { ...def, signs: [], beacons: [], lamps: [], glow, rng: G.rng.at('landmark', def.x, def.z) };
     const toWorld = (x, z) => ({ x: def.x + x * Math.cos(h) - z * Math.sin(h), z: def.z + x * Math.sin(h) + z * Math.cos(h) });
@@ -468,6 +475,7 @@ export function buildLandmarks(G, F, add) {
     if (!NO_LIFT.has(def.id)) lift(g, 1.5);
     g.at(def.x, y, def.z, h).mat('plain', '#cccccc').flood(0);
     try { (B[def.id] || ((gg, k) => k.mass(-def.w / 2, -def.d / 2, def.w / 2, def.d / 2, 0, def.h, 'office', '#cfc6b4', {})))(g, kit(g), l, box); } catch (e) { throw new Error(`landmark ${def.id}: ${e.message}`); }
+    g.at(def.x, y, def.z, h); names.build(g, def, h);
     const [nf, fd] = FLOODS[def.id] || [0, 0];
     for (let i = 0; i < nf; i++) {
       const p = toWorld((-0.42 + (0.84 * (i + 0.5)) / nf) * def.w, -def.d / 2 - fd); lamp(p.x, p.z, 0.08); if (F.outerDist(p.x, p.z) < 0.6 || !F.isLand(p.x, p.z)) continue;
@@ -480,5 +488,7 @@ export function buildLandmarks(G, F, add) {
     add(def, g);
     out.records.push({ ...def, headingRad: h, anchor: toWorld(0, -def.d / 2 - 4), top: def.h });
   }
+  const plates = names.finish(G.scene); // floodlit with the building after dark
+  plates.mesh.onBeforeRender = () => { plates.mat.emissiveIntensity = 0.13 * SHARED.b[2]; };
   return out;
 }

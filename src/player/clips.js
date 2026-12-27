@@ -6,6 +6,7 @@
 // left arm −z swing outwards. Clips with `ground` have the hips placed so the lower foot
 // touches the floor.
 import { B, THIGH, SHIN, ANKLE, HIP_Y, HIP_DROP } from './body.js';
+import { gaitLegs } from './legs.js';
 
 export const POSE_LEN = 17 * 3 + 3;
 const HX = 51, HY = 52, HZ = 53;
@@ -35,34 +36,27 @@ function ground(extra = 0) {
 }
 
 // Locomotion from standing to sprint. ph in cycles, v in m/s.
-export const strideLength = (v) => (v < 2 ? 1.0 + 0.32 * v / 1.4 : lerp(1.46, 3.65, ss(1.6, 7.2, v)));
+export const strideLength = (v) => (v < 1.7 ? 1.345 * pow(max(v, 0.15) / 1.4, 0.42) : lerp(1.46, 3.65, ss(1.6, 7.2, v)));
 // Per way of walking (looks.js BUILD): step, arm swing, elbow, lean, sway, knee bend, feet apart, arms out.
-const STYLE = [[1.08, 1.3, 0.34, 0.045, 0.9, 0, 0.02, -0.055], [0.95, 0.85, 0.14, 0, 1.5, 0, 0.02, -0.06], [0.9, 0.75, 0.22, -0.035, 2.1, 0.05, 0.065, 0.0], [0.68, 0.45, 0.5, 0.17, 1.2, 0.16, 0.045, -0.04]];
+const STYLE = [[1.08, 1.3, 0.34, 0.045, 0.9, 0, 0.02, -0.055], [0.95, 0.85, 0.14, 0, 1.5, 0, 0.02, -0.06], [0.9, 0.75, 0.22, -0.035, 2.1, 0.05, 0.065, 0.0], [0.68, 0.45, 0.5, 0.17, 1.2, 0.16, 0.045, -0.04],
+  [1.12, 1.45, 0.5, 0.06, 0.8, 0, 0.0, -0.05], [0.82, 0.5, 0.3, 0.09, 1.7, 0.07, 0.05, 0.02]]; // 4 hurried, 5 loaded
 export const stepOf = (g, v) => lerp(STYLE[g || 0][0], 1, ss(1.7, 2.6, v));
-function gait(ph, v, s) {
-  const Y = STYLE[s.g || 0], sty = 1 - ss(1.7, 2.6, v), step = lerp(1, Y[0], sty);
+function gait(ph, v, s, dir = 0) {
+  const Y = STYLE[s.g || 0], sty = 1 - ss(1.7, 2.6, v), g1 = s.arm || 1;
   const run = ss(1.9, 3.2, v), spr = ss(3.9, 5.7, v), wk = min(1.25, max(0.25, v / 1.45));
-  const A = lerp(0.4 * wk * step, lerp(0.64, 0.84, spr), run), bias = lerp(0.05, lerp(0.22, 0.34, spr), run);
-  for (const [T, S, F, o] of [[B.thighR, B.shinR, B.footR, 0], [B.thighL, B.shinL, B.footL, PI]]) {
-    const th = ph * TAU + o, sw = max(0, cos(th + 0.25)), st = max(0, -cos(th));
-    const a = bias + A * sin(th);
-    const kn = lerp(0.08 + Y[5] + 0.82 * wk * step * pow(max(0, cos(th - 0.12)), 1.5) + 0.12 * st, 0.32 + lerp(1.25, 1.75, spr) * pow(sw, 1.15) + 0.25 * st, run);
-    const off = pow(max(0, -sin(th)), 3); // toe-off
-    set(T, a + Y[5] * 0.5 * sty, 0, (T === B.thighR ? 1 : -1) * lerp(0.02, Y[6], sty)); set(S, -kn);
-    set(F, clamp(-(a - kn) * (0.75 - 0.45 * sw) - off * lerp(0.35, 0.6, run) + 0.16 * pow(max(0, sin(th)), 4) * (1 - run), -0.9, 0.6));
-  }
-  const w = ph * TAU, sw = sin(w), arm = lerp(0.36 * wk * Y[1], lerp(0.62, 0.95, spr), run), el = lerp(Y[2], lerp(1.35, 1.6, spr), run);
+  const w = ph * TAU, sw = sin(w), arm = lerp(0.36 * wk * Y[1] * g1, lerp(0.62, 0.95, spr), run), el = lerp(Y[2], lerp(1.35, 1.6, spr), run);
   const out = lerp(s.female || s.wide ? max(Y[7], -0.02) : Y[7], 0.16, run); // the shoulders are wider than the hips: hanging arms come in a little
   set(B.armR, -arm * sw - 0.02 * run + Y[3] * 0.8 * sty, 0, out); set(B.armL, arm * sw - 0.02 * run + Y[3] * 0.8 * sty, 0, -out);
-  set(B.foreR, el - 0.28 * sw * lerp(0.6, 1, run), 0, -0.12 * run); set(B.foreL, el + 0.28 * sw * lerp(0.6, 1, run), 0, 0.12 * run);
+  const lag = sin(w - 0.55) * lerp(0.17 * min(1, wk), 0.28, run); // the elbow follows the shoulder
+  set(B.foreR, el - lag, 0, -0.12 * run); set(B.foreL, el + lag, 0, 0.12 * run);
   set(B.handR, 0.05); set(B.handL, 0.05);
   const lean = lerp(0.02 + Y[3], lerp(0.11, 0.24, spr), run);
-  set(B.hips, -lean * 0.4, 0.1 * sw * lerp(0.8, 1.4, run) * wk, 0.035 * cos(w) * lerp(Y[4], 0.6, run));
-  set(B.spine, -lean * 0.4, -0.07 * sw * wk, -0.03 * cos(w) * lerp(Y[4], 1, run)); set(B.chest, -lean * 0.4, -0.13 * sw * lerp(0.7, 1.4, run) * min(1, wk), 0);
-  set(B.neck, lean * 0.4, 0.04 * sw); set(B.head, lean * 0.7, 0.05 * sw, 0);
+  set(B.hips, -lean * 0.4, 0.1 * sw * lerp(0.8, 1.4, run) * wk, -0.04 * cos(w - 0.35) * lerp(Y[4] * min(1, wk), 0.6, run)); // the hip drops on the side of the free leg
+  set(B.spine, -lean * 0.4, -0.07 * sw * wk, 0.03 * cos(w - 0.35) * lerp(Y[4] * min(1, wk), 0.6, run)); set(B.chest, -lean * 0.4 + 0.012 * cos(2 * w) * wk, -0.15 * sw * lerp(0.8, 1.4, run) * min(1, wk), 0.012 * cos(w - 0.35));
+  set(B.neck, lean * 0.4, 0.05 * sw); set(B.head, lean * 0.7 - 0.014 * cos(2 * w - 0.6) * lerp(1, 2, run), 0.06 * sw, 0);
   if (s.female && run < 0.5) { P[B.hips * 3 + 2] *= 1.7; }
-  ground(run * lerp(0.035, 0.06, spr) * (0.5 - 0.5 * cos(2 * w + 0.6)));
-  P[HX] = 0.018 * lerp(Y[4], 1, run) * cos(w) * (1 - run) * -1;
+  P[HX] = -0.02 * lerp(Y[4], 1, run) * cos(w - 0.35) * (1 - run); P[HZ] = 0;
+  gaitLegs(P, ph, strideLength(v) * stepOf(s.g, v), wk, run, spr, Y[5] * sty, lerp(0.075 + Y[6] * 0.6, 0.05, run), dir);
 }
 // Standing on one hip, breathing, shifting weight now and then. People other than the player
 // (seeded variety `s.v`) also fold their arms, put a hand on the hip or clasp them behind.
@@ -81,7 +75,7 @@ function stand(t, s, br = 1) {
   ground();
 }
 // Legs for clips that can be played while moving.
-const base = (t, s, c) => { if (c.speed > 0.25) gait(c.phase, c.speed, s); else stand(t, s, 0.6); };
+const base = (t, s, c) => { if (c.speed > 0.25) gait(c.phase, c.speed, s, c.dir || 0); else stand(t, s, 0.6); };
 
 function sit(kind, t, s, c) {
   const b = sin(t * 1.6 + s.o) * 0.012;
@@ -139,7 +133,7 @@ function crouch(t, s, d = 1) {
 
 // name: { dur, loop, fn(u or t) } — u = normalised time for one-shots.
 export const CLIPS = {
-  idle: { loop: true, f: (t, s, c) => (c.speed > 0.25 ? gait(c.phase, c.speed, s) : stand(t, s)) },
+  idle: { loop: true, f: (t, s, c) => (c.speed > 0.25 ? gait(c.phase, c.speed, s, c.dir || 0) : stand(t, s)) },
   walk: { loop: true, f: (t, s, c) => gait(c.phase, max(0.5, c.speed), s) },
   run: { loop: true, f: (t, s, c) => gait(c.phase, max(2.6, c.speed), s) },
   sprint: { loop: true, f: (t, s, c) => gait(c.phase, max(4.4, c.speed), s) },
@@ -148,16 +142,29 @@ export const CLIPS = {
   punch: { dur: 0.46, f: (u, s, c) => { base(0, s, c); const L = c.count % 2, h = k(u, [0, 0, 0.18, -0.35, 0.42, 1, 0.6, 0.9, 1, 0]), g = 1 - abs(2 * u - 1) * 0.3; set(B.hips, -0.06, (L ? -1 : 1) * 0.35 * h, 0); set(B.spine, -0.08, (L ? -1 : 1) * 0.25 * h); set(B.chest, -0.1, (L ? -1 : 1) * 0.35 * h); set(B.head, 0.1, (L ? 1 : -1) * 0.6 * h);
     const hit = max(0, h), A = L ? B.armL : B.armR, F = L ? B.foreL : B.foreR, A2 = L ? B.armR : B.armL, F2 = L ? B.foreR : B.foreL, q = L ? -1 : 1; set(A, 0.35 * g + 1.2 * hit - 0.5 * max(0, -h), 0, q * (0.25 - 0.45 * hit)); set(F, 1.9 * g - 1.8 * hit); set(A2, 0.6 * g, 0, -q * 0.1); set(F2, 2.0 * g);
     if (c.speed < 0.3) { set(B.thighR, 0.35, 0, 0.1); set(B.shinR, -0.45); set(B.footR, 0.1); set(B.thighL, -0.2, 0, -0.1); set(B.shinL, -0.3); set(B.footL, 0.4); ground(); } } },
-  hit: { dur: 0.42, f: (u, s, c) => { base(0, s, c); const h = 1.1 * k(u, [0, 0, 0.16, 1, 0.4, 0.7, 1, 0]); add(B.spine, 0.28 * h, 0.2 * h * s.sg); add(B.chest, 0.25 * h, 0.3 * h * s.sg); add(B.head, 0.3 * h, -0.3 * h * s.sg); add(B.armR, 0.4 * h, 0, 0.5 * h); add(B.armL, 0.5 * h, 0, -0.4 * h); add(B.foreR, 0.6 * h); add(B.foreL, 0.7 * h); } },
+  // A blow: the head snaps back, the arms fly loose, the knees give and catch.
+  hit: { dur: 0.62, f: (u, s, c) => { base(0, s, c); const h = k(u, [0, 0, 0.09, 1, 0.3, 0.75, 1, 0]), l = k(u, [0, 0, 0.22, 1, 0.45, 0.7, 1, 0]), g = s.sg; add(B.hips, 0.16 * h, 0.22 * h * g); add(B.spine, 0.3 * h, 0.25 * h * g, 0.12 * h * g); add(B.chest, 0.24 * h, 0.4 * h * g, 0.14 * l * g); add(B.neck, 0.2 * h); add(B.head, 0.45 * h - 0.25 * l, -0.5 * h * g, 0.25 * l * g);
+    set(B.armR, 0.5 * l, 0, 0.12 + 0.45 * l); set(B.foreR, 0.25 + 0.75 * l); set(B.handR, -0.4 * l); set(B.armL, 0.55 * l - 0.35 * h, 0, -0.12 - 0.6 * l); set(B.foreL, 0.3 + 1.1 * l); set(B.handL, -0.4 * l);
+    if (c.speed < 0.3) { const back = g > 0 ? [B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR] : [B.thighR, B.shinR, B.footR, B.thighL, B.shinL, B.footL], w = g > 0 ? -1 : 1; set(back[0], -0.42 * l, 0, 0.1 * w); set(back[1], -0.35 * l); set(back[2], 0.45 * l); set(back[3], 0.5 * l, 0, -0.08 * w); set(back[4], -0.75 * l); set(back[5], 0.1 * l); ground(); } } },
   fall: { dur: 0.75, hold: true, f: (u, s) => { stand(0, s, 0); const w = pow(u, 1.7); arms(0.9, 0.7, 0.6); set(B.thighR, 0.5 * sin(u * PI)); lie(min(1, w * 1.02), 1, s, s.sg); P[HY] += 0.1 * sin(u * PI); } },
-  dead: { dur: 0.95, hold: true, f: (u, s) => { stand(0, s, 0); const kn = k(u, [0, 0, 0.4, 1, 1, 0]); set(B.thighR, 0.5 * kn); set(B.shinR, -1.3 * kn); set(B.thighL, 0.35 * kn); set(B.shinL, -1.1 * kn); set(B.spine, -0.2 * kn); arms(0.2, 0.3, 0.4); ground(); lie(ss(0.3, 1, u) ** 1.3, s.sg, s, s.sg); } },
+  // The knees go first, the trunk folds and turns after them, the arms trail; limbs land unevenly.
+  dead: { dur: 1.1, hold: true, f: (u, s) => { stand(0, s, 0); const g = s.sg, kn = k(u, [0, 0, 0.36, 1, 0.8, 0.35, 1, 0]), sag = k(u, [0, 0, 0.3, 1, 0.75, 0.3, 1, 0]), q = s.o % 1; set(B.thighR, 0.75 * kn, 0, 0.12); set(B.shinR, -1.75 * kn); set(B.thighL, 0.3 * kn, 0, -0.1); set(B.shinL, -1.5 * kn); set(B.spine, 0.35 * sag * g, 0.4 * sag * g, 0.2 * sag * g); set(B.chest, 0.2 * sag * g, 0.3 * sag, 0.15 * sag); set(B.head, 0.5 * sag * g, 0, 0.3 * sag); set(B.armR, 0.5 * sag, 0, 0.35 * sag); set(B.foreR, 0.7 * sag); set(B.armL, -0.25 * sag, 0, -0.5 * sag); set(B.foreL, 0.5 * sag); ground();
+    const w = ss(0.28, 0.92, u) ** 1.5; lie(w, g, s, g); add(B.spine, 0, 0.18 * w * g); add(B.chest, 0, 0.12 * w, 0.14 * w * (0.5 - q)); add(B.armR, 0.5 * w * q, 0, 0.45 * w * q); add(B.foreR, 0.7 * w * (1 - q)); add(B.armL, 0, 0, -0.55 * w * (1 - q)); add(B.thighR, 0.25 * w * q, 0, 0.14 * w); add(B.shinR, -0.7 * w * q); P[HY] += 0.02 * sin(ss(0.84, 1, u) * PI); } },
   getUp: { dur: 1.15, f: (u, s) => { stand(0, s, 0); const w = 1 - ss(0.15, 0.95, u), q = sin(ss(0.15, 1, u) * PI); set(B.thighR, 1.3 * q); set(B.shinR, -1.7 * q); set(B.thighL, 0.5 * q); set(B.shinL, -1.5 * q); set(B.spine, -0.5 * q); arms(0.5 * q, 0.2, 0.4 * q); ground(); lie(w * w * (3 - 2 * w), 1, s); } },
   aimPistol: { loop: true, f: (t, s, c) => { base(t, s, c); aimArms(false, 0, c); } },
   aimLong: { loop: true, f: (t, s, c) => { base(t, s, c); aimArms(true, 0, c); } },
   firePistol: { dur: 0.24, f: (u, s, c) => { base(0, s, c); aimArms(false, k(u, [0, 0.6, 0.12, 1, 1, 0]), c); } },
   fireLong: { dur: 0.28, f: (u, s, c) => { base(0, s, c); const h = k(u, [0, 0.6, 0.12, 1, 1, 0]); add(B.chest, 0.07 * h); aimArms(true, h, c); } },
   reload: { dur: 1.3, f: (u, s, c) => { base(0, s, c); const a = sin(PI * ss(0, 1, u)), g = sin(u * PI * 3); set(B.armR, 0.7, 0, -0.1); set(B.foreR, 1.0); set(B.armL, 0.55 + 0.35 * g, 0, 0.2); set(B.foreL, 1.3 - 0.4 * g); add(B.head, -0.35 * a); } },
-  cover: { loop: true, f: (t, s, c) => { crouch(t, s, c.speed > 0.25 ? 0.62 : 0.85); if (c.speed > 0.25) { const w = c.phase * TAU; add(B.thighR, 0.4 * sin(w)); add(B.thighL, -0.4 * sin(w)); ground(); } } },
+  // Behind cover: down on the left knee, back rounded, head level; moving, a deep crouched walk.
+  cover: { loop: true, f: (t, s, c) => {
+    if (c.speed > 0.25) { crouch(t, s, 0.8); const w = c.phase * TAU, a = 0.42 * sin(w); set(B.thighR, 1.55 + a, 0, 0.14); set(B.shinR, -1.75 - 0.35 * max(0, cos(w))); set(B.thighL, 1.55 - a, 0, -0.14); set(B.shinL, -1.75 - 0.35 * max(0, -cos(w))); set(B.footR, 0.3); set(B.footL, 0.3); set(B.head, 0.42, 0); ground(); return; }
+    const b = 0.014 * sin(t * 1.7 + s.o), hp = -0.2; set(B.hips, hp); set(B.spine, -0.3 + b); set(B.chest, -0.22 + b); set(B.neck, 0.22); set(B.head, 0.36, 0.28 * sin(t * 0.8 + s.o)); arms(0.75, 0.06, 1.45);
+    set(B.thighR, 1.62 - hp, 0, 0.16); set(B.shinR, -2.08); set(B.footR, 0.46); set(B.thighL, 0.42 - hp, 0, -0.12); set(B.shinL, -1.9); set(B.footL, -0.75); P[HY] = 0.475 - HIP_Y; } },
+  // Under arrest: fingers laced on the head (the arms are solved in characters.js), head bowed.
+  arrest: { loop: true, f: (t, s, c) => { base(t, s, c); const b = 0.012 * sin(t * 1.6 + s.o); arms(1.9, 0.75, 2.1); set(B.spine, -0.03 + b); set(B.chest, -0.02 + b); set(B.neck, -0.08); set(B.head, -0.16, 0.1 * sin(t * 0.4)); } },
+  // A constable holding someone by the upper arm.
+  escort: { loop: true, f: (t, s) => { stand(t, s, 0); const b = 0.012 * sin(t * 1.6 + s.o); set(B.spine, -0.05 + b); set(B.chest, -0.05, 0.12); set(B.head, 0, 0.12 * sin(t * 0.5)); set(B.armL, 1.12 + b, 0, 0.1); set(B.foreL, 0.42); set(B.armR, 0.95 + b, 0, -0.1); set(B.foreR, 0.75); set(B.thighR, -0.1, 0, 0.1); set(B.shinR, -0.12); set(B.footR, 0.18); set(B.thighL, 0.16, 0, -0.08); set(B.shinL, -0.14); ground(); } },
   cower: { loop: true, f: (t, s) => { crouch(t, s, 1); const j = 0.02 * sin(t * 23 + s.o); set(B.armR, 2.3 + j, 0, -0.2); set(B.armL, 2.3 - j, 0, 0.2); set(B.foreR, 1.9); set(B.foreL, 1.9); set(B.head, -0.45 + j); set(B.spine, -0.5); } },
   handsUp: { loop: true, f: (t, s, c) => { base(t, s, c); const b = 0.03 * sin(t * 2 + s.o); set(B.armR, 2.75 + b, 0, -0.35); set(B.armL, 2.75 - b, 0, 0.35); set(B.foreR, 0.55); set(B.foreL, 0.55); set(B.head, 0.08); } },
   talk: { loop: true, f: (t, s) => { stand(t, s); const g = sin(t * 2.3 + s.o), h = sin(t * 3.7 + s.o * 2); set(B.armR, 0.45 + 0.25 * g, 0, 0.12 + 0.1 * h); set(B.foreR, 1.25 + 0.35 * h, 0, -0.15); if (s.o > 3) { set(B.armL, 0.35 + 0.2 * h, 0, -0.15); set(B.foreL, 1.1 + 0.3 * g); } add(B.head, 0.07 * h, 0.12 * g); add(B.chest, 0, 0.08 * g); } },
@@ -195,3 +202,32 @@ export function evalClip(name, t, seed, ctx, out) {
   P = out; out.fill(0);
   c.f(c.loop ? t : Math.min(1, t / c.dur), seed, ctx);
 }
+
+// ---------- Round 6: blows, a throw, a limp, and different ways to go down (ctx.fall: 1 on the back, −1 on the face) ----------
+const plant = (c) => { if (c.speed < 0.4) { set(B.thighR, -0.3, 0, 0.12); set(B.shinR, -0.2); set(B.footR, 0.35); set(B.thighL, 0.42, 0, -0.12); set(B.shinL, -0.5); set(B.footL, 0.08); ground(); } };
+const trunk = (yaw, pitch) => { set(B.hips, pitch * 0.3, yaw * 0.4, 0); set(B.spine, pitch * 0.4, yaw * 0.3); set(B.chest, pitch * 0.4, yaw * 0.4); set(B.head, -pitch * 0.6, -yaw * 0.7); };
+Object.assign(CLIPS, {
+  // Both hands on it, up past the right shoulder, then round and down across the body.
+  swing: { dur: 0.66, f: (u, s, c) => { base(0, s, c); const w = k(u, [0, 0, 0.32, 1, 0.5, 0, 1, 0]), h = k(u, [0, 0, 0.32, 0, 0.5, 1, 0.68, 1, 1, 0]); trunk(-0.95 * w + 0.95 * h, 0.12 * w - 0.32 * h);
+    set(B.armR, 0.5 + 1.75 * w + 0.65 * h, 0, 0.45 * w - 0.35 * h); set(B.foreR, 0.7 + 1.1 * w - 0.45 * h); set(B.armL, 0.5 + 1.25 * w + 0.6 * h, 0, 0.55 * w + 0.35 * h); set(B.foreL, 0.9 + 0.7 * w - 0.3 * h); plant(c); } },
+  // One-handed: drawn back at the hip, then driven or chopped forward with the shoulder behind it.
+  stab: { dur: 0.46, f: (u, s, c) => { base(0, s, c); const w = k(u, [0, 0, 0.3, 1, 0.46, 0, 1, 0]), h = k(u, [0, 0, 0.3, 0, 0.46, 1, 0.64, 1, 1, 0]); trunk(-0.6 * w + 0.75 * h, -0.1 - 0.16 * h);
+    set(B.armR, 0.3 + 1.5 * w + 1.05 * h, 0, 0.35 * w - 0.15 * h); set(B.foreR, 0.8 + 1.0 * w - 0.6 * h); set(B.armL, 0.55, 0, 0.05); set(B.foreL, 1.6 - 0.4 * h); plant(c); } },
+  throwOver: { dur: 0.8, f: (u, s, c) => { base(0, s, c); const w = k(u, [0, 0, 0.34, 1, 0.5, 0, 1, 0]), h = k(u, [0, 0, 0.36, 0, 0.5, 1, 0.66, 0.8, 1, 0]); trunk(-0.8 * w + 0.8 * h, 0.22 * w - 0.4 * h);
+    set(B.armR, 2.5 * w + 1.5 * h, 0, 0.5 * w - 0.1 * h); set(B.foreR, 0.3 + 1.5 * w + 0.05 * h); set(B.armL, 1.3 * w + 0.2 * h, 0, -0.15); set(B.foreL, 0.3 + 0.3 * w); plant(c); } },
+  // The right leg is hurt: it is swung stiff, the body dips over it and a hand goes to the thigh.
+  limp: { loop: true, f: (t, s, c) => { gait(c.phase, Math.min(1.7, Math.max(0.7, c.speed)), s); const q = sin(c.phase * TAU); add(B.hips, -0.12, 0, 0.13 * q); add(B.spine, -0.2, 0, -0.1 * q); P[B.shinR * 3] *= 0.2; P[B.thighR * 3] *= 0.5; add(B.thighR, 0.1, 0, 0.12); set(B.armR, 0.32, 0, 0.02); set(B.foreR, 0.45); set(B.armL, -0.1 + 0.25 * q, 0, -0.5); add(B.head, 0.12); ground(-0.03 * max(0, q)); } },
+  // Lifted off the feet and thrown.
+  dieThrown: { dur: 0.9, hold: true, f: (u, s, c) => { stand(0, s, 0); const d = c.fall || 1, w = pow(min(1, u / 0.62), 1.4), a = sin(min(1, u / 0.62) * PI); set(B.spine, -0.5 * a * d); set(B.chest, -0.35 * a * d); set(B.head, -0.5 * a * d); arms(1.3 * a * d, 0.6 * a, 0.5 * a, 0.2); set(B.thighR, 0.8 * a, 0, 0.12); set(B.thighL, 0.45 * a, 0, -0.2); set(B.shinR, -0.7 * a); set(B.shinL, -0.3 * a); lie(w, d, s, s.sg); add(B.armR, 0, 0, 0.55 * w); add(B.armL, -0.2 * w, 0, -0.5 * w); add(B.foreR, -0.4 * w); add(B.foreL, -0.75 * w); P[HY] += 0.2 * a + 0.03 * sin(ss(0.66, 0.9, u) * PI); } },
+  // Turned round by the hit, then down on the other side.
+  dieSpin: { dur: 1.05, hold: true, f: (u, s, c) => { stand(0, s, 0); const d = c.fall || 1, r = ss(0, 0.75, u), w = pow(ss(0.3, 0.95, u), 1.3), a = sin(r * PI); set(B.chest, -0.1 * a, 0.5 * a * s.sg, 0.2 * a); arms(0.6 * a, 0.9 * a, 0.4 * a); set(B.thighR, 0.5 * a, 0, 0.1); set(B.shinR, -0.9 * a); set(B.shinL, -0.6 * a); ground(); lie(w, d, s, 0); P[1] = 2.7 * s.sg * r; add(B.armR, 0.3 * w, 0, 0.35 * w); add(B.thighL, 0.3 * w); add(B.shinL, -0.7 * w); } },
+  // Stiff as a plank: a bat to the head.
+  dieFlat: { dur: 0.62, hold: true, f: (u, s, c) => { stand(0, s, 0); const d = c.fall || 1, w = pow(min(1, u / 0.86), 1.9); set(B.head, 0.6 * d * sin(min(1, u * 2) * PI), 0.4 * s.sg); arms(0.15, 0.25, 0.3); lie(w, d, s, 0); P[HY] += 0.035 * sin(ss(0.84, 1, u) * PI); } },
+  // The lights go out: straight down through the knees, then over.
+  dieDrop: { dur: 0.8, hold: true, f: (u, s, c) => { stand(0, s, 0); const d = c.fall || 1, q = k(u, [0, 0, 0.45, 1, 1, 0]), w = pow(ss(0.3, 0.95, u), 1.2); set(B.thighR, 1.2 * q, 0, 0.15); set(B.shinR, -2.1 * q); set(B.thighL, 1.0 * q, 0, -0.18); set(B.shinL, -2.0 * q); set(B.head, -0.5 * q, 0, 0.3 * q * s.sg); set(B.spine, -0.3 * q); ground(); lie(w, d, s, s.sg); add(B.thighR, 0.5 * w, 0, 0.12 * w); add(B.shinR, -0.9 * w); } },
+  // Down but not gone: curled round the wound on the back, or dragging along on the elbows.
+  clutch: { loop: true, f: (t, s) => { stand(0, s, 0); lie(1, 1, s, 0.6 * s.sg); const a = sin(t * 2.6 + s.o), b = sin(t * 1.7); set(B.armR, 0.75, 0, -0.32); set(B.foreR, 1.55 + 0.05 * a); set(B.armL, 0.7, 0, 0.36); set(B.foreL, 1.6 - 0.05 * a); set(B.thighR, 0.8 + 0.25 * a, 0, 0.1); set(B.shinR, -1.3 - 0.2 * a); set(B.thighL, 0.35 + 0.2 * b, 0, -0.12); set(B.shinL, -0.7 - 0.25 * b); set(B.chest, -0.22 - 0.05 * a); set(B.head, -0.3 + 0.12 * b, 0.35 * a); } },
+  crawl: { loop: true, f: (t, s) => { stand(0, s, 0); lie(1, -1, s, 0); const a = sin(t * 3.1), b = -a; set(B.spine, 0.18); set(B.chest, 0.28, 0.16 * a); set(B.head, 0.45, 0.15 * a); set(B.armR, 2.2 + 0.45 * a, 0, 0.45); set(B.foreR, 1.0 - 0.45 * a); set(B.armL, 2.2 + 0.45 * b, 0, -0.45); set(B.foreL, 1.0 - 0.45 * b); set(B.thighR, 0.3 + 0.35 * b, 0, 0.35); set(B.shinR, -0.6 - 0.5 * b); set(B.thighL, 0.02, 0, -0.1); set(B.shinL, -0.12); P[HY] += 0.03; } },
+  stillBack: { dur: 0.1, hold: true, f: (u, s) => { stand(0, s, 0); lie(1, 1, s, s.sg); set(B.armR, 0.25, 0, -0.12); set(B.foreR, 1.45); set(B.armL, 0.05, 0, -0.75); set(B.foreL, 0.12); set(B.thighL, 0.35, 0, -0.2); set(B.shinL, -0.8); } },
+  stillFace: { dur: 0.1, hold: true, f: (u, s) => { stand(0, s, 0); lie(1, -1, s, 0); set(B.armR, 2.3, 0, 0.4); set(B.foreR, 0.6); } },
+});

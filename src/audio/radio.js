@@ -1,4 +1,4 @@
-// Generative radio: five fictional stations, each with its own tempo, scale, kit, harmony and
+// Generative radio: ten fictional stations, each with its own tempo, scale, kit, harmony and
 // melody rules, composed bar by bar as it plays. All music is original and made here. Owner: PLAY.
 import { makeStream } from '../core/rng.js';
 
@@ -14,6 +14,11 @@ export const STATIONS = [
   { id: 'irani', name: 'Irani Café 640 AM', style: 'old café swing', bpm: 132, root: 46, scale: 'major', prog: [[0, 7], [5, 7], [1, 7], [4, 7], [2, 7], [5, 7], [1, 7], [4, 7]], swing: 0.3, ident: [70, 74, 77, 79] },
   { id: 'monsoon', name: 'Monsoon Static 104.2', style: 'rain ambient', bpm: 68, root: 48, scale: 'yaman', prog: [[0, 5], [4, 5], [1, 5], [0, 5]], ident: [72, 78, 79, 83] },
   { id: 'local', name: 'Last Local 100.6', style: 'fast breaks', bpm: 168, root: 41, scale: 'minor', prog: [[0, 7], [5, 7], [2, 7], [6, 7]], ident: [65, 72, 68, 77] },
+  { id: 'baraat', name: 'Baraat Brass 102.8', style: 'wedding brass band', bpm: 124, root: 53, scale: 'major', prog: [[0, 7], [3, 7], [4, 7], [0, 7]], ident: [77, 81, 84, 89] },
+  { id: 'mehfil', name: 'Mehfil 88.4', style: 'slow harmonium waltz', bpm: 80, root: 48, scale: 'bhairavi', bar: 12, prog: [[0, 7], [5, 7], [6, 7], [0, 7]], ident: [72, 75, 73, 72] },
+  { id: 'dubdepot', name: 'Dub Depot 90.3', style: 'dockside dub', bpm: 74, root: 43, scale: 'dorian', prog: [[0, 7], [0, 7], [3, 7], [0, 7]], ident: [67, 70, 74, 67] },
+  { id: 'token', name: 'One Token 107.1', style: 'arcade chip tunes', bpm: 150, root: 48, scale: 'bhupali', prog: [[0, 5], [3, 5], [4, 5], [1, 5]], ident: [84, 88, 91, 96] },
+  { id: 'surf', name: 'Chowpatty Surf 96.6', style: 'surf guitar', bpm: 164, root: 52, scale: 'charukeshi', prog: [[0, 7], [0, 7], [3, 7], [4, 7]], ident: [76, 80, 83, 88] },
 ];
 
 export function createRadio(syn, out) {
@@ -105,6 +110,52 @@ export function createRadio(syn, out) {
     },
   };
 
+  // The five newer stations, each from its own instruments.
+  const horn = (o, t, m, d, g) => { lead(o, t, m, d, g, { type: 'sawtooth', cut: 2100, vib: 5, depth: 9, from: m - 1 }); lead(o, t + 0.008, m, d, g * 0.6, { type: 'square', cut: 1300, depth: 6 }); };
+  const reed = (o, t, m, d, g) => { for (const [k, q] of [[0, 1], [12, 0.45], [-12, 0.4]]) lead(o, t, m + k, d, g * q, { type: 'square', cut: 1250, vib: 4, depth: 5 }); };
+  const chip = (o, t, m, d, g, type = 'square') => tone(o, t, { type, f: hz(m), a: 0.001, hold: d * 0.7, d: 0.02, g });
+  const twang = (o, t, m, d, g) => { pluck(o, t, m, d, g, 'sawtooth', 2600); pluck(o, t + 0.05, m, d * 0.7, g * 0.4, 'triangle', 3400); };
+  Object.assign(PLAY, {
+    baraat(o, t, i, bar, s, sp) {
+      const b = i % 16, [c] = s.prog[bar % 4], sec = Math.floor(bar / 4) % 3;
+      // Oom-pah: tuba and bass drum on the beat, horns and snare off it.
+      if (b % 8 === 0) { kick(o, t, 1, 95); horn(o, t, deg(s, c, -2), sp * 3, 0.26); } if (b % 8 === 4) { kick(o, t, 0.7, 95); horn(o, t, deg(s, c + 4, -3), sp * 3, 0.24); }
+      if (b % 4 === 2) for (const k of [0, 2, 4]) horn(o, t, deg(s, c + k, 0), sp * 1.3, 0.05);
+      const sn = [0.25, 0, 0.7, 0.3, 0.25, 0, 0.7, 0.5][b % 8]; if (sn) snare(o, t, sn); if (b === 0 && bar % 2 === 0) noise(o, t, { type: 'highpass', f: 5200, d: 0.5, g: 0.2 });
+      for (const [at, d, l] of motif) if (at === i % 32) { horn(o, t, deg(s, d, 1), l * sp * 0.9, 0.13); if (sec) horn(o, t, deg(s, d + 2, 1), l * sp * 0.9, 0.08); if (sec === 2) tone(o, t, { type: 'triangle', f: hz(deg(s, d, 2)), hold: l * sp * 0.6, d: 0.08, g: 0.08 }); }
+    },
+    mehfil(o, t, i, bar, s, sp) {
+      const b = i % 12, [c] = s.prog[Math.floor(bar / 2) % 4];
+      if (b === 0) for (const k of [0, 2, 4]) reed(o, t, deg(s, c + k, 0), sp * 11.6, 0.035);
+      if (b === 0) tabla(o, t, 1.2, 92); if (b === 4 || b === 8) tabla(o, t, 0.7, 262); if (b === 10 && bar % 2) tabla(o, t, 0.5, 262);
+      for (const [at, d, l] of motif) if (at === i % 48) reed(o, t, deg(s, d, 1), l * sp * 0.98, 0.13);
+    },
+    dubdepot(o, t, i, bar, s, sp) {
+      const b = i % 16, [c] = s.prog[bar % 4], sec = Math.floor(bar / 4) % 3;
+      if (b === 8) { kick(o, t, 1.1, 110); tone(o, t, { type: 'triangle', f: 800, d: 0.04, g: 0.25 }); } if (b % 4 === 2) hat(o, t, 0.4, 0.05);
+      const line = [0, null, null, 0, null, null, 2, null, 4, null, null, 2, null, 0, null, null][b];
+      if (line !== null && (bar % 4 !== 3 || b < 8)) tone(o, t, { type: 'sine', f: hz(deg(s, c + line, -1)), a: 0.01, hold: sp * 1.6, d: 0.12, g: 0.75 });
+      if (b % 8 === 4 && sec !== 2) stab(o, t, [0, 2, 4].map((k) => deg(s, c + k, 2)), 0.09, 0.13, 'sawtooth', 1500);
+      if (sec > 0) for (const [at, d, l] of motif) if (at === i % 32 && at < 14) lead(o, t, deg(s, d, 2), l * sp * 0.8, 0.12, { type: 'triangle', cut: 1700, vib: 5.5, depth: 18 });
+    },
+    token(o, t, i, bar, s, sp) {
+      const b = i % 16, [c] = s.prog[bar % 4], sec = Math.floor(bar / 8) % 2;
+      chip(o, t, deg(s, c + [0, 2, 4][i % 3], 2), sp * 0.9, 0.055); // three-note arpeggio, one voice
+      if (b % 2 === 0) chip(o, t, deg(s, c, b % 4 ? 0 : -1), sp * 1.6, 0.2, 'triangle');
+      if (b % 8 === 0) tone(o, t, { type: 'square', f: 220, f2: 50, d: 0.07, g: 0.2 }); if (b % 8 === 4) noise(o, t, { type: 'highpass', f: 2500, d: 0.07, g: 0.22 }); if (b % 2) noise(o, t, { type: 'highpass', f: 9000, d: 0.012, g: 0.12 });
+      for (const [at, d, l] of motif) if (at === i % 32) { chip(o, t, deg(s, d, 3), l * sp * 0.8, 0.13); if (sec) chip(o, t + sp * 1.5, deg(s, d, 3), l * sp * 0.5, 0.05); }
+    },
+    surf(o, t, i, bar, s, sp) {
+      const b = i % 16, [c] = s.prog[Math.floor(bar / 2) % 4];
+      if (b % 8 === 0 || b === 10) kick(o, t, 0.8, 140); if (b % 8 === 4 || b === 6) snare(o, t, 0.8); if (b % 2 === 0) hat(o, t, 0.7, 0.05); if (b === 0 && bar % 8 === 0) noise(o, t, { type: 'highpass', f: 4200, d: 0.9, g: 0.3 });
+      if (b % 2 === 0) pluck(o, t, deg(s, c + [0, 0, 4, 0, 2, 0, 4, 2][b / 2], -1), sp * 1.8, 0.34, 'triangle', 800);
+      // Fast picking: every note is struck again and again for as long as it lasts.
+      for (const [at, d, l] of motif) for (let k = 0; k < l; k++) if (at + k === i % 32) twang(o, t, deg(s, d, 1), sp * 1.5, k ? 0.17 : 0.27);
+    },
+  });
+  const beats = (s) => ({ mehfil: [4, 4, 8, 2], monsoon: [4, 6, 8], irani: [2, 2, 4, 3], surf: [2, 4, 4, 6], baraat: [2, 2, 4, 1] }[s.id] || [1, 2, 2, 3, 4]);
+  const tune = (s) => compose(beats(s), s.id === 'monsoon' ? 7 : 6, s.id === 'mehfil' ? 48 : 32);
+
   function ident(s, o, t) {
     // A short bell-and-brass jingle; every station has its own four notes.
     s.ident.forEach((m, i) => { const at = t + i * 0.16; for (const [r, g] of [[1, 0.2], [2.01, 0.07], [3.02, 0.03]]) tone(o, at, { f: hz(m) * r, d: 0.7, g, a: 0.002 }); tone(o, at, { type: 'sawtooth', f: hz(m - 12), hold: 0.08, d: 0.1, g: 0.05 }); });
@@ -115,7 +166,7 @@ export function createRadio(syn, out) {
     const input = ctx.createGain(); let last = input;
     if (s.id === 'irani') { // the AM set on the counter: narrow, warm, crackling
       const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), ws = ctx.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 260; lp.type = 'lowpass'; lp.frequency.value = 3400; ws.curve = syn.curve; input.gain.value = 0.55; input.connect(hp).connect(ws).connect(lp); last = lp;
-    } else if (s.id === 'monsoon') { const dl = ctx.createDelay(1), fb = ctx.createGain(), wet = ctx.createGain(); dl.delayTime.value = 0.44; fb.gain.value = 0.42; wet.gain.value = 0.4; input.connect(dl).connect(fb).connect(dl); dl.connect(wet); last = ctx.createGain(); input.connect(last); wet.connect(last); }
+    } else if (s.id === 'monsoon' || s.id === 'dubdepot' || s.id === 'surf') { const dl = ctx.createDelay(1), fb = ctx.createGain(), wet = ctx.createGain(); const [dt, f, w] = { monsoon: [0.44, 0.42, 0.4], dubdepot: [60 / 74 * 0.75, 0.55, 0.5], surf: [0.11, 0.35, 0.35] }[s.id]; dl.delayTime.value = dt; fb.gain.value = f; wet.gain.value = w; input.connect(dl).connect(fb).connect(dl); dl.connect(wet); last = ctx.createGain(); input.connect(last); wet.connect(last); }
     const g = ctx.createGain(); g.gain.value = 1; last.connect(g).connect(bus);
     return { input, out: g };
   }
@@ -125,7 +176,7 @@ export function createRadio(syn, out) {
     st = STATIONS.find((s) => s.id === id) || null;
     if (!st) { chain = null; return; }
     rng = makeStream(st.id.length * 7919 + st.bpm + Math.floor(syn.rnd.next() * 1e6));
-    motif = compose(st.id === 'monsoon' ? [4, 6, 8] : st.id === 'irani' ? [2, 2, 4, 3] : [1, 2, 2, 3, 4], st.id === 'monsoon' ? 7 : 6);
+    motif = tune(st);
     chain = buildChain(st);
     noise(chain.input, at, { f: 2400, q: 0.5, a: 0.02, d: 0.16, g: 0.22 }); // tuning burst
     nextT = at + 0.2 + ident(st, chain.input, at + 0.2); step = 0;
@@ -135,11 +186,11 @@ export function createRadio(syn, out) {
     const sp = 60 / st.bpm / 4;
     if (nextT < ctx.currentTime - 0.5) nextT = ctx.currentTime + 0.05; // woke from a stall
     while (nextT < until) {
-      const bar = Math.floor(step / 16), sw = st.swing && step % 4 === 2 ? sp * st.swing : 0;
+      const bar = Math.floor(step / (st.bar || 16)), sw = st.swing && step % 4 === 2 ? sp * st.swing : 0;
       PLAY[st.id](chain.input, nextT + sw, step, bar, st, sp);
       step++; nextT += sp;
-      if (step % 256 === 0) { motif = compose(st.id === 'monsoon' ? [4, 6, 8] : [1, 2, 2, 3, 4], 6); }
-      if (step % 1024 === 0) nextT += ident(st, chain.input, nextT + 0.1) + 0.3;
+      if (step % (st.bar ? 288 : 256) === 0) motif = tune(st);
+      if (step % (st.bar ? 576 : 1024) === 0) nextT += ident(st, chain.input, nextT + 0.1) + 0.3;
     }
   }
 

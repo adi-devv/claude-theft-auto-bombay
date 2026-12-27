@@ -4,7 +4,10 @@
 import * as THREE from 'three';
 import { Crowd, POSE, createFootpaths, makeLook, KHAKI, ELITE, WHITES } from './crowd.js';
 import { Instances, clamp, wrap, approach, turnTo, headingTo, isPlayer, num, TAU } from './util.js';
+import { traitsOf } from '../player/looks.js';
 import { pointInPoly } from '../world/mapdata.js';
+import { createTalk } from './talk.js';
+import { createManners } from './manners.js';
 
 const CHAR_IN = 40, CHAR_OUT = 47, CHAR_MAX = 24, CHAR_FIRST = 3, R_WALK = 105, R_SLOT = 100;
 const CAP = 230, WALKERS = 74, SLOTTED = 72, STROLLERS = 58; // people simulated around the viewer
@@ -48,7 +51,7 @@ export function createPeds(G, nav, traffic) {
       hostile: !!o.hostile, armed: o.weapon || (typeof o.armed === 'string' ? o.armed : o.armed ? 'pistol' : false), weapon: o.weapon || (typeof o.armed === 'string' ? o.armed : o.armed ? 'pistol' : null), radius: 0.35,
       seed: o.seed ?? r.int(1, 1e6), look: o.look || (role === 'cop' ? (o.elite ? ELITE : KHAKI) : role === 'cricketer' ? WHITES : makeLook(r)),
       scale: r.range(0.93, 1.06), pace: r.range(1.05, 1.55), brave: r.next(),
-      onRoad: false, persist: o.persist ?? (role === 'mission' || role === 'thug' || !!o.hostile), elite: !!o.elite,
+      onRoad: false, chatT: 0, partner: null, afterChat: null, handsT: 0, sayT: 0, scoldT: 0, was: '', brolly: null, persist: o.persist ?? (role === 'mission' || role === 'thug' || !!o.hostile), elite: !!o.elite,
       edge: null, slot: null, match: null, clip: '', clipT: 0, y: 0, phase: r.range(0, 6), amp: 0,
       t: 0, dx: 0, dz: 0, run: 0, fx: 0, fz: 0, ax: 0, az: 0, dead: false, gone: false, stuckT: 0, dodgeT: 0,
       slow: 1, pauseT: 0, pauseClip: 'idle', mate: null,
@@ -58,6 +61,7 @@ export function createPeds(G, nav, traffic) {
       isPed: true, mission: !!o.mission, persistent: !!o.persistent,
     };
     p.maxHealth = p.health;
+    { const g = role === 'civilian' && p.look ? traitsOf(p.look).gait : 0; if (g === 3) p.pace *= 0.68; else if (role === 'cop' && !o.hostile) p.pace = 1.05; else if (g === 0) p.pace *= 1.08; }
     p.y = p.pos.y = groundY(x, z);
     p.damage = (amount, info) => damage(p, amount, info || {});
     p.flee = (fx, fz) => startFlee(p, fx, fz);
@@ -168,7 +172,7 @@ export function createPeds(G, nav, traffic) {
   const rngOff = (p, w) => (p.brave * 0.88 - 0.42) * Math.max(0, w - 1.1); // anywhere across the width, a step in from the kerb and the wall
   // Benches, stalls, bins and poles stand on the footpath: shift sideways before reaching one.
   function sidestep(p, e, dt) {
-    if (e.offT === undefined) { e.offT = e.base = e.off; }
+    if (e.offT === undefined || e.base === undefined) { e.offT = e.base = e.off; } // one without the other once made the whole sum NaN
     if ((stepN + p.id) % 8 === 0) {
       const r = e.road, lo = r.half + 0.45, hi = r.half + fp.width(r, e.side) - 0.45;
       const free = (off) => {
@@ -1058,12 +1062,13 @@ export function createPeds(G, nav, traffic) {
       dt *= 3;
     }
     p.dx = p.dz = 0;
-    const face = p.tx;
+    let face = p.tx;
     switch (p.state) {
       case 'walk': stepWalk(p, dt, near); break;
       case 'stroll': stepStroll(p, dt, near); break;
       case 'slot': play(p, SLOT_CLIP[p.slot?.kind] || 'idle'); break;
       case 'cricket': stepCricket(p); break;
+      case 'chat': manners.stepChat(p, dt, play); break;
       case 'flee': stepFlee(p, dt); break;
       case 'return': stepReturn(p, dt); break;
       case 'hunt': stepHunt(p, dt); break;
@@ -1083,6 +1088,8 @@ export function createPeds(G, nav, traffic) {
       default: play(p, p.idleClip || 'idle');
     }
     if (p.gone) return;
+    if (p.state === 'chat') { face = p.slot && p.slot.kind.startsWith('sit') ? undefined : p.tx; if (p.slot) p.vel.set(0, 0, 0); }
+    else if (p.slot && p.state === 'slot' && Math.abs(wrap(p.slot.heading - p.heading)) > 0.02) p.heading = turnTo(p.heading, p.slot.heading, 4 * dt); // back to the stall after a chat
     const down = p.state === 'fall' || p.state === 'dead';
     p.lie = approach(p.lie, down ? 1.5 : 0, dt * (down ? 5 : 2.6));
 
@@ -1090,7 +1097,7 @@ export function createPeds(G, nav, traffic) {
     const still = p.state === 'slot' || (p.state === 'dead' && p.t > 2);
     if ((stepN + p.id) % 6 === 0 && near) {
       watchTraffic(p);
-      if (!still || D < 9) avoid(p);
+      if (p.state === 'chat') p.ax = p.az = 0; else if (!still || D < 9) avoid(p);
     }
     if (still && p.dodgeT <= 0) { p.vel.set(0, 0, 0); }
     else if (near || (p.state !== 'walk' && p.state !== 'stroll')) {
@@ -1195,7 +1202,7 @@ export function createPeds(G, nav, traffic) {
     populated = true;
   }
   // Two bodies never share the same ground.
-  const MOVES = { walk: 1, stroll: 1, return: 1, slot: 0 }, body = [];
+  const MOVES = { walk: 1, stroll: 1, return: 1, slot: 0, chat: 0 }, body = [];
   function keepApart() {
     body.length = 0;
     for (const p of peds) if (!p.dead && MOVES[p.state] !== undefined && !(p.slot && p.slot.kind.startsWith('sit')) && eyeD2(p) < 50 * 50) body.push(p);
@@ -1227,7 +1234,7 @@ export function createPeds(G, nav, traffic) {
         } else if (q.id > p.id && !q.slot) continue;
         else if (along) { // face to face: step to the side with more room
           const lo = e0.road.half + 0.35, hi = e0.road.half + fp.width(e0.road, e0.side) - 0.35, m = Math.abs(e0.off), g = m - Math.abs(e1.off), k = (g || 0.1) > 0 ? (m + 0.3 < hi ? m + 0.3 : m - 0.7) : (m - 0.3 > lo ? m - 0.3 : m + 0.7);
-          if (k > lo && k < hi) { e0.off = e0.offT = e0.side * k; continue; }
+          if (k > lo && k < hi) { e0.off = e0.offT = e0.base = e0.side * k; continue; }
         }
         if (p.state === 'stroll') { const an = p.seed + stepN, x = p.pos.x + Math.sin(an) * 0.5, z = p.pos.z + Math.cos(an) * 0.5; if (!col.blocked(x, z, 0.35) && net.surface(x, z) !== 'road') { p.pos.x = x; p.pos.z = z; } }
         else if (p.edge?.type === 0 && q.slot) { // somebody standing there: go round
@@ -1257,6 +1264,7 @@ export function createPeds(G, nav, traffic) {
     if (unarmed && G.combat?.attachWeapon) { unarmed = false; for (const p of peds) if (p.armed && p.character) G.combat.attachWeapon(p, p.weapon); } // made before combat existed
     for (const m of matches) m.update(dt);
     for (let i = peds.length - 1; i >= 0; i--) { const p = peds[i]; if (p) step(p, dt); }
+    manners.update(dt); talk.update(dt);
     if (stepN & 1) keepApart(); else if (stepN % 6 === 0) keepApartFar();
     if (G.time.t < bubbleT && P.mode === 'foot') for (const p of peds) { // and nobody strolls into them while they get their bearings
       const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, d = Math.hypot(dx, dz);
@@ -1269,6 +1277,7 @@ export function createPeds(G, nav, traffic) {
   }
 
   const S = {
+    peds, startFlee,
     spawn, remove, despawn: remove, extras, areas, scare, stats, slots, matches, stepHunt, setPath, make, giveCharacter, fp, col, dmgPlayer,
     init() {
       const g = new THREE.SphereGeometry(0.075, 8, 6);
@@ -1299,5 +1308,6 @@ export function createPeds(G, nav, traffic) {
       return { view, crowding: crowding(), nearest: +nearest.toFixed(2), total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, atWall: peds.filter((q) => (q.state === 'stroll' || q.state === 'idle') && !q.slot && Math.hypot(q.vel.x, q.vel.z) < 0.2 && col.blocked(q.pos.x, q.pos.z, 0.9)).length, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };
     },
   };
+  const manners = S.manners = createManners(G, S, stats), talk = S.talk = G.talk = createTalk(G, S, stats);
   return S;
 }

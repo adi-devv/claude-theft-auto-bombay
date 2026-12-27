@@ -22,6 +22,7 @@ export const GLYPH = {
   car: 'M5.500 9l1.800-4.500h9.400L18.500 9 21 10.500V17h-2v2h-2.500v-2h-9v2H5v-2H3v-6.500z M5.500 12v2H8v-2z M16 12v2h2.500v-2z',
   cash: 'M2.500 6h19v12h-19z M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z',
   block: 'M4 21V8h7V3h9v18z',
+  door: 'M5 2.500h14V21.500H5z M7.500 5v14h9V5z M8.500 6l6 2v11l-6 1.500z',
 };
 export const WEAPON_GLYPH = {
   fist: 'M20 7c0-2.200 4.300-2.200 4.600 0 .200-2.200 4.600-2.200 4.900 0 .300-2.200 4.600-2.200 4.900 0 .600-1.800 4.600-1.500 4.600 1v7c0 4.500-3 7-7 7h-4.500c-5 0-9.500-3-9.500-8 0-3 2-4 2-4z',
@@ -60,6 +61,21 @@ export const KIND = {
   arms: { glyph: 'umbrella', color: C.orchid }, food: { glyph: 'cup', color: C.leaf }, garage: { glyph: 'wrench', color: C.sea },
   vadapav: { glyph: 'pav', color: '#ff9d3c' }, boat: { glyph: 'boat', color: C.sea },
   race: { glyph: 'flag', color: '#ff8fc0', shape: 'circle' }, checkpoint: { glyph: 'flag', color: '#ff8fc0', shape: 'diamond' }, fare: { glyph: 'person', color: '#ffe06a', shape: 'diamond' },
+  dabba: { glyph: 'tiffin', color: '#ff9d3c', shape: 'diamond' }, sights: { glyph: 'arch', color: '#ffe06a' }, ferry: { glyph: 'boat', color: '#9fe8c5', shape: 'circle' },
   station: { glyph: 'train', color: '#e7c6ff' },
+  stash: { glyph: 'target', color: '#ffb36b', shape: 'diamond' },
+  chase: { glyph: 'car', color: '#ff5a4e', shape: 'hex' }, door: { glyph: 'door', color: '#e8d4b0' }, cab: { glyph: 'car', color: '#ffe06a', shape: 'circle' },
   hospital: { glyph: 'cross', color: '#ffffff', shape: 'cross' }, police: { glyph: 'shield', color: '#6ea6ff', shape: 'shield' }, waypoint: { glyph: 'pin', color: C.orchid, shape: 'pin' },
 };
+
+// Round 6 weapons (combat/weapons.js): bat, lathi, chopper, katta, Bandobast .38, petrol bomb, SMG, .303.
+Object.assign(WEAPON_GLYPH, {
+  bat: 'M3 9.500h13l3-3h40c2.500 0 3 2 3 5s-.500 5-3 5H19l-3-3H3z',
+  lathi: 'M2 10.500h60v3H2z M2 9.500h4v5H2z M58 9.500h4v5h-4z',
+  knife: 'M4 10h15v5H4z M20 9h30c5 0 9 2 10 5-1 3-5 5-10 5-12 0-22-2-30-4.500z',
+  katta: 'M20 6h32v4H34l-1 3h-5L25 21h-9l3-11z',
+  revolver: 'M14 6h12V4.500h10V6h18v3.500H36V12H29l-1 2h-4L20.500 21H11l4-9z',
+  petrol: 'M10 8h22l8 2.500h9v3h-9L32 16H10z M50 8.500c4-3 5 1 9-1-1 4 1 5-2 7-3 1.500-6 .500-7-2z',
+  smg: 'M2 8h4v2h12V7h28v2h12v3H46v1h-9l2 9h-6l-2-9h-4l-2.500 6h-5l1.500-6H6v5H2z',
+  sniper: 'M1 9l13-1h6V6h3V4H20V1.500h17V4H33v2h4v1.500h26v2H37V11H27l-2 3h-4L18 12 6 17H1z',
+});

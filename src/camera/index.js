@@ -41,7 +41,9 @@ export default function create(G) {
   }
   // Is a point within r of the inside of a solid shape?
   const near = [];
+  const room = () => G.world.interiors?.inside?.bounds || null; // the walk-in room the player is in, if any
   function inside(x, y, z, r = 0.22) {
+    const R = room(); if (R && (x < R.minX + r || x > R.maxX - r || z < R.minZ + r || z > R.maxZ - r)) return true;
     if (avoid) for (const v of G.vehicles) {
       if (v === P.vehicle || v.spec.twoWheeler || passing(v)) continue; const dx = x - v.pos.x, dz = z - v.pos.z; if (dx * dx + dz * dz > 60 || y > v.pos.y + v.spec.height + r || y < v.pos.y - 0.3) continue;
       const c = Math.cos(v.heading), s = Math.sin(v.heading); if (Math.abs(dx * c + dz * s) < v.hx + r && Math.abs(-dx * s + dz * c) < v.hz + r) return true;
@@ -74,7 +76,8 @@ export default function create(G) {
   function clear(o, d, len) {
     const C = G.world.colliders;
     if (!C) return len;
-    let best = avoid ? Math.min(carHit(o, d, len), roofHit(o, d, len)) : len;
+    let best = avoid ? Math.min(carHit(o, d, len), roofHit(o, d, len)) : len; const R = room();
+    if (R) for (const [p, q, lo, hi] of [[o.x, -d.x, R.minX, R.maxX], [o.y, -d.y, R.floorY, R.ceilY], [o.z, -d.z, R.minZ, R.maxZ]]) if (Math.abs(q) > 1e-6) best = Math.min(best, Math.max(0.3, ((q > 0 ? hi - 0.3 : lo + 0.3) - p) / q)); // never through a wall, the floor or the ceiling
     const rx = -d.z, rz = d.x, rl = Math.hypot(rx, rz) || 1;
     for (const k of [0, 0.3, -0.3]) { const h = C.raycast(o.x + (rx / rl) * k, o.y, o.z + (rz / rl) * k, -d.x, -d.y, -d.z, len + 0.35, solid); if (h && h.dist - 0.35 < best) best = h.dist - 0.35; }
     // Rays that start inside a shape miss it, so walk the end in until it is in the open.
@@ -139,7 +142,7 @@ export default function create(G) {
   }
   let rise = 0, lift = 0, sideShift = 0;
   function orbitCam(dt, aim) {
-    avoid = true;
+    avoid = true; const indoors = room();
     if (fresh) { fresh = false; yaw = openYaw(3.6, P.heading + (offTrain ? Math.PI / 2 : 0)); offTrain = false; frameTo = null; }
     // Down or arrested: swing round to the nearest side with an open view of the player.
     if (P.mode === 'dead' || P.mode === 'busted') {
@@ -151,7 +154,7 @@ export default function create(G) {
     if (aim && !I.locked) { yaw = wrap(yaw + I.axis('moveX') * 0.0); }
     // With no pointer lock (or an idle mouse) drift round behind the player as they move.
     if (!aim && !P.sitting && P.speed > 0.7 && lookT > (I.locked ? 2.5 : 0.7)) { const d = wrap(P.heading - yaw); if (Math.abs(d) < 2.5) yaw = wrap(yaw + d * (1 - Math.exp(-(P.speed > 5 ? 1.5 : 1.0) * dt))); pitch = damp(pitch, -0.14, 1, dt); }
-    const crouch = P.inCover && !aim ? 0.45 : 0, y = P.pos.y + (aim ? 1.66 : 1.5) - crouch, sit = !!P.sitting, low = P.mode === 'dead' ? 0.6 : sit ? 0.72 : 0;
+    const crouch = P.inCover && !aim ? 0.45 : 0, y = P.pos.y + (aim ? 1.66 : indoors ? 1.62 : 1.5) - crouch, sit = !!P.sitting, low = P.mode === 'dead' ? 0.6 : sit ? 0.72 : 0;
     side = damp(side, aim ? 0.66 : 0.28, 9, dt);
     const cy = yaw + (back && !aim ? Math.PI : 0), rx = Math.cos(cy), rz = Math.sin(cy);
     want.set(P.pos.x, y - low, P.pos.z);
@@ -162,7 +165,7 @@ export default function create(G) {
     let shift = 0, so = side; const C = G.world.colliders, h = C?.raycast(piv.x, piv.y, piv.z, rx, 0, rz, side + 0.3, solid); if (h) so = Math.max(0, h.dist - 0.3);
     while (so > 0 && inside(piv.x + rx * so, piv.y, piv.z + rz * so)) so = Math.max(0, so - 0.1);
     rayO.set(piv.x + rx * so, piv.y, piv.z + rz * so);
-    const len = aim ? 2.35 : (sit ? 4.6 : cycle === 1 ? 5.0 : cycle === 2 ? 2.5 : 3.3) + run * 0.9;
+    const len = indoors ? (aim ? 1.8 : sit ? 2.6 : 2.3) : aim ? 2.35 : (sit ? 4.6 : cycle === 1 ? 5.0 : cycle === 2 ? 2.5 : 3.3) + run * 0.9;
     let free = clear(rayO, dir, len);
     // Tight on this side: look from straight behind, then over the other shoulder.
     if (!aim && free < len - 0.6) for (const alt of [0, -side]) { rayD.set(piv.x + rx * alt, piv.y, piv.z + rz * alt); if (inside(rayD.x, rayD.y, rayD.z)) continue; const f = clear(rayD, dir, len); if (f > free + 0.6) { free = f; shift = alt - so; } }
@@ -171,10 +174,10 @@ export default function create(G) {
     if (!aim && free < 1.5) { let up = 0; for (const e of [0.35, 0.65, 0.95]) { forward(cy, pitch - e, want); const f = clear(rayO, want, len); if (f > free + 0.3) { free = f; up = e; } } lift = snapNext ? up : damp(lift, up, 7, dt); } else lift = snapNext ? 0 : damp(lift, 0, 4, dt);
     if (lift > 0.01) { forward(cy, pitch - lift, dir); free = clear(rayO, dir, len); }
     arm = snapNext || free < arm ? free : damp(arm, free, aim ? 12 : 3.2, dt); // in at once, out slowly
-    now.p.copy(rayO).addScaledVector(dir, -arm); groundClamp(now.p);
+    now.p.copy(rayO).addScaledVector(dir, -arm); if (indoors) { const R = indoors, m = 0.25; now.p.set(clamp(now.p.x, R.minX + m, R.maxX - m), clamp(now.p.y, R.floorY + m, R.ceilY - m), clamp(now.p.z, R.minZ + m, R.maxZ - m)); } else groundClamp(now.p);
     now.yaw = cy; now.pitch = pitch - lift; now.roll = 0;
     if (!aim && run > 0.05) { const w = (P.character?.ctx?.phase ?? 0) * Math.PI * 2, b = run * run; now.p.y += Math.sin(w * 2) * 0.022 * b; now.roll = Math.sin(w) * 0.0045 * b; }
-    const f = aim ? (P.weapon === 'rifle' ? 44 : 50) : sit ? 62 : 55 + 11 * run * run;
+    const f = aim ? (P.weapon === 'rifle' ? 44 : 50) : sit || indoors ? 62 : 55 + 11 * run * run;
     now.fov = snapNext ? f : damp(was.fov, f, aim ? 14 : 4, dt);
   }
 

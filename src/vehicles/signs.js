@@ -2,9 +2,11 @@
 // instanced mesh. All names and registrations are invented.
 import * as THREE from 'three';
 
+import { FAST_SIGNS } from './fast.js';
 const F = Math.PI; // facing −Z
 const pl = (y, zf, zr, yr = y, w = 0.46, h = 0.105) => [{ k: 'plate', x: 0, y, z: zf, ry: F, w, h, part: 1 }, { k: 'plate', x: 0, y: yr, z: zr, w, h, part: 2 }];
 export const SIGNS = {
+  ...FAST_SIGNS,
   taxi: [...pl(0.4, -2.137, 2.085, 0.52, 0.44, 0.1).map((s) => (s.z > 0 ? { ...s, z: 2.035, y: 0.62, part: 0 } : s)), { k: 'taxi', x: 0, y: 1.535, z: -0.295, ry: F, w: 0.38, h: 0.11, glow: 0.3 }, { k: 'taxi', x: 0, y: 1.535, z: -0.185, w: 0.38, h: 0.11, glow: 0.3 }],
   hatch: [...pl(0.36, -1.925, 1.92, 0.7).map((s) => (s.z > 0 ? { ...s, z: 1.895, part: 0 } : s))],
   sedan: [...pl(0.34, -2.275, 2.24, 0.78).map((s) => (s.z > 0 ? { ...s, z: 2.2, part: 0 } : s))],

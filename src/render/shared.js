@@ -179,6 +179,8 @@ C.lights_fragment_maps += /* glsl */`
   }
   #else
   irradiance += uLamp * vec3( 0.105, 0.085, 0.075 ) * sbH;
+  // Open ground (the maidans) sits under the glow of the whole city, and is not black.
+  irradiance += uLamp * vec3( 0.20, 0.19, 0.17 ) * max( sbN.y, 0.0 ) * sbOcc * sbH;
   #endif
   irradiance += sbLampIrr;
   irradiance += vec3( 0.75, 0.85, 1.0 ) * uFlash * ( 1.4 + sbN.y );

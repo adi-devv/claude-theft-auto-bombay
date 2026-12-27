@@ -28,6 +28,7 @@ export function buildYacht(G, kit) {
   const def = {
     id: 's_yacht', title: 'Borrowed Tide', giver: B, reward: FEE, side: true,
     start: { ...kit.kerb('pj1', 0.35, 1), radius: 2.2 },
+    why: 'Bosco has a buyer for the long white yacht at the Gateway. Take it and sail it up the harbour.',
     blurb: 'Somebody else’s yacht, somebody else’s problem.',
     brief: [
       [B, 'See the long white one at the Gateway steps? Her owner thinks a padlock is a personality.'],
@@ -36,7 +37,7 @@ export function buildYacht(G, kit) {
     ],
     stages: [
       {
-        goal: 'Board a yacht at the Gateway moorings',
+        goal: 'Get in the white yacht at the Gateway steps',
         enter(c) {
           c.data.boat = moored();
           const m = mooring();
@@ -46,14 +47,14 @@ export function buildYacht(G, kit) {
         step(c) {
           const v = c.player.vehicle;
           if (v?.type === 'yacht') { c.data.boat = v; return true; }
-          if (lost(c)) return { fail: 'There is no yacht left to steal' };
+          if (lost(c)) return { fail: 'The yacht sank' };
           const m = c.markers[0];
           if (m) { m.x = c.data.boat.pos.x; m.z = c.data.boat.pos.z; }
         },
       },
       {
         goal: 'Take her up the harbour to the buyer',
-        timer: 270, late: 'The buyer got seasick and went home',
+        timer: 270, late: 'You ran out of time and the buyer went home',
         enter(c) {
           c.data.gate = 0; c.data.away = 0; c.data.start = c.data.boat.health;
           G.events.emit('crime', { type: 'theft', severity: 2, x: c.player.pos.x, z: c.player.pos.z, by: 'player' });
@@ -62,11 +63,11 @@ export function buildYacht(G, kit) {
           c.mark(GATES[0], { kind: 'checkpoint', label: 'Channel', radius: 9, route: false, y: 0 });
         },
         step(c, dt) {
-          if (lost(c)) return { fail: 'She is at the bottom of the harbour' };
+          if (lost(c)) return { fail: 'The yacht sank' };
           const last = c.data.gate >= GATES.length;
           c.data.away = aboard(c) ? 0 : c.data.away + dt;
-          if (c.data.away > 20) return { fail: 'You let her drift' };
-          c.objectiveText(aboard(c) ? (last && c.at(BUYER, 90) ? 'Ease off and come alongside' : 'Take her up the harbour to the buyer') : 'Get back aboard');
+          if (c.data.away > 20) return { fail: 'You left the yacht and let it drift away' };
+          c.objectiveText(aboard(c) ? (last && c.at(BUYER, 90) ? 'Slow down beside the buyer' : `Sail to the ${last ? 'buyer' : `next marker: ${c.data.gate + 1} of ${GATES.length}`}`) : 'Get back in the yacht (F)');
           c.bar('hull', 'Hull', c.data.boat.health / 1000, c.data.boat.health > 500 ? 'sea' : 'hibiscus');
           const at = last ? BUYER : GATES[c.data.gate];
           // Passing abeam of a gate counts: this is open water, not a slalom.

@@ -1,4 +1,4 @@
-// The city map: pre-rendered once to a canvas, then used by the arch-shaped minimap (rotating,
+// The city map: pre-rendered once to a canvas, then used by the square minimap (rotating,
 // 15 Hz at most) and by the full-screen map. Owner: PLAY.
 import { C, KIND, drawGlyph } from './glyphs.js';
 import { stationsOf } from '../missions/trains.js';
@@ -98,6 +98,8 @@ export function createMap(G) {
   const gps = { pts: null, target: null, dist: 0, at: -9, waypoint: null };
   function target() {
     if (gps.waypoint) return gps.waypoint;
+    // The step's own marker, or between jobs the next story meeting.
+    if (G.missions?.guide) return G.missions.guide.pick(true);
     let best = null, bd = Infinity;
     for (const m of G.markers) {
       if (m.fixed || !m.blip || m.route === false) continue;
@@ -111,7 +113,7 @@ export function createMap(G) {
     gps.target = t;
     if (!t) { gps.pts = null; gps.dist = 0; return; }
     const straight = Math.hypot(t.x - p.x, t.z - p.z);
-    if (gps.waypoint && straight < 14) { setWaypoint(null); return; }
+    if (gps.waypoint && straight < (gps.waypoint.track ? 3 : 14)) { setWaypoint(null); return; }
     if (straight < 25) { gps.pts = null; gps.dist = straight; return; }
     const r = net.route(p.x, p.z, t.x, t.z);
     gps.pts = r ? r.points : null; gps.dist = r ? r.length : straight;
@@ -120,7 +122,7 @@ export function createMap(G) {
   function setWaypoint(pos) {
     if (wp) { const i = G.markers.indexOf(wp); if (i >= 0) G.markers.splice(i, 1); wp = null; }
     gps.waypoint = null;
-    if (pos) { wp = { id: 'waypoint', kind: 'waypoint', x: pos.x, z: pos.z, label: 'Waypoint', blip: true, radius: 4, beam: true, route: true }; G.markers.push(wp); gps.waypoint = wp; }
+    if (pos) { wp = { id: 'waypoint', kind: 'waypoint', x: pos.x, z: pos.z, label: pos.label || 'Map pin', goal: pos.goal || '', track: !!pos.track, blip: true, radius: 4, beam: true, route: true }; G.markers.push(wp); gps.waypoint = wp; }
     gps.at = -9;
   }
 
@@ -129,7 +131,8 @@ export function createMap(G) {
   function outline(g, x, y, s, shape) {
     const r = s / 2;
     g.beginPath();
-    if (shape === 'circle') g.arc(x, y, r * 1.05, 0, TAU);
+    if (shape === 'hex') { for (let i = 0; i < 6; i++) g.lineTo(x + Math.cos(i * 1.0472) * r * 1.3, y + Math.sin(i * 1.0472) * r * 1.3); g.closePath(); }
+    else if (shape === 'circle') g.arc(x, y, r * 1.05, 0, TAU);
     else if (shape === 'diamond') { const d = r * 1.32; g.moveTo(x, y - d); g.lineTo(x + d, y); g.lineTo(x, y + d); g.lineTo(x - d, y); g.closePath(); }
     else if (shape === 'shield') { g.moveTo(x, y - r * 1.15); g.lineTo(x + r, y - r * 0.75); g.lineTo(x + r, y); g.quadraticCurveTo(x + r * 0.85, y + r * 0.85, x, y + r * 1.25); g.quadraticCurveTo(x - r * 0.85, y + r * 0.85, x - r, y); g.lineTo(x - r, y - r * 0.75); g.closePath(); }
     else if (shape === 'cross') { const a = r * 0.42, b = r * 1.08; [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]].forEach(([p, q], i) => (i ? g.lineTo(x + p, y + q) : g.moveTo(x + p, y + q))); g.closePath(); }
@@ -145,7 +148,7 @@ export function createMap(G) {
     if (shape === 'pin') { g.fillStyle = C.ink; g.beginPath(); g.arc(x, y - s * 0.18, s * 0.17, 0, TAU); g.fill(); return; }
     g.fillStyle = C.ink; drawGlyph(g, glyph, x, y, s * (shape === 'diamond' ? 0.7 : 0.78));
   }
-  const mark = (g, x, y, s, m) => { const k = KIND[m.kind] || KIND.objective; blip(g, x, y, s, m.color || k.color, m.glyph || k.glyph, k.shape); };
+  const mark = (g, x, y, s, m) => { const k = KIND[m.kind] || KIND.objective; blip(g, x, y, s, m.color || k.color, m.glyph || k.glyph, m.moving ? 'hex' : k.shape); };
   // The same marker as a picture, for the legend.
   function iconUrl(kind) { const c = document.createElement('canvas'); c.width = c.height = 64; mark(c.getContext('2d'), 32, 32, 38, { kind }); return c.toDataURL(); }
   function arrow(g, x, y, rot, s) {
@@ -164,8 +167,8 @@ export function createMap(G) {
   }
 
   // ---------- minimap ----------
-  // Arch: a semicircle on straight sides. (cx, cy) is the arch centre, r its radius, b the sill.
-  function archPath(g, cx, cy, r, b) { g.beginPath(); g.moveTo(cx - r, b); g.lineTo(cx - r, cy); g.arc(cx, cy, r, Math.PI, TAU); g.lineTo(cx + r, b); g.closePath(); }
+  // A square frame with softened top corners. (cx, cy) is its centre, r half its width, b the sill.
+  function framePath(g, cx, cy, r, b, close = true) { const q = r * 0.07, x0 = cx - r, x1 = cx + r, y0 = cy - r; g.beginPath(); g.moveTo(x0, b); g.lineTo(x0, y0 + q); g.arcTo(x0, y0, x0 + q, y0, q); g.lineTo(x1 - q, y0); g.arcTo(x1, y0, x1, y0 + q, q); g.lineTo(x1, b); if (close) g.closePath(); }
 
   const police = [];
   let zoom = 1.1;
@@ -178,9 +181,9 @@ export function createMap(G) {
     const ch = Math.cos(heading), sh = Math.sin(heading);
     const at = (x, z) => { const dx = x - p.x, dz = z - p.z; return [px + (dx * ch + dz * sh) * zoom, py + (-dx * sh + dz * ch) * zoom]; };
     g.clearRect(0, 0, w, h);
-    archPath(g, cx, cy, r + em * 0.95, sill + em * 0.3); g.fillStyle = 'rgba(23,18,31,.86)'; g.fill();
+    framePath(g, cx, cy, r + em * 0.95, sill + em * 0.3); g.fillStyle = 'rgba(23,18,31,.86)'; g.fill();
     g.save();
-    archPath(g, cx, cy, r, sill); g.clip();
+    framePath(g, cx, cy, r, sill); g.clip();
     g.fillStyle = SEA; g.fillRect(0, 0, w, h);
     const R = (Math.hypot(w, h) * 0.78) / zoom;
     g.save();
@@ -204,9 +207,9 @@ export function createMap(G) {
       rot = Math.atan2(Math.sin(rot), Math.cos(rot)); if (rot > Math.PI / 2) rot -= Math.PI; else if (rot < -Math.PI / 2) rot += Math.PI;
       const c = label(name, Math.max(10, Math.round(em * 1.02))), level = Math.abs(rot) > 0.62;
       if (level) rot = 0;
-      // Slid sideways until the whole name is inside the arch; left out if it would cover the player.
-      const hw = c.width / 2 * Math.cos(rot), hh = c.height / 2 + c.width / 2 * Math.abs(Math.sin(rot)), top = y - hh, room = (top >= cy ? r : Math.sqrt(Math.max(0, r * r - (cy - top) ** 2))) - hw - em * 0.2;
-      if (room < 0 || y + hh > sill) continue;
+      // Slid sideways until the whole name is inside the frame; left out if it would cover the player.
+      const hw = c.width / 2 * Math.cos(rot), hh = c.height / 2 + c.width / 2 * Math.abs(Math.sin(rot)), top = y - hh, room = r - hw - em * 0.2;
+      if (room < 0 || y + hh > sill || top < cy - r) continue;
       const lx = level ? Math.min(cx + room, Math.max(cx - room, x)) : x; if (Math.abs(lx - cx) > room) continue;
       if (Math.abs(lx - px) < hw + em * 0.7 && Math.abs(y - py) < hh + em * 0.9) continue;
       if (placed.some((q) => Math.abs(q[0] - lx) < hw + q[2] && Math.abs(q[1] - y) < hh + q[3])) continue;
@@ -224,7 +227,7 @@ export function createMap(G) {
     if (G.player.wanted > 0) { const cool = G.wantedSys?.searching, k = 0.5 + 0.5 * Math.sin(G.time.t * 6); g.globalAlpha = (0.1 + 0.03 * G.player.wanted) * (cool ? 0.5 : 1); g.fillStyle = k > 0.5 ? '#ff2a2a' : '#2a62ff'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
     g.restore();
 
-    const inside = (x, y, m) => (y >= cy ? Math.abs(x - cx) <= r - m && y <= sill - m : Math.hypot(x - cx, y - cy) <= r - m);
+    const inside = (x, y, m) => Math.abs(x - cx) <= r - m && y >= cy - r + m && y <= sill - m;
     const place = (x, z, m, stick) => {
       let [bx, by] = at(x, z);
       if (inside(bx, by, m)) return [bx, by, false];
@@ -241,7 +244,10 @@ export function createMap(G) {
     for (const m of ms) {
       const main = !m.fixed || m.kind === 'mission';
       const b = place(m.x, m.z, em * 0.8, main);
-      if (b) mark(g, b[0], b[1], em * (main ? 1.6 : 1.35), m);
+      if (!b) continue;
+      // Somebody on the move: a ring that beats, so it cannot be taken for a place.
+      if (m.moving) { const k = (G.time.t * 1.2) % 1; g.globalAlpha = 1 - k; g.beginPath(); g.arc(b[0], b[1], em * (1 + k * 1.1), 0, TAU); g.lineWidth = em * 0.22; g.strokeStyle = '#ffffff'; g.stroke(); g.globalAlpha = 1; }
+      mark(g, b[0], b[1], em * (main ? 1.6 : 1.35), m);
     }
     if (G.player.wanted > 0) {
       police.length = 0;
@@ -256,9 +262,9 @@ export function createMap(G) {
       g.font = `700 ${em * 0.98}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = C.lamp; g.fillText('N', nx, ny + em * 0.05); }
     arrow(g, px, py, G.player.heading - heading, em * 0.85); // last, so nothing ever covers it
 
-    // ---- the necklace: health as a string of street lamps round the arch, armour inside it ----
-    const pl = G.player, rr = r + em * 0.5, side = sill - cy, total = side * 2 + Math.PI * rr, N = 30;
-    const along = (s) => (s < side ? [cx - rr, sill - s] : s < side + Math.PI * rr ? [cx + Math.cos(Math.PI + (s - side) / rr) * rr, cy + Math.sin(Math.PI + (s - side) / rr) * rr] : [cx + rr, cy + (s - side - Math.PI * rr)]);
+    // ---- the necklace: health as a string of street lamps round the frame, armour inside it ----
+    const pl = G.player, rr = r + em * 0.5, side = sill - (cy - rr), total = side * 2 + rr * 2, N = 30;
+    const along = (s) => (s < side ? [cx - rr, sill - s] : s < side + rr * 2 ? [cx - rr + (s - side), cy - rr] : [cx + rr, cy - rr + (s - side - rr * 2)]);
     const lit = (Math.max(0, pl.health) / pl.maxHealth) * N, low = pl.health < 30, pulse = low ? 0.55 + 0.45 * Math.sin(G.time.t * 9) : 1;
     for (let i = 0; i < N; i++) {
       const [x, y] = along(((i + 0.5) / N) * total), f = Math.min(1, Math.max(0, lit - i));
@@ -272,8 +278,8 @@ export function createMap(G) {
     if (pl.armour > 0) archLine(g, cx, cy, r + em * 0.06, sill, em * 0.26, C.sea, pl.armour / 100);
   }
   function archLine(g, cx, cy, r, b, w, color, f) {
-    const len = (b - cy) * 2 + Math.PI * r;
-    g.beginPath(); g.moveTo(cx - r, b); g.lineTo(cx - r, cy); g.arc(cx, cy, r, Math.PI, TAU); g.lineTo(cx + r, b);
+    const len = (b - cy + r) * 2 + r * 2;
+    framePath(g, cx, cy, r, b, false);
     g.lineWidth = w; g.strokeStyle = color; g.lineCap = 'butt';
     if (f < 1) g.setLineDash([len * f, len]);
     g.stroke(); g.setLineDash([]);

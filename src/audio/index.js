@@ -1,22 +1,30 @@
 // Audio: everything synthesised with WebAudio. ?mute=1 creates no AudioContext at all; calls
 // are then only counted. Owner: PLAY. Contract: ARCHITECTURE.md 4.3 (G.audio), 4.4 (engines).
-import { createSynth, hornFor } from './synth.js';
-import { createVehicleVoice, createBeds, ENGINES } from './voices.js';
+import { createSynth } from './synth.js';
+import { createBeds } from './voices.js';
+import { createDriveRig, createVehicleVoice } from './vehicle.js';
+import { createTraffic } from './traffic.js';
+import { weaponSound } from './shots.js';
+import { voiceFor } from './engines.js';
+import { renderTest } from './measure.js';
+import * as ARMS from '../combat/weapons.js';
 import { createRadio, STATIONS } from './radio.js';
 
-const VOICES = 6, RANGE = 75, MAX_SHOTS = 28;
+const VOICES = 6, MAX_SHOTS = 28;
+const REACH = { explosion: 320, firebomb: 200, train: 900, sniper: 320, pistol: 220, shotgun: 220, rifle: 220, revolver: 220, katta: 200, smg: 200 };
 
 export default function create(G) {
-  const muted = G.params.mute;
+  let muted = G.params.mute;
   const plays = {}; let total = 0;
   const vol = { master: 0.8, radio: 0.7, sfx: 0.9 };
   let A = null; // the live graph
   let station = -1; // index into STATIONS, −1 = off
   const rolls = []; // thunder on its way from a lightning flash
-  let seenBolt = false, tick = 0, stepPhase = 0, crowT = 6, trainT = 25, thunderT = 8, birdT = 3, nightT = 9, bustleT = 4, coast = 999, crowd = 0, crashT = 0;
-  const heard = { crash: 0, bump: 0 };
+  let quiet = 1; // 1 on the street; indoors little of it is heard
+  let seenBolt = false, tick = 0, stepPhase = 0, crowT = 6, trainT = 25, thunderT = 8, birdT = 3, nightT = 9, bustleT = 4, coast = 999, crowd = 0;
   const ear = { x: 0, z: 0, rx: 1, rz: 0 };
   const rng = G.rng.stream('audio');
+  const traffic = createTraffic(G, { play, ear, bustle, quiet: () => quiet, radioOn: () => station >= 0 });
 
   // Shoreline segments (the inland northern edge does not count).
   const shore = [];
@@ -36,7 +44,7 @@ export default function create(G) {
     const master = ctx.createGain(), comp = syn.createMaster(ctx.destination), duck = ctx.createGain(), sfx = ctx.createGain(), radioBus = ctx.createGain(), menu = ctx.createGain(), rev = ctx.createConvolver(), revG = ctx.createGain();
     rev.buffer = syn.impulse; revG.gain.value = 0.55;
     sfx.connect(duck); radioBus.connect(duck); rev.connect(revG).connect(duck); duck.connect(master); menu.connect(master); master.connect(comp);
-    A = { ctx, syn, master, duck, sfx, radioBus, menu, rev, beds: createBeds(syn, sfx), voices: Array.from({ length: VOICES }, () => createVehicleVoice(syn, sfx)), radio: createRadio(syn, radioBus), live: 0 };
+    A = { ctx, syn, master, duck, sfx, radioBus, menu, rev, beds: createBeds(syn, sfx), voices: Array.from({ length: VOICES }, () => createVehicleVoice(syn, sfx)), rig: createDriveRig(syn, sfx), radio: createRadio(syn, radioBus), live: 0 };
     applyVolumes();
   }
   function applyVolumes() {
@@ -47,12 +55,19 @@ export default function create(G) {
   const resume = () => { if (muted) return; build(); if (A?.ctx.state === 'suspended') A.ctx.resume().catch(() => {}); };
 
   const MENU = new Set(['ui', 'cash', 'deny', 'spray', 'wasted', 'busted', 'passed', 'failed', 'stage', 'beep', 'checkpoint', 'meter']);
+  // A name with no sound of its own may be a newer weapon: it gets the sound of its class.
+  const alias = {};
+  function resolve(name) {
+    if (A.syn.sounds[name]) return name;
+    if (!(name in alias)) { const w = ARMS.WEAPONS || {}; alias[name] = weaponSound(String(name), w[name] || w[String(name).replace(/[_-](hit|impact|thud|swing|throw|miss)$/i, '')]); }
+    return alias[name];
+  }
   function play(name, o = {}) {
     plays[name] = (plays[name] || 0) + 1; total++;
-    if (!A || A.ctx.state !== 'running') return false;
+    if (!A || A.ctx.state !== 'running' || !(name = resolve(name))) return false;
     let gain = o.gain ?? 1, pan = o.pan ?? 0, far = o.far ?? 0;
     if (o.x !== undefined) {
-      const dx = o.x - ear.x, dz = o.z - ear.z, d = Math.hypot(dx, dz), reach = name === 'explosion' ? 320 : name === 'train' ? 900 : ['pistol', 'shotgun', 'rifle'].includes(name) ? 220 : 80;
+      const dx = o.x - ear.x, dz = o.z - ear.z, d = Math.hypot(dx, dz), reach = REACH[name] || 80;
       if (d > reach) return false;
       gain *= (1 / (1 + d / (reach * 0.12))) * (1 - d / reach); far = Math.min(1, d / reach);
       pan = d > 1.5 ? ((dx * ear.rx + dz * ear.rz) / d) * 0.75 : 0;
@@ -67,53 +82,23 @@ export default function create(G) {
 
   // ---------- radio ----------
   function tune(i) {
-    station = i;
+    station = i; radio.touched = true;
     const s = STATIONS[i];
-    G.ui?.toast?.(s ? `${s.name} · ${s.style}` : 'Radio off', 'info');
+    if (G.ui?.dial) G.ui.dial(); else G.ui?.toast?.(s ? `${s.name} · ${s.style}` : 'Radio off', 'info');
     if (A) { if (s) A.radio.start(s.id); else A.radio.start(null); }
   }
   const radio = {
     stations: STATIONS.map(({ id, name, style, bpm }) => ({ id, name, style, bpm })),
     next() { tune(station + 1 >= STATIONS.length ? -1 : station + 1); return radio.name; },
+    prev() { tune(station < 0 ? STATIONS.length - 1 : station - 1); return radio.name; },
     off() { tune(-1); },
+    preview: false, // the pause menu's radio page: heard on foot and while paused
     set(id) { tune(STATIONS.findIndex((s) => s.id === id)); },
     get name() { return STATIONS[station]?.name || 'Radio off'; },
     get id() { return STATIONS[station]?.id || null; },
   };
 
-  // ---------- per-step driving of the continuous voices ----------
-  function rpmOf(v) {
-    if (Number.isFinite(v.rpm)) return Math.max(0, Math.min(1, v.rpm));
-    const f = Math.min(1, Math.abs(v.speed || 0) / (v.spec?.topSpeed || 35)), g = (f * 4.999) % 1;
-    return Math.min(1, 0.12 + (f < 0.2 ? f * 4 : 0.3 + g * 0.55));
-  }
-  const state = { rpm: 0, load: 0, slip: 0, speed: 0, horn: 0, siren: 0, gain: 0, pan: 0, far: 0, wet: 0, off: false };
-  const near = [];
-  function vehicles() {
-    near.length = 0;
-    const mine = G.player.vehicle;
-    for (const v of G.vehicles) {
-      const d = Math.hypot(v.pos.x - ear.x, v.pos.z - ear.z);
-      const loud = v === mine ? -100 : v.ctrl?.siren ? d * 0.4 : v.type === 'bus' ? d * 0.8 : d;
-      const running = v === mine || v.driver || Math.abs(v.speed || 0) > 1;
-      if (d < RANGE * (v.ctrl?.siren ? 3 : 1) && running && !v.destroyed) near.push({ v, d, loud });
-    }
-    near.sort((a, b) => a.loud - b.loud); near.length = Math.min(near.length, VOICES);
-    // Keep voices on their vehicles; hand the free ones to newcomers.
-    const free = [];
-    for (const c of A.voices) { if (c.vehicle && near.some((n) => n.v === c.vehicle)) continue; if (c.vehicle) c.silence(); c.vehicle = null; free.push(c); }
-    for (const n of near) {
-      let c = A.voices.find((q) => q.vehicle === n.v);
-      if (!c) { c = free.pop(); if (!c) continue; c.vehicle = n.v; c.setType(ENGINES[n.v.type] ? n.v.type : 'sedan'); }
-      const v = n.v, range = v.ctrl?.siren ? RANGE * 3 : RANGE, own = v === mine;
-      state.rpm = rpmOf(v); state.load = Math.max(0, Math.min(1, Math.abs(v.ctrl?.throttle || 0)));
-      state.slip = Math.max(0, Math.min(1, v.slip || 0)); state.speed = Math.abs(v.speed || 0);
-      state.horn = !!v.ctrl?.horn; state.siren = v.ctrl?.siren ? (n.d < 25 ? 2 : 1) : 0;
-      state.gain = own ? 0.62 : 0.8 / (1 + n.d / 9) * Math.max(0, 1 - n.d / range); state.far = own ? 0 : Math.min(1, n.d / range); state.wet = G.weather.wetness;
-      state.pan = own || n.d < 2 ? 0 : (((v.pos.x - ear.x) * ear.rx + (v.pos.z - ear.z) * ear.rz) / n.d) * 0.8;
-      c.update(state, G.time.t);
-    }
-  }
+  // ---------- the street around the player ----------
   // 1 in the middle of the day, 0.6 in the evening, about 0.2 in the dead of night.
   function bustle() {
     const h = G.time.clock, ramp = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a)));
@@ -139,7 +124,7 @@ export default function create(G) {
     rolls.push({ t: delay, delay, power: Math.min(1, e?.power ?? 0.7), at: near ? { x: e.x, z: e.z } : { x: ear.x + Math.sin(a) * r, z: ear.z - Math.cos(a) * r } });
   }
   function ambience(dt) {
-    const B = A.beds, W = G.weather, inCar = G.player.vehicle && !G.player.vehicle.spec?.twoWheeler && G.player.vehicle.type !== 'auto', k = inCar ? 0.45 : 1;
+    const B = A.beds, W = G.weather, inCar = G.player.vehicle && !G.player.vehicle.spec?.twoWheeler && G.player.vehicle.type !== 'auto', k = (inCar ? 0.45 : 1) * quiet;
     if (tick % 60 === 0) {
       coast = shoreDist(ear.x, ear.z);
       crowd = 0; for (const p of G.peds) { const d = Math.hypot(p.pos.x - ear.x, p.pos.z - ear.z); if (d < 32 && p.health > 0) crowd += 1 - d / 32; }
@@ -169,36 +154,20 @@ export default function create(G) {
     if (stepPhase >= 1) { stepPhase -= 1; play(G.weather.wetness > 0.5 ? 'splash' : 'step', { gain: 0.25 + Math.min(0.35, sp * 0.05), pitch: 0.85 + rng.next() * 0.3 }); }
   }
 
-  // Renders sounds without an audible context: used by the harness to prove the synthesis works.
-  // `via` master: through the same limiter chain as the live graph; `n` copies at once is the worst case.
-  async function renderTest(kind, name, sec = 2, { via = 'raw', n = 1 } = {}) {
-    const ctx = new OfflineAudioContext(2, Math.floor(sec * 22050), 22050), syn = createSynth(ctx);
-    if (kind === 'shot') { const out = via === 'master' ? syn.createMaster(ctx.destination) : ctx.destination; for (let i = 0; i < n; i++) syn.play(name, out, 0.01 + i * 0.03, {}); }
-    else if (kind === 'engine') { const v = createVehicleVoice(syn, ctx.destination); v.setType(name); v.update({ rpm: 0.6, load: 0.8, slip: 0, speed: 15, horn: false, siren: 0, gain: 1, pan: 0, far: 0, wet: 0 }, 0); } else if (kind === 'radio') { const r = createRadio(syn, ctx.destination); r.setOn(true, 0.6); r.start(name, 0.01); r.schedule(sec); }
-    const b = await ctx.startRendering(), d = b.getChannelData(0);
-    let peak = 0, sum = 0, cross = 0;
-    for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; sum += d[i] * d[i]; if (i && d[i] * d[i - 1] < 0) cross++; }
-    return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4), zcr: Math.round(cross / sec), finite: Number.isFinite(sum) };
-  }
-
   return {
     name: 'audio',
     async init() {
       G.audio = {
-        play, radio, unlock: resume, muted, plays, renderTest, bustle, thunder, rolls, panOf, sounds: null,
+        play, radio, unlock: resume, voiceFor, voiceList: traffic.list,
+        unmute() { muted = false; resume(); return !!A; }, // for tests: a live (silent) context although ?mute=1
+        soundFor: (n) => (build(), A ? resolve(n) : weaponSound(n, ARMS.WEAPONS?.[n]) || n), get rig() { return A?.rig || null; },
+        get muted() { return muted; }, plays, renderTest, bustle, thunder, rolls, panOf, sounds: null,
         setVolumes(m, r, s) { vol.master = m; vol.radio = r; vol.sfx = s; applyVolumes(); },
         get running() { return A?.ctx.state === 'running'; },
       };
       const ev = G.events;
       ev.on('lightning', (e) => { seenBolt = true; if (rolls.length < 4) strike(e); });
-      ev.on('vehicle:horn', ({ vehicle: v }) => { if (v && v !== G.player.vehicle && !A?.voices.some((c) => c.vehicle === v)) play(hornFor(v.type), { x: v.pos.x, z: v.pos.z, gain: 0.45 + 0.4 * bustle() }); });
-      ev.on('vehicle:collision', ({ a, b, x, z, impulse, broke, dv }) => {
-        // Only a real impact is heard: a clear change of speed, near by, once per crash.
-        const jolt = dv ?? Math.max((impulse || 0) / (a?.spec?.mass || 1200), b ? (impulse || 0) / (b.spec?.mass || 1200) : 0), mine = a === G.player.vehicle || b === G.player.vehicle;
-        if (G.time.t - crashT < (mine ? 0.35 : 0.8) || (!broke && jolt < 3) || (!mine && Math.hypot((x ?? 0) - G.player.pos.x, (z ?? 0) - G.player.pos.z) > 70)) return;
-        const sp = Math.max(Math.abs(a?.speed || 0), Math.abs(b?.speed || 0)); crashT = G.time.t;
-        (heard[jolt > 5 ? 'crash' : 'bump']++, play)(jolt > 5 ? 'crash' : 'bump', { x: x ?? a?.pos.x, z: z ?? a?.pos.z, gain: Math.min(1, 0.25 + sp * 0.05) });
-      });
+      traffic.listen(ev);
       ev.on('ped:runover', ({ ped }) => play('bump', { x: ped?.pos.x, z: ped?.pos.z, gain: 0.8, pitch: 0.8 }));
       ev.on('mission:passed', () => play('passed', {}));
       ev.on('mission:failed', () => play('failed', {}));
@@ -216,15 +185,16 @@ export default function create(G) {
         ear.x = p.pos.x; ear.z = p.pos.z; ear.rx = Math.cos(yaw); ear.rz = Math.sin(yaw);
         feet(dt);
       }
-      tick++;
+      tick++; quiet = G.world.interiors?.inside ? 0.14 : 1;
       if (!A || A.ctx.state !== 'running') return;
-      if (tick % 3 === 0) A.duck.gain.setTargetAtTime(paused ? 0.12 : p.health <= 0 ? 0.4 : 1, A.ctx.currentTime, 0.12);
-      if (tick % 6 === 0) { const on = !!p.vehicle && station >= 0; A.radio.setOn(on, 0.5); if (on) A.radio.schedule(A.ctx.currentTime + 0.35); }
+      if (tick % 3 === 0) A.sfx.gain.setTargetAtTime(paused && radio.preview ? 0 : vol.sfx, A.ctx.currentTime, 0.1);
+      if (tick % 3 === 0) A.duck.gain.setTargetAtTime(paused && radio.preview ? 0.9 : paused ? 0.12 : p.health <= 0 ? 0.4 : 1, A.ctx.currentTime, 0.12);
+      if (tick % 6 === 0) { const on = (!!p.vehicle || (paused && radio.preview)) && station >= 0; A.radio.setOn(on, 0.5); if (on) A.radio.schedule(A.ctx.currentTime + 0.35); }
       if (paused) return;
-      if (tick % 3 === 0) vehicles();
+      if (tick % 3 === 0) traffic.update(A, dt * 3);
       if (tick % 6 === 0) ambience(dt * 6);
     },
-    telemetry() { return { muted, context: A ? A.ctx.state : 'none', played: total, plays: { ...plays }, impacts: { ...heard }, radio: radio.name, stations: STATIONS.length, bustle: +bustle().toFixed(2), voices: A ? A.voices.filter((v) => v.vehicle).length : 0, coast: Math.round(coast) }; },
+    telemetry() { return { muted, context: A ? A.ctx.state : 'none', played: total, plays: { ...plays }, impacts: { ...traffic.heard }, radio: radio.name, stations: STATIONS.length, bustle: +bustle().toFixed(2), voices: A ? A.voices.filter((v) => v.vehicle).length : 0, pool: A ? A.voices.length : 0, coast: Math.round(coast), quiet }; },
     dispose() { A?.ctx.close(); A = null; },
   };
 }

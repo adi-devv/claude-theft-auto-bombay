@@ -5,6 +5,7 @@
 // lamps, the open door, occupants and char are per-instance attributes read by the shader.
 import * as THREE from 'three';
 import { SHAPES, FLOOR, buildCar } from './cars.js';
+import { FAST_LAMPS } from './fast.js';
 import { buildBoat, buildYacht } from './boats.js';
 import { buildAuto, buildBus, buildScooter, buildBike, buildWheel, BUS } from './others.js';
 import { SPECS } from './specs.js';
@@ -21,7 +22,7 @@ const VERT_PARS = /* glsl */`
 attribute vec4 aMat; attribute vec3 aDoor;
 attribute vec3 iPaint; attribute vec4 iDent; attribute vec4 iState; attribute vec4 iLamp;
 uniform vec3 uHalf; uniform vec3 uSunW;
-varying vec4 vMatv; varying vec3 vPaintC; varying vec3 vLocal; varying vec4 vStateV; varying vec4 vLampV;
+varying vec4 vMatv; varying vec3 vPaintC; varying vec3 vLocal; varying vec4 vStateV; varying vec4 vLampV; varying float vDent;
 float vhash( vec3 p ) { return fract( sin( dot( floor( p * 7.0 ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 ); }
 float vnoise( vec3 p ) { return sin( p.x * 9.0 + p.y * 5.0 ) * sin( p.z * 8.0 - p.y * 7.0 + p.x * 3.0 ); }
 vec4 dentW( vec3 p ) {
@@ -38,12 +39,12 @@ bool vgone() {
 }
 vec3 vdeform( vec3 p ) {
   vec4 w = dentW( p );
-  float n = vnoise( p ), h = 0.55 + 0.45 * vnoise( p * 1.7 + 3.0 );
+  float n = vnoise( p ), h = 0.74 + 0.26 * vnoise( p * 0.6 + 3.0 );
   float amt = min( uHalf.z * 0.22, 0.5 );
   p.z += ( w.x - w.y ) * amt * h;
   p.y += ( w.x * smoothstep( 0.45, 0.9, p.y ) * 0.16 + w.y * 0.07 ) * ( 0.4 + 0.6 * n ) ;
   p.x += w.z * 0.24 * h - w.w * 0.24 * h;
-  p += vec3( n, n * 0.6, -n ) * 0.035 * ( w.x + w.y + w.z + w.w );
+  p += vec3( n, n * 0.6, -n ) * 0.02 * ( w.x + w.y + w.z + w.w );
   if ( aDoor.z > 0.5 && iState.w > 0.001 ) {
     float c = cos( iState.w ), s = sin( iState.w ); vec2 q = p.xz - aDoor.xy;
     p.xz = aDoor.xy + vec2( q.x * c + q.y * s, -q.x * s + q.y * c );
@@ -59,12 +60,12 @@ const VERT_NORMAL = /* glsl */`
 #include <beginnormal_vertex>
 {
   vec4 w0 = dentW( position ); float dsum = min( 1.4, w0.x + w0.y + w0.z + w0.w );
-  objectNormal = normalize( objectNormal + dsum * 0.55 * vec3( vnoise( position * 1.9 ), vnoise( position.yzx * 2.3 ), vnoise( position.zxy * 2.1 ) ) );
+  objectNormal = normalize( objectNormal + dsum * 0.2 * vec3( vnoise( position * 1.9 ), vnoise( position.yzx * 2.3 ), vnoise( position.zxy * 2.1 ) ) );
   if ( aDoor.z > 0.5 && iState.w > 0.001 ) { float c = cos( iState.w ), s = sin( iState.w ); objectNormal.xz = vec2( objectNormal.x * c + objectNormal.z * s, -objectNormal.x * s + objectNormal.z * c ); }
 }`;
 const VERT_POS = /* glsl */`
 vec3 transformed = vdeform( position );
-vMatv = aMat; vPaintC = iPaint; vLocal = position; vStateV = iState; vLampV = iLamp;
+vMatv = aMat; vPaintC = iPaint; vLocal = position; vStateV = iState; vLampV = iLamp; { vec4 wd = dentW( position ); vDent = min( 1.2, wd.x + wd.y + wd.z + wd.w ); }
 `;
 const DEPTH_POS = VERT_POS + /* glsl */`
 if ( aMat.w > 15.5 ) transformed = vec3( 0.0, 0.5, 0.0 );
@@ -75,8 +76,8 @@ const VERT_SHADOW = /* glsl */`
 if ( dot( transformedNormal, ( viewMatrix * vec4( uSunW, 0.0 ) ).xyz ) < 0.0 ) transformedNormal = - transformedNormal;
 #include <shadowmap_vertex>`;
 const FRAG_PARS = /* glsl */`
-uniform float uNightV; uniform float uWetV;
-varying vec4 vMatv; varying vec3 vPaintC; varying vec3 vLocal; varying vec4 vStateV; varying vec4 vLampV;
+uniform float uNightV; uniform float uWetV; uniform vec3 uHalf;
+varying vec4 vMatv; varying vec3 vPaintC; varying vec3 vLocal; varying vec4 vStateV; varying vec4 vLampV; varying float vDent;
 float fh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float fn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( fh( i ), fh( i + vec2( 1, 0 ) ), f.x ), mix( fh( i + vec2( 0, 1 ) ), fh( i + 1.0 ), f.x ), f.y ); }
 `;
@@ -123,12 +124,25 @@ export function createVehicleRenderer(G) {
           float dirt = ( 1.0 - smoothstep( 0.18, 0.62, vLocal.y ) ) * 0.3 * ( 0.75 + 0.25 * fn( vLocal.xz * 1.7 ) ) * ( 1.0 - uWetV * 0.6 ) * step( 0.5, vMatv.x + 0.3 );
           float gls = step( 15.5, vMatv.w ); // windows baked into the middle and far bodies
           diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.10, 0.075 ), dirt ) * mix( 0.62, 1.0, smoothstep( 0.08, 0.6, vLocal.y ) );
+          // Knocks: long scrapes and chipped paint. Primer shows at the edge of a chip, steel in the middle of it.
+          float scuff = 0.0, bare = 0.0;
+          if ( vDent > 0.04 && vMatv.x > 0.5 ) {
+            vec2 sp = abs( vLocal.x ) > uHalf.x * 0.72 ? vLocal.zy : vLocal.xy + vec2( 0.0, vLocal.z * 0.6 );
+            float sf = 1.0 - smoothstep( 0.3, 1.2, fwidth( sp.y ) * 46.0 );
+            float chip = fn( sp * vec2( 3.1, 6.3 ) + 4.0 ) * 0.62 + fn( sp * vec2( 11.0, 23.0 ) ) * 0.38, k = min( vDent, 1.0 );
+            float line = fn( vec2( sp.x * 1.6, sp.y * 46.0 + sp.x * 5.0 ) ) * smoothstep( 0.35, 0.7, fn( sp * 2.3 + 9.0 ) ) * sf;
+            bare = smoothstep( 0.0, 0.05, chip + k * 0.2 - 0.90 );
+            scuff = max( smoothstep( 0.0, 0.09, chip + k * 0.2 - 0.85 ), smoothstep( 0.66, 0.84, line + k * 0.14 ) * 0.55 );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.30, 0.29, 0.27 ), scuff * 0.8 );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.46, 0.45, 0.43 ) * ( 0.8 + 0.4 * line ), bare );
+          }
+          float knock = clamp( vDent, 0.0, 1.0 ) * vMatv.x;
           float grime = vStateV.z > 0.0 ? fn( vLocal.xz * 5.0 + vLocal.y * 3.0 ) * 0.6 + fn( vLocal.zy * 17.0 ) * 0.4 : 0.0;
           float burnt = clamp( vStateV.z * ( 0.75 + 0.6 * grime ), 0.0, 1.0 );
           diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.012 ), vec3( 0.075, 0.035, 0.018 ), grime * grime ), burnt );`)
-          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( clamp( vMatv.y + 0.24 * vMatv.x + dirt * 0.5, 0.05, 1.0 ), 0.95, burnt );')
-          .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMatv.z * ( 1.0 - burnt );')
-          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatF0 = vec3( 0.10 + 0.08 * gls ); material.clearcoat *= max( max( vMatv.x, gls ), smoothstep( 0.42, 0.34, vMatv.y ) * ( 1.0 - vMatv.z ) ) * ( 1.0 - burnt ) * ( 1.0 - dirt * 0.7 );')
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( clamp( vMatv.y + 0.24 * vMatv.x + dirt * 0.5 + knock * 0.16 - bare * 0.12, 0.05, 1.0 ), 0.95, burnt );')
+          .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max( vMatv.z, bare * 0.55 ) * ( 1.0 - burnt );')
+          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatF0 = vec3( 0.10 + 0.08 * gls ); material.clearcoat *= max( max( vMatv.x, gls ), smoothstep( 0.42, 0.34, vMatv.y ) * ( 1.0 - vMatv.z ) ) * ( 1.0 - burnt ) * ( 1.0 - dirt * 0.7 ) * ( 1.0 - 0.7 * knock ) * ( 1.0 - scuff );')
           .replace('#include <lights_fragment_maps>', mirror('geometryClearcoatNormal', 'clearcoatRadiance') + '\nif ( vMatv.z > 0.8 && vMatv.y < 0.2 ) radiance = mix( radiance, clearcoatRadiance, 0.85 );')
           .replace('#include <emissivemap_fragment>', /* glsl */`
           {
@@ -159,11 +173,17 @@ export function createVehicleRenderer(G) {
           outgoingLight = ( outgoingLight * diffuseColor.a * ( 1.0 - fr ) + radiance * fr ) / ga; diffuseColor.a = ga;
           outgoingLight = min( outgoingLight, vec3( mix( 4.0, 0.32, uNightV ) ) );
           if ( vStateV.y > 0.02 ) {
-            vec2 q = vec2( vLocal.x * 2.2 + vLocal.z * 2.2, vLocal.y * 3.2 ); float best = 9.0, sec = 9.0; vec2 ip = floor( q );
-            for ( int i = -1; i <= 1; i ++ ) for ( int j = -1; j <= 1; j ++ ) { vec2 c = ip + vec2( i, j ); vec2 o = c + vec2( fh( c ), fh( c + 9.1 ) ) - q; float d = length( o ); if ( d < best ) { sec = best; best = d; } else if ( d < sec ) sec = d; }
-            float ln = ( 1.0 - smoothstep( 0.0, 0.05, sec - best ) ) * step( fh( ip + 3.0 ), vStateV.y * 1.3 );
-            outgoingLight = mix( outgoingLight, vec3( 0.55, 0.6, 0.62 ) * ( 0.25 + 0.75 * length( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) * 4.0 ), ln * 0.8 ); diffuseColor.a = max( diffuseColor.a, ln * 0.85 );
-            if ( vStateV.y > 0.8 && fh( ip ) < ( vStateV.y - 0.8 ) * 3.0 ) discard;
+            bool flank = abs( vLocal.x ) > uHalf.x * 0.62 && abs( vLocal.z ) < uHalf.z * 0.55; // side pane, else a screen
+            vec2 q = flank ? vec2( vLocal.z - 0.2 * sign( vLocal.x ), vLocal.y - 1.12 ) : vec2( vLocal.x - 0.24 * sign( vLocal.z ), ( vLocal.y - 1.14 ) * 1.3 );
+            float cr = length( q ), ca = atan( q.y, q.x ) * 13.0 / 6.28318 + ( fn( q * 7.0 ) - 0.5 ) * 0.5, aw = max( 0.0022, fwidth( q.x ) + fwidth( q.y ) );
+            float cell = floor( ca ), reach = ( 0.16 + 1.1 * fh( vec2( cell, 5.0 ) ) ) * ( 0.35 + vStateV.y );
+            float ray = ( 1.0 - smoothstep( 0.0026, 0.0026 + aw, abs( fract( ca ) - 0.5 ) * cr * 0.483 ) ) * step( cr, reach );
+            float rk = pow( cr, 0.75 ) * 9.0 + fh( vec2( cell, 2.0 ) ) * 0.7, rid = floor( rk + 0.5 );
+            float ringL = ( 1.0 - smoothstep( 0.0026, 0.0026 + aw, abs( rk - rid ) * 0.12 ) ) * step( fh( vec2( cell, rid ) ), 0.62 ) * step( cr, 0.12 + 0.4 * vStateV.y );
+            float star = 1.0 - smoothstep( 0.02, 0.05 + 0.03 * vStateV.y, cr + ( fn( q * 60.0 ) - 0.5 ) * 0.03 ), ln = max( max( ray, ringL ) * min( 1.0, 0.012 / aw + 0.4 ), star * 0.6 );
+            float cl = clamp( length( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) * 4.0, 0.0, 1.0 );
+            outgoingLight = mix( outgoingLight, vec3( 0.62, 0.68, 0.70 ) * ( 0.18 + 0.82 * cl ), ln * 0.85 ); diffuseColor.a = max( diffuseColor.a, ln * 0.8 );
+            if ( vStateV.y > 0.8 && cr < 0.6 && fh( vec2( cell + 7.0, rid ) ) < ( vStateV.y - 0.8 ) * 3.0 ) discard; // shards gone
           }
           if ( vStateV.z > 0.3 ) discard;
           #include <opaque_fragment>`);
@@ -286,7 +306,7 @@ export function createVehicleRenderer(G) {
           // Dipped beam: two overlapping lobes, brightest a few metres out, with a hard cut-off that kicks up to the left (kerb side).
           float y = vP.y * 0.5 + 0.5, w = 0.2 + y * 0.72, x = vP.x;
           float l1 = ( x - 0.13 ) / w, l2 = ( x + 0.13 ) / w, cut = 0.86 + 0.12 * smoothstep( 0.05, -0.6, x ) - 0.10 * x * x;
-          a = ( exp( -l1 * l1 * 4.6 ) + exp( -l2 * l2 * 4.6 ) ) * smoothstep( 0.02, 0.42, y ) * ( 0.5 + 1.0 * ( 1.0 - y ) ) * ( 1.0 - smoothstep( cut - 0.10, cut, y ) ) * smoothstep( 1.0, 0.75, abs( x ) );
+          a = ( exp( -l1 * l1 * 4.6 ) + exp( -l2 * l2 * 4.6 ) ) * smoothstep( 0.02, 0.30, y ) * 1.25 * exp( -y * 1.5 ) * ( 1.0 - smoothstep( cut - 0.34, cut, y ) ) * smoothstep( 1.0, 0.75, abs( x ) );
           if ( vK > 1.5 ) a = exp( -x * x * 3.0 ) * smoothstep( 0.0, 0.1, y ) * pow( max( 1.0 - y, 0.0 ), 1.6 );
         }
         gl_FragColor = vec4( vC * a, 1.0 );
@@ -491,7 +511,7 @@ export function createVehicleRenderer(G) {
       if (head) {
         const k = 0.35 + 0.65 * night;
         for (const sx of LP.x ? [1, -1] : [0]) { const w = W(sx * LP.x, LP.y, LP.z); addGlow(w.x, w.y, w.z, 0.46, 1.3 * k, 1.08 * k, 0.76 * k, 0, fxx, fzz); }
-        if (night > 0.15 && !v.tipped && !s.water) { const w = W(0, 0, LP.z - 0.5), a = (LP.x ? 0.85 : 0.7) * night * (v === G.player.vehicle ? 0.4 : 1); /* the player also has a real lamp */ addPool(w.x, (v.gyMean ?? 0) + 0.04, w.z, LP.x ? 10.5 : 7.5, a, a * 0.84, a * 0.56, 1, fxx, fzz); }
+        if (night > 0.15 && !v.tipped && !s.water) { const w = W(0, 0, LP.z - 0.5), dp = Math.hypot(C.x - w.x, C.z - w.z), a = (LP.x ? 1.0 : 0.8) * night * (v === G.player.vehicle ? 0.9 : 0.75 + 0.25 * Math.min(1, Math.max(0, (dp - 45) / 50))); /* the nearest have a real lamp */ addPool(w.x, (v.gyMean ?? 0) + 0.04, w.z, LP.x ? 10.5 : 7.5, a, a * 0.84, a * 0.56, 1, fxx, fzz); }
       }
       if (!v.destroyed && (tail % 10) > 0.2) { const k = Math.min(1.2, tail % 10); for (const sx of LP.tx ? [1, -1] : [0]) { const w = W(sx * LP.tx, LP.ty, LP.tz); addGlow(w.x, w.y, w.z, 0.32 + 0.35 * k, 0.9 * k, 0.05 * k, 0.03 * k, 0, -fxx, -fzz); } }
       if (ind) for (const sd of [1, -1]) if (ind === 2 || ind === sd) { // indicators: amber at both ends of the side
@@ -525,6 +545,7 @@ export function createVehicleRenderer(G) {
 // Lamp anchor points used for flares, light pools and the player's spotlights.
 const carL = (x, y, L, tx, ty) => ({ x, y, z: -L / 2 - 0.02, tx, ty, tz: L / 2 + 0.04 });
 export const LAMPS = {
+  ...FAST_LAMPS,
   taxi: carL(0.505, 0.66, 3.98, 0.6, 0.65), hatch: carL(0.54, 0.68, 3.6, 0.58, 0.88), sedan: carL(0.58, 0.64, 4.3, 0.56, 0.84), suv: carL(0.66, 0.86, 4.46, 0.78, 1.0), police: carL(0.66, 0.84, 4.44, 0.8, 0.97),
   sports: carL(0.58, 0.54, 4.1, 0.45, 0.76), van: carL(0.62, 0.8, 4.46, 0.76, 0.85), auto: { x: 0, y: 0.72, z: -1.28, tx: 0.47, ty: 0.62, tz: 1.34 }, bus: { x: 0.84, y: 0.82, z: -BUS.L / 2 - 0.08, tx: 0.98, ty: 0.9, tz: BUS.L / 2 + 0.04 },
   sedan2: carL(0.58, 0.67, 4.8, 0.62, 0.81), sedan3: carL(0.52, 0.67, 4.08, 0.64, 0.74), sports2: carL(0.66, 0.575, 4.5, 0.5, 0.74), sports3: carL(0.505, 0.57, 3.76, 0.46, 0.63),

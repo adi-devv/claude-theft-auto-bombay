@@ -21,6 +21,18 @@ export const CSS = `
 .job .obj { font-size: 1.36em; font-weight: 600; margin-top: .1em; line-height: 1.18; }
 .job .row { display: flex; align-items: baseline; gap: 1em; margin-top: .3em; }
 .job .timer { font-size: 1.9em; font-weight: 700; } .job .timer.low { color: ${C.hibiscus}; }
+.job .clk { font-size: .95em; color: ${C.dim}; } .job .clk:empty, .job .timer:empty, .job .far:empty, .job .tip:empty { display: none; }
+.job .tip { font-size: .98em; color: ${C.cream}; opacity: .9; margin-top: .35em; line-height: 1.25; }
+.bar span { display: flex; justify-content: space-between; gap: 1em; max-width: 18.500em; } .bar span em { font-style: normal; font-weight: 700; white-space: nowrap; }
+.hints { display: flex; flex-direction: column; gap: .35em; align-items: flex-start; } .hints:empty, .who .hints { display: none; }
+.hints div { display: flex; align-items: center; gap: .3em; background: ${C.ink}d6; padding: .28em .8em .28em .35em; font-size: 1.08em; font-weight: 600; animation: slideR .25s cubic-bezier(.2,.8,.2,1); } .hints span { margin-left: .35em; } .hints .ok { color: ${C.leaf}; opacity: .75; }
+.ptr { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; --c: ${C.lamp}; will-change: transform; } .ptr.on { display: block; }
+.ptr svg { position: absolute; left: -1.300em; top: -1.300em; width: 2.600em; height: 2.600em; display: none; } .ptr.edge svg { display: block; } .ptr path { fill: var(--c); stroke: ${C.ink}; stroke-width: 2; paint-order: stroke; }
+.ptr span { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); white-space: nowrap; background: ${C.ink}e0; border-bottom: .2em solid var(--c); padding: .15em .6em .2em; font-size: 1.12em; font-weight: 700; } .ptr.edge span { transform: translate(-50%, 1.500em); }
+.start { position: absolute; left: 50%; top: 21%; width: 40em; margin-left: -20em; text-align: center; background: ${C.ink}e6; border-top: .3em solid ${C.lamp}; padding: .9em 1.6em 1em; display: none; pointer-events: none; } .start.on { display: block; }
+.start h1 { margin: 0; font-size: 2.700em; line-height: 1.05; color: ${C.lamp}; font-weight: 700; letter-spacing: -.01em; } .start p { margin: .45em 0 0; font-size: 1.300em; line-height: 1.3; font-weight: 500; } .start .first { font-weight: 600; } .start .first b { color: ${C.lamp}; margin-right: .4em; }
+.menu-open .start { visibility: hidden; }
+.ticket .tip, .ticket .next { font-size: 1.180em; margin: .5em 0 0; max-width: 21em; line-height: 1.28; } .ticket .next { font-weight: 600; } .ticket.slip .body { font-size: 1.250em; }
 .job .far { font-size: 1.05em; color: ${C.cream}; opacity: .85; }
 .bar { margin-top: .45em; } .bar span { font-size: .95em; color: ${C.cream}; }
 .bar i { display: block; height: .5em; margin-top: .15em; background: #ffffff26; width: 100%; max-width: 17em; position: relative; }
@@ -59,7 +71,7 @@ export const CSS = `
 /* --- bottom right: speed fan over the weapon --- */
 .br { position: absolute; right: 1.3em; bottom: 1.2em; display: flex; flex-direction: column; align-items: flex-end; gap: .7em; }
 .mapbox { width: 18em; }
-.mini { width: 18em; height: 19.6em; display: block; }
+.mini { width: 18em; height: 17.3em; display: block; }
 .sill { background: ${C.ink}e8; display: flex; justify-content: space-between; padding: .25em 1.2em .35em; font-size: 1.05em; font-weight: 700; margin: -.1em .1em 0; }
 .sill svg { width: .95em; height: .95em; vertical-align: -.1em; margin-right: .3em; } .sill .h { color: #ffd58a; } .sill .h.low { color: ${C.hibiscus}; } .sill .a { color: ${C.sea}; }
 .fan { position: relative; width: 14em; text-align: center; display: none; } .fan.on { display: block; }
@@ -84,6 +96,13 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 /* --- the job ticket --- */
 .menu-open .ticket { visibility: hidden; }
 .ticket { position: absolute; left: 51.5%; top: 5.5%; width: 39em; margin-left: -19.5em; color: #2a2030; display: none; filter: drop-shadow(0 .5em 1.6em #000a); }
+.ticket.slip { left: auto; right: 2.4em; top: 17em; margin: 0; width: 27em; font-size: .62em; } .ticket.slip .stub { display: none; } .ticket.slip .paper { min-height: 0; } .ticket.slip .stamp { width: 4em; height: 4em; font-size: 1em; bottom: .6em; } .ticket.slip h1 { font-size: 2.6em; }
+.whois { display: none; align-self: flex-start; background: ${C.ink}e0; border-left: .3em solid; padding: .5em 1.1em .6em .8em; } .whois.on { display: block; animation: slideR .3s cubic-bezier(.2,.8,.2,1); } .whois b { display: block; font-size: 1.6em; line-height: 1.1; } .whois small { font-size: 1.05em; color: ${C.dim}; font-weight: 600; }
+.dial { position: absolute; right: 1.6em; bottom: 20em; width: 19em; display: none; background: ${C.ink}e0; padding: .5em 0 .45em; } .dial.on { display: block; } .dial div { padding: .18em 1em .2em .8em; border-left: .25em solid transparent; color: ${C.dim}; display: flex; justify-content: space-between; align-items: baseline; gap: .8em; white-space: nowrap; } .dial div small { font-size: .85em; overflow: hidden; text-overflow: ellipsis; } .dial div.sel { color: ${C.cream}; border-color: ${C.lamp}; background: #ffffff14; } .dial.full { width: 25em; bottom: 13em; } .dial p { margin: .4em 1em 0; font-size: .9em; color: ${C.dim}; }
+.plaque { position: absolute; left: 50%; bottom: 13em; transform: translateX(-50%); width: 30em; display: none; background: #efe3c8; color: #2a2030; padding: .9em 1.3em 1em; border-top: .3em solid #a8792f; } .plaque.on { display: block; } .plaque b { font-size: 1.4em; } .plaque p { margin: .3em 0 0; font-size: 1.12em; line-height: 1.35; font-weight: 500; }
+.hud.indoors .mini, .hud.indoors .place.road { visibility: hidden; }
+.people { font-size: .84em; display: grid; grid-template-columns: 1fr 1fr; gap: .8em 2em; } .people div { border-left: .3em solid; padding: .1em 0 .2em .9em; } .people b { font-size: 1.35em; } .people small { display: block; font-size: 1em; color: ${C.lamp}; font-weight: 600; } .people p { margin: .25em 0 0; font-size: 1.05em; line-height: 1.32; color: #f7ecd6cc; } .people .no { opacity: .7; }
+.band { display: grid; grid-template-columns: 1fr 1fr; gap: .5em 1em; } .band button { text-align: left; } .band small { display: block; font-weight: 500; opacity: .8; }
 .ticket.on { display: block; animation: ticketIn .6s cubic-bezier(.16,.9,.25,1) both; } .ticket.out { animation: ticketOut .4s ease-in forwards; }
 .ticket .paper { display: flex; background: radial-gradient(circle at 0 50%, transparent .42em, #f6ead0 .45em) 0 0/ 51% 1.5em repeat-y, radial-gradient(circle at 100% 50%, transparent .42em, #f6ead0 .45em) 100% 0/ 51% 1.5em repeat-y; min-height: 13.5em; }
 .ticket .stub { width: 5.6em; border-right: .16em dashed #b89f78; display: grid; place-content: center; writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 1.05em; color: #8b3a34; text-align: center; }
@@ -112,6 +131,8 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 .menu button:focus-visible { outline: .14em solid ${C.sea}; }
 .pane { position: absolute; left: calc(5.5% + 21em); top: 13%; right: 5%; bottom: 8%; overflow: auto; scrollbar-width: thin; }
 .pane h2 { margin: 0 0 .7em; font-size: 2.2em; font-weight: 700; letter-spacing: -.01em; }
+.nowdo { margin: 0 0 .8em; font-size: 1.35em; font-weight: 600; border-left: .22em solid ${C.lamp}; padding-left: .7em; } .nowdo small { display: block; font-size: .75em; color: ${C.lamp}; }
+.cols.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.500em; } .mrow { display: flex; align-items: center; justify-content: space-between; gap: .8em; padding: .16em 0; border-bottom: 1px solid #ffffff17; } .mrow b { display: block; font-size: 1.2em; font-weight: 600; } .mrow small { font-size: 1.02em; color: ${C.dim}; } .mrow.done b { color: ${C.leaf}; } .mrow.locked b { color: ${C.dim}; } .mrow .opt { flex: none; font-size: 1em; padding: .3em .6em; margin: 0; }
 .pane table { border-collapse: collapse; font-size: 1.22em; } .pane td { padding: .32em 2.2em .32em 0; border-bottom: 1px solid #ffffff17; } .pane td + td { font-weight: 600; } .pane kbd { font-size: .92em; }
 .cols { display: flex; gap: 1.5em 3em; flex-wrap: wrap; }
 .cols.keymap { display: grid; grid-template-columns: repeat(auto-fit, minmax(20em, 1fr)); gap: .9em 2em; } .keymap p { margin: 0 0 .2em; } .pane .keymap table { width: 100%; font-size: 1.12em; } .pane .keymap td { padding: .2em .8em .2em 0; } .pane .keymap td:first-child { width: 46%; } .pane kbd { white-space: nowrap; }
@@ -119,8 +140,8 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 .note { color: ${C.dim}; font-size: 1.1em; max-width: 34em; }
 .url { font-family: ui-monospace, Consolas, monospace; font-size: 1.05em; background: #ffffff12; padding: .7em 1em; user-select: text; word-break: break-all; max-width: 40em; }
 .fullmap { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; display: block; }
-.legend { position: absolute; right: 1.8em; top: 1.6em; background: ${C.ink}ee; padding: 1.1em 1.5em 1.2em 1.2em; width: 18.5em; border-top: .3em solid ${C.lamp}; }
-.legend h2 { margin: 0 0 .5em; font-size: 1.7em; } .legend div { display: flex; align-items: center; gap: .7em; font-size: 1.12em; padding: .16em 0; } .legend i { width: 1.55em; height: 1.55em; display: grid; place-content: center; color: ${C.ink}; } .legend i svg { width: 1.2em; height: 1.2em; display: block; } .legend img { width: 2.1em; height: 2.1em; margin: -.2em; }
+.legend { position: absolute; right: 1.8em; top: 1.6em; background: ${C.ink}ee; padding: 1.1em 1.5em 1.2em 1.2em; width: 18.5em; border-top: .3em solid ${C.lamp}; max-height: calc(100% - 3em); box-sizing: border-box; overflow: hidden; }
+.legend h2 { margin: 0 0 .5em; font-size: 1.7em; } .legend div { display: flex; align-items: center; gap: .7em; font-size: 1.08em; padding: 0; line-height: 1.15; } .legend i { width: 1.55em; height: 1.55em; display: grid; place-content: center; color: ${C.ink}; } .legend i svg { width: 1.2em; height: 1.2em; display: block; } .legend img { width: 2.1em; height: 2.1em; margin: -.2em; }
 .keys { position: absolute; left: 1.8em; bottom: 1.4em; background: ${C.ink}ee; padding: .5em 1em; font-size: 1.12em; } .keys kbd { margin: 0 .3em 0 .9em; } .keys kbd:first-child { margin-left: 0; }
 .shop { position: absolute; left: 7%; top: 14%; width: 40em; background: ${C.ink}f5; padding: 0 0 1.2em; clip-path: ${step('.5em', '.25em')}; }
 .shop header { padding: 1.2em 1.7em 1em; color: ${C.ink}; } .shop header h2 { margin: 0; font-size: 2.35em; font-weight: 700; line-height: 1; letter-spacing: -.01em; } .shop header p { margin: .35em 0 0; font-size: 1.15em; font-weight: 600; }
@@ -148,7 +169,7 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 @keyframes ticketOut { from { transform: rotate(-1.6deg); } to { transform: translate(-80vw, 0) rotate(-8deg); } }
 @keyframes stamp { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } to { opacity: .92; transform: rotate(-14deg) scale(1); } }
 @media (max-width: 860px), (max-aspect-ratio: 8/5) {
-  .ticket { font-size: .72em; left: 57%; }
+  .ticket { font-size: .72em; left: 57%; } .ticket.slip { font-size: .5em; }
   .tl { width: 21em; } .job { padding-right: 1.5em; }
   .br { gap: .3em; font-size: .85em; } .mapbox { font-size: .85em; }
   .bl { max-width: 24em; gap: .4em; } .place h2 { font-size: 1.8em; }
@@ -160,4 +181,6 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 @media (max-height: 420px) and (min-aspect-ratio: 8/5) { .bc { left: 50%; width: 27em; } .bl { gap: .2em; } .place h2 { font-size: 1.5em; } .place h2 + p { display: none; } .plate { font-size: 1em; } }
 @media (max-height: 420px) { .pane { top: 5%; bottom: 3%; } .pane h2 { margin-bottom: .35em; } .pane .keymap table { font-size: 1.02em; } .cols.keymap { gap: .5em 1.5em; } }
 @media (prefers-reduced-motion: reduce) { #ui *, #ui *::before { animation-duration: .01s !important; transition: none !important; } }
+.say { position: absolute; right: 24%; bottom: 24%; display: none; min-width: 13em; background: ${C.ink}d6; padding: .5em .7em .6em; font-size: 1.12em; } .say.on { display: block; } .say.wait { opacity: .55; }
+.say h4 { margin: 0 0 .35em; font-size: 1em; color: ${C.lamp}; font-weight: 700; } .say div { padding: .22em .4em; font-weight: 600; } .say div.at { background: ${C.lamp}33; } .say kbd { margin-right: .6em; }
 `;

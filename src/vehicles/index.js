@@ -6,6 +6,8 @@ import { SPECS } from './specs.js';
 import { stepVehicle, initState, wrap, SEA_Y } from './physics.js';
 import { createVehicleRenderer } from './render.js';
 import { createStreet, kindOf, minSpeed, lossOf } from './street.js';
+import { createRescue } from './rescue.js';
+import { FAST_PAINTS } from './fast.js';
 
 // Health runs 1000 → 0. SMOKE: white smoke; SICK: dark smoke and an engine that misfires; FIRE: the engine
 // burns for BURN seconds, the last warning, and then it goes up. No crash or bullet can skip that fire.
@@ -13,6 +15,7 @@ const SMOKE = 500, SICK = 220, FIRE = 90, BURN = 6;
 const LIVE_CAP = 64; // vehicles simulated at once, boats at their moorings not counted
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const PAINTS = {
+  ...FAST_PAINTS,
   auto: [0xffffff], taxi: [0x08080a], bus: [0xb3121a], police: [0xeef0f2],
   scooter: [0x1d6fb8, 0xb8231f, 0xd9d9d6, 0x30343a, 0xe08a1e, 0x4e8f86, 0x7a2248],
   bike: [0x9c1418, 0x101216, 0x1c3f7c, 0x2f4a2c, 0x6a6d72],
@@ -29,7 +32,7 @@ const PAINTS = {
 };
 
 export default function create(G) {
-  let R = null, street = null, nextId = 1;
+  let R = null, street = null, rescue = null, nextId = 1;
   const rng = G.rng.stream('vehicles'), fxr = G.rng.stream('vehicle-fx');
   const env = { groundY: (x, z) => G.world.groundY(x, z), surface: (x, z) => G.world.surface(x, z), wet: 0 };
   const col = new THREE.Color();
@@ -199,9 +202,11 @@ export default function create(G) {
     if (!found.length) return;
     const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), sp = Math.hypot(v.vel.x, v.vel.z), y = v.pos.y + 0.5;
     // Street furniture gives way if there is enough speed behind the hit; otherwise it is solid.
-    if (sp > 2.2 && !s.water) for (let i = found.length - 1; i >= 0; i--) {
+    // Leaning on it does the same: with the throttle held against it for a moment, it goes over.
+    const lean = v.leanT > 0.35;
+    if ((sp > 2.2 || lean) && !s.water) for (let i = found.length - 1; i >= 0; i--) {
       const q = found[i], kind = kindOf(q);
-      if (!kind || !q.cells || sp < minSpeed(kind, s) || q.y1 < v.pos.y + 0.1 || q.y0 > v.pos.y + s.height) continue;
+      if (!kind || !q.cells || (!lean && sp < minSpeed(kind, s)) || q.y1 < v.pos.y + 0.1 || q.y0 > v.pos.y + s.height) continue;
       let hit = false, px = q.x, pz = q.z;
       for (const o of s.circles) {
         const cx = v.pos.x - fx * o, cz = v.pos.z - fz * o, dx = cx - q.x, dz = cz - q.z; let nx = q.x, nz = q.z, r = q.r || 0;
@@ -209,7 +214,7 @@ export default function create(G) {
         if ((cx - nx) ** 2 + (cz - nz) ** 2 < (s.hx + r + 0.06) ** 2) { hit = true; px = nx; pz = nz; break; }
       }
       if (!hit) continue;
-      street.strike(v, q, kind); C.remove(q); q.ref?.onBreak?.(v);
+      v.leanT = 0; street.strike(v, q, kind); C.remove(q); q.ref?.onBreak?.(v);
       if (q.tag === 'shelter') for (const o of found) if (o.tag === 'shelter' && Math.hypot(o.x - q.x, o.z - q.z) < 4.5) C.remove(o); // legs and roof come down together
       const k = 1 - lossOf(kind, s); v.vel.x *= k; v.vel.z *= k; counters.knocked++;
       if (nearCam(v, 100)) { emit('debris', px, v.pos.y + 0.5, pz, { count: 5 + kind.m / 12 | 0, dirX: v.vel.x / 8, dirZ: v.vel.z / 8 }); emit('dust', px, v.pos.y + 0.4, pz); }
@@ -333,6 +338,10 @@ export default function create(G) {
     }
     if (!nearCam(v, 85)) return;
     const phase = (step + v.id) % 3 === 0;
+    if (phase && v.surf === 'sand' && !v.tipped && (sp > 2.5 || v.spin > 0.05)) for (const w of s.wheelPos) if (w[3]) { // rooster tails off the back wheels
+      const [x, z] = W(w[0], w[1] + s.wheelR), k = Math.min(1, sp / 14 + v.spin * 0.5), l = sp || 1; emit('dust', x, v.pos.y + 0.12, z, { count: 1, color: 0xb89a6c, size: 0.5 + 0.8 * k, alpha: 0.25 + 0.4 * k, dirX: (-v.vel.x / l) * k, dirZ: (-v.vel.z / l) * k, up: 0.6 + k });
+    }
+    if (phase && v.wade && sp > 1.5) { const [x, z] = W(fxr.range(-1, 1) * s.hx, s.zF); emit('spray', x, SEA_Y + 0.4, z, { count: 1, size: 0.5 + sp * 0.06, dirX: v.vel.x / sp, dirZ: v.vel.z / sp }); }
     if (strong && phase) for (const w of s.wheelPos) if (w[3]) {
       const [x, z] = W(w[0], w[1] + 0.1);
       if (hard && v.slip > 0.5 && G.weather.wetness < 0.5) emit('smoke', x, v.pos.y + 0.15, z, { count: 1, color: 0xb9b7b2, size: 0.6 + 0.6 * v.slip, alpha: 0.26 * v.slip, life: 0.7, up: 0.5 });
@@ -428,11 +437,11 @@ export default function create(G) {
     async init() {
       const types = {};
       for (const [id, s] of Object.entries(SPECS)) types[id] = s;
-      R = createVehicleRenderer(G); street = createStreet(G);
+      R = createVehicleRenderer(G); street = createStreet(G); rescue = createRescue(G);
       for (const id of Object.keys(SPECS)) { R.buildType(id); await new Promise((r) => setTimeout(r, 0)); }
       // Hard cap for `G.vehicles.length`. Moored boats are allowed for here, so callers compare directly.
       Object.defineProperty(G, 'vehicleCap', { configurable: true, enumerable: true, get: () => { let n = LIVE_CAP; for (const v of G.vehicles) if (v.moor) n++; return n; } });
-      G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats, meter, street };
+      G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats, meter, street, rescue };
     },
     update(dt) {
       env.wet = G.weather.wetness;
@@ -470,8 +479,9 @@ export default function create(G) {
           if (v.kerbHit) { if (v.driver === 'player') G.cameraSys?.shake?.(v.kerbHit * 0.14); v.kerbHit = 0; }
           if (v.tipSlam) { v.damage(v.tipSlam * 14, { kind: 'crash', by: v.lastBy }); if (v.driver === 'player') { G.cameraSys?.shake?.(0.35); G.events.emit('vehicle:collision', { a: v, b: null, impulse: v.spec.mass * 3, dv: 3, x: v.pos.x, z: v.pos.z }); } v.dent[v.tipDir < 0 ? 2 : 3] = Math.min(1, v.dent[v.tipDir < 0 ? 2 : 3] + 0.2); v.tipSlam = 0; if (v.driver === 'player' && v.spec.twoWheeler) G.playerSys?.throwOff?.(4); }
           if (v.spec.water) { if (!v.destroyed) { v.sinkT = 0; v.sunk = false; } }
-          else if (v.surf === 'water') { v.sinkT += dt; if (v.sinkT > 0.6) v.sunk = true; if (v.sinkT > 7 && v !== G.player.vehicle && !v.destroyed) { v.destroyed = true; v.driver = null; } } else { v.sinkT = 0; v.sunk = false; }
-          if (Math.abs(v.vel.x) + Math.abs(v.vel.z) > 0.02 || v.driver) statics(v);
+          else if (v.surf === 'water' && !v.wade) { v.sinkT += dt; if (v.sinkT > 0.6) v.sunk = true; if (v.sinkT > 7 && v !== G.player.vehicle && !v.destroyed) { v.destroyed = true; v.driver = null; } } else { v.sinkT = 0; v.sunk = false; }
+          if (v.driver === 'player') rescue.watch(v, dt);
+          if (!v.freeing && (Math.abs(v.vel.x) + Math.abs(v.vel.z) > 0.02 || v.driver)) statics(v);
           if (v.spec.water && !v.driver && (v.pos.x - P.x) ** 2 + (v.pos.z - P.z) ** 2 > 90000) { v.asleep = true; v.vel.set(0, 0, 0); v.yawRate = 0; } // nobody sees it bob
           else if (!v.spec.water && !v.driver && Math.abs(v.vel.x) + Math.abs(v.vel.z) + Math.abs(v.yawRate) < 0.03 && Math.abs(v.vy) < 0.05 && Math.abs(v.rollV) < 0.02 && !v.righting) { if ((v.still += dt) > 0.7) { v.asleep = true; v.vel.set(0, 0, 0); v.yawRate = 0; v.speed = 0; } } else v.still = 0;
         }

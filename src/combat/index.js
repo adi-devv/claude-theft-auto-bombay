@@ -6,12 +6,20 @@ import { createFx } from './fx.js';
 import { createPickups } from './pickups.js';
 import { createRespawn } from './respawn.js';
 import { createTrace } from './trace.js';
+import { createHeld } from './held.js';
+import { createPeople } from './people.js';
+import { createStash } from './stash.js';
+import { createThrown, createScope } from './thrown.js';
+
+const NEW_GAME_CASH = 60; // three vada pav; the rest has to be earned
 
 export default function create(G) {
   const rng = G.rng.stream('combat');
   const dummies = []; // stand-in people when LIFE's peds are not available
   const trace = createTrace(G, dummies);
-  let fx, pickups, respawn, dummyMesh;
+  let fx, pickups, respawn, dummyMesh, held, people, stash, thrown, scope;
+  for (const id of ORDER) G.player.weapons[id] ||= { owned: false, ammo: 0, clip: 0 };
+  G.player.cash = Math.min(G.player.cash, NEW_GAME_CASH);
 
   const st = { cooldown: 0, reload: 0, reloadMax: 0, bloom: 0, melee: 0, meleeHit: false, combo: 0, sinceHurt: 99, crimeT: 0, heat: 0 };
   const count = { shots: 0, hits: 0, kills: 0, melee: 0, explosions: 0, damageTaken: 0, npcShots: 0 };
@@ -50,6 +58,7 @@ export default function create(G) {
   }
   function damagePlayer(amount, { by = null, kind = 'bullet', x, z } = {}) {
     const p = G.player;
+    if (kind === 'melee' && people) amount = people.blow(by, amount);
     if (!(amount > 0) || p.god || p.health <= 0 || respawn.down.kind || p.mode === 'dead' || p.mode === 'busted' || p.mode === 'cutscene') return 0;
     if (p.inCover && kind === 'bullet') amount *= 0.3;
     if (p.mode === 'driving' && kind === 'bullet') amount *= 0.55;
@@ -92,8 +101,11 @@ export default function create(G) {
 
   function damagePed(p, amount, info) {
     const before = p.health;
+    if (p.role === 'cop' && info.by?.role === 'cop') return; // a colleague's stray round does nothing (LIFE's rule)
+    if (before > 0) amount = people.before(p, amount, info);
     if (p.damage) p.damage(amount, info); else p.health = Math.max(0, p.health - amount);
     const dead = before > 0 && !(p.health > 0);
+    if (before > 0) people.after(p, amount, info, before);
     if (isPlayer(info.by)) {
       hit.t = G.time.t; hit.kill = dead; hit.kind = 'ped';
       if (before > 0) G.audio?.play?.(dead ? 'hitkill' : 'hitmark', { gain: 0.5 });
@@ -104,7 +116,8 @@ export default function create(G) {
   // ---------- one shot (all shooters) ----------
   function fire(shooter, weaponId, origin, dir, opts = {}) {
     const w = WEAPONS[weaponId];
-    if (!w || w.melee) return null;
+    if (!w || w.melee || w.thrown) return null;
+    if (shooter?.role === 'cop' && shooter.vehicle) return null; // the police get out before they shoot
     const mine = isPlayer(shooter), by = mine ? 'player' : shooter;
     const ignore = mine ? G.player.vehicle : shooter?.vehicle || shooter;
     let dx = dir.x, dy = dir.y, dz = dir.z;
@@ -112,7 +125,8 @@ export default function create(G) {
     const spread = (w.spread + (opts.bloom || 0)) * (opts.spreadMul || 1) * (mine ? 1 : 1.6);
     const h = Math.hypot(dx, dz) || 1e-4, rx = -dz / h, rz = dx / h; // right of the aim
     let last = null, struck = null;
-    if (!(mine && fx.kick(dx, dy, dz, weaponId))) fx.flash(origin.x + dx * 0.25, origin.y + dy * 0.25, origin.z + dz * 0.25, weaponId === 'shotgun' ? 0.62 : 0.4, 0.055);
+    if (!mine && shooter) people.spent(shooter, weaponId);
+    if (!(mine && held.kick(dx, dy, dz, weaponId))) fx.flash(origin.x + dx * 0.25, origin.y + dy * 0.25, origin.z + dz * 0.25, weaponId === 'shotgun' ? 0.62 : 0.4, 0.055);
     for (let i = 0; i < w.pellets; i++) {
       const a = rng.next() * 6.2832, r = Math.sqrt(rng.next()) * spread;
       const sx = Math.cos(a) * r, sy = Math.sin(a) * r;
@@ -125,8 +139,8 @@ export default function create(G) {
       if (t.kind === 'ped' || t.kind === 'vehicle' || t.kind === 'player') struck = t.target;
     }
     if (mine) count.shots++; else count.npcShots++;
-    G.events.emit('weapon:fired', { by, weapon: weaponId, x: origin.x, y: origin.y, z: origin.z, dir: { x: dx, y: dy, z: dz } });
-    G.audio?.play?.(weaponId, { x: origin.x, z: origin.z });
+    G.events.emit('weapon:fired', { by, weapon: weaponId, class: w.class, x: origin.x, y: origin.y, z: origin.z, dir: { x: dx, y: dy, z: dz } });
+    G.audio?.play?.(weaponId, { x: origin.x, z: origin.z, weapon: weaponId, class: w.class });
     // LIFE raises its own gunfire report from weapon:fired; only stand in when it is absent.
     if (mine && !G.wantedSys && st.crimeT <= 0) { st.crimeT = 1.2; crime('gunfire', w.noise, G.player.pos.x, G.player.pos.z); }
     return { kind: last.kind, target: struck, x: last.x, y: last.y, z: last.z };
@@ -139,7 +153,7 @@ export default function create(G) {
       if (t.head) dmg *= 2.1;
       const head = t.head;
       if (fx.blood) fx.blood(x, y, z, dx, dz, head); else particles('blood', x, y, z, { count: head ? 14 : 9, dx, dz, dirX: dx, dirZ: dz });
-      damagePed(target, dmg, { by, weapon: w.id, x, z, dirX: dx, dirZ: dz, head });
+      damagePed(target, dmg, { by, weapon: w.id, x, z, dirX: dx, dirZ: dz, head, hit: { x, y, z, dx, dz, head } });
       if (i < 2) G.audio?.play?.('flesh', { x, z });
     } else if (kind === 'player') {
       damagePlayer(dmg * 0.4, { by, kind: 'bullet', x: by?.pos?.x, z: by?.pos?.z });
@@ -209,7 +223,7 @@ export default function create(G) {
   }
   function startReload() {
     const p = G.player, w = WEAPONS[p.weapon], s = p.weapons[p.weapon];
-    if (w.melee || st.reload > 0 || s.clip >= w.clip || s.ammo <= 0) return false;
+    if (!w || w.melee || st.reload > 0 || s.clip >= w.clip || s.ammo <= 0) return false;
     st.reload = st.reloadMax = w.reload;
     G.audio?.play?.('reload', { gain: 0.6 });
     return true;
@@ -288,21 +302,35 @@ export default function create(G) {
     }
     if (p.mode !== 'foot' && p.mode !== 'driving') return;
     const drive = p.mode === 'driving';
-    ORDER.forEach((id, i) => { if (I.pressed(`weapon${i + 1}`)) weaponSelect(id); });
+    // Several weapons share a number key: again for the next one.
+    for (let k = 1; k <= 4; k++) if (I.pressed(`weapon${k}`)) {
+      const list = ORDER.filter((id) => WEAPONS[id].slot === k && p.weapons[id].owned), at = list.indexOf(p.weapon);
+      if (list.length) weaponSelect(list[(at + 1) % list.length]);
+    }
     if (I.look.wheel) cycle(I.look.wheel > 0 ? 1 : -1);
     if (!drive && I.pressed('reload')) startReload();
 
-    const held = I.down('fire'), now = I.pressed('fire');
+    const held_ = I.down('fire'), now = I.pressed('fire');
     if (w.melee) {
       if (drive) return;
-      if (now && st.melee <= 0 && st.cooldown <= 0) { st.melee = w.interval; st.meleeHit = false; st.cooldown = w.interval; G.audio?.play?.('swing', { gain: 0.5 }); }
+      if (now && st.melee <= 0 && st.cooldown <= 0) { st.melee = w.interval; st.meleeHit = false; st.cooldown = w.interval; G.audio?.play?.('swing', { gain: 0.5, weapon: w.id, class: w.class }); }
       if (st.melee > 0) {
         st.melee -= dt;
         if (!st.meleeHit && st.melee <= w.interval - w.windup) { st.meleeHit = true; punch(w); }
       }
       return;
     }
-    if (!held || st.cooldown > 0 || st.reload > 0) return;
+    if (w.thrown) {
+      if (drive) return;
+      if (now && s.clip > 0 && st.melee <= 0 && st.cooldown <= 0) { st.melee = w.interval; st.meleeHit = false; st.cooldown = w.interval; G.audio?.play?.('swing', { gain: 0.4 }); }
+      else if (now && s.clip <= 0 && s.ammo <= 0) { G.audio?.play?.('empty', {}); G.ui?.toast?.(`No ${w.name} left`, 'bad'); }
+      if (st.melee > 0) {
+        st.melee -= dt;
+        if (!st.meleeHit && st.melee <= w.interval - w.windup) { st.meleeHit = true; solveAim(w); s.clip--; count.shots++; thrown.toss('player', w.id, O, D); }
+      } else if (s.clip <= 0 && s.ammo > 0) startReload();
+      return;
+    }
+    if (!held_ || st.cooldown > 0 || st.reload > 0) return;
     if (s.clip <= 0) {
       if (!startReload() && now) { G.audio?.play?.('empty', {}); if (s.ammo <= 0) G.ui?.toast?.(`Out of ${w.name} ammo`, 'bad'); }
       return;
@@ -329,10 +357,11 @@ export default function create(G) {
     }
     if (best) {
       st.combo = (st.combo + 1) % 3;
-      const heavy = st.combo === 0;
-      damagePed(best, w.dmg * (heavy ? 1.9 : 1) * (0.9 + rng.next() * 0.2), { by: 'player', weapon: 'fist', x: p.pos.x, z: p.pos.z, dirX: fx0, dirZ: fz0, heavy });
-      G.audio?.play?.('punch', { x: best.pos.x, z: best.pos.z });
-      G.cameraSys?.shake?.(heavy ? 0.2 : 0.08);
+      const heavy = st.combo === 0, dx = best.pos.x - p.pos.x, dz = best.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+      damagePed(best, w.dmg * (heavy ? 1.9 : 1) * (0.9 + rng.next() * 0.2), { by: 'player', weapon: w.id, x: p.pos.x, z: p.pos.z, dirX: w.id === 'fist' ? fx0 : dx / d, dirZ: w.id === 'fist' ? fz0 : dz / d, heavy, part: w.id === 'bat' && heavy ? 'head' : 'body' });
+      G.audio?.play?.(w.id === 'knife' ? 'flesh' : 'punch', { x: best.pos.x, z: best.pos.z, weapon: w.id, class: w.class });
+      if (w.id !== 'fist') particles('blood', best.pos.x - (dx / d) * 0.2, (best.pos.y || 0) + (heavy ? 1.6 : 1.25), best.pos.z - (dz / d) * 0.2, { count: w.id === 'knife' ? 9 : 5, dirX: dx / d, dirZ: dz / d });
+      G.cameraSys?.shake?.((heavy ? 0.2 : 0.08) + w.push * 0.03);
       return;
     }
     for (const v of G.vehicles) {
@@ -390,16 +419,21 @@ export default function create(G) {
     name: 'combat',
     async init() {
       fx = createFx(G);
-      pickups = createPickups(G, money);
+      held = createHeld(G, fx); scope = createScope(G);
+      pickups = createPickups(G, money, held);
+      people = createPeople(G, { spawnPickup: pickups.spawn, crime, decal, particles });
+      thrown = createThrown(G, { trace, damagePed, damagePlayer, particles, decal, crime, dummies });
+      stash = createStash(G, { spawnPickup: pickups.spawn, people }); pickups.onTake(stash.take); stash.sync();
       respawn = createRespawn(G, money);
       G.combat = {
         weapons: WEAPONS, order: ORDER, fire, explode, damagePlayer, money, spawnDummy, dummies,
-        footpathNear: respawn.footpathNear,
+        footpathNear: respawn.footpathNear, people, stash, thrown, held, arm: people.arm,
+        get scoped() { return scope.on; },
         select: weaponSelect, reload: startReload, trace,
         give: pickups.give, spawnPickup: pickups.spawn,
         state: st, hit, hurt, down: respawn.down, counters: count,
         get reloading() { return st.reload > 0; },
-        get spread() { const w = WEAPONS[G.player.weapon]; return w.melee ? 0 : w.spread + st.bloom + (G.player.aiming ? 0 : 0.006); },
+        get spread() { const w = WEAPONS[G.player.weapon]; return w.melee || w.thrown ? 0 : w.spread + st.bloom + (G.player.aiming ? 0 : 0.006); },
       };
     },
     update(dt) {
@@ -411,17 +445,18 @@ export default function create(G) {
       if (respawn.down.kind) kick.yaw = kick.pitch = 0; else settle(dt);
       if (!respawn.down.kind) trigger(dt);
       for (let i = blasts.length - 1; i >= 0; i--) if ((blasts[i].wait -= dt) <= 0) detonate(blasts.splice(i, 1)[0]);
-      // Health comes back slowly, only up to half, and only once the trouble has passed.
+      // Health does not come back by itself: it is eaten (player/eating.js) or picked up.
       st.sinceHurt += dt;
-      if (p.health > 0 && p.health < 50 && st.sinceHurt > 7) p.health = Math.min(50, p.health + 3.5 * dt);
+      for (const id of ORDER) { const w = WEAPONS[id], s = p.weapons[id]; if (s.clip > w.clip && (w.clip < 12 || w.thrown) && id !== 'shotgun') s.clip = w.clip; }
+      people.update(dt); thrown.update(dt); held.update(dt); scope.update(); stash.update(dt);
       updateDummies(dt);
       pickups.update(dt);
       fx.update(dt);
     },
-    frame() { fx.frame(); pickups.frame(); frameDummies(); },
+    frame() { held.frame(() => { pickups.frame(); for (const b of thrown.air) held.loose(b.id, b.x, b.y, b.z, b.t * 3, 0, b.t * 13); }); frameDummies(); scope.frame(); },
     telemetry() {
       const w = G.player.weapon, s = G.player.weapons[w];
-      return { ...count, weapon: w, clip: s.clip === Infinity ? null : s.clip, ammo: s.ammo === Infinity ? null : s.ammo, reloading: st.reload > 0, down: respawn.down.kind, downs: respawn.down.count, pickups: G.pickups.length, collected: pickups.collected, dummies: dummies.length };
+      return { ...count, weapon: w, clip: s.clip === Infinity ? null : s.clip, ammo: s.ammo === Infinity ? null : s.ammo, reloading: st.reload > 0, down: respawn.down.kind, downs: respawn.down.count, pickups: G.pickups.length, collected: pickups.collected, dummies: dummies.length, people: people.stats, thrown: thrown.stats, found: stash.found.size, hidden: stash.spots.length };
     },
   };
 }

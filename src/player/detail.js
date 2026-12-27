@@ -40,7 +40,7 @@ vec3 cCol = vColor.rgb; bool cArm = cFrac > 0.5 && ((cSlot > 0.5 && cSlot < 1.5)
 if (cSlot < 0.5) {
   cRough = 0.6;
   vec4 mottle = cNd(vBind * 34.0), pore = cNd((vBind + vBind.yzx * 0.71 - vBind.zxy * 0.43) * 430.0); float fp = cSm(0.00042, 0.0002, aaB); // off-axis, and gone before its cells near a pixel: a lattice in step with the screen is moire
-  cCol *= 0.88 + 0.22 * mottle.x; { vec4 big = cNd(vBind * 11.0 + 5.0); cCol = mix(cCol, cCol * vec3(1.1, 0.9, 0.85), cSm(0.35, 0.75, big.x) * 0.6); cG += big.yzw * 0.05 + mottle.yzw * 0.045 * cSm(0.006, 0.002, aaB); } cCol *= 1.0 + 0.10 * (pore.x - 0.5) * fp; cG += pore.yzw * 0.05 * fp;
+  cCol *= 0.88 + 0.22 * mottle.x; { vec4 big = cNd(vBind * 11.0 + 5.0); cCol = mix(cCol, cCol * vec3(1.1, 0.9, 0.85), cSm(0.35, 0.75, big.x) * 0.3); cG += big.yzw * 0.025 + mottle.yzw * 0.045 * cSm(0.006, 0.002, aaB); } cCol *= 1.0 + 0.10 * (pore.x - 0.5) * fp; cG += pore.yzw * 0.05 * fp;
   if (vBind.y > 1.3 && vBind.y < 1.53) cCol *= mix(0.62, 1.0, clamp(cSm(1.538, 1.475, vBind.y), 0.0, 1.0));
   if (vBind.y < 0.91 && ax > 0.16) { // hands: paler palm, creases over the knuckles
     float t = (0.803 - vBind.y) / 0.07, back = cSm(0.219, 0.228, ax - 0.012 * clamp(t, 0.0, 1.0) * 0.0);
@@ -51,13 +51,13 @@ if (cSlot < 0.5) {
   if (vBind.y > 1.49) { float sc = cSm(0.02, 0.5, (cFrac > 0.5 ? cFrac - 0.58 : cFrac) / 0.42); cCol = mix(cCol, cCol * 0.11, min(1.0, sc * (0.85 + 0.3 * mix(0.5, pore.x, fp)))); cRough = mix(cRough, 0.7, sc); } // roots under hair and beard: their edges end on dark skin
   if (vBind.y > 1.49 && vBind.z < -0.02 && ax < 0.08) {
     float y = vBind.y, wm = cFlag;
-    cCol *= 1.0 - 0.22 * cSm(0.021, 0.0, length(vec2(ax - 0.029, (y - 1.6305) * 1.5))) - 0.12 * cSm(0.012, 0.0, length(vec2(ax - 0.014, (y - 1.647) * 0.8)));
+    cCol *= 1.0 - 0.10 * cSm(0.021, 0.0, length(vec2(ax - 0.029, (y - 1.6305) * 1.5))) - 0.08 * cSm(0.012, 0.0, length(vec2(ax - 0.014, (y - 1.647) * 0.8)));
     cCol = mix(cCol, cCol * vec3(1.07, 0.92, 0.89), 0.55 * cSm(0.034, 0.0, length(vec2(ax - 0.045, y - 1.6))) + 0.45 * cSm(0.018, 0.0, length(vec2(ax, y - 1.604))));
     { // the folds of a face: nose wing to mouth corner, under the eye, across the forehead and beside the eyes of older men
       float old = step(4.5, cPat) * (1.0 - wm), wr = 0.55 + 0.45 * old - 0.3 * wm, t = clamp((1.603 - y) / 0.034, 0.0, 1.0), nl = ax - (0.0175 + 0.0165 * t + 0.003 * sin(t * 3.14)), fw = max(aaB, 0.0013), fine2 = cSm(0.0011, 0.0005, aaB); // further off, lines round the eyes read as spectacles
-      float f1 = cBand(nl, 0.0012, fw) * cSm(0.0, 0.18, t) * cSm(1.0, 0.75, t); cCol *= 1.0 - 0.42 * wr * f1; cG.x += sign(vBind.x) * wr * 0.7 * cBand(nl, 0.004, 0.003) * sign(nl) * cSm(0.0, 0.2, t) * cSm(1.0, 0.7, t);
-      float eb = y - (1.6295 - 0.0035 * (1.0 - cSq((ax - 0.031) / 0.017))), f2 = cBand(eb, 0.0009, fw) * cSm(0.018, 0.010, abs(ax - 0.031)); cCol *= 1.0 - 0.3 * wr * f2 * fine2; cG.y += 0.45 * wr * fine2 * cBand(eb, 0.0028, 0.002) * sign(eb) * cSm(0.018, 0.01, abs(ax - 0.031));
-      float fy = (y - 1.674 - 0.0025 * cos(ax * 60.0)) / 0.0085, fl = abs(fract(fy) - 0.5), f3 = old * (1.0 - cSm(0.05, 0.05 + max(0.12, aaB * 200.0), fl)) * step(0.0, fy) * step(fy, 3.0) * cSm(0.05, 0.03, ax); cCol *= 1.0 - 0.3 * f3;
+      float f1 = cBand(nl, 0.0012, fw) * cSm(0.0, 0.18, t) * cSm(1.0, 0.75, t); cCol *= 1.0 - 0.2 * wr * f1; cG.x += sign(vBind.x) * wr * 0.15 * cBand(nl, 0.004, 0.003) * sign(nl) * cSm(0.0, 0.2, t) * cSm(1.0, 0.7, t);
+      float eb = y - (1.6275 - 0.0035 * (1.0 - cSq((ax - 0.031) / 0.017))), f2 = cBand(eb, 0.0009, fw) * cSm(0.018, 0.010, abs(ax - 0.031)); cCol *= 1.0 - 0.16 * wr * f2 * fine2; cG.y += 0.25 * wr * fine2 * cBand(eb, 0.0028, 0.002) * sign(eb) * cSm(0.018, 0.01, abs(ax - 0.031));
+      float fy = (y - 1.674 - 0.0025 * cos(ax * 60.0)) / 0.0085, fl = abs(fract(fy) - 0.5), f3 = old * (1.0 - cSm(0.05, 0.05 + max(0.12, aaB * 200.0), fl)) * step(0.0, fy) * step(fy, 3.0) * cSm(0.05, 0.03, ax); cCol *= 1.0 - 0.14 * f3;
       cCol *= 1.0 + 0.10 * cSm(0.007, 0.001, ax) * step(1.6, y) * step(y, 1.655);
     }
     float hairy = step(5.5, cPat), st = max(cSm(1.592, 1.574, y - ax * 0.35), cBand(y - 1.585 + ax * 0.15, 0.007, 0.004) * cSm(0.036, 0.026, ax)) * cSm(0.078, 0.045, ax) * cSm(-0.02, -0.06, vBind.z);
@@ -73,8 +73,8 @@ if (cSlot < 0.5) {
     cCol *= 1.0 - 0.6 * cBand(y - 1.5707 + 0.001 * cx, 0.0009, max(aaB, 0.0007)) * cSm(0.0265, 0.018, ax);
     cCol *= 1.0 - 0.65 * cSm(0.0044, 0.0014, length(vec2(ax - 0.0085, (y - 1.5985) * 1.6)));
     // Eye opening: an almond between the lids. Close-up heads have eyeballs behind it.
-    vec2 e = vec2(ax - 0.031, y - 1.6397); float u = clamp(e.x / 0.0142, -1.0, 1.0), k = 1.0 - u * u, bot = -0.0029 * k + 0.0011 * u, top = mix(0.0038 * k * (1.0 + 0.14 * u) + 0.0011 * u, bot + 0.0002, vAux.y);
-    float open = cSm(top + aaB * 0.6, top - aaB * 0.6, e.y) * cSm(bot - aaB * 0.6, bot + aaB * 0.6, e.y) * step(abs(e.x), 0.0142);
+    vec2 e = vec2(ax - 0.031, y - 1.6397); float u = clamp(e.x / 0.0148, -1.0, 1.0), k = 1.0 - u * u, bot = -0.0040 * k * (1.0 + 0.1 * u) + 0.0009 * u, top = mix((0.0050 + 0.0004 * wm) * k * (1.0 - 0.12 * u) + 0.0009 * u, bot + 0.0002, vAux.y);
+    float open = cSm(top + aaB * 0.6, top - aaB * 0.6, e.y) * cSm(bot - aaB * 0.6, bot + aaB * 0.6, e.y) * step(abs(e.x), 0.0148);
     if (cFrac > 0.5) { if (open > 0.5) discard; }
     else {
       open *= min(1.0, 0.006 / aaB); float ir = length(vec2(e.x - vAux.z * 0.0035 * sign(vBind.x), e.y - 0.0003));
@@ -84,19 +84,19 @@ if (cSlot < 0.5) {
     }
     float edge = cSm(0.0172, 0.0125, abs(e.x)), lash = cBand(e.y - top - 0.0005, 0.0006 + wm * 0.0006, max(aaB * 0.6, 0.0006)) * edge;
     cCol = mix(cCol, vec3(0.02, 0.013, 0.011), lash * 0.85); cCol = mix(cCol, cCol * vec3(0.72, 0.56, 0.52), cBand(e.y - bot + 0.0005, 0.0008, max(aaB * 0.7, 0.0005)) * edge * (0.7 + wm * 0.3));
-    float cr = e.y - top - 0.0038 - 0.0012 * k; float lidF = cSm(0.0011, 0.0005, aaB); cCol *= 1.0 - 0.34 * lidF * cBand(cr, 0.0008, 0.0012) * edge; cG.y += 0.5 * lidF * cBand(cr, 0.0014, 0.0012) * sign(cr) * -edge;
-    cCol *= 1.0 - 0.24 * cBand(y - 1.6495, 0.0035, 0.0045) * cSm(0.008, 0.017, ax) * cSm(0.052, 0.04, ax); // the brow's soft shade on the upper lid
+    float cr = e.y - top - 0.0038 - 0.0012 * k; float lidF = cSm(0.0011, 0.0005, aaB); cCol *= 1.0 - 0.28 * lidF * cBand(cr, 0.0008, 0.0012) * edge; cG.y += 0.5 * lidF * cBand(cr, 0.0014, 0.0012) * sign(cr) * -edge;
+    cCol *= 1.0 - 0.10 * cBand(y - 1.6510, 0.0035, 0.0045) * cSm(0.008, 0.017, ax) * cSm(0.052, 0.04, ax); // the brow's soft shade on the upper lid
     // Brows: short hairs leaning outwards, thinner towards the temple, with soft edges.
     float bu = clamp((ax - 0.0125) / 0.037, 0.0, 1.0), by = 1.6578 + 0.0062 * sin(bu * 2.1) - 0.0015 * bu, bw = (0.0040 - wm * 0.0015) * (1.0 - 0.6 * bu * bu), fb = cSm(0.0006, 0.00025, aaB);
     float bh = cNoise(vec3((ax - (y - by) * 1.3) * 900.0, y * 90.0, 7.0)), brow = cSm(bw + 0.0018, bw - 0.0016, abs(y - by) + (bh - 0.5) * 0.003 * fb) * cSm(0.0085, 0.0165, ax) * cSm(0.0525, 0.044, ax);
-    cCol = mix(cCol, vec3(0.022, 0.016, 0.013), brow * mix(0.72, 0.5 + 0.55 * bh, fb));
+    cCol = mix(cCol, vec3(0.022, 0.016, 0.013), brow *  mix(0.72, 0.5 + 0.55 * bh, fb));
     if (wm > 0.5) cCol = mix(cCol, vec3(0.42, 0.012, 0.02), cSm(0.0034, 0.0026, length(vec2(vBind.x, y - 1.668))));
   }
 } else if (cSlot > 10.5 && cSlot < 11.5) { // eyeball
   vec2 e = vec2(ax - 0.031, vBind.y - 1.6397); float sg = sign(vBind.x), r = length(vec2(e.x - vAux.z * 0.0036 * sg, e.y - 0.0003)), an = atan(e.y, e.x);
   cCol = vec3(0.36, 0.325, 0.29) * mix(vec3(1.0), vec3(0.95, 0.72, 0.66), cSm(0.006, 0.013, abs(e.x)));
   float ir = cSm(0.0070, 0.0062, r); cCol = mix(cCol, mix(vec3(0.09, 0.037, 0.014), vec3(0.05, 0.02, 0.008), 0.5 + 0.5 * sin(an * 23.0)) * (0.6 + 0.8 * cSm(0.0060, 0.0032, r)), ir); cCol = mix(cCol, vec3(0.008), max(cBand(r - 0.0064, 0.0005, 0.0005) * 0.7, cSm(0.0030, 0.0025, r)));
-  cCol *= mix(0.32, 1.0, cSm(0.0046, 0.0010, e.y)) * mix(0.6, 1.0, cSm(0.0150, 0.0095, abs(e.x))) * mix(0.75, 1.0, cSm(-0.005, -0.002, e.y)); // the lids' shadow
+  cCol *= mix(0.45, 1.0, cSm(0.0056, 0.0022, e.y)) * mix(0.6, 1.0, cSm(0.0150, 0.0095, abs(e.x))) * mix(0.75, 1.0, cSm(-0.005, -0.002, e.y)); // the lids' shadow
   cCol += vec3(0.6) * cSm(0.0013, 0.0007, length(vec2(e.x * sg - 0.0019, e.y - 0.0016))) + vec3(0.12) * cSm(0.0014, 0.0005, length(vec2(e.x * sg + 0.0021, e.y + 0.0020))); cRough = 0.12;
 } else if (cSlot > 12.5) { cCol = mix(cCol * 1.25, vec3(0.5, 0.3, 0.25), 0.35); cRough = 0.32; // nails
 } else if ((cSlot > 3.5 && cSlot < 4.5) || (cSlot > 9.5 && cSlot < 10.5)) {

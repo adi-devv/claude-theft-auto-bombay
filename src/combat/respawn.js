@@ -69,7 +69,7 @@ export function createRespawn(G, money) {
     down.place = place.name || base.name || '';
     if (busted) {
       down.cost = Math.min(pl.cash, 500 + 750 * Math.max(1, down.stars || 1));
-      for (const id of ['pistol', 'shotgun', 'rifle']) Object.assign(pl.weapons[id], { owned: false, ammo: 0, clip: 0 });
+      for (const id in pl.weapons) if (id !== 'fist') Object.assign(pl.weapons[id], { owned: false, ammo: 0, clip: 0 });
       pl.weapon = 'fist';
     } else down.cost = Math.min(pl.cash, Math.max(200, Math.min(5000, Math.round(pl.cash * 0.1))));
     if (down.cost) money(-down.cost, busted ? 'fine' : 'hospital');

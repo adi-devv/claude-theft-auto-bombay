@@ -1,0 +1,1057 @@
+{
+ "suite": "cars",
+ "about": "Sand, wedges, the reset key, and the fast cars.",
+ "defaults": {
+  "seed": 1947,
+  "traffic": 0,
+  "peds": 0,
+  "hud": 0
+ },
+ "scenarios": [
+  {
+   "name": "sand-sedan",
+   "about": "sedan: from Marine Drive on to the Chowpatty sand and back to the road, by keys alone.",
+   "params": {
+    "veh": "sedan",
+    "pos": "chowpatty",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md4'), p = RN.offsetPoint(r, r.length * 0.9, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading - 1.2; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "assert": "__game.G.world.surface(__game.G.player.vehicle.pos.x, __game.G.player.vehicle.pos.z) === 'road'",
+     "msg": "starts on Marine Drive"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 900 && !(v.surf === 'sand' && Math.hypot(v.pos.x + 628, v.pos.z + 873) > 22)) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'sand' && Math.hypot(v.pos.x + 628, v.pos.z + 873) > 22"
+    },
+    {
+     "assert": "__game.G.player.vehicle.surf === 'sand'",
+     "msg": "reaches the sand"
+    },
+    {
+     "shot": "on-sand",
+     "settle": 0
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 1500 && !(v.surf === 'road' && G.world.surface(v.pos.x, v.pos.z) === 'road')) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'road' && G.world.surface(v.pos.x, v.pos.z) === 'road'"
+    },
+    {
+     "assert": "__game.G.world.surface(__game.G.player.vehicle.pos.x, __game.G.player.vehicle.pos.z) === 'road'",
+     "msg": "gets back to the road"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "__game.G.player.vehicle.health > 700",
+     "msg": "and is not wrecked by it"
+    }
+   ]
+  },
+  {
+   "name": "sand-scooter",
+   "about": "scooter: from Marine Drive on to the Chowpatty sand and back to the road, by keys alone.",
+   "params": {
+    "veh": "scooter",
+    "pos": "chowpatty",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md4'), p = RN.offsetPoint(r, r.length * 0.9, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading - 1.2; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "assert": "__game.G.world.surface(__game.G.player.vehicle.pos.x, __game.G.player.vehicle.pos.z) === 'road'",
+     "msg": "starts on Marine Drive"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 900 && !(v.surf === 'sand' && Math.hypot(v.pos.x + 628, v.pos.z + 873) > 22)) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'sand' && Math.hypot(v.pos.x + 628, v.pos.z + 873) > 22"
+    },
+    {
+     "assert": "__game.G.player.vehicle.surf === 'sand'",
+     "msg": "reaches the sand"
+    },
+    {
+     "shot": "on-sand",
+     "settle": 0
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 1500 && !(v.surf === 'road' && G.world.surface(v.pos.x, v.pos.z) === 'road')) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'road' && G.world.surface(v.pos.x, v.pos.z) === 'road'"
+    },
+    {
+     "assert": "__game.G.world.surface(__game.G.player.vehicle.pos.x, __game.G.player.vehicle.pos.z) === 'road'",
+     "msg": "gets back to the road"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "__game.G.player.vehicle.health > 700",
+     "msg": "and is not wrecked by it"
+    }
+   ]
+  },
+  {
+   "name": "sand-bus",
+   "about": "bus: from Marine Drive on to the Chowpatty sand and back to the road, by keys alone.",
+   "params": {
+    "veh": "bus",
+    "pos": "chowpatty",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md4'), p = RN.offsetPoint(r, r.length * 0.9, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading - 1.2; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "assert": "__game.G.world.surface(__game.G.player.vehicle.pos.x, __game.G.player.vehicle.pos.z) === 'road'",
+     "msg": "starts on Marine Drive"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 900 && !(v.surf === 'sand' && Math.hypot(v.pos.x + 628, v.pos.z + 873) > 22)) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'sand' && Math.hypot(v.pos.x + 628, v.pos.z + 873) > 22"
+    },
+    {
+     "assert": "__game.G.player.vehicle.surf === 'sand'",
+     "msg": "reaches the sand"
+    },
+    {
+     "shot": "on-sand",
+     "settle": 0
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 1500 && !(v.surf === 'road' && G.world.surface(v.pos.x, v.pos.z) === 'road')) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'road' && G.world.surface(v.pos.x, v.pos.z) === 'road'"
+    },
+    {
+     "assert": "__game.G.world.surface(__game.G.player.vehicle.pos.x, __game.G.player.vehicle.pos.z) === 'road'",
+     "msg": "gets back to the road"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "__game.G.player.vehicle.health > 700",
+     "msg": "and is not wrecked by it"
+    }
+   ]
+  },
+  {
+   "name": "sand-super1",
+   "about": "super1: from Marine Drive on to the Chowpatty sand and back to the road, by keys alone.",
+   "params": {
+    "veh": "super1",
+    "pos": "chowpatty",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md4'), p = RN.offsetPoint(r, r.length * 0.9, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading - 1.2; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "assert": "__game.G.world.surface(__game.G.player.vehicle.pos.x, __game.G.player.vehicle.pos.z) === 'road'",
+     "msg": "starts on Marine Drive"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 900 && !(v.surf === 'sand' && Math.hypot(v.pos.x + 628, v.pos.z + 873) > 22)) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'sand' && Math.hypot(v.pos.x + 628, v.pos.z + 873) > 22"
+    },
+    {
+     "assert": "__game.G.player.vehicle.surf === 'sand'",
+     "msg": "reaches the sand"
+    },
+    {
+     "shot": "on-sand",
+     "settle": 0
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 1500 && !(v.surf === 'road' && G.world.surface(v.pos.x, v.pos.z) === 'road')) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'road' && G.world.surface(v.pos.x, v.pos.z) === 'road'"
+    },
+    {
+     "assert": "__game.G.world.surface(__game.G.player.vehicle.pos.x, __game.G.player.vehicle.pos.z) === 'road'",
+     "msg": "gets back to the road"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "__game.G.player.vehicle.health > 700",
+     "msg": "and is not wrecked by it"
+    }
+   ]
+  },
+  {
+   "name": "shallows",
+   "about": "Into the wet sand and out again: the shallows slow a car, they do not kill it.",
+   "params": {
+    "veh": "sedan",
+    "pos": "chowpatty",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; let x = -660, z = -840; while (G.world.surface(x, z) !== 'water') { x -= 0.35; z += 0.94; } v.pos.x = x - 0.3; v.pos.z = z + 0.8; v.heading = Math.atan2(-0.35, -0.94); v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "step": 120
+    },
+    {
+     "assert": "!__game.G.player.vehicle.sunk && __game.G.player.vehicle.wade",
+     "msg": "standing in the shallows, not flooded"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 900 && !(v.surf === 'sand')) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "v.surf === 'sand'"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "__game.G.player.vehicle && __game.G.player.vehicle.surf === 'sand'",
+     "msg": "backs out on to dry sand"
+    }
+   ]
+  },
+  {
+   "name": "wedged",
+   "about": "A bus wedged between a tree and a building, throttle held: freed in under 6 s.",
+   "params": {
+    "veh": "bus",
+    "pos": "oval",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const C = G.world.colliders, c = Math.cos(0), x = -170, z = 120; v.pos.x = x; v.pos.z = z; v.heading = 0; for (const [a, b, w, d] of [[-1.75, 0, 0.4, 5.2], [1.75, 0, 0.4, 5.2], [0, -5.4, 1.6, 0.4], [0, 5.4, 1.6, 0.4]]) C.addBox(x + a, z + b, w, d, 0, { y0: 0, y1: 3, tag: 'wall' }); v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "step": 90
+    },
+    {
+     "assert": "Math.hypot(__game.G.player.vehicle.pos.x + 170, __game.G.player.vehicle.pos.z - 120) < 1",
+     "msg": "it really is wedged"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle; let i = 0; while (i++ < 700 && !(Math.hypot(v.pos.x + 170, v.pos.z - 120) > 9)) __game.step(1); return { steps: i, x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), surf: v.surf, kmh: +(v.speed * 3.6).toFixed(0), hp: Math.round(v.health) }; })()",
+     "as": "Math.hypot(v.pos.x + 170, v.pos.z - 120) > 9"
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "assert": "Math.hypot(__game.G.player.vehicle.pos.x + 170, __game.G.player.vehicle.pos.z - 120) > 9",
+     "msg": "freed and driving off"
+    },
+    {
+     "assert": "__game.G.vehicleSys.rescue.stats.freed >= 1",
+     "msg": "by the rescue"
+    }
+   ]
+  },
+  {
+   "name": "reset-key",
+   "about": "U held: an overturned car goes back on a lane; refused when moving fast or at three stars.",
+   "params": {
+    "veh": "sedan",
+    "pos": "oval",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle; __game.G.vehicleSys.tipOver(v, 1); __game.step(90); })()"
+    },
+    {
+     "assert": "__game.G.player.vehicle.tipped",
+     "msg": "on its side"
+    },
+    {
+     "eval": "__game.G.player.wanted = 3"
+    },
+    {
+     "down": "KeyU"
+    },
+    {
+     "step": 70
+    },
+    {
+     "up": "KeyU"
+    },
+    {
+     "step": 3
+    },
+    {
+     "assert": "__game.G.player.vehicle.tipped",
+     "msg": "refused at three stars"
+    },
+    {
+     "eval": "__game.G.player.wanted = 0"
+    },
+    {
+     "down": "KeyU"
+    },
+    {
+     "step": 70
+    },
+    {
+     "up": "KeyU"
+    },
+    {
+     "step": 30
+    },
+    {
+     "assert": "(() => { const G = __game.G, v = __game.G.player.vehicle, q = G.world.roadnet.nearest(v.pos.x, v.pos.z, 30); return !v.tipped && Math.abs(v.roll) < 0.1 && G.world.surface(v.pos.x, v.pos.z) === 'road' && Math.abs(Math.sin(q.heading - v.heading)) < 0.12; })()",
+     "msg": "upright on a lane, facing along it"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "step": 150
+    },
+    {
+     "down": "KeyU"
+    },
+    {
+     "step": 70
+    },
+    {
+     "up": [
+      "KeyU",
+      "KeyW"
+     ]
+    },
+    {
+     "assert": "__game.G.vehicleSys.rescue.stats.resets === 1 && __game.G.player.vehicle.speed > 3",
+     "msg": "refused on the move"
+    }
+   ]
+  },
+  {
+   "name": "drive-sports4",
+   "about": "sports4: 0–100, braking and a corner on Marine Drive, by keys.",
+   "params": {
+    "veh": "sports4",
+    "pos": "marine-drive",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "assert": "__game.G.player.vehicle?.type === 'sports4'",
+     "msg": "spawned by veh="
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 30, -6); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle; let i = 0; while (v.speed < 27.78 && i++ < 900) __game.step(1); return window._t = i / 60; })()",
+     "as": "zeroTo100"
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "assert": "window._t < 6.5",
+     "msg": "0–100 km/h in under 6.5 s"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle, x = v.pos.x, z = v.pos.z; let i = 0; while (v.speed > 0.5 && i++ < 600) __game.step(1); return window._b = Math.hypot(v.pos.x - x, v.pos.z - z); })()",
+     "as": "brake100"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "window._b < 45",
+     "msg": "stops from 100 in under 45 m"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 60, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.health = 1000; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "step": 110
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.reset()"
+    },
+    {
+     "down": "KeyD"
+    },
+    {
+     "step": 74
+    },
+    {
+     "assert": "__game.G.player.vehicle.health === 1000",
+     "msg": "without touching anything"
+    },
+    {
+     "up": [
+      "KeyD",
+      "KeyW"
+     ]
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.read()",
+     "as": "corner"
+    },
+    {
+     "assert": "__game.G.vehicleSys.meter.read().peakLatG > 0.6 && __game.G.vehicleSys.meter.driftDeg < 35",
+     "msg": "turns, and does not spin"
+    },
+    {
+     "shot": "driving"
+    }
+   ]
+  },
+  {
+   "name": "drive-sports5",
+   "about": "sports5: 0–100, braking and a corner on Marine Drive, by keys.",
+   "params": {
+    "veh": "sports5",
+    "pos": "marine-drive",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "assert": "__game.G.player.vehicle?.type === 'sports5'",
+     "msg": "spawned by veh="
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 30, -6); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle; let i = 0; while (v.speed < 27.78 && i++ < 900) __game.step(1); return window._t = i / 60; })()",
+     "as": "zeroTo100"
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "assert": "window._t < 7",
+     "msg": "0–100 km/h in under 7 s"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle, x = v.pos.x, z = v.pos.z; let i = 0; while (v.speed > 0.5 && i++ < 600) __game.step(1); return window._b = Math.hypot(v.pos.x - x, v.pos.z - z); })()",
+     "as": "brake100"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "window._b < 46",
+     "msg": "stops from 100 in under 46 m"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 60, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.health = 1000; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "step": 110
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.reset()"
+    },
+    {
+     "down": "KeyD"
+    },
+    {
+     "step": 74
+    },
+    {
+     "assert": "__game.G.player.vehicle.health === 1000",
+     "msg": "without touching anything"
+    },
+    {
+     "up": [
+      "KeyD",
+      "KeyW"
+     ]
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.read()",
+     "as": "corner"
+    },
+    {
+     "assert": "__game.G.vehicleSys.meter.read().peakLatG > 0.6 && __game.G.vehicleSys.meter.driftDeg < 35",
+     "msg": "turns, and does not spin"
+    },
+    {
+     "shot": "driving"
+    }
+   ]
+  },
+  {
+   "name": "drive-sports6",
+   "about": "sports6: 0–100, braking and a corner on Marine Drive, by keys.",
+   "params": {
+    "veh": "sports6",
+    "pos": "marine-drive",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "assert": "__game.G.player.vehicle?.type === 'sports6'",
+     "msg": "spawned by veh="
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 30, -6); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle; let i = 0; while (v.speed < 27.78 && i++ < 900) __game.step(1); return window._t = i / 60; })()",
+     "as": "zeroTo100"
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "assert": "window._t < 7",
+     "msg": "0–100 km/h in under 7 s"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle, x = v.pos.x, z = v.pos.z; let i = 0; while (v.speed > 0.5 && i++ < 600) __game.step(1); return window._b = Math.hypot(v.pos.x - x, v.pos.z - z); })()",
+     "as": "brake100"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "window._b < 52",
+     "msg": "stops from 100 in under 52 m"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 60, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.health = 1000; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "step": 110
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.reset()"
+    },
+    {
+     "down": "KeyD"
+    },
+    {
+     "step": 74
+    },
+    {
+     "assert": "__game.G.player.vehicle.health === 1000",
+     "msg": "without touching anything"
+    },
+    {
+     "up": [
+      "KeyD",
+      "KeyW"
+     ]
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.read()",
+     "as": "corner"
+    },
+    {
+     "assert": "__game.G.vehicleSys.meter.read().peakLatG > 0.6 && __game.G.vehicleSys.meter.driftDeg < 35",
+     "msg": "turns, and does not spin"
+    },
+    {
+     "shot": "driving"
+    }
+   ]
+  },
+  {
+   "name": "drive-super1",
+   "about": "super1: 0–100, braking and a corner on Marine Drive, by keys.",
+   "params": {
+    "veh": "super1",
+    "pos": "marine-drive",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "assert": "__game.G.player.vehicle?.type === 'super1'",
+     "msg": "spawned by veh="
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 30, -6); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle; let i = 0; while (v.speed < 27.78 && i++ < 900) __game.step(1); return window._t = i / 60; })()",
+     "as": "zeroTo100"
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "assert": "window._t < 4",
+     "msg": "0–100 km/h in under 4 s"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle, x = v.pos.x, z = v.pos.z; let i = 0; while (v.speed > 0.5 && i++ < 600) __game.step(1); return window._b = Math.hypot(v.pos.x - x, v.pos.z - z); })()",
+     "as": "brake100"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "window._b < 38",
+     "msg": "stops from 100 in under 38 m"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 60, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.health = 1000; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "step": 110
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.reset()"
+    },
+    {
+     "down": "KeyD"
+    },
+    {
+     "step": 74
+    },
+    {
+     "assert": "__game.G.player.vehicle.health === 1000",
+     "msg": "without touching anything"
+    },
+    {
+     "up": [
+      "KeyD",
+      "KeyW"
+     ]
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.read()",
+     "as": "corner"
+    },
+    {
+     "assert": "__game.G.vehicleSys.meter.read().peakLatG > 0.6 && __game.G.vehicleSys.meter.driftDeg < 35",
+     "msg": "turns, and does not spin"
+    },
+    {
+     "shot": "driving"
+    }
+   ]
+  },
+  {
+   "name": "drive-super2",
+   "about": "super2: 0–100, braking and a corner on Marine Drive, by keys.",
+   "params": {
+    "veh": "super2",
+    "pos": "marine-drive",
+    "time": 21,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "assert": "__game.G.player.vehicle?.type === 'super2'",
+     "msg": "spawned by veh="
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 30, -6); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle; let i = 0; while (v.speed < 27.78 && i++ < 900) __game.step(1); return window._t = i / 60; })()",
+     "as": "zeroTo100"
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "assert": "window._t < 4.5",
+     "msg": "0–100 km/h in under 4.5 s"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle, x = v.pos.x, z = v.pos.z; let i = 0; while (v.speed > 0.5 && i++ < 600) __game.step(1); return window._b = Math.hypot(v.pos.x - x, v.pos.z - z); })()",
+     "as": "brake100"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "window._b < 40",
+     "msg": "stops from 100 in under 40 m"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 60, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.health = 1000; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "step": 110
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.reset()"
+    },
+    {
+     "down": "KeyD"
+    },
+    {
+     "step": 74
+    },
+    {
+     "assert": "__game.G.player.vehicle.health === 1000",
+     "msg": "without touching anything"
+    },
+    {
+     "up": [
+      "KeyD",
+      "KeyW"
+     ]
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.read()",
+     "as": "corner"
+    },
+    {
+     "assert": "__game.G.vehicleSys.meter.read().peakLatG > 0.6 && __game.G.vehicleSys.meter.driftDeg < 35",
+     "msg": "turns, and does not spin"
+    },
+    {
+     "shot": "driving"
+    }
+   ]
+  },
+  {
+   "name": "drive-super3",
+   "about": "super3: 0–100, braking and a corner on Marine Drive, by keys.",
+   "params": {
+    "veh": "super3",
+    "pos": "marine-drive",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "assert": "__game.G.player.vehicle?.type === 'super3'",
+     "msg": "spawned by veh="
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 30, -6); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle; let i = 0; while (v.speed < 27.78 && i++ < 900) __game.step(1); return window._t = i / 60; })()",
+     "as": "zeroTo100"
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "assert": "window._t < 4",
+     "msg": "0–100 km/h in under 4 s"
+    },
+    {
+     "down": "KeyS"
+    },
+    {
+     "eval": "(() => { const v = __game.G.player.vehicle, x = v.pos.x, z = v.pos.z; let i = 0; while (v.speed > 0.5 && i++ < 600) __game.step(1); return window._b = Math.hypot(v.pos.x - x, v.pos.z - z); })()",
+     "as": "brake100"
+    },
+    {
+     "up": "KeyS"
+    },
+    {
+     "assert": "window._b < 38",
+     "msg": "stops from 100 in under 38 m"
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = __game.G.player.vehicle, RN = G.world.roadnet; const r = RN.roads.find((q) => q.id === 'md2'), p = RN.offsetPoint(r, 60, -r.half + 2); v.pos.x = p.x; v.pos.z = p.z; v.heading = p.heading; v.health = 1000; v.vel.set(0, 0, 0); v.freshGround = true; v.jam = null; __game.step(20); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "step": 110
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.reset()"
+    },
+    {
+     "down": "KeyD"
+    },
+    {
+     "step": 74
+    },
+    {
+     "assert": "__game.G.player.vehicle.health === 1000",
+     "msg": "without touching anything"
+    },
+    {
+     "up": [
+      "KeyD",
+      "KeyW"
+     ]
+    },
+    {
+     "eval": "__game.G.vehicleSys.meter.read()",
+     "as": "corner"
+    },
+    {
+     "assert": "__game.G.vehicleSys.meter.read().peakLatG > 0.6 && __game.G.vehicleSys.meter.driftDeg < 35",
+     "msg": "turns, and does not spin"
+    },
+    {
+     "shot": "driving"
+    }
+   ]
+  },
+  {
+   "name": "night-mix",
+   "about": "Sixty seconds of Marine Drive at night: plenty of fast cars, no crowd of autos.",
+   "params": {
+    "pos": "marine-drive",
+    "time": 21,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 1,
+    "peds": 0.3
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, seen = new Map(); let tris = 0; for (let k = 0; k < 60; k++) { __game.step(60); for (const a of G.traffic?.agents || G.trafficSys?.agents || []) seen.set(a.id, a.type); tris = Math.max(tris, __game.telemetry().draw.triangles); } const by = {}; for (const t of seen.values()) by[t] = (by[t] || 0) + 1; const n = seen.size || 1, f = Object.entries(by).filter(([t]) => /^(sports|super)/.test(t)).reduce((s, [, c]) => s + c, 0); return window._m = { n, by, fast: +(f / n).toFixed(3), auto: +((by.auto || 0) / n).toFixed(3), taxi: +((by.taxi || 0) / n).toFixed(3), tris }; })()",
+     "as": "mix"
+    },
+    {
+     "assert": "window._m.n > 20",
+     "msg": "a fair sample"
+    },
+    {
+     "assert": "window._m.fast > 0.1",
+     "msg": "more than one in ten is a sports or super car"
+    },
+    {
+     "assert": "window._m.auto <= 0.125",
+     "msg": "autos at most one in eight"
+    },
+    {
+     "assert": "window._m.taxi > 0.15",
+     "msg": "taxis still common"
+    },
+    {
+     "shot": "street"
+    }
+   ]
+  },
+  {
+   "name": "fixed-supercars",
+   "about": "One always stands by the Taj, one at the NCPA end of Marine Drive.",
+   "params": {
+    "pos": "taj",
+    "time": 16.5,
+    "manual": 1,
+    "traffic": 1,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "step": 240
+    },
+    {
+     "assert": "__game.G.vehicles.some((v) => v.type === 'super1' && !v.driver && Math.hypot(v.pos.x - 160, v.pos.z - 610) < 90)",
+     "msg": "parked near the Taj"
+    }
+   ]
+  },
+  {
+   "name": "new-sports",
+   "about": "New bodies, three-quarter front and rear.",
+   "params": {
+    "pos": "oval",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const V = __game.G.vehicleSys; [\"sports4\",\"sports5\",\"sports6\"].forEach((t, i) => { const v = V.spawn(t, -150 + i * 4.4, 100, 0.5, { driver: 'ai', color: [1011652,7999522,13916172][i] }); v.ctrl.brake = 1; }); __game.debug.cam(-147.5, 1.9, 92.8, 185, -9, 62); })()"
+    },
+    {
+     "step": 20
+    },
+    {
+     "shot": "front"
+    },
+    {
+     "eval": "__game.debug.cam(-141, 2.1, 107.4, -16, -10, 62)"
+    },
+    {
+     "step": 5
+    },
+    {
+     "shot": "rear"
+    }
+   ]
+  },
+  {
+   "name": "new-supers",
+   "about": "New bodies, three-quarter front and rear.",
+   "params": {
+    "pos": "oval",
+    "time": 16.5,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const V = __game.G.vehicleSys; [\"super1\",\"super2\",\"super3\"].forEach((t, i) => { const v = V.spawn(t, -150 + i * 4.4, 100, 0.5, { driver: 'ai', color: [8242194,13832719,5971888][i] }); v.ctrl.brake = 1; }); __game.debug.cam(-147.5, 1.9, 92.8, 185, -9, 62); })()"
+    },
+    {
+     "step": 20
+    },
+    {
+     "shot": "front"
+    },
+    {
+     "eval": "__game.debug.cam(-141, 2.1, 107.4, -16, -10, 62)"
+    },
+    {
+     "step": 5
+    },
+    {
+     "shot": "rear"
+    }
+   ]
+  },
+  {
+   "name": "new-supers-night",
+   "about": "New bodies, three-quarter front and rear.",
+   "params": {
+    "pos": "oval",
+    "time": 21,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const V = __game.G.vehicleSys; [\"super1\",\"super2\",\"super3\"].forEach((t, i) => { const v = V.spawn(t, -150 + i * 4.4, 100, 0.5, { driver: 'ai', color: [8242194,13832719,5971888][i] }); v.ctrl.brake = 1; }); __game.debug.cam(-147.5, 1.9, 92.8, 185, -9, 62); })()"
+    },
+    {
+     "step": 20
+    },
+    {
+     "shot": "front"
+    },
+    {
+     "eval": "__game.debug.cam(-141, 2.1, 107.4, -16, -10, 62)"
+    },
+    {
+     "step": 5
+    },
+    {
+     "shot": "rear"
+    }
+   ]
+  }
+ ]
+}

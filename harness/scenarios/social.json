@@ -1,0 +1,436 @@
+{
+ "suite": "social",
+ "about": "How people move, talking to them, and what they do about each other (owner: SOCIAL).",
+ "defaults": {
+  "seed": 1947,
+  "weather": "clear"
+ },
+ "scenarios": [
+  {
+   "name": "social-strips",
+   "about": "Eight moments of one stride, side on: a walk, a run, an old man, someone hurried.",
+   "params": {
+    "pos": "promenade",
+    "time": 17,
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.H=()=>{const G=__game.G,P=G.player,o={};o.npc=(role,brave,opt)=>{const h=P.heading,p=G.pedSys.spawn(role||'civilian',P.pos.x+Math.sin(h)*1.5,P.pos.z-Math.cos(h)*1.5,h,Object.assign({state:'idle',seed:7001},opt||{}));p.brave=brave===undefined?0.5:brave;p.kindT=opt&&opt.kindT||'anyone';p.persistent=true;window.N=p;return p};o.clear=()=>{for(const p of [...G.peds])if(Math.hypot(p.pos.x-P.pos.x,p.pos.z-P.pos.z)<14)G.pedSys.remove(p)};o.opt=(id)=>G.talk.options.findIndex(q=>q.id===id);return o};window.EV={};for(const n of ['talk:start','talk:choice','talk:end','talk:refused','talk:route','talk:rumour','crime'])__game.G.events.on(n,e=>{(EV[n]=EV[n]||[]).push(e.id||e.why||e.type||e.label||1)});1"
+    },
+    {
+     "eval": "window.G=__game.G;1"
+    },
+    {
+     "eval": "window.S=(clip,v,every,o)=>{const P=G.player.pos,g=G.world.groundY(P.x,P.z-9);(window.C||[]).forEach(c=>c.dispose());window.C=[];for(let i=0;i<8;i++){const c=G.characters.create(Object.assign({seed:311},o||{}));c.nextAct=99;c.ctx.phase=0;c.setPose(P.x+(i-3.5)*0.95,g,P.z-9,Math.PI/2);c.play(clip,{fade:0});const n=60+i*every;for(let k=0;k<n;k++)c.update(1/60,v);C.push(c)}__game.debug.cam(P.x,g+1.0,P.z-9+6.6,0,-1,46);return 1}"
+    },
+    {
+     "wait": 6000
+    },
+    {
+     "eval": "S('walk',1.4,6,{outfit:'shirt'})"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "strip-walk"
+    },
+    {
+     "eval": "S('run',3.9,5,{outfit:'hero',role:'player'})"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "strip-run"
+    },
+    {
+     "eval": "S('walk',0.9,9,{outfit:'shirtOld'})"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "strip-old"
+    },
+    {
+     "eval": "S('walk',1.2,7,{outfit:'sari'})"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "strip-sari"
+    }
+   ]
+  },
+  {
+   "name": "social-feet",
+   "about": "A foot on the ground stays put, knees only bend one way, and turning on the spot is done in steps.",
+   "params": {
+    "pos": "promenade",
+    "time": 17,
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.H=()=>{const G=__game.G,P=G.player,o={};o.npc=(role,brave,opt)=>{const h=P.heading,p=G.pedSys.spawn(role||'civilian',P.pos.x+Math.sin(h)*1.5,P.pos.z-Math.cos(h)*1.5,h,Object.assign({state:'idle',seed:7001},opt||{}));p.brave=brave===undefined?0.5:brave;p.kindT=opt&&opt.kindT||'anyone';p.persistent=true;window.N=p;return p};o.clear=()=>{for(const p of [...G.peds])if(Math.hypot(p.pos.x-P.pos.x,p.pos.z-P.pos.z)<14)G.pedSys.remove(p)};o.opt=(id)=>G.talk.options.findIndex(q=>q.id===id);return o};window.EV={};for(const n of ['talk:start','talk:choice','talk:end','talk:refused','talk:route','talk:rumour','crime'])__game.G.events.on(n,e=>{(EV[n]=EV[n]||[]).push(e.id||e.why||e.type||e.label||1)});1"
+    },
+    {
+     "eval": "window.G=__game.G;1"
+    },
+    {
+     "step": 40
+    },
+    {
+     "eval": "(()=>{const V=G.camera.position.clone(),out={slip:0,knee:-9,nan:0};const run=(mk,v,steps)=>{const c=mk();const P=G.player.pos,g=G.world.groundY(P.x,P.z);let last=[null,null],z=P.z;c.nextAct=99;for(let k=0;k<steps;k++){z-=v/60;c.setPose(P.x+3,g,z,0);c.update(1/60,v);c.root.updateMatrixWorld(true);[13,16].forEach((b,i)=>{const m=c.rig.bones[b],w=[0,1].map(q=>m.localToWorld(V.clone().set(0,-0.085,q?0.055:-0.13)));if(k>60&&last[i])w.forEach((a,q)=>{const l=last[i][q];if(a.y-g<0.008&&l.y-g<0.008)out.slip=Math.max(out.slip,Math.hypot(a.x-l.x,a.z-l.z))});last[i]=w});out.knee=Math.max(out.knee,c.cur[36],c.cur[45]);for(const q of c.cur)if(!Number.isFinite(q))out.nan++}c.dispose()};for(const v of [0.6,1.0,1.4,3,4.2,6.4])run(()=>{const c=G.characters.create({seed:50+v*10|0});c.play(v<2.1?'walk':v<4.2?'run':'sprint',{fade:0});return c},v,300);return window.F=out})()",
+     "as": "feet"
+    },
+    {
+     "assert": "F.slip<0.03",
+     "msg": "a planted foot moves less than 3 cm a frame"
+    },
+    {
+     "assert": "F.knee<0.02&&F.nan===0",
+     "msg": "no knee bends backwards and no joint is NaN"
+    },
+    {
+     "eval": "window.T=(()=>{const c=G.characters.create({seed:9}),P=G.player.pos,r={steps:0,slide:0};c.nextAct=99;let l=null;for(let k=0;k<150;k++){c.setPose(P.x+3,P.y,P.z,k<30?0:Math.min(2.4,(k-30)*0.04));c.update(1/60,0);c.root.updateMatrixWorld(true);const w=[13,16].map(b=>c.root.position.clone().setFromMatrixPosition(c.rig.bones[b].matrixWorld));if(l&&k>5){const m=w.map((a,i)=>Math.hypot(a.x-l[i].x,a.z-l[i].z));r.slide=Math.max(r.slide,Math.min(m[0],m[1]))}l=w}r.steps=c.feet.steps;c.dispose();return r})()",
+     "as": "turn"
+    },
+    {
+     "assert": "T.steps>=3&&T.slide<0.012",
+     "msg": "a turn on the spot steps round with one foot always planted"
+    }
+   ]
+  },
+  {
+   "name": "social-talk",
+   "about": "Walk up, press G: they stop and face him; asking the way sets a route, a rumour a marker; insults are remembered.",
+   "params": {
+    "pos": "promenade",
+    "time": 17,
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "eval": "window.H=()=>{const G=__game.G,P=G.player,o={};o.npc=(role,brave,opt)=>{const h=P.heading,p=G.pedSys.spawn(role||'civilian',P.pos.x+Math.sin(h)*1.5,P.pos.z-Math.cos(h)*1.5,h,Object.assign({state:'idle',seed:7001},opt||{}));p.brave=brave===undefined?0.5:brave;p.kindT=opt&&opt.kindT||'anyone';p.persistent=true;window.N=p;return p};o.clear=()=>{for(const p of [...G.peds])if(Math.hypot(p.pos.x-P.pos.x,p.pos.z-P.pos.z)<14)G.pedSys.remove(p)};o.opt=(id)=>G.talk.options.findIndex(q=>q.id===id);return o};window.EV={};for(const n of ['talk:start','talk:choice','talk:end','talk:refused','talk:route','talk:rumour','crime'])__game.G.events.on(n,e=>{(EV[n]=EV[n]||[]).push(e.id||e.why||e.type||e.label||1)});1"
+    },
+    {
+     "eval": "window.G=__game.G;1"
+    },
+    {
+     "eval": "H().clear();H().npc('civilian',0.5,{});1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "key": "KeyG"
+    },
+    {
+     "step": 40
+    },
+    {
+     "assert": "G.talk.active&&N.state==='chat'",
+     "msg": "G opens a conversation"
+    },
+    {
+     "step": 30
+    },
+    {
+     "assert": "Math.cos(N.heading-Math.atan2(G.player.pos.x-N.pos.x,-(G.player.pos.z-N.pos.z)))>0.95",
+     "msg": "they turn to face him"
+    },
+    {
+     "shot": "talk-open"
+    },
+    {
+     "key": "Digit2"
+    },
+    {
+     "step": 5
+    },
+    {
+     "assert": "G.talk.menu==='way'&&G.player.weapon==='fist'",
+     "msg": "2 asks the way: a list of places, and the weapon is left alone"
+    },
+    {
+     "key": "Digit1"
+    },
+    {
+     "step": 40
+    },
+    {
+     "shot": "talk-mid"
+    },
+    {
+     "step": 80
+    },
+    {
+     "assert": "!!G.ui.map.gps.waypoint&&EV['talk:route'].length===1",
+     "msg": "a route appears"
+    },
+    {
+     "eval": "G.ui.setWaypoint(null);1"
+    },
+    {
+     "eval": "window.K=H().opt('news');G.talk.choose(K)"
+    },
+    {
+     "step": 130
+    },
+    {
+     "assert": "EV['talk:rumour'].length===1&&G.markers.some(m=>m.id==='waypoint')",
+     "msg": "a rumour puts a marker on the map"
+    },
+    {
+     "eval": "window.K=H().opt('insult');G.talk.choose(K)"
+    },
+    {
+     "step": 130
+    },
+    {
+     "assert": "G.talk.mind(N).mood<0",
+     "msg": "an insult sours them"
+    },
+    {
+     "eval": "window.K=H().opt('greet');G.talk.choose(K)"
+    },
+    {
+     "step": 130
+    },
+    {
+     "assert": "EV['talk:choice'].length>=4",
+     "msg": "choices are reported"
+    },
+    {
+     "step": 200
+    },
+    {
+     "assert": "!G.talk.active",
+     "msg": "a refused greeting ends it"
+    },
+    {
+     "key": "KeyG"
+    },
+    {
+     "step": 20
+    },
+    {
+     "down": "KeyA"
+    },
+    {
+     "step": 20
+    },
+    {
+     "up": "KeyA"
+    },
+    {
+     "assert": "!G.talk.active",
+     "msg": "walking away ends it"
+    }
+   ]
+  },
+  {
+   "name": "social-threat",
+   "about": "A weapon out: a timid man pays and runs.",
+   "params": {
+    "pos": "promenade",
+    "time": 17,
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "eval": "window.H=()=>{const G=__game.G,P=G.player,o={};o.npc=(role,brave,opt)=>{const h=P.heading,p=G.pedSys.spawn(role||'civilian',P.pos.x+Math.sin(h)*1.5,P.pos.z-Math.cos(h)*1.5,h,Object.assign({state:'idle',seed:7001},opt||{}));p.brave=brave===undefined?0.5:brave;p.kindT=opt&&opt.kindT||'anyone';p.persistent=true;window.N=p;return p};o.clear=()=>{for(const p of [...G.peds])if(Math.hypot(p.pos.x-P.pos.x,p.pos.z-P.pos.z)<14)G.pedSys.remove(p)};o.opt=(id)=>G.talk.options.findIndex(q=>q.id===id);return o};window.EV={};for(const n of ['talk:start','talk:choice','talk:end','talk:refused','talk:route','talk:rumour','crime'])__game.G.events.on(n,e=>{(EV[n]=EV[n]||[]).push(e.id||e.why||e.type||e.label||1)});1"
+    },
+    {
+     "eval": "window.G=__game.G;1"
+    },
+    {
+     "eval": "G.player.weapons.pistol.owned=true;G.player.weapons.pistol.clip=8;G.combat.select?G.combat.select('pistol'):(G.player.weapon='pistol');window.c0=G.player.cash;1"
+    },
+    {
+     "eval": "H().clear();H().npc('civilian',0.4,{});1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "key": "KeyG"
+    },
+    {
+     "step": 40
+    },
+    {
+     "step": 1
+    },
+    {
+     "eval": "window.K=H().opt('threat');G.talk.choose(K)"
+    },
+    {
+     "step": 40
+    },
+    {
+     "step": 50
+    },
+    {
+     "shot": "threat"
+    },
+    {
+     "step": 200
+    },
+    {
+     "assert": "G.player.cash>c0||N.state==='flee'",
+     "msg": "cash or flight"
+    },
+    {
+     "assert": "N.state!=='chat'&&!G.talk.active",
+     "msg": "and it is over"
+    }
+   ]
+  },
+  {
+   "name": "social-bribe",
+   "about": "One star, four hundred rupees, and the constable saw nothing. No talk in a fight.",
+   "params": {
+    "pos": "promenade",
+    "time": 17,
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "eval": "window.H=()=>{const G=__game.G,P=G.player,o={};o.npc=(role,brave,opt)=>{const h=P.heading,p=G.pedSys.spawn(role||'civilian',P.pos.x+Math.sin(h)*1.5,P.pos.z-Math.cos(h)*1.5,h,Object.assign({state:'idle',seed:7001},opt||{}));p.brave=brave===undefined?0.5:brave;p.kindT=opt&&opt.kindT||'anyone';p.persistent=true;window.N=p;return p};o.clear=()=>{for(const p of [...G.peds])if(Math.hypot(p.pos.x-P.pos.x,p.pos.z-P.pos.z)<14)G.pedSys.remove(p)};o.opt=(id)=>G.talk.options.findIndex(q=>q.id===id);return o};window.EV={};for(const n of ['talk:start','talk:choice','talk:end','talk:refused','talk:route','talk:rumour','crime'])__game.G.events.on(n,e=>{(EV[n]=EV[n]||[]).push(e.id||e.why||e.type||e.label||1)});1"
+    },
+    {
+     "eval": "window.G=__game.G;1"
+    },
+    {
+     "eval": "G.player.cash=5000;G.talk.sure=true;G.police.wanted.set(1);1"
+    },
+    {
+     "eval": "H().clear();H().npc('cop',0.5,{});1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "key": "KeyG"
+    },
+    {
+     "step": 40
+    },
+    {
+     "assert": "G.talk.active",
+     "msg": "he will talk at one star"
+    },
+    {
+     "eval": "window.K=H().opt('bribe');G.talk.choose(K)"
+    },
+    {
+     "step": 100
+    },
+    {
+     "assert": "G.player.wanted===0&&G.player.cash===4600",
+     "msg": "the star is gone and it cost 400"
+    },
+    {
+     "eval": "G.talk.end();G.events.emit('player:damaged',{amount:1});G.talk.start(N)"
+    },
+    {
+     "assert": "!G.talk.active&&EV['talk:refused'].length===1",
+     "msg": "nobody talks in a fight"
+    }
+   ]
+  },
+  {
+   "name": "social-street",
+   "about": "Friends stop to chat, a horn makes people jump, rain brings umbrellas out.",
+   "params": {
+    "pos": "promenade",
+    "time": 17,
+    "manual": 1,
+    "traffic": 0
+   },
+   "steps": [
+    {
+     "eval": "window.H=()=>{const G=__game.G,P=G.player,o={};o.npc=(role,brave,opt)=>{const h=P.heading,p=G.pedSys.spawn(role||'civilian',P.pos.x+Math.sin(h)*1.5,P.pos.z-Math.cos(h)*1.5,h,Object.assign({state:'idle',seed:7001},opt||{}));p.brave=brave===undefined?0.5:brave;p.kindT=opt&&opt.kindT||'anyone';p.persistent=true;window.N=p;return p};o.clear=()=>{for(const p of [...G.peds])if(Math.hypot(p.pos.x-P.pos.x,p.pos.z-P.pos.z)<14)G.pedSys.remove(p)};o.opt=(id)=>G.talk.options.findIndex(q=>q.id===id);return o};window.EV={};for(const n of ['talk:start','talk:choice','talk:end','talk:refused','talk:route','talk:rumour','crime'])__game.G.events.on(n,e=>{(EV[n]=EV[n]||[]).push(e.id||e.why||e.type||e.label||1)});1"
+    },
+    {
+     "eval": "window.G=__game.G;1"
+    },
+    {
+     "eval": "H().clear();window.a=H().npc();window.b=H().npc();a.pos.x+=1;a.state=b.state='stroll';G.pedSys.manners.chat(a,b,12);1"
+    },
+    {
+     "step": 90
+    },
+    {
+     "assert": "a.state==='chat'&&b.state==='chat'&&Math.cos(a.heading-b.heading)<-0.7",
+     "msg": "two people stand chatting face to face"
+    },
+    {
+     "eval": "(()=>{const m=a.pos.clone().add(b.pos).multiplyScalar(.5);__game.debug.cam(m.x+2.2,m.y+1.5,m.z+2.6,-40,-6,45);return 1})()"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "chat"
+    },
+    {
+     "eval": "__game.debug.cam&&(G.debugCam=null);1"
+    },
+    {
+     "eval": "G.events.emit('vehicle:horn',{vehicle:{pos:a.pos.clone().add({x:0,y:0,z:4}),heading:0,hx:.9,driver:'player'}});({st:a.state,act:a.character&&a.character.act,n:G.pedSys.stats.startled,dead:a.dead,at:a.startledAt})",
+     "as": "horn"
+    },
+    {
+     "step": 4
+    },
+    {
+     "assert": "a.character.act==='startle'",
+     "msg": "a horn makes them jump"
+    },
+    {
+     "eval": "__game.debug.setWeather('storm');1"
+    },
+    {
+     "step": 500
+    },
+    {
+     "eval": "({rain:G.weather.rain,n:G.pedSys.manners.brollies.length,shield:G.peds.filter(p=>p.character&&p.character.act==='shield').length,chats:G.pedSys.stats.chats,nan:G.peds.filter(p=>!Number.isFinite(p.pos.x+p.pos.z)).length,calls:G.render.info().calls,prog:G.render.renderer.info.programs.length})",
+     "as": "rain"
+    },
+    {
+     "shot": "rain"
+    },
+    {
+     "assert": "G.pedSys.manners.brollies.length+G.peds.filter(p=>p.character&&p.character.act==='shield').length>0",
+     "msg": "umbrellas or covered heads"
+    },
+    {
+     "assert": "!G.peds.some(p=>!Number.isFinite(p.pos.x+p.pos.z+p.heading))",
+     "msg": "nobody has a NaN place"
+    },
+    {
+     "assert": "G.render.renderer.info.programs.length<=40",
+     "msg": "no more than 40 shader programs"
+    }
+   ]
+  }
+ ]
+}

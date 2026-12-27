@@ -47,6 +47,37 @@ export function createStreet(G) {
   }
   const each = (e, x, z, r, fn) => { const a = e.mesh.instanceMatrix.array; for (let i = 0, n = e.mesh.count; i < n; i++) { const dx = a[i * 16 + 12] - x, dz = a[i * 16 + 14] - z; if (dx * dx + dz * dz < r * r) fn(i, a); } };
 
+  // A fallen post is drawn from the same geometry in a material without its lit globes; its own instance is hidden.
+  const dead = new Map(), DEAD = 12, deadM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.05 });
+  function lay(e, p, j) {
+    let d = dead.get(e);
+    if (!d) { d = new THREE.InstancedMesh(e.mesh.geometry, deadM, DEAD); d.frustumCulled = false; d.name = 'fallen-' + e.mesh.name; d.next = 0; d.count = 0; d.layers.mask = e.mesh.layers.mask; dead.set(e, d); G.scene.add(d); }
+    p.dead ??= []; p.dead[j] ??= d.next++;
+    d.setMatrixAt(p.dead[j] % DEAD, M); d.count = Math.min(DEAD, d.next); d.instanceMatrix.needsUpdate = true;
+    M.makeScale(0, 0, 0).setPosition(p.x, -50, p.z);
+  }
+  // The glow of a lamp goes out with it: RENDER keeps every glow in one instanced quad (aPos.w = size,
+  // aCol.a = 1 street lamp, 2 necklace lamp, 3 and up its reflection in the bay, at the same x and z).
+  let glows = null;
+  function douse(rec) {
+    if (glows === null) { glows = false; G.scene.traverse((o) => { const a = o.geometry?.attributes; if (!glows && a?.aPos && a.aCol && o.renderOrder === 1010) glows = a; }); }
+    if (!glows) return;
+    if (!rec.glows) {
+      rec.glows = []; const p = glows.aPos.array, c = glows.aCol.array;
+      for (let i = 0, k = 0; k < p.length; i++, k += 4) if (p[k + 3] > 0 && c[k + 3] >= 1 && Math.abs(p[k] - rec.x) < 3.4 && Math.abs(p[k + 2] - rec.z) < 3.4 && Math.hypot(p[k] - rec.x, p[k + 2] - rec.z) < 3.4) rec.glows.push(i);
+    }
+    for (const i of rec.glows) { glows.aPos.array[i * 4 + 3] = 0; glows.aPos.addUpdateRange(i * 4, 4); }
+    if (rec.glows.length) glows.aPos.needsUpdate = true;
+  }
+  // Would anything be seen to fall? Checked near the camera only: further off the pools hold no instances.
+  function visible(q, k) {
+    if (q.ref?.onBreak) return true;
+    meshes();
+    if (Math.hypot(q.x - G.camera.position.x, q.z - G.camera.position.z) > 40) return true;
+    let n = 0; for (const [name, r] of k.parts) { const e = byName.get(name); if (e) each(e, q.x, q.z, r, () => n++); }
+    return n > 0;
+  }
+
   // Vehicle v strikes shape q of kind k. Call before the owner's onBreak.
   function strike(v, q, k) {
     meshes();
@@ -104,15 +135,15 @@ export function createStreet(G) {
         A.makeRotationFromQuaternion(Q.setFromAxisAngle(axis.set(rec.dz, 0, -rec.dx), rec.a));
         A.setPosition(rec.x + rec.ox + rec.dx * fall, rec.y0 + rec.y + c * Math.abs(Math.cos(rec.a)) + 0.22 * Math.abs(s), rec.z + rec.oz + rec.dz * fall);
         A.multiply(B.makeTranslation(-rec.x, -(rec.y0 + c), -rec.z));
-        for (let j = 0; j < n; j++) { M.fromArray(p.base[j]).premultiply(A).toArray(at.array, p.slots[j] * 16); at.addUpdateRange(p.slots[j] * 16, 16); }
+        for (let j = 0; j < n; j++) { M.fromArray(p.base[j]).premultiply(A); if (rec.k === KINDS.lamp) lay(e, p, j); M.toArray(at.array, p.slots[j] * 16); at.addUpdateRange(p.slots[j] * 16, 16); }
         at.needsUpdate = true;
       }
       e.seen = at.version;
     }
-    for (const r of all) r.moved = false;
+    for (const r of all) { if (r.moved && r.k === KINDS.lamp) douse(r); r.moved = false; }
   }
   const hook = new THREE.Object3D(); hook.name = 'street-knock'; hook.matrixAutoUpdate = false;
   hook.updateMatrixWorld = () => { if (all.length) pose(); };
   G.scene.add(hook);
-  return { strike, step, records: all };
+  return { strike, visible, step, records: all };
 }

@@ -159,7 +159,7 @@ export default function create(G) {
   // First frame, behind the loading screen: compile everything the scene holds, shown or not, so
   // the first explosion or shower does not stall on a shader.
   function warmUp() {
-    warmed = true; const t0 = performance.now();
+    warmed = true; const t0 = performance.now(); glows.necklace(G.world);
     for (const l of G.world.landmarks ?? []) if (FLOODLIT[l.id] && l.w) spillLight(l.x, l.z, { hx: l.w / 2, hz: l.d / 2, heading: ((l.heading ?? 0) * Math.PI) / 180, reach: 26, color: 0xffb978, power: FLOODLIT[l.id] });
     // Tell the light patch which pixels of a person are skin (detail.js names its slot cSlot).
     G.scene.traverse((o) => {
@@ -192,11 +192,11 @@ export default function create(G) {
       if (!ve) { B[i].z = 0; continue; }
       const h = ve.heading;
       A[i].set(ve.pos.x, ve.pos.z, Math.sin(h), -Math.cos(h));
-      const k = ve === pv ? 9 : 6; // strength of the pool on the road; the tail glow keeps its own level
+      const k = ve === pv ? 4.2 : 2.8; // strength of the pool on the road; the tail glow keeps its own level
       B[i].set(ve.hz ?? (ve.spec?.length ?? 4) / 2, ve.hx ?? 0.8, k, (ve.ctrl?.brake > 0.05 ? 2.2 : 1) / k);
     }
     const on = pv && !pv.destroyed && !pv.spec?.water && (pv.ctrl?.lights ?? dark);
-    head.intensity = on ? 620 * Math.max(0.12, S.b[2]) : 0;
+    head.intensity = on ? 330 * Math.max(0.12, S.b[2]) : 0;
     if (on) {
       const h = pv.heading, sx = Math.sin(h), sz = -Math.cos(h), l = pv.hz ?? 2;
       head.position.set(pv.pos.x + sx * l, pv.pos.y + 0.75, pv.pos.z + sz * l);
@@ -294,12 +294,16 @@ export default function create(G) {
     frameNo++;
     govern(frameDt);
     sky.update();
+    // In a walk-in room (ARCHITECTURE 16.2) the street's weather, sky light and fog stop at the door.
+    const room = !!G.world?.interiors?.inside;
     S.a[0] = G.time.t % 3600; S.a[1] = G.time.night; S.a[2] = W.wetness; S.a[3] = W.rain;
+    if (room) { S.a[1] = S.a[2] = S.a[3] = S.b[0] = S.b[2] = S.b[3] = S.c[0] = S.c[1] = S.c[2] = 0; }
     // Lightning is a distant shadow-casting light, not a rise in brightness everywhere. Levels
     // are divided by the exposure so that a strike looks as strong at midnight as at noon.
-    const zap = strike(bolt.t) * (0.55 + 0.45 * bolt.power) / sky.exposure;
+    const expo = room ? 1 : sky.exposure;
+    const zap = room ? 0 : strike(bolt.t) * (0.55 + 0.45 * bolt.power) / sky.exposure;
     S.b[1] = zap * 0.22;
-    key.dir.copy(sky.lightDir); key.color.copy(sky.lightColor); key.power = sky.lightIntensity;
+    key.dir.copy(sky.lightDir); key.color.copy(sky.lightColor); key.power = room ? 0 : sky.lightIntensity;
     if (!bolt.lit && zap > 0.02) { // strikes land somewhere ahead and to one side of the viewer
       cam.getWorldDirection(fwd);
       bolt.a = Math.atan2(fwd.x, -fwd.z) + (bolt.az < 0.5 ? -1 : 1) * (0.08 + ((bolt.az * 2) % 1) * 0.42);
@@ -312,7 +316,8 @@ export default function create(G) {
     } else sky.bolt.w = 0;
     G.scene.fog.color.copy(sky.horizon); G.scene.fog.density = S.b[0];
     hemi.color.copy(sky.hemiSky); hemi.groundColor.copy(sky.hemiGround); { const k = sky.lightIntensity * Math.max(0, sky.sunDir.y) * 0.085; hemi.groundColor.r += sky.lightColor.r * k; hemi.groundColor.g += sky.lightColor.g * k * 0.92; hemi.groundColor.b += sky.lightColor.b * k * 0.78; } // sunlit streets light the walls in shade
-    hemi.intensity = 0.9;
+    hemi.intensity = 0.9; G.scene.environmentIntensity = room ? 0 : 1;
+    if (room) { hemi.color.setRGB(1.0, 0.93, 0.82); hemi.groundColor.setRGB(0.52, 0.44, 0.36); hemi.intensity = 2.2; }
     ambient.copy(sky.hemiSky).multiplyScalar(1.6).lerp(sky.horizon, 0.3);
     ambient.r += sky.lightColor.r * sky.lightIntensity * 0.12; ambient.g += sky.lightColor.g * sky.lightIntensity * 0.12; ambient.b += sky.lightColor.b * sky.lightIntensity * 0.12;
     const f = flashState;
@@ -335,6 +340,6 @@ export default function create(G) {
     updateShadows();
     cam.layers.disable(SHADOW_LAYER);
     if (G.scene.environment !== sky.envMap || frameNo % 30 === 0) sky.refreshEnv();
-    post.render(G.scene, cam, { exposure: sky.exposure, wet: W.wetness, night: G.time.night, time: G.time.t, aoTaps: gov.scale < 1 ? 5 : 8, ssrOn: q !== 'low' && (W.wetness > 0.05 || !!G.world.nearSea) });
+    post.render(G.scene, cam, { exposure: expo, wet: room ? 0 : W.wetness, night: room ? 0 : G.time.night, time: G.time.t, aoTaps: gov.scale < 1 || W.rain > 0.2 ? 5 : 8, ssrOn: !room && q !== 'low' && (W.wetness > 0.05 || !!G.world.nearSea) });
   }
 }

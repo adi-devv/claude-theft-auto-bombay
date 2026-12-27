@@ -1,0 +1,58 @@
+{
+  "suite": "balance",
+  "about": "The story under the no-free-healing rules: checkpoints, race retry, accidents and witnesses, rumours, markers for the new features.",
+  "before": [
+    { "eval": "(() => { const g = __game, G = g.G, B = window.B = { G, s: (n) => g.step(n), ev: [], tap(a) { G.input.inject(a, true); g.step(2); G.input.inject(a, false); g.step(2); } }; for (const e of ['mission:passed', 'mission:failed', 'mission:started']) G.events.on(e, (p) => B.ev.push([e, p.id, !!p.retry])); })()" }
+  ],
+  "scenarios": [
+    {
+      "name": "retry-checkpoints", "about": "Every checkpoint of every story mission can be picked up again: right stage, a vehicle under the player, still running two seconds later.",
+      "params": { "manual": 1, "traffic": 0, "peds": 0, "time": 20, "pos": "flora" },
+      "steps": [
+        { "eval": "(() => { const G = B.G, M = G.missions, out = []; const story = [['m1_delivery', [2, 3, 4, 5]], ['m2_chase', [3, 4]], ['m3_tail', [3, 4, 5]], ['m4_heist', [3, 4, 5]], ['m5_finale', [1, 2, 3, 4, 5, 6, 7]], ['m6_maproom', [2, 3, 4, 5, 6]], ['m7_ice', [2, 3, 4]]]; for (const [id, stages] of story) for (const k of stages) { M.start(id, { stage: k, old: { car: { pos: { x: 0, z: 0 } }, refuge: { x: -40, z: 300 }, spill: 0.9 } }); const i = M.run ? M.run.i : -1; B.s(120); out.push([id, k, i, M.run ? M.run.i : -1, G.player.mode, G.mission.objective]); M.abort(); G.wantedSys.clear(); G.player.health = 100; B.s(5); } return (B.out = out); })()", "as": "resumed" },
+        { "assert": "B.out.length === 27 && B.out.every((r) => r[2] === r[1] && r[3] >= r[1] && r[4] === 'driving')", "msg": "all 27 checkpoints restart at their stage, at the wheel, and keep running" }
+      ]
+    },
+    {
+      "name": "retry-from-blown", "about": "Blown in the third delivery: E starts again from there, with full health, not from the brief.",
+      "params": { "manual": 1, "traffic": 0, "peds": 0, "time": 20, "pos": "flora" },
+      "steps": [
+        { "eval": "(() => { const G = B.G, M = G.missions; M.start('m1_delivery', { stage: 3, old: {} }); B.s(60); G.player.health = 20; M.fail('test'); B.s(10); const p = M.prompt.text; B.tap('interact'); B.s(5); return (B.r = { p, stage: M.run && M.run.i, hp: G.player.health }); })()", "as": "retry" },
+        { "assert": "/checkpoint/.test(B.r.p) && B.r.stage === 3 && B.r.hp >= 70", "msg": "the prompt says so, the stage is the same, health is back" }
+      ]
+    },
+    {
+      "name": "retry-race", "about": "A race left behind can be tried again with E for another entry fee.",
+      "params": { "manual": 1, "traffic": 0, "peds": 0, "time": 20, "pos": "flora" },
+      "steps": [
+        { "eval": "(() => { const G = B.G, M = G.missions, S = M.side, id = S.routes[0].id; G.player.cash = 5000; __game.debug.spawnVehicle('hatch', true); B.s(5); S.startRace(id); B.s(400); S.cancel('You left the race'); B.s(5); const p = M.prompt.text, c = G.player.cash; B.tap('interact'); B.s(5); return (B.r = { p, on: !!S.race, paid: c - G.player.cash, away: Math.hypot(G.player.pos.x - S.routes[0].start.x, G.player.pos.z - S.routes[0].start.z) }); })()", "as": "race" },
+        { "assert": "/again/.test(B.r.p) && B.r.on && B.r.paid === B.G.missions.side.entry && B.r.away < 6", "msg": "E puts the player back on the line, fee paid once" }
+      ]
+    },
+    {
+      "name": "witness-pardon", "about": "A passer-by who phones about an accident on a driving job does not bring the police; the same call after a deliberate shooting does.",
+      "params": { "manual": 1, "traffic": 0, "peds": 0, "time": 20, "pos": "flora" },
+      "steps": [
+        { "eval": "(() => { const G = B.G, M = G.missions, call = () => G.events.emit('crime', { type: 'report', severity: 2, x: G.player.pos.x, z: G.player.pos.z, by: 'player' }); M.start('m1_delivery', { stage: 5, old: {} }); B.s(60); call(); B.s(30); const lax = G.player.wanted; M.abort(); B.s(5); G.wantedSys.clear(); for (let i = 0; i < 4; i++) { call(); B.s(40); } return (B.r = { lax, street: G.player.wanted }); })()", "as": "calls" },
+        { "assert": "B.r.lax === 0 && B.r.street >= 1", "msg": "pardoned on the job, heard off it" }
+      ]
+    },
+    {
+      "name": "new-markers", "about": "Metro doors and stations are on the map, hidden finds are not until a rumour, dropped cash and weapons glint and prompt.",
+      "params": { "manual": 1, "traffic": 0, "peds": 0, "time": 13, "pos": "flora", "weather": "clear" },
+      "steps": [
+        { "eval": "(() => { const G = B.G, P = G.player, n = (k) => G.markers.filter((m) => m.id.startsWith(k)).length; B.s(130); const metro = n('door:metro'), before = n('stash:'); G.events.emit('stash:rumour', {}); B.s(3); const after = n('stash:'), f = Math.sin(P.heading), g = -Math.cos(P.heading); G.combat.spawnPickup('cash', P.pos.x + f * 5, P.pos.z + g * 5, { amount: 70, drop: true, ttl: 90 }); G.combat.spawnPickup('weapon', P.pos.x + f * 0.8, P.pos.z + g * 0.8, { weapon: 'bat', drop: true, ttl: 90 }); B.s(40); return (B.r = { metro, before, after, prompt: G.missions.prompt.text }); })()", "as": "markers" },
+        { "shot": "glint", "settle": 0 },
+        { "assert": "B.r.metro >= 5 && B.r.before === 0 && B.r.after === 1 && /^Take the/.test(B.r.prompt)", "msg": "metro on the map, one rumoured find, a prompt over the weapon" }
+      ]
+    },
+    {
+      "name": "beam-day", "about": "The objective's light column by day from 250 m.",
+      "params": { "manual": 1, "traffic": 0, "peds": 0, "time": 13, "pos": "marine-drive", "weather": "clear" },
+      "steps": [
+        { "eval": "(() => { const G = B.G, P = G.player; G.markers.push({ id: 'obj:test', kind: 'objective', x: P.pos.x + Math.sin(P.heading) * 250, z: P.pos.z - Math.cos(P.heading) * 250, label: 'Test', blip: true, beam: true, radius: 4, route: true }); B.s(5); })()" },
+        { "shot": "beam", "settle": 0 }
+      ]
+    }
+  ]
+}

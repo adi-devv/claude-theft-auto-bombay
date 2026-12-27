@@ -95,6 +95,10 @@ const fs = (reversed) => /* glsl */`
     c = c * uExposure + textureLod( tBloom, vUv, 0.0 ).rgb * uBloom;
     vec2 q = vUv - 0.5;
     c *= 1.0 - dot( q, q ) * 0.42;
+    // After dark a bright thing keeps its colour: everything above a mid grey is squeezed under a
+    // ceiling by its strongest channel, so lit road, lamp glass and tube signs never clip to white.
+    float hot = max( c.r, max( c.g, c.b ) ), lid = 0.30 + 0.75 * ( 1.0 - exp( - ( hot - 0.30 ) / 1.15 ) );
+    if ( hot > 0.30 ) c *= mix( 1.0, lid / hot, uNightG );
     c = aces( c * 1.32 );
     // Grade: warm highlights, teal in the night shadows, a little more contrast.
     float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );

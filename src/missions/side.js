@@ -1,5 +1,6 @@
 // Side work: metered fares (T in a taxi or auto) and checkpoint street races. Owner: PLAY.
 import { pathHeading } from './driver.js';
+import { adviceFor } from './guide.js';
 
 const RIDERS = [
   ['Night-shift nurse', 'Home, please. And no songs about the rain.'],
@@ -24,12 +25,12 @@ const NAMES = ['Dilnaz', 'Chotu', 'Raftaar', 'Popat', 'Mithun', 'Jaya'];
 export function createSide(G, engine) {
   const net = G.world.roadnet, rng = G.rng.stream('side'), kit = engine.kit;
   const P = G.player;
-  let fare = null, race = null, streak = 0;
+  let fare = null, race = null, streak = 0, rode = null; // rode: the last vehicle raced in
 
   const dist = (p) => Math.hypot(p.x - P.pos.x, p.z - P.pos.z);
   const drop = (m) => { const i = G.markers.indexOf(m); if (i >= 0) G.markers.splice(i, 1); };
   const mark = (p, o) => { const m = { kind: 'fare', x: p.x, z: p.z, blip: true, beam: true, route: true, radius: 3, ...o }; G.markers.push(m); return m; };
-  const show = (id, title, objective, timer, bars = []) => { Object.assign(G.mission, { id, title, objective, timer: timer ?? 0, stage: 0 }); G.mission.state = { bars, hasTimer: timer !== null && timer !== undefined, side: true }; };
+  const show = (id, title, objective, timer, bars = []) => { Object.assign(G.mission, { id, title, objective, timer: timer ?? 0, stage: 0 }); G.mission.state = { bars, hasTimer: timer !== null && timer !== undefined, side: true, clock: String(id).startsWith('race') ? 'Race time' : fare?.stage === 'pickup' ? 'Passenger leaves in' : 'Tip runs out in' }; };
   const clearHud = () => { Object.assign(G.mission, { id: null, title: '', stage: 0, objective: '', timer: 0, state: {} }); };
 
   // ---------- fares ----------
@@ -75,7 +76,7 @@ export function createSide(G, engine) {
     const slow = Math.abs(P.vehicle?.speed || 0) < 1.6;
     if (f.stage === 'pickup') {
       f.patience -= dt;
-      show('fare', 'Meter down', `Pick up the ${f.who[0].toLowerCase()} on ${f.at.name}`, f.patience);
+      show('fare', 'Meter down', dist(f.at) < 25 && !slow ? 'Stop beside the passenger' : `Pick up the ${f.who[0].toLowerCase()} on ${f.at.name}`, f.patience);
       if (f.patience <= 0) { drop(f.m); streak = 0; G.ui?.toast?.('They gave up waiting', 'bad'); return nextFare(); }
       f.wait = dist(f.at) < 8 && slow ? f.wait + dt : 0;
       if (f.wait > 1.2) {
@@ -97,7 +98,7 @@ export function createSide(G, engine) {
       f.last.x = P.pos.x; f.last.z = P.pos.z;
       if (step < 3) f.meter = Math.min(40 + f.len * 1.1, f.meter + step * 0.9);
       const mood = Math.max(0, Math.min(1, 1 - f.bumps * 0.12 - Math.max(0, -f.time) * 0.02));
-      show('fare', 'Meter down', `Drive to ${f.to.name}`, Math.max(0, f.time), [{ id: 'mood', label: `Meter ₹${Math.round(f.meter)} · passenger mood`, value: mood, tone: mood > 0.5 ? 'leaf' : 'hibiscus' }]);
+      show('fare', 'Meter down', dist(f.to) < 25 && !slow ? 'Stop on the marker to drop them off' : `Drive the passenger to ${f.to.name}`, Math.max(0, f.time), [{ id: 'mood', label: `Meter ₹${Math.round(f.meter)} · passenger’s mood`, value: mood, tone: mood > 0.5 ? 'leaf' : 'hibiscus' }]);
       if (mood <= 0) { drop(f.m); streak = 0; G.ui?.subtitle?.(f.who[0], 'Stop! I will walk. I will SWIM.'); f.stage = ''; return nextFare(); }
       f.wait = dist(f.to) < 8 && slow ? f.wait + dt : 0;
       if (f.wait > 0.8) {
@@ -140,10 +141,26 @@ export function createSide(G, engine) {
       const v = c.vehicle(type, { x: r.start.x + rx * off + bx * back, z: r.start.z + rz * off + bz * back }, h, { driver: 'mission' });
       return { v, name: NAMES[(i * 2 + r.id.length) % NAMES.length], d: c.drive(v, r.pts, { cruise: 0 }), skill: 0.93 + rng.next() * 0.1, done: 0 };
     });
+    rode = P.vehicle;
     race = { r, c, rivals, t: -3.4, cp: 0, finished: 0, place: 1, away: 0, m: null, last: 4 };
     markCp();
-    G.events.emit('mission:started', { id: `race_${id}`, title: r.name, side: true });
+    G.events.emit('mission:started', { id: `race_${id}`, title: r.name, side: true, why: `Drive through every pink flag in order. First home wins ₹${r.prize.toLocaleString('en-IN')}, second gets a third of it.` });
     return true;
+  }
+  // Back to the line in whatever was being driven, or in a borrowed car if that is gone.
+  function retryRace(id) {
+    const r = routes.find((q) => q.id === id); if (!r || race || fare || engine.active) return false;
+    if (P.cash < ENTRY) { G.ui?.toast?.(`Entry is ₹${ENTRY}`, 'bad'); return false; }
+    const h = r.start.heading;
+    try { G.traffic?.clearAround?.(r.start.x, r.start.z, 45); } catch { /* optional */ }
+    let v = P.vehicle || (rode && G.vehicles.includes(rode) && Math.hypot(rode.pos.x - P.pos.x, rode.pos.z - P.pos.z) < 60 ? rode : null);
+    if (v && (v.destroyed || v.health < 300 || v.spec?.water)) v = null;
+    if (!v) { if (P.vehicle) G.playerSys?.exitVehicle?.(true); v = G.vehicleSys?.spawn?.('hatch', r.start.x, r.start.z, h, { tags: ['owned'] }); }
+    if (!v) return false;
+    v.pos.x = r.start.x; v.pos.z = r.start.z; v.heading = h; v.vel?.set?.(0, 0, 0); v.speed = 0; v.yawRate = 0; v.tipped = false;
+    if (P.vehicle !== v) { G.playerSys?.teleport?.(r.start.x + Math.cos(h) * 2.2, r.start.z + Math.sin(h) * 2.2, h); G.playerSys?.enterVehicle?.(v, true); }
+    G.wantedSys?.clear?.();
+    return startRace(id);
   }
   function markCp() {
     if (race.m) drop(race.m);
@@ -158,7 +175,7 @@ export function createSide(G, engine) {
     drop(q.m); if (q.m2) drop(q.m2);
     for (const x of q.rivals) { x.d.stopped = true; if (x.v.driver === 'mission') { x.v.driver = null; if (x.v.ctrl) { x.v.ctrl.throttle = 0; x.v.ctrl.brake = 1; } } if (!x.v.ghost) leftovers.push(x.v); }
     race = null; clearHud();
-    if (reason) { G.events.emit('mission:failed', { id: `race_${q.r.id}`, title: q.r.name, reason, side: true }); return; }
+    if (reason) { G.events.emit('mission:failed', { id: `race_${q.r.id}`, title: q.r.name, reason, side: true, tip: adviceFor(reason), retry: true }); return; }
     const prize = q.place === 1 ? q.r.prize : q.place === 2 ? Math.round(q.r.prize * 0.3) : 0;
     if (prize) G.combat?.money?.(prize, 'race');
     G.stats.races = (G.stats.races || 0) + 1;
@@ -167,7 +184,7 @@ export function createSide(G, engine) {
     if (!best || q.t < best) G.stats[`best_${q.r.id}`] = +q.t.toFixed(2);
     const nth = ['', '1st', '2nd', '3rd', '4th'][q.place];
     if (q.place <= 2) G.events.emit('mission:passed', { id: `race_${q.r.id}`, title: q.r.name, reward: prize, side: true, note: `${nth} place · ${fmt(q.t)}` });
-    else G.events.emit('mission:failed', { id: `race_${q.r.id}`, title: q.r.name, reason: `${nth} place. The entry fee thanks you`, side: true });
+    else G.events.emit('mission:failed', { id: `race_${q.r.id}`, title: q.r.name, reason: `You finished ${nth}: the entry fee is gone`, side: true, tip: adviceFor('entry fee'), retry: true });
   }
   const leftovers = [];
   const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t % 1) * 10)}`;
@@ -179,7 +196,7 @@ export function createSide(G, engine) {
       const n = Math.ceil(q.t / -1);
       if (n !== q.last && n <= 3) { q.last = n; G.ui?.count?.(String(n)); G.audio?.play?.('beep', { pitch: 1 }); }
       if (P.vehicle?.ctrl) { P.vehicle.ctrl.throttle = 0; P.vehicle.ctrl.handbrake = 1; P.vehicle.vel?.multiplyScalar?.(0.85); }
-      show(`race_${r.id}`, r.name, 'Wait for it…', null);
+      show(`race_${r.id}`, r.name, 'Hold still until GO, then hold W', null);
       for (const x of q.rivals) x.d.update(dt);
       return;
     }
@@ -198,7 +215,7 @@ export function createSide(G, engine) {
     }
     q.place = place;
     const nth = ['', '1st', '2nd', '3rd', '4th'][place];
-    show(`race_${r.id}`, r.name, `${nth} of ${q.rivals.length + 1} · checkpoint ${q.cp + 1}/${r.cps.length}`, q.t, [{ id: 'prog', label: 'Distance', value: mine / r.length, tone: place === 1 ? 'lamp' : 'hibiscus' }]);
+    show(`race_${r.id}`, r.name, `Drive through the pink flag: ${q.cp + 1} of ${r.cps.length} · you are ${nth} of ${q.rivals.length + 1}`, q.t, [{ id: 'prog', label: 'Race covered', note: `${Math.round(mine)} of ${Math.round(r.length)} m`, value: mine / r.length, tone: place === 1 ? 'lamp' : 'hibiscus' }]);
     if (dist(cp) < 12) {
       q.cp++;
       if (q.cp >= r.cps.length) return endRace(null);
@@ -207,16 +224,16 @@ export function createSide(G, engine) {
     }
     q.away = (G.vehicleSys && !P.vehicle) || dist(cp) > 420 ? q.away + dt : 0;
     if (q.away > 12) return endRace('You left the race');
-    if (q.t > 60 + r.length / 6) return endRace('Everyone went home');
+    if (q.t > 60 + r.length / 6) return endRace('You took too long to finish');
   }
 
   G.events.on('vehicle:collision', ({ a, b, impulse }) => { if (fare?.stage === 'ride' && (a === P.vehicle || b === P.vehicle) && impulse) fare.bumps += 1; });
 
   return {
     routes, entry: ENTRY,
-    get fare() { return fare; }, get race() { return race; }, get busy() { return !!(fare || race); },
+    retryRace, get fare() { return fare; }, get race() { return race; }, get busy() { return !!(fare || race); },
     startFare, endFare, startRace, endRace,
-    cancel(reason) { if (fare) endFare(reason); if (race) endRace(reason || 'Race abandoned'); },
+    cancel(reason) { if (fare) endFare(reason); if (race) endRace(reason || 'You left the race'); },
     canFare: () => !!cab() && !fare && !race && !engine.active,
     markers: () => routes.map((r) => ({ id: `race:${r.id}`, kind: 'race', x: r.start.x, z: r.start.z, label: r.name, blip: true, radius: 3.2, race: r.id })),
     update(dt) {

@@ -1,0 +1,355 @@
+{
+ "suite": "transit",
+ "about": "Riding the local trains and the metro by keys, from one street to another.",
+ "scenarios": [
+  {
+   "name": "tr-local-ride",
+   "about": "By keys: from the street through Churchgate's hall to the platform, in at a doorway, to Marine Lines, up the stairs and out.",
+   "params": {
+    "manual": 1,
+    "pos": "churchgate",
+    "time": 12,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "window.__dn={};window.K=(c,on)=>{if(!!__dn[c]===on)return;__dn[c]=on;window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code:c,key:c,bubbles:true}))};window.tap=(c)=>{K(c,true);__game.step(3);K(c,false);__game.step(3)};window.G=__game.G;window.P=G.player;window.R={log:[]};window.walk=(x,z,near=0.5,max=90,stop=()=>false)=>{let n=0;const m0=P.mode;while(Math.hypot(P.pos.x-x,P.pos.z-z)>near&&n++<max*15&&P.mode===m0&&!stop()){const h=Math.atan2(x-P.pos.x,-(z-P.pos.z)),d=Math.atan2(Math.sin(h-G.cameraSys.yaw),Math.cos(h-G.cameraSys.yaw));K('KeyW',Math.abs(d)<1.18);K('KeyS',Math.abs(d)>1.96);K('KeyD',d>0.39&&d<2.75);K('KeyA',d<-0.39&&d>-2.75);__game.step(4)}for(const c of ['KeyW','KeyA','KeyS','KeyD'])K(c,false);__game.step(4);return +Math.hypot(P.pos.x-x,P.pos.z-z).toFixed(1)};window.until=(f,s=200)=>{let n=0;while(!f()&&n++<s*10)__game.step(6);return !!f()};G.trains.toLocal=(tr,k)=>G.trains.coachAt(tr,k,{});for(const e of ['train:arrive','train:doors','train:depart','train:jumped','train:fined'])G.events.on(e,(q)=>R.log.push([e,q.kind,q.station]));R.cash=P.cash;__game.debug.teleport(-300,-108,0);__game.step(30);1"
+    },
+    {
+     "shot": "street",
+     "settle": 0
+    },
+    {
+     "eval": "R.hall=walk(-301.5,-132.5);R.win=G.missions.prompt.text;R.hall",
+     "as": "hall"
+    },
+    {
+     "shot": "concourse",
+     "settle": 0
+    },
+    {
+     "eval": "tap('KeyE');R.after=R.cash-P.cash;R.held=G.missions.trains.held;R.p1=walk(-300,-147);R.p2=walk(-304.6,-152);R.p3=walk(-304.6,-172);R.y=+P.pos.y.toFixed(2);R",
+     "as": "platform"
+    },
+    {
+     "assert": "R.held===2&&R.after===15&&R.p3<1&&R.y>0.9",
+     "msg": "walks through the hall, buys a return at the window, reaches the platform"
+    },
+    {
+     "eval": "R.came=until(()=>G.trains.list.some(t=>t.line==='western'&&t.track<2&&t.at==='churchgate'&&t.dwell>18),300);__game.step(6);R.came",
+     "as": "train"
+    },
+    {
+     "shot": "platform",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{const t=G.trains.list.find(t=>t.line==='western'&&t.track<2&&t.at==='churchgate'&&t.dwell>12);R.id=t.id;const c=G.trains.coachAt(t,1,{}),side=t.track?1:-1;walk(-304.6,c.z,0.4);R.walkIn=walk(c.x,c.z,0.3,6);R.mode=P.mode;R.how=G.trains.aboard?.how;R.left=G.missions.trains.held;return R})()",
+     "as": "aboard"
+    },
+    {
+     "assert": "R.mode==='train'&&R.how==='walk'&&R.left===1",
+     "msg": "steps in through the open doorway without a key, on the ticket"
+    },
+    {
+     "eval": "__game.step(40);K('KeyS',true);__game.step(50);K('KeyS',false);R.in=G.trains.aboard?+Math.abs(G.trains.aboard.x).toFixed(2):-1;until(()=>Math.abs(P.train.speed)>12,40);R.hint=G.playerSys.prompt;R",
+     "as": "inside"
+    },
+    {
+     "shot": "riding",
+     "settle": 0
+    },
+    {
+     "eval": "R.at=until(()=>P.train.at==='marinelines',120);__game.step(60);R.off=G.playerSys.prompt?.text;R.station=G.missions.trains.ride.station?.name;1"
+    },
+    {
+     "shot": "marinelines-inside",
+     "settle": 0
+    },
+    {
+     "eval": "tap('KeyE');__game.step(20);R.mode2=P.mode;R.y2=+P.pos.y.toFixed(2);R",
+     "as": "off"
+    },
+    {
+     "assert": "R.at&&R.mode2==='foot'&&R.y2<-4.5&&R.y2>-5.4",
+     "msg": "gets off on the Marine Lines platform, down in the cutting"
+    },
+    {
+     "shot": "marinelines-platform",
+     "settle": 0
+    },
+    {
+     "eval": "(async()=>{const m=await import('/src/world/transit-halts.js'),r=G.world.map.RAIL[0],at=(s,o)=>{const p=m.along(r,s);return[p.x+Math.cos(p.h)*o,p.z+Math.sin(p.h)*o]};let s0=0,b=1e9,o=-4.6;for(let s=552;s<762;s++)for(const q of [-4.6,4.6]){const p=at(s,q),d=Math.hypot(p[0]-P.pos.x,p[1]-P.pos.z);if(d<b){b=d;s0=s;o=q}}R.s0=s0;for(let s=s0-6;s>566;s-=12)walk(...at(s,o),0.8);R.foot=walk(...at(563,o));R.up=walk(...at(549,o));R.y3=+P.pos.y.toFixed(2);R.street=walk(...at(549,-21));R.y4=+P.pos.y.toFixed(2);R.surf=G.world.surface(P.pos.x,P.pos.z);R.hp=P.health;return R})()",
+     "as": "street"
+    },
+    {
+     "assert": "R.street<1&&R.y4>-0.3&&R.hp===100",
+     "msg": "climbs the stairs, crosses the deck and stands in the street"
+    },
+    {
+     "shot": "marinelines-street",
+     "settle": 0
+    },
+    {
+     "assert": "R.log.some(e=>e[0]==='train:arrive'&&e[1]==='local'&&e[2]==='marinelines')",
+     "msg": "train:arrive events carry kind and station"
+    }
+   ]
+  },
+  {
+   "name": "tr-local-jump",
+   "about": "Space jumps off a moving local: slow is free, fast hurts, and a checker fines a rider without a ticket.",
+   "params": {
+    "manual": 1,
+    "pos": "churchgate",
+    "time": 9,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.P=G.player;window.R={};window.tap=(c)=>{for(const t of ['keydown','keyup']){window.dispatchEvent(new KeyboardEvent(t,{code:c,key:c,bubbles:true}));__game.step(2)}};window.ride=(v)=>{P.health=100;let t,n=0;do{__game.step(10);t=G.trains.list.find(t=>t.id==='western-0'&&t.at==='churchgate'&&t.dwell>3&&t.dwell<20)}while(!t&&n++<2500);const c=G.trains.coachAt(t,5,{});G.playerSys.teleport(c.x+2.3,c.z,0);__game.step(12);tap('KeyE');const b=P.mode;__game.step(30);n=0;while(Math.abs(t.speed)<v&&n++<900)__game.step(2);const pr=G.playerSys.prompt?.text;tap('Space');const o={b,pr,mode:P.mode,v:+t.speed.toFixed(1)};__game.step(150);o.hp=Math.round(P.health);o.y=+P.pos.y.toFixed(2);return o};R.slow=ride(2);R.fast=ride(11);R",
+     "as": "jump"
+    },
+    {
+     "assert": "R.slow.mode==='foot'&&R.slow.hp===100",
+     "msg": "a jump at walking pace costs nothing"
+    },
+    {
+     "assert": "R.fast.mode!=='train'&&R.fast.hp<75&&R.fast.hp>0",
+     "msg": "a jump at speed hurts"
+    },
+    {
+     "eval": "P.cash=400;G.missions.trains.checker();R.fine=400-P.cash;R",
+     "as": "fine"
+    },
+    {
+     "assert": "R.fine===250",
+     "msg": "the checker takes the fine"
+    }
+   ]
+  },
+  {
+   "name": "tr-metro-ride",
+   "about": "By keys: down at Churchgate, tap in, ride one stop to Hutatma Chowk, tap out, come up at that entrance.",
+   "params": {
+    "manual": 1,
+    "pos": "churchgate",
+    "time": 12,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "window.__dn={};window.K=(c,on)=>{if(!!__dn[c]===on)return;__dn[c]=on;window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code:c,key:c,bubbles:true}))};window.tap=(c)=>{K(c,true);__game.step(3);K(c,false);__game.step(3)};window.G=__game.G;window.P=G.player;window.R={log:[]};window.walk=(x,z,near=0.5,max=90,stop=()=>false)=>{let n=0;const m0=P.mode;while(Math.hypot(P.pos.x-x,P.pos.z-z)>near&&n++<max*15&&P.mode===m0&&!stop()){const h=Math.atan2(x-P.pos.x,-(z-P.pos.z)),d=Math.atan2(Math.sin(h-G.cameraSys.yaw),Math.cos(h-G.cameraSys.yaw));K('KeyW',Math.abs(d)<1.18);K('KeyS',Math.abs(d)>1.96);K('KeyD',d>0.39&&d<2.75);K('KeyA',d<-0.39&&d>-2.75);__game.step(4)}for(const c of ['KeyW','KeyA','KeyS','KeyD'])K(c,false);__game.step(4);return +Math.hypot(P.pos.x-x,P.pos.z-z).toFixed(1)};window.until=(f,s=200)=>{let n=0;while(!f()&&n++<s*10)__game.step(6);return !!f()};for(const e of ['train:arrive','train:doors','train:depart','train:fare'])G.events.on(e,(q)=>{if(q.kind==='metro')R.log.push([e,q.station,q.fare])});1"
+    },
+    {
+     "eval": "(()=>{const s=(id)=>G.metro.stops.find(q=>q.id===id);R.cash=P.cash;const a=s('metro-churchgate').at;__game.debug.teleport(a[0]+Math.sin(a[2])*5,a[1]-Math.cos(a[2])*5,(a[2]*180/Math.PI+180)%360);__game.step(30);return 1})()"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "entrance-day",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{const a=G.metro?.stops[2].at;R.near=walk(a[0],a[1],0.8);R.text=G.missions.prompt.text;P.wanted=2;tap('KeyE');__game.step(60);R.wanted=G.world.interiors.inside?.id||null;P.wanted=0;__game.step(5);tap('KeyE');__game.step(90);R.in=G.world.interiors.inside?.id;R.ox=P.pos.x;return R})()",
+     "as": "down"
+    },
+    {
+     "assert": "R.wanted===null&&R.in==='metro-churchgate'&&/^Enter Churchgate metro/.test(R.text)",
+     "msg": "refused while wanted; E at the entrance goes down"
+    },
+    {
+     "shot": "metro-concourse",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{const x=R.ox;walk(x+1.76,5.9,0.4);R.tapin=G.missions.prompt.text;tap('KeyE');R.thru=walk(x+1.76,1,0.5,10);walk(x+2.375,-3.6,0.4);R.came=until(()=>G.metro.state.phase==='open'&&G.metro.state.open>0.95,90);G.metro.state.dir=1;return R})()",
+     "as": "platform"
+    },
+    {
+     "assert": "R.tapin==='Tap in'&&R.thru<1&&R.came",
+     "msg": "the gate opens to a tap and a train comes"
+    },
+    {
+     "shot": "metro-platform",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{const x=R.ox;R.board=walk(x+2.375,-6.7,0.4,8);R.from=G.metro.state.i;until(()=>G.metro.state.phase==='run',40);__game.step(420);return R})()",
+     "as": "aboard"
+    },
+    {
+     "shot": "metro-tunnel",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{R.arr=until(()=>G.metro.state.phase==='open'&&G.metro.state.open>0.95,60);R.at=G.world.interiors.inside.id;return R})()",
+     "as": "arrive"
+    },
+    {
+     "shot": "metro-arrive",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{const x=R.ox;walk(x+2.375,-6.7,0.4,6);walk(x+2.375,-3.4,0.5,8);walk(x+1.76,3.2,0.4);R.tapout=G.missions.prompt.text;tap('KeyE');walk(x+1.76,7,0.5,10);walk(x+0.4,9.2,0.4,8);R.leave=G.missions.prompt.text;tap('KeyE');__game.step(90);const a=G.metro.stops.find(s=>s.id===R.at).at;R.d=+Math.hypot(P.pos.x-a[0],P.pos.z-a[1]).toFixed(1);R.inside=G.world.interiors.inside;R.paid=R.cash-P.cash;return R})()",
+     "as": "up"
+    },
+    {
+     "assert": "Math.abs(['metro-cuffe','metro-vidhan','metro-churchgate','metro-hutatma','metro-csmt'].indexOf(R.at)-2)===1&&R.paid===20&&R.inside===null&&R.d<1.5",
+     "msg": "one stop, twenty rupees, up at that station's own entrance"
+    },
+    {
+     "shot": "metro-street",
+     "settle": 0
+    },
+    {
+     "assert": "R.log.some(e=>e[0]==='train:arrive')&&R.log.some(e=>e[0]==='train:fare'&&e[2]===20)",
+     "msg": "events carry kind metro"
+    }
+   ]
+  },
+  {
+   "name": "tr-metro-street-night",
+   "about": "The five entrances: clear of the road, signs lit at night.",
+   "params": {
+    "manual": 1,
+    "pos": "churchgate",
+    "time": 21,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "(async()=>{const {STOPS}=await import('/src/world/transit-stops.js'),a=STOPS[0].at,G=__game.G,n=Math.sin(a[2]),c=Math.cos(a[2]);__game.debug.teleport(a[0]+n*3,a[1]-c*3,(a[2]*180/Math.PI+180)%360);__game.step(40);__game.debug.cam(a[0]+n*6+c*2.6,2.3,a[1]-c*6+n*3.4,a[2]*180/Math.PI+180+24,-2,62);__game.step(2);let bad=0;for(const q of [-1.6,0,1.6])for(let r=0;r<6;r++)if(G.world.surface(a[0]-n*r-c*q,a[1]+c*r-n*q)==='road')bad++;return {bad,s:G.world.surface(a[0],a[1]),blocked:G.world.colliders.blocked(a[0],a[1],0.35)}})().then(r=>window.V=r)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "V",
+     "as": "cuffe"
+    },
+    {
+     "assert": "V.bad===0&&!V.blocked",
+     "msg": "cuffe: off the road, not blocked"
+    },
+    {
+     "shot": "night-cuffe",
+     "settle": 0
+    },
+    {
+     "eval": "(async()=>{const {STOPS}=await import('/src/world/transit-stops.js'),a=STOPS[1].at,G=__game.G,n=Math.sin(a[2]),c=Math.cos(a[2]);__game.debug.teleport(a[0]+n*3,a[1]-c*3,(a[2]*180/Math.PI+180)%360);__game.step(40);__game.debug.cam(a[0]+n*6+c*2.6,2.3,a[1]-c*6+n*3.4,a[2]*180/Math.PI+180+24,-2,62);__game.step(2);let bad=0;for(const q of [-1.6,0,1.6])for(let r=0;r<6;r++)if(G.world.surface(a[0]-n*r-c*q,a[1]+c*r-n*q)==='road')bad++;return {bad,s:G.world.surface(a[0],a[1]),blocked:G.world.colliders.blocked(a[0],a[1],0.35)}})().then(r=>window.V=r)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "V",
+     "as": "vidhan"
+    },
+    {
+     "assert": "V.bad===0&&!V.blocked",
+     "msg": "vidhan: off the road, not blocked"
+    },
+    {
+     "shot": "night-vidhan",
+     "settle": 0
+    },
+    {
+     "eval": "(async()=>{const {STOPS}=await import('/src/world/transit-stops.js'),a=STOPS[2].at,G=__game.G,n=Math.sin(a[2]),c=Math.cos(a[2]);__game.debug.teleport(a[0]+n*3,a[1]-c*3,(a[2]*180/Math.PI+180)%360);__game.step(40);__game.debug.cam(a[0]+n*6+c*2.6,2.3,a[1]-c*6+n*3.4,a[2]*180/Math.PI+180+24,-2,62);__game.step(2);let bad=0;for(const q of [-1.6,0,1.6])for(let r=0;r<6;r++)if(G.world.surface(a[0]-n*r-c*q,a[1]+c*r-n*q)==='road')bad++;return {bad,s:G.world.surface(a[0],a[1]),blocked:G.world.colliders.blocked(a[0],a[1],0.35)}})().then(r=>window.V=r)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "V",
+     "as": "churchgate"
+    },
+    {
+     "assert": "V.bad===0&&!V.blocked",
+     "msg": "churchgate: off the road, not blocked"
+    },
+    {
+     "shot": "night-churchgate",
+     "settle": 0
+    },
+    {
+     "eval": "(async()=>{const {STOPS}=await import('/src/world/transit-stops.js'),a=STOPS[3].at,G=__game.G,n=Math.sin(a[2]),c=Math.cos(a[2]);__game.debug.teleport(a[0]+n*3,a[1]-c*3,(a[2]*180/Math.PI+180)%360);__game.step(40);__game.debug.cam(a[0]+n*6+c*2.6,2.3,a[1]-c*6+n*3.4,a[2]*180/Math.PI+180+24,-2,62);__game.step(2);let bad=0;for(const q of [-1.6,0,1.6])for(let r=0;r<6;r++)if(G.world.surface(a[0]-n*r-c*q,a[1]+c*r-n*q)==='road')bad++;return {bad,s:G.world.surface(a[0],a[1]),blocked:G.world.colliders.blocked(a[0],a[1],0.35)}})().then(r=>window.V=r)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "V",
+     "as": "hutatma"
+    },
+    {
+     "assert": "V.bad===0&&!V.blocked",
+     "msg": "hutatma: off the road, not blocked"
+    },
+    {
+     "shot": "night-hutatma",
+     "settle": 0
+    },
+    {
+     "eval": "(async()=>{const {STOPS}=await import('/src/world/transit-stops.js'),a=STOPS[4].at,G=__game.G,n=Math.sin(a[2]),c=Math.cos(a[2]);__game.debug.teleport(a[0]+n*3,a[1]-c*3,(a[2]*180/Math.PI+180)%360);__game.step(40);__game.debug.cam(a[0]+n*6+c*2.6,2.3,a[1]-c*6+n*3.4,a[2]*180/Math.PI+180+24,-2,62);__game.step(2);let bad=0;for(const q of [-1.6,0,1.6])for(let r=0;r<6;r++)if(G.world.surface(a[0]-n*r-c*q,a[1]+c*r-n*q)==='road')bad++;return {bad,s:G.world.surface(a[0],a[1]),blocked:G.world.colliders.blocked(a[0],a[1],0.35)}})().then(r=>window.V=r)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "V",
+     "as": "csmt"
+    },
+    {
+     "assert": "V.bad===0&&!V.blocked",
+     "msg": "csmt: off the road, not blocked"
+    },
+    {
+     "shot": "night-csmt",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "tr-cst-walk",
+   "about": "The platforms at CST can be reached on foot from the street, and the hall looks right.",
+   "params": {
+    "manual": 1,
+    "pos": "cst",
+    "time": 17,
+    "traffic": 0,
+    "peds": 0.3,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "eval": "(()=>{const G=__game.G,W=G.world,C=W.colliders,S=0.6,go=(sx,sz,tx,tz)=>{const k=(i,j)=>i+','+j,q=[[Math.round(sx/S),Math.round(sz/S),null]],seen=new Set([k(q[0][0],q[0][1])]);let n=0,best=1e9;while(n<q.length&&n<500000){const [i,j]=q[n],y=W.groundY(i*S,j*S),d=Math.hypot(i*S-tx,j*S-tz);best=Math.min(best,d);if(d<1){let c=q[n],o=[];while(c){o.push([+(c[0]*S).toFixed(1),+(c[1]*S).toFixed(1)]);c=c[2]}return{ok:true,path:o.reverse().filter((v,i)=>i%25===0)}}for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const u=i+a,v=j+b,K=k(u,v);if(seen.has(K))continue;seen.add(K);const x=u*S,z=v*S,g=W.groundY(x,z);if(Math.abs(g-y)>0.5||W.surface(x,z)==='water'||C.blocked(x,z,0.34,g+0.6))continue;q.push([u,v,q[n]])}n++}return{ok:false,best:+best.toFixed(1),n}};window.V={cst:go(199,-409,249.6,-560)};return V})()",
+     "as": "walk"
+    },
+    {
+     "assert": "V.cst.ok",
+     "msg": "a walkable way from the street to the first CST platform"
+    },
+    {
+     "eval": "__game.debug.teleport(252.4,-506,0);__game.step(40);1"
+    },
+    {
+     "wait": 1200
+    },
+    {
+     "shot": "cst-platform",
+     "settle": 0
+    }
+   ]
+  }
+ ]
+}

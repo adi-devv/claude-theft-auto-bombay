@@ -243,7 +243,11 @@ export function groundMaterial(splat, rect) {
       vec3 tarm = vec3( 0.078, 0.075, 0.070 ) * ( 0.75 + 0.35 * m1.r + 0.5 * ( n2.g - 0.5 ) + 0.5 * ( n2.a - 0.5 ) * det );
       vec3 dust = vec3( 0.200, 0.158, 0.112 ) * ( 0.75 + 0.3 * n1.r + 0.35 * ( n2.g - 0.5 ) );
       float tm = max( smoothstep( 0.47, 0.53, m0.r * 0.72 + m1.g * 0.28 + ( n2.g - 0.5 ) * 0.05 ), yard );
-      vec3 col = mix( conc, tarm, tm );
+      // Open squares and forecourts: worn stone flags in staggered courses. Bare tar here read as a black slab beside the paviours.
+      vec2 fq = p / vec2( 1.2, 0.8 ); fq.x += 0.5 * mod( floor( fq.y ), 2.0 ); vec2 fc = floor( fq ), ff = fract( fq ); float fr = fract( sin( dot( fc, vec2( 12.99, 78.23 ) ) ) * 43758.5 );
+      float fj = ( 1.0 - smoothstep( 0.0, 0.022, min( min( ff.x, 1.0 - ff.x ), min( ff.y, 1.0 - ff.y ) ) ) ) * smoothstep( 45.0, 10.0, sbD );
+      vec3 flag = mix( vec3( 0.200, 0.180, 0.150 ), vec3( 0.165, 0.160, 0.150 ), step( 0.55, fr ) ) * ( 0.76 + 0.34 * n0.r + ( n1.g - 0.5 ) * 0.22 + ( fr - 0.5 ) * 0.16 * det + ( n2.g - 0.5 ) * 0.22 * det ) * ( 1.0 - fj * 0.45 );
+      vec3 col = mix( mix( conc, flag, tm ), tarm, yard ); // only the dock aprons are bare tar
       col = mix( col, dust, smoothstep( 0.60, 0.78, m1.r * 0.62 + n1.g * 0.40 ) * mix( 0.65, 0.3, yard ) );
       // Oil, betel and drain stains.
       col *= 1.0 - 0.38 * smoothstep( 0.66, 0.86, texture2D( uNoise, q1 * 0.113 ).g ) * mix( 0.7, 1.0, yard );
@@ -255,8 +259,8 @@ export function groundMaterial(splat, rect) {
       col = mix( col, plaza, S.b ); sbRough = mix( sbRough, 0.72, S.b );
       // Maidan: green in the wet season, worn to red earth where people play.
       float worn = smoothstep( 0.60, 0.80, m0.g * 0.40 + m1.r * 0.42 + n1.r * 0.22 );
-      vec4 n3 = texture2D( uNoise, p * 2.3 );
-      vec3 grass = mix( vec3( 0.040, 0.092, 0.016 ), vec3( 0.092, 0.132, 0.030 ), smoothstep( 0.25, 0.8, n1.g * 0.35 + m1.g * 0.35 + m0.r * 0.3 ) ) * ( 0.62 + 0.55 * n2.g * det + 0.45 * n3.a * det + 0.5 * ( 1.0 - det ) );
+      vec4 n3 = texture2D( uNoise, q2 * 2.3 ); float gdet = smoothstep( 40.0, 6.0, sbD );
+      vec3 grass = mix( vec3( 0.040, 0.092, 0.016 ), vec3( 0.092, 0.132, 0.030 ), smoothstep( 0.25, 0.8, n1.g * 0.35 + m1.g * 0.35 + m0.r * 0.3 ) ) * ( 1.0 + ( ( n2.g - 0.5 ) * 0.26 + ( n3.a - 0.5 ) * 0.34 ) * gdet + ( texture2D( uNoise, q1 * 6.1 ).g - 0.5 ) * 0.8 * smoothstep( 16.0, 3.0, sbD ) + ( texture2D( uNoise, vec2( q1.x * 15.0, q1.y * 5.0 ) ).a - 0.5 ) * 0.9 * smoothstep( 9.0, 2.0, sbD ) );
       grass = mix( grass, vec3( 0.150, 0.138, 0.045 ), smoothstep( 0.45, 0.75, m0.g * 0.35 + m1.r * 0.6 ) * 0.4 ); // drier swathes
       grass = mix( grass, vec3( 0.205, 0.130, 0.076 ) * ( 0.8 + 0.35 * n2.r ), worn * 0.6 );
       float gm = smoothstep( 0.35, 0.65, S.r + ( n2.g - 0.5 ) * 0.35 );
@@ -279,7 +283,8 @@ export function groundMaterial(splat, rect) {
       sbWetMask = uWet * mix( 0.35 * ( 1.0 - soft ), 0.95, pud );
       diffuseColor.rgb = col;
       vec2 e = vec2( 0.04, 0.0 );
-      vec2 gr = vec2( texture2D( uNoise, ( p + e.xy ) * 0.62 ).g - n2.g, texture2D( uNoise, ( p + e.yx ) * 0.62 ).g - n2.g ) * mix( 0.6, 2.6, max( gm, 1.0 - S.a ) ) * det * ( 1.0 - pud );
+      vec2 gr = vec2( texture2D( uNoise, ( p + e.xy ) * 0.62 ).g - n2.g, texture2D( uNoise, ( p + e.yx ) * 0.62 ).g - n2.g ) * mix( mix( 0.6, 2.6, 1.0 - S.a ) * det, 0.35 * gdet, gm ) * ( 1.0 - pud );
+      sbEmis += col * gm * uNight * vec3( 0.030, 0.036, 0.048 ); // a lawn under a city sky is never black
       sbN = normalize( sbWn + vec3( - gr.x, 0.0, - gr.y ) );`,
     end: WET_END,
   });
@@ -363,7 +368,7 @@ export function cityMaterial(facA, facB) {
         return id < 0.5 ? vec3( 1.0, 0.60, 0.26 ) : id < 1.5 ? vec3( 1.0, 0.86, 0.66 ) : id < 2.5 ? vec3( 1.0, 0.42, 0.16 ) : id < 3.5 ? vec3( 0.36, 0.52, 1.0 ) : id < 4.5 ? vec3( 0.95, 0.30, 0.62 ) : id < 5.5 ? vec3( 0.30, 0.95, 0.62 ) : id < 6.5 ? vec3( 1.0, 0.82, 0.56 ) : vec3( 0.85, 0.92, 1.0 );
       }`,
     color: /* glsl */`
-      float layer = floor( vDt.x + 0.5 ), seed = vDt.y, lit = vDt.z / 255.0;
+      float layer = floor( vDt.x + 0.5 ), seed = floor( vDt.y + 0.5 ), lit = vDt.z / 255.0;
       float fl = floor( vDt.w + 0.5 ), flId = floor( fl / 32.0 ), flLv = ( fl - flId * 32.0 ) / 31.0;
       vec4 ta = texture( uFacA, vec3( vFu, layer ) ), tb = texture( uFacB, vec3( vFu, layer ) );
       float glass = tb.a;
@@ -416,9 +421,9 @@ export function cityMaterial(facA, facB) {
           on = step( id, lvl );
           float k = h21( cell + 17.0, seed );
           lc = k < 0.64 ? vec3( 1.0, 0.60, 0.27 ) : k < 0.86 ? vec3( 0.88, 0.95, 0.84 ) : k < 0.95 ? vec3( 1.0, 0.76, 0.46 ) : vec3( 0.42, 0.62, 1.0 );
-          float kb = h21( cell + 31.0, seed ); bright = 0.10 + 0.62 * kb * kb + ( shop ? 0.42 : 0.0 );
+          float kb = h21( cell + 31.0, seed ); bright = shop ? 0.52 + 0.62 * kb * kb : 0.15 + 0.32 * kb;
           // Interior: ray through the pane into a room box, plus curtains.
-          float shade = 0.8;
+          vec3 shade = vec3( 0.8 );
           float near = 1.0 - smoothstep( 0.10, 0.45, fwu );
           if ( near > 0.0 && ! shop ) {
             vec3 v = vec3( dot( sbV, T ), dot( sbV, Bt ), - dot( sbV, sbWn ) ); v.z = max( v.z, 0.06 );
@@ -426,12 +431,27 @@ export function cityMaterial(facA, facB) {
             vec3 tm = vec3( v.x > 0.0 ? ( 1.0 - o.x ) / v.x : - o.x / min( v.x, -1e-3 ), v.y > 0.0 ? ( 1.0 - o.y ) / v.y : - o.y / min( v.y, -1e-3 ), 0.9 / v.z );
             float tt = min( tm.x, min( tm.y, tm.z ) );
             vec3 hit = o + v * tt;
-            float bw = tt == tm.z ? 1.0 : 0.72, ceilW = ( tt == tm.y && v.y > 0.0 ) ? 1.5 : 1.0;
-            float room = bw * ceilW * ( 0.45 + 0.75 * smoothstep( 0.0, 1.0, hit.y ) );
-            if ( tt == tm.z ) room *= 1.0 - 0.55 * step( hit.y, 0.22 + 0.32 * h21( floor( vec2( hit.x * 4.0, 1.0 ) ) + cell * 7.0, seed ) );
+            // Each surface has its own light level and darkens into the corners, so the box reads as a room.
+            bool wallB = tt == tm.z, flat2 = ! wallB && tt == tm.y; vec2 hb = wallB ? hit.xy : flat2 ? hit.xz : hit.zy;
+            float ao = smoothstep( -0.05, 0.30, min( min( hb.x, 1.0 - hb.x ), min( hb.y, ( flat2 || ! wallB ? 1.02 : 1.0 ) - hb.y ) ) );
+            float room = ( wallB ? 0.95 : flat2 ? ( v.y > 0.0 ? 0.46 : 0.22 ) : 0.52 ) * ( 0.38 + 0.62 * ao );
+            if ( flat2 && v.y > 0.0 ) { vec2 fp = hit.xz - vec2( 0.5, 0.42 ); float fa = atan( fp.y, fp.x ) * 1.5 + seed; room *= 1.0 - 0.75 * step( length( fp ), 0.26 ) * max( step( length( fp ), 0.045 ), step( 0.90, abs( cos( fa ) ) ) ); } // ceiling fan
+            if ( wallB ) room *= 1.0 - 0.72 * step( hit.y, 0.26 + 0.34 * h21( floor( vec2( hit.x * 4.0, 1.0 ) ) + cell * 7.0, seed ) );
             float cur = step( 0.45, h21( cell + 5.0, seed ) ) * step( abs( cf.x - 0.5 ) , 0.5 ) * step( 0.30 - 0.22 * h21( cell + 9.0, seed ), abs( cf.x - 0.5 ) );
-            room = mix( room, 0.55 + 0.12 * sin( cf.x * 90.0 ), cur );
-            shade = mix( 0.8, room, near );
+            // Painted walls, a tube or a bulb, a picture or a calendar, and curtain cloth: no two rooms match.
+            float hw = h21( cell + 41.0, seed ), hc = h21( cell + 53.0, seed ), hp = h21( cell + 61.0, seed );
+            vec3 paint = hw < 0.3 ? vec3( 1.0, 0.94, 0.80 ) : hw < 0.5 ? vec3( 0.66, 0.92, 0.80 ) : hw < 0.7 ? vec3( 1.0, 0.76, 0.66 ) : hw < 0.85 ? vec3( 0.68, 0.82, 1.0 ) : vec3( 1.0, 0.86, 0.52 );
+            vec3 cloth = hc < 0.3 ? vec3( 0.95, 0.42, 0.26 ) : hc < 0.55 ? vec3( 0.98, 0.86, 0.62 ) : hc < 0.75 ? vec3( 0.36, 0.60, 0.62 ) : vec3( 0.92, 0.62, 0.22 );
+            vec3 rc = mix( paint, vec3( 1.0 ), 0.25 ) * room;
+            if ( tt == tm.z ) {
+              vec2 b = hit.xy;
+              rc *= mix( 1.0, 0.30, step( abs( b.x - 0.25 - 0.5 * hp ), 0.09 ) * step( abs( b.y - 0.62 ), 0.10 ) );
+              rc += 1.8 * step( abs( b.x - 0.5 ), 0.24 ) * step( abs( b.y - 0.86 ), 0.022 ) * step( 0.5, hp );
+            }
+            rc = mix( rc, cloth * ( 0.42 + 0.20 * sin( cf.x * 70.0 ) ) * ( 0.7 + 0.5 * cf.y ), cur );
+            shade = mix( shade, rc, near );
+            // Curtains and a dim room show in an unlit window too, so a dark pane is not a black hole.
+            col = mix( col, mix( paint * 0.035 * room, cloth * ( 0.10 + 0.03 * sin( cf.x * 70.0 ) ), cur ), near * ( 1.0 - on ) * step( 0.5, glass ) );
           }
           vec3 em = lc * bright * shade * on;
           // Past the point where rooms resolve, use the average so towers do not sparkle.
@@ -484,18 +504,24 @@ export function foliageMaterial(tex) {
       #endif`,
     pars: 'varying vec4 vMt;',
     color: /* glsl */`
-      if ( vMt.y > 0.5 ) { vec4 tx = texture2D( map, vMapUv ); diffuseColor.rgb = tx.rgb * vColor.rgb; diffuseColor.a = tx.a * smoothstep( 0.10, 0.34, abs( dot( sbWn, sbV ) ) ); }
+      if ( vMt.y > 0.5 ) { vec4 tx = texture2D( map, vMapUv ); diffuseColor.rgb = tx.rgb * vColor.rgb; 
+        // Mips thin a leaf out; give the cover back so crowns stay full in the distance.
+        vec2 du = dFdx( vMapUv ) * vec2( 1024.0, 512.0 ), dv = dFdy( vMapUv ) * vec2( 1024.0, 512.0 ); float lod = max( 0.0, 0.5 * log2( max( max( dot( du, du ), dot( dv, dv ) ), 1e-6 ) ) );
+        vec3 gN = normalize( cross( dFdx( vWp ), dFdy( vWp ) ) );
+        diffuseColor.a = min( 1.0, tx.a * ( 1.0 + 0.28 * lod ) ) * mix( smoothstep( 0.06, 0.26, abs( dot( gN, sbV ) ) ), 1.0, vMt.z ); }
       else { float n = texture2D( uNoise, vWp.xy * 0.6 + vWp.z ).g; diffuseColor.rgb = vColor.rgb * ( 0.6 + 0.8 * n ); }
       sbRough = 0.82; sbN = vMt.y > 0.5 ? normalize( vGn ) : sbWn;`,
     end: /* glsl */`
       // Light through the leaves.
       #if NUM_DIR_LIGHTS > 0
+      if ( vMt.y > 0.5 ) outgoingLight += diffuseColor.rgb * vec3( 1.05, 1.0, 0.6 ) * directionalLights[ 0 ].color * 0.045;
       if ( vMt.y > 0.5 ) outgoingLight += diffuseColor.rgb * vec3( 1.1, 1.0, 0.5 ) * directionalLights[ 0 ].color * pow( max( dot( normalize( - vViewPosition ), directionalLights[ 0 ].direction ), 0.0 ), 3.0 ) * 0.22;
       #endif`,
   });
   const time = { value: new THREE.Vector2() };
   const obc = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => { obc(sh, r); sh.uniforms.sbTime = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 sbTime;\n#include <common>'); };
+  // The sun's shadow is looked up at the skin of the crown, not on the card: a tilted card striped itself.
+  m.onBeforeCompile = (sh, r) => { obc(sh, r); sh.uniforms.sbTime = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'uniform vec2 sbTime;\n#include <common>').replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\n worldPosition.xyz += normalize( vGn ) * aMat.w;\n#endif\n#include <shadowmap_vertex>'); };
   m.userData.time = time;
   return m;
 }

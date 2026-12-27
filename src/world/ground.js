@@ -1,5 +1,6 @@
 // Carriageways, footpaths with kerbs, land, sea, sea wall, quays and the railway.
 import * as THREE from 'three';
+import { buildHalts, onDeck } from './transit-halts.js';
 import { RECT, CELL, NX, NZ, bank } from './field.js';
 import { roadMaterial, footpathMaterial, groundMaterial, seaMaterial } from './materials.js';
 
@@ -364,6 +365,7 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
       g = far;
       // Retaining walls and parapet of the cutting; a plain boundary wall on the flat.
       for (const sd of [-1, 1]) {
+        if (onDeck(r, s)) continue; // a station's deck opens on to the street here
         const x = sd * r.half, ba = bank(p.y), bb = bank(q.y), bw = (ba + bb) / 2, P = (o) => [mx + Math.cos(h) * o, mz + Math.sin(h) * o], [wx, wz] = P(x), top = x + sd * bw, [tx, tz] = P(top);
         const under = [0, 0.5, 1].some((t) => F.outerDist(...P(x + sd * bw * t)) < 0.2); // a road or its footpath passes over
         if (under) {
@@ -371,7 +373,7 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
           if (F.outerDist(wx, wz) < 0.2 && F.roadDist(wx, wz) > 0.2) g.mat('concrete', '#8d877b').box(x - 0.3, -2.0, -e, x + 0.3, KERB, e, 3);
           if (F.outerDist(tx, tz) < 0.2) continue;
         }
-        if (r.platform && !cut && s < 18) continue; // the station end stands open
+        if (r.platform && !cut && s < (r.id === 'central' ? 36 : 18)) continue; // the station end stands open; at CST so do the sides beyond the building
         if (cut && !under) { // planted bank from the ballast up to street level
           const a = x + sd * ba, b = x + sd * bb, col = '#545e35'; g.mat('plain', col, { seed: 4 });
           if (sd > 0) g.quad([x, y0, e], [a, 0.12, e], [b, 0.12, -e], [x, y1, -e], 0, 0, 2, 1.5); else g.quad([a, 0.12, e], [x, y0, e], [x, y1, -e], [b, 0.12, -e], 0, 0, 2, 1.5);
@@ -393,7 +395,7 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
         g.box(-W, y0 + 6.9, -0.14, W, y0 + 7.35, 0.14, 1.2, { bottom: true });
         for (let k = 0; k < r.tracks; k++) g.box(off(k) - 0.05, y0 + 5.7, -0.05, off(k) + 0.05, y0 + 6.9, 0.05, 2);
       }
-      g = near; for (let k = 0; k < r.tracks; k++) for (const dy of [5.65, 6.7]) { g.mat('plain', '#26221f'); const o = off(k), t = 0.018; g.quad([o - t, y0 + dy, e], [o + t, y0 + dy, e], [o + t, y1 + dy, -e], [o - t, y1 + dy, -e]); g.quad([o, y0 + dy - t, e], [o, y1 + dy - t, -e], [o, y1 + dy + t, -e], [o, y0 + dy + t, e]); g.quad([o, y1 + dy - t, -e], [o, y0 + dy - t, e], [o, y0 + dy + t, e], [o, y1 + dy + t, -e]); }
+      g = near; for (let k = 0; k < r.tracks; k++) for (const dy of onDeck(r, s) ? [5.65] : [5.65, 6.7]) { g.mat('plain', '#26221f'); const o = off(k), t = 0.018; g.quad([o - t, y0 + dy, e], [o + t, y0 + dy, e], [o + t, y1 + dy, -e], [o - t, y1 + dy, -e]); g.quad([o, y0 + dy - t, e], [o, y1 + dy - t, -e], [o, y1 + dy + t, -e], [o, y0 + dy + t, e]); g.quad([o, y1 + dy - t, -e], [o, y0 + dy - t, e], [o, y0 + dy + t, e], [o, y1 + dy + t, -e]); }
       g = far;
       // Side platforms against the boundary walls, under sheet roofs on brackets.
       if (r.platform && !cut && s < r.platform.to) for (const sd of [-1, 1]) {
@@ -420,11 +422,13 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
         }
       }
     }
+    buildHalts(G, chunkGeo, out, r);
+    if (r.id === 'central') { const p = at(r, 27), g = chunkGeo(p.x, p.z).at(p.x, 0, p.z, p.h).flood(0.1, 1); for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) { const a = sd * (r.half - 0.3), b = sd * (r.half + 2 - i / 3); g.mat('concrete', i % 2 ? '#a8a192' : '#96907f').box(Math.min(a, b), 0, -7, Math.max(a, b), 0.2 + i * 0.17, 7, 2); } }
     // Platforms can be walked on: a 6 m ramp at the station end, then 0.92 m up.
     if (r.platform) out.platforms.push((x, z) => {
       const [ax, az] = r.pts[0], [bx, bz] = r.pts[1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, s = (x - ax) * ux + (z - az) * uz; if (s < 0 || s > Math.min(r.platform.to, L)) return null;
       const o = (x - ax) * -uz + (z - az) * ux, w = r.gauge / 2 - 1.3, rise = 0.13 + 0.92 * Math.min(1, s / 6);
-      if (Math.abs(o) > off(r.tracks - 1) + 1.32) return Math.abs(o) < r.half ? rise : null;
+      if (Math.abs(o) > off(r.tracks - 1) + 1.32) return Math.abs(o) < r.half ? rise : r.id === 'central' && s > 20 && s < 34 && Math.abs(o) < r.half + 2 ? rise + (0.12 - rise) * ((Math.abs(o) - r.half) / 2) : null; // side steps up from the yard at CST
       for (let k = 0; k < r.tracks - 1; k += 2) if (Math.abs(o - (off(k) + off(k + 1)) / 2) < w) return rise;
       return null;
     });

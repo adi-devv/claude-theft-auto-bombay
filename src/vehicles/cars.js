@@ -1,6 +1,7 @@
 // Lofted car bodies: one parametric builder, shaped by profile curves per type.
 // Model space: −Z forward, +X right (driver side), y = 0 at the road.
 import { Builder, M, PART, mat, withPart, curve, lerp, clamp, sstep } from './geo.js';
+import { FAST } from './fast.js';
 
 export const FLOOR = 0.035; // cabin floor above the sill; spec.floorY tells the PEOPLE side where feet may go
 // Builds { body, glass } Builders. `p` is the shape description (see SHAPES below). lod = 1 gives
@@ -618,6 +619,8 @@ export const SHAPES = {
     },
   },
 };
+
+Object.assign(SHAPES, FAST);
 
 function spoiler(k, z, y, w) { k.wing(0, y + 0.03, z + 0.06, w, 0.2, 0.016, 0.1); k.b.use(M.tail).box(0, y + 0.01, z + 0.16, 0.24, 0.018, 0.02); }
 

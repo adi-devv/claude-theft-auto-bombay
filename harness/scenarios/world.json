@@ -793,6 +793,996 @@
           "shot": "c5-shops-3am"
         }
       ]
+    },
+    {
+      "name": "in-cafe-noon",
+      "about": "Irani café, inside.",
+      "params": {
+        "inside": "cafe",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='cafe'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-cafe-noon"
+        }
+      ]
+    },
+    {
+      "name": "in-cafe-3am",
+      "about": "Irani café, inside.",
+      "params": {
+        "inside": "cafe",
+        "time": 3,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='cafe'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-cafe-3am"
+        }
+      ]
+    },
+    {
+      "name": "in-cafe-storm",
+      "about": "Irani café, inside.",
+      "params": {
+        "inside": "cafe",
+        "time": 14,
+        "weather": "storm",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='cafe'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-cafe-storm"
+        }
+      ]
+    },
+    {
+      "name": "in-cafe-counter",
+      "about": "Irani café, inside.",
+      "params": {
+        "inside": "cafe",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1,
+        "cam": "4001.5,1.75,1.5,285,-6,62",
+        "hud": 0
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='cafe'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-cafe-counter"
+        }
+      ]
+    },
+    {
+      "name": "in-cafe-tables",
+      "about": "Irani café, inside.",
+      "params": {
+        "inside": "cafe",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1,
+        "cam": "3995,2.1,5.6,40,-10,65",
+        "hud": 0
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='cafe'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-cafe-tables"
+        }
+      ]
+    },
+    {
+      "name": "door-cafe",
+      "about": "Irani café: street door, prompt, in, walk, out again.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0.3,
+        "peds": 0.3,
+        "nosave": 1,
+        "hud": 1
+      },
+      "steps": [
+        {
+          "eval": "(()=>{const d=__game.G.world.interiors.list.find(l=>l.id==='cafe').door;__game.debug.teleport(d.x,d.z,d.heading*180/Math.PI+180);return d})()",
+          "as": "door"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "assert": "__game.G.missions.prompt.text.startsWith('Enter')&&!__game.G.world.interiors.inside",
+          "msg": "prompt at the door"
+        },
+        {
+          "shot": "door-cafe-street"
+        },
+        {
+          "eval": "(()=>{const G=__game.G;G.world.__ev=[];G.events.on('interior:enter',e=>G.world.__ev.push('in '+e.id));G.events.on('interior:exit',e=>G.world.__ev.push('out '+e.id));G.player.wanted=2})()"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "assert": "!__game.G.world.interiors.inside",
+          "msg": "refused while wanted"
+        },
+        {
+          "eval": "__game.G.wantedSys.clear?.();__game.G.player.wanted=0"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "assert": "(()=>{const G=__game.G,i=G.world.interiors.inside,b=i&&i.bounds,p=G.player.pos;return !!i&&i.id==='cafe'&&p.x>b.minX&&p.x<b.maxX&&p.z>b.minZ&&p.z<b.maxZ&&G.world.__ev[0]==='in cafe'})()",
+          "msg": "E walks in"
+        },
+        {
+          "hold": [
+            "w"
+          ],
+          "ms": 1500
+        },
+        {
+          "hold": [
+            "w",
+            "a"
+          ],
+          "ms": 2500
+        },
+        {
+          "hold": [
+            "a"
+          ],
+          "ms": 2500
+        },
+        {
+          "hold": [
+            "s",
+            "d"
+          ],
+          "ms": 2500
+        },
+        {
+          "assert": "(()=>{const G=__game.G,b=G.world.interiors.inside.bounds,p=G.player.pos;return p.x>b.minX+0.2&&p.x<b.maxX-0.2&&p.z>b.minZ+0.2&&p.z<b.maxZ-0.2&&Math.abs(p.y)<0.2})()",
+          "msg": "walls hold"
+        },
+        {
+          "shot": "door-cafe-walk"
+        },
+        {
+          "eval": "(()=>{const i=__game.G.world.interiors.inside;__game.debug.teleport(i.door.x,i.door.z-0.6,0)})()"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "assert": "__game.G.missions.prompt.text.startsWith('Leave')",
+          "msg": "prompt to leave"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 1800
+        },
+        {
+          "assert": "(()=>{const G=__game.G,d=G.world.interiors.list.find(l=>l.id==='cafe').door,p=G.player.pos;return !G.world.interiors.inside&&Math.hypot(p.x-d.x,p.z-d.z)<3&&G.world.__ev[1]==='out cafe'})()",
+          "msg": "back at the door"
+        },
+        {
+          "shot": "door-cafe-out"
+        },
+        {
+          "assert": "!__game.telemetry().errors.length",
+          "msg": "no errors"
+        }
+      ]
+    },
+    {
+      "name": "in-library-noon",
+      "about": "Asiatic Library reading room, inside.",
+      "params": {
+        "inside": "library",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='library'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-library-noon"
+        }
+      ]
+    },
+    {
+      "name": "in-library-3am",
+      "about": "Asiatic Library reading room, inside.",
+      "params": {
+        "inside": "library",
+        "time": 3,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='library'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-library-3am"
+        }
+      ]
+    },
+    {
+      "name": "in-library-storm",
+      "about": "Asiatic Library reading room, inside.",
+      "params": {
+        "inside": "library",
+        "time": 14,
+        "weather": "storm",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='library'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-library-storm"
+        }
+      ]
+    },
+    {
+      "name": "in-library-tables",
+      "about": "Asiatic Library reading room, inside.",
+      "params": {
+        "inside": "library",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1,
+        "cam": "4225,2.8,11.5,325,-6,65",
+        "hud": 0
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='library'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-library-tables"
+        }
+      ]
+    },
+    {
+      "name": "door-library",
+      "about": "Asiatic Library reading room: street door, prompt, in, walk, out again.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0.3,
+        "peds": 0.3,
+        "nosave": 1,
+        "hud": 1
+      },
+      "steps": [
+        {
+          "eval": "(()=>{const d=__game.G.world.interiors.list.find(l=>l.id==='library').door;__game.debug.teleport(d.x,d.z,d.heading*180/Math.PI+180);return d})()",
+          "as": "door"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "assert": "__game.G.missions.prompt.text.startsWith('Enter')&&!__game.G.world.interiors.inside",
+          "msg": "prompt at the door"
+        },
+        {
+          "shot": "door-library-street"
+        },
+        {
+          "eval": "(()=>{const G=__game.G;G.world.__ev=[];G.events.on('interior:enter',e=>G.world.__ev.push('in '+e.id));G.events.on('interior:exit',e=>G.world.__ev.push('out '+e.id));G.player.wanted=2})()"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "assert": "!__game.G.world.interiors.inside",
+          "msg": "refused while wanted"
+        },
+        {
+          "eval": "__game.G.wantedSys.clear?.();__game.G.player.wanted=0"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "assert": "(()=>{const G=__game.G,i=G.world.interiors.inside,b=i&&i.bounds,p=G.player.pos;return !!i&&i.id==='library'&&p.x>b.minX&&p.x<b.maxX&&p.z>b.minZ&&p.z<b.maxZ&&G.world.__ev[0]==='in library'})()",
+          "msg": "E walks in"
+        },
+        {
+          "hold": [
+            "w"
+          ],
+          "ms": 1500
+        },
+        {
+          "hold": [
+            "w",
+            "a"
+          ],
+          "ms": 2500
+        },
+        {
+          "hold": [
+            "a"
+          ],
+          "ms": 2500
+        },
+        {
+          "hold": [
+            "s",
+            "d"
+          ],
+          "ms": 2500
+        },
+        {
+          "assert": "(()=>{const G=__game.G,b=G.world.interiors.inside.bounds,p=G.player.pos;return p.x>b.minX+0.2&&p.x<b.maxX-0.2&&p.z>b.minZ+0.2&&p.z<b.maxZ-0.2&&Math.abs(p.y)<0.2})()",
+          "msg": "walls hold"
+        },
+        {
+          "shot": "door-library-walk"
+        },
+        {
+          "eval": "(()=>{const i=__game.G.world.interiors.inside;__game.debug.teleport(i.door.x,i.door.z-0.6,0)})()"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "assert": "__game.G.missions.prompt.text.startsWith('Leave')",
+          "msg": "prompt to leave"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 1800
+        },
+        {
+          "assert": "(()=>{const G=__game.G,d=G.world.interiors.list.find(l=>l.id==='library').door,p=G.player.pos;return !G.world.interiors.inside&&Math.hypot(p.x-d.x,p.z-d.z)<3&&G.world.__ev[1]==='out library'})()",
+          "msg": "back at the door"
+        },
+        {
+          "shot": "door-library-out"
+        },
+        {
+          "assert": "!__game.telemetry().errors.length",
+          "msg": "no errors"
+        }
+      ]
+    },
+    {
+      "name": "in-museum-noon",
+      "about": "Museum hall, Kala Ghoda, inside.",
+      "params": {
+        "inside": "museum",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='museum'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-museum-noon"
+        }
+      ]
+    },
+    {
+      "name": "in-museum-3am",
+      "about": "Museum hall, Kala Ghoda, inside.",
+      "params": {
+        "inside": "museum",
+        "time": 3,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='museum'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-museum-3am"
+        }
+      ]
+    },
+    {
+      "name": "in-museum-storm",
+      "about": "Museum hall, Kala Ghoda, inside.",
+      "params": {
+        "inside": "museum",
+        "time": 14,
+        "weather": "storm",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='museum'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-museum-storm"
+        }
+      ]
+    },
+    {
+      "name": "in-museum-hall",
+      "about": "Museum hall, Kala Ghoda, inside.",
+      "params": {
+        "inside": "museum",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1,
+        "cam": "4447,2.6,8.6,322,-6,68",
+        "hud": 0
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='museum'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-museum-hall"
+        }
+      ]
+    },
+    {
+      "name": "door-museum",
+      "about": "Museum hall, Kala Ghoda: street door, prompt, in, walk, out again.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0.3,
+        "peds": 0.3,
+        "nosave": 1,
+        "hud": 1
+      },
+      "steps": [
+        {
+          "eval": "(()=>{const d=__game.G.world.interiors.list.find(l=>l.id==='museum').door;__game.debug.teleport(d.x,d.z,d.heading*180/Math.PI+180);return d})()",
+          "as": "door"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "assert": "__game.G.missions.prompt.text.startsWith('Enter')&&!__game.G.world.interiors.inside",
+          "msg": "prompt at the door"
+        },
+        {
+          "shot": "door-museum-street"
+        },
+        {
+          "eval": "(()=>{const G=__game.G;G.world.__ev=[];G.events.on('interior:enter',e=>G.world.__ev.push('in '+e.id));G.events.on('interior:exit',e=>G.world.__ev.push('out '+e.id));G.player.wanted=2})()"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "assert": "!__game.G.world.interiors.inside",
+          "msg": "refused while wanted"
+        },
+        {
+          "eval": "__game.G.wantedSys.clear?.();__game.G.player.wanted=0"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "assert": "(()=>{const G=__game.G,i=G.world.interiors.inside,b=i&&i.bounds,p=G.player.pos;return !!i&&i.id==='museum'&&p.x>b.minX&&p.x<b.maxX&&p.z>b.minZ&&p.z<b.maxZ&&G.world.__ev[0]==='in museum'})()",
+          "msg": "E walks in"
+        },
+        {
+          "hold": [
+            "w"
+          ],
+          "ms": 1500
+        },
+        {
+          "hold": [
+            "w",
+            "a"
+          ],
+          "ms": 2500
+        },
+        {
+          "hold": [
+            "a"
+          ],
+          "ms": 2500
+        },
+        {
+          "hold": [
+            "s",
+            "d"
+          ],
+          "ms": 2500
+        },
+        {
+          "assert": "(()=>{const G=__game.G,b=G.world.interiors.inside.bounds,p=G.player.pos;return p.x>b.minX+0.2&&p.x<b.maxX-0.2&&p.z>b.minZ+0.2&&p.z<b.maxZ-0.2&&Math.abs(p.y)<0.2})()",
+          "msg": "walls hold"
+        },
+        {
+          "shot": "door-museum-walk"
+        },
+        {
+          "eval": "(()=>{const i=__game.G.world.interiors.inside;__game.debug.teleport(i.door.x,i.door.z-0.6,0)})()"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "assert": "__game.G.missions.prompt.text.startsWith('Leave')",
+          "msg": "prompt to leave"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 1800
+        },
+        {
+          "assert": "(()=>{const G=__game.G,d=G.world.interiors.list.find(l=>l.id==='museum').door,p=G.player.pos;return !G.world.interiors.inside&&Math.hypot(p.x-d.x,p.z-d.z)<3&&G.world.__ev[1]==='out museum'})()",
+          "msg": "back at the door"
+        },
+        {
+          "shot": "door-museum-out"
+        },
+        {
+          "assert": "!__game.telemetry().errors.length",
+          "msg": "no errors"
+        }
+      ]
+    },
+    {
+      "name": "in-aquarium-noon",
+      "about": "Marine Drive Aquarium, inside.",
+      "params": {
+        "inside": "aquarium",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='aquarium'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-aquarium-noon"
+        }
+      ]
+    },
+    {
+      "name": "in-aquarium-3am",
+      "about": "Marine Drive Aquarium, inside.",
+      "params": {
+        "inside": "aquarium",
+        "time": 3,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='aquarium'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-aquarium-3am"
+        }
+      ]
+    },
+    {
+      "name": "in-aquarium-hall",
+      "about": "Marine Drive Aquarium, inside.",
+      "params": {
+        "inside": "aquarium",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1,
+        "cam": "4656,2.2,7,40,-5,68",
+        "hud": 0
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='aquarium'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-aquarium-hall"
+        }
+      ]
+    },
+    {
+      "name": "door-aquarium-street",
+      "about": "Marine Drive Aquarium: street door, prompt, in, walk, out again.",
+      "params": {
+        "time": 16,
+        "weather": "clear",
+        "traffic": 0.3,
+        "peds": 0.3,
+        "nosave": 1,
+        "hud": 1
+      },
+      "steps": [
+        {
+          "eval": "(()=>{const d=__game.G.world.interiors.list.find(l=>l.id==='aquarium').door;__game.debug.teleport(d.x,d.z,d.heading*180/Math.PI+180);return d})()",
+          "as": "door"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "assert": "__game.G.missions.prompt.text.startsWith('Enter')&&!__game.G.world.interiors.inside",
+          "msg": "prompt at the door"
+        },
+        {
+          "shot": "door-aquarium-street"
+        },
+        {
+          "eval": "(()=>{const G=__game.G;G.world.__ev=[];G.events.on('interior:enter',e=>G.world.__ev.push('in '+e.id));G.events.on('interior:exit',e=>G.world.__ev.push('out '+e.id));G.player.wanted=2})()"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "assert": "!__game.G.world.interiors.inside",
+          "msg": "refused while wanted"
+        },
+        {
+          "eval": "__game.G.wantedSys.clear?.();__game.G.player.wanted=0"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "assert": "(()=>{const G=__game.G,i=G.world.interiors.inside,b=i&&i.bounds,p=G.player.pos;return !!i&&i.id==='aquarium'&&p.x>b.minX&&p.x<b.maxX&&p.z>b.minZ&&p.z<b.maxZ&&G.world.__ev[0]==='in aquarium'})()",
+          "msg": "E walks in"
+        },
+        {
+          "hold": [
+            "w"
+          ],
+          "ms": 1500
+        },
+        {
+          "hold": [
+            "w",
+            "a"
+          ],
+          "ms": 2500
+        },
+        {
+          "hold": [
+            "a"
+          ],
+          "ms": 2500
+        },
+        {
+          "hold": [
+            "s",
+            "d"
+          ],
+          "ms": 2500
+        },
+        {
+          "assert": "(()=>{const G=__game.G,b=G.world.interiors.inside.bounds,p=G.player.pos;return p.x>b.minX+0.2&&p.x<b.maxX-0.2&&p.z>b.minZ+0.2&&p.z<b.maxZ-0.2&&Math.abs(p.y)<0.2})()",
+          "msg": "walls hold"
+        },
+        {
+          "shot": "door-aquarium-walk"
+        },
+        {
+          "eval": "(()=>{const i=__game.G.world.interiors.inside;__game.debug.teleport(i.door.x,i.door.z-0.6,0)})()"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "assert": "__game.G.missions.prompt.text.startsWith('Leave')",
+          "msg": "prompt to leave"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "wait": 1800
+        },
+        {
+          "assert": "(()=>{const G=__game.G,d=G.world.interiors.list.find(l=>l.id==='aquarium').door,p=G.player.pos;return !G.world.interiors.inside&&Math.hypot(p.x-d.x,p.z-d.z)<3&&G.world.__ev[1]==='out aquarium'})()",
+          "msg": "back at the door"
+        },
+        {
+          "shot": "door-aquarium-out"
+        },
+        {
+          "assert": "!__game.telemetry().errors.length",
+          "msg": "no errors"
+        }
+      ]
+    },
+    {
+      "name": "in-aquarium-west",
+      "about": "Marine Drive Aquarium, inside.",
+      "params": {
+        "inside": "aquarium",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1,
+        "cam": "4661.5,1.7,2,275,-2,75",
+        "hud": 0
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='aquarium'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-aquarium-west"
+        }
+      ]
+    },
+    {
+      "name": "in-aquarium-east",
+      "about": "Marine Drive Aquarium, inside.",
+      "params": {
+        "inside": "aquarium",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1,
+        "cam": "4658.5,1.7,2,85,-2,75",
+        "hud": 0
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='aquarium'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-aquarium-east"
+        }
+      ]
+    },
+    {
+      "name": "in-aquarium-sea",
+      "about": "Marine Drive Aquarium, inside.",
+      "params": {
+        "inside": "aquarium",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1,
+        "freeze": 1,
+        "cam": "4660,1.7,-3.5,0,3,75",
+        "hud": 0
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "__game.G.world.interiors.inside?.id==='aquarium'&&__game.telemetry().draw.calls<120&&!__game.telemetry().errors.length",
+          "msg": "inside, only the room is drawn"
+        },
+        {
+          "shot": "in-aquarium-sea"
+        }
+      ]
+    },
+    {
+      "name": "door-aquarium-front",
+      "about": "The aquarium door seen from the carriageway.",
+      "params": {
+        "time": 19,
+        "weather": "clear",
+        "traffic": 0,
+        "peds": 0.3,
+        "nosave": 1,
+        "freeze": 1,
+        "hud": 0,
+        "cam": "-468,2.6,-560,78,3,60"
+      },
+      "steps": [
+        {
+          "wait": 1500
+        },
+        {
+          "assert": "(()=>{const W=__game.G.world,d=W.interiors.list.find(l=>l.id==='aquarium').door,s=W.surface(d.x,d.z);return s!=='road'&&s!=='water'&&d.x>-470&&__game.telemetry().draw.calls<600})()",
+          "msg": "the door stands on the land side pavement"
+        },
+        {
+          "shot": "door-aquarium-front"
+        }
+      ]
+    },
+    {
+      "name": "in-aquarium-fish-move",
+      "about": "Marine Drive Aquarium: fish change place over two seconds and stay behind the glass.",
+      "params": {
+        "inside": "aquarium",
+        "time": 12,
+        "weather": "clear",
+        "nosave": 1
+      },
+      "steps": [
+        {
+          "wait": 1200
+        },
+        {
+          "assert": "(()=>{const i=__game.G.world.interiors.inside;return i?.id==='aquarium'&&i.plaques.length>=6&&i.seats.length>0&&i.seats.every(s=>s.y>0.4&&s.y<0.5)})()",
+          "msg": "inside, with plaques and seats"
+        },
+        {
+          "shot": "in-aquarium-fish-a"
+        },
+        {
+          "eval": "void(window.__fish=(()=>{const g=__game.G.scene.getObjectByName('room:aquarium'),o={};g.traverse(m=>{if(m.name.startsWith('fish:'))o[m.name]=Array.from({length:m.count},(_,i)=>[12,13,14].map(j=>m.instanceMatrix.array[i*16+j]))});return o})())"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "assert": "(()=>{const a=window.__fish,b=(()=>{const g=__game.G.scene.getObjectByName('room:aquarium'),o={};g.traverse(m=>{if(m.name.startsWith('fish:'))o[m.name]=Array.from({length:m.count},(_,i)=>[12,13,14].map(j=>m.instanceMatrix.array[i*16+j]))});return o})(),far=n=>a[n].map((p,i)=>Math.hypot(...p.map((v,j)=>v-b[n][i][j]))),k=Object.keys(a);return k.length>=8&&k.every(n=>Math.max(...far(n))>0.02)&&['pomfret','rawas','surmai','trevally','shark'].every(n=>{const d=far('fish:'+n);return d.filter(q=>q>0.15).length>=d.length*0.6})})()",
+          "msg": "every kind of fish has moved, and the swimmers by more than 15 cm"
+        },
+        {
+          "assert": "Object.values((()=>{const g=__game.G.scene.getObjectByName('room:aquarium'),o={};g.traverse(m=>{if(m.name.startsWith('fish:'))o[m.name]=Array.from({length:m.count},(_,i)=>[12,13,14].map(j=>m.instanceMatrix.array[i*16+j]))});return o})()).flat().every(([x,y,z])=>y>0.5&&y<3.8&&((Math.abs(x)>6.6&&Math.abs(x)<8.5)||(z<-9&&z>-13&&Math.abs(x)<5.5)))",
+          "msg": "all of them inside a tank"
+        },
+        {
+          "shot": "in-aquarium-fish-b"
+        },
+        {
+          "assert": "!__game.telemetry().errors.length",
+          "msg": "no errors"
+        }
+      ]
     }
   ]
 }

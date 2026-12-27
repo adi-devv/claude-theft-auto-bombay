@@ -1,6 +1,7 @@
 // Pause menu, full-screen map, shop panel and title screen. Owner: PLAY.
 import { C, KIND, svg } from './glyphs.js';
 import { rupees, clockText, vehicleName } from './hud.js';
+import { CAST } from '../missions/cast.js';
 import { toQuery } from '../core/params.js';
 
 const SETTINGS_KEY = 'sobo-nights.settings.v1';
@@ -18,7 +19,7 @@ export function createMenus(G, root, map, hud) {
 
   // ---------- open / close ----------
   function show(which) {
-    open = which; sel = 0; msg = '';
+    open = which; sel = 0; msg = ''; if (G.audio?.radio) G.audio.radio.preview = false;
     for (const [n, e] of [['pause', pause], ['map', full], ['shop', shopEl], ['title', title]]) e.classList.toggle('on', n === which);
     hud.el.classList.toggle('dimmed', !!which); root.classList.toggle('menu-open', !!which);
     hud.el.style.opacity = which ? 0 : '';
@@ -35,12 +36,22 @@ export function createMenus(G, root, map, hud) {
 
   // ---------- pause ----------
   const NAV = [
-    ['resume', 'Resume'], ['map', 'Map'], ['night', 'Tonight'], ['controls', 'Controls'], ['settings', 'Settings'], ['save', 'Save night'], ['load', 'Load night'], ['link', 'Copy scene link'],
+    ['resume', 'Resume'], ['missions', 'Missions'], ['map', 'Map'], ['night', 'Tonight'], ['controls', 'Controls'], ['settings', 'Settings'], ['people', 'People'], ['radio', 'Radio'], ['save', 'Save night'], ['load', 'Load night'], ['link', 'Copy scene link'],
   ];
+  // Everything there is to do, and the way to it. Keys 1 to 9 work the same buttons.
+  let ways = [];
+  function missionsPane() {
+    const M = G.missions, list = M?.board?.() || [], v = M?.guide?.view, busy = !!G.mission.id;
+    ways = busy ? [] : list.filter((q) => q.state === 'open').slice(0, 9);
+    const row = (q) => { const i = ways.indexOf(q); return `<div class="mrow ${q.state}"><div><b>${esc(q.title)}${q.reward && q.state !== 'done' ? ` · ₹${rupees(q.reward)}` : ''}</b><small>${esc(q.note)}</small></div>${i >= 0 ? `<button class="opt" data-way="${q.id}"><kbd>${i + 1}</kbd> Set route</button>` : ''}</div>`; };
+    return `<h2>Missions</h2><p class="nowdo"><small>${esc(v?.title || '')}</small>${esc(v?.text || '')}</p>${msg || busy ? `<p class="note">${esc(msg || 'Finish the current job to set a route to another.')}</p>` : ''}
+      <div class="cols two"><div><p class="cap">Story</p>${list.filter((q) => q.group === 'story').map(row).join('')}</div><div><p class="cap">Side jobs and cash</p>${list.filter((q) => q.group === 'side').map(row).join('')}</div></div>`;
+  }
+  function way(id) { if (!id) return; click(); msg = G.missions.track(id) ? 'Route set. Follow the coloured line on the minimap.' : 'No free taxi nearby. Look for a black and yellow one on the street.'; G.missions.guide.update(); drawPause(); }
   const KEYS = [
-    ['On foot', [['W A S D', 'Walk'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['Q', 'Take cover'], ['F', 'Enter or leave a vehicle'], ['E', 'Talk, buy, hold to work a lock']]],
+    ['On foot', [['W A S D', 'Walk'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['Q', 'Take cover'], ['F', 'Enter or leave a vehicle'], ['E', 'Buy, eat, pick up, board a train'], ['G', 'Talk to someone nearby'], ['1–6', 'Choose what to say']]],
     ['Fighting', [['Left mouse / Ctrl', 'Punch or fire'], ['Right mouse', 'Aim'], ['1 2 3 4 / wheel', 'Choose a weapon'], ['R', 'Reload']]],
-    ['Driving', [['W S A D', 'Throttle, brake, steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['L', 'Headlights'], ['R', 'Next radio station'], ['T', 'Meter down (taxi, auto)']]],
+    ['Driving', [['W S A D', 'Throttle, brake, steer'], ['Space', 'Handbrake'], ['H', 'Horn'], ['L', 'Headlights'], ['R or .', 'Next radio station'], [',', 'Previous station'], ['N / 0', 'All stations / radio off'], ['T', 'Meter down (taxi, auto)'], ['Hold U', 'Stuck? Back to the road']]],
     ['Anywhere', [['C', 'Camera'], ['B', 'Look back'], ['M', 'Map'], ['Esc / P', 'Pause']]],
   ];
   function sceneUrl() {
@@ -50,18 +61,22 @@ export function createMenus(G, root, map, hud) {
   function drawPause() {
     const s = G.stats, p = G.player;
     const panes = {
+      missions: missionsPane,
       night: () => `<h2>${clockText(G.time.clock)} in ${esc(G.world.map.DISTRICTS.find((d) => d.id === hud.callout.district)?.name || 'South Bombay')}</h2><div class="cols"><table>
         <tr><td>Cash in hand</td><td>₹${rupees(p.cash)}</td></tr><tr><td>Earned so far</td><td>₹${rupees(s.earned || 0)}</td></tr>
         <tr><td>Road covered</td><td>${((s.distance || 0) / 1000).toFixed(1)} km</td></tr><tr><td>Fares carried</td><td>${s.fares || 0}</td></tr>
-        <tr><td>Races won</td><td>${s.racesWon || 0} of ${s.races || 0}</td></tr><tr><td>Hospital visits</td><td>${s.wasted || 0}</td></tr><tr><td>Nights in the lock-up</td><td>${s.busted || 0}</td></tr></table>
+        <tr><td>Side jobs done</td><td>${(s.jobs || 0) + (s.yachts || 0)}</td></tr><tr><td>Races won</td><td>${s.racesWon || 0} of ${s.races || 0}</td></tr><tr><td>Hospital visits</td><td>${s.wasted || 0}</td></tr><tr><td>Nights in the lock-up</td><td>${s.busted || 0}</td></tr></table>
         <table>${(G.missions?.list || []).map((m) => { const d = G.missions.done().includes(m.id), n = G.missions.next === m.id; return `<tr><td style="color:${d ? C.leaf : n ? C.lamp : C.dim}">${d || n ? esc(m.title) : 'Not yet'}</td><td>${d ? 'Done' : n ? `See ${esc(m.giver)}` : ''}</td></tr>`; }).join('')}</table></div>`,
       controls: () => `<h2>Controls</h2><div class="cols keymap">${KEYS.map(([h, rows]) => `<div><p class="cap">${h}</p><table>${rows.map(([k, t]) => `<tr><td><kbd>${k}</kbd></td><td>${t}</td></tr>`).join('')}</table></div>`).join('')}</div>`,
       settings: () => `<h2>Settings</h2>${[['volume', 'Volume'], ['radio', 'Radio'], ['sfx', 'Street and engines']].map(([k, n]) => `<div class="set"><label for="s-${k}">${n}</label><input id="s-${k}" data-set="${k}" type="range" min="0" max="1" step="0.05" value="${settings[k]}"></div>`).join('')}
         <div class="set"><label>Picture quality</label>${['low', 'med', 'high'].map((q) => `<button class="opt ${settings.quality === q ? 'sel' : ''}" data-q="${q}">${{ low: 'Low', med: 'Medium', high: 'High' }[q]}</button>`).join('')}</div><p class="note">Changing the picture quality reloads the night at the same place and time. Save first to keep your progress.</p>`,
+      people: () => `<h2>People</h2><div class="people">${CAST.map((q) => { const known = q.you || !q.after || s[`met_${q.name}`] || G.missions?.done().includes(q.after); return `<div class="${known ? '' : 'no'}" style="border-color:${q.color}"><b>${esc(q.name)}</b><small>${esc(q.role)}${known ? '' : ' · not met yet'}</small><p>${esc(q.bio)}</p></div>`; }).join('')}</div>`,
+      radio: () => `<h2>Radio</h2><div class="band">${[{ id: '', name: 'Off', style: 'engine and rain' }, ...(G.audio?.radio?.stations || [])].map((q) => `<button class="opt ${(G.audio?.radio?.id || '') === q.id ? 'sel' : ''}" data-st="${q.id}">${esc(q.name)}<small>${esc(q.style)}</small></button>`).join('')}</div><p class="note">Plays in any vehicle. At the wheel: <kbd>,</kbd> and <kbd>.</kbd> tune, <kbd>N</kbd> lists every station, <kbd>0</kbd> is off.</p>`,
       link: () => `<h2>Scene link</h2><p class="url">${esc(sceneUrl())}</p><p class="note">${msg || 'Opens the same street, hour, weather and seed.'}</p>`,
       save: () => `<h2>Save night</h2><p class="note">${msg}</p>`,
       load: () => `<h2>Load night</h2><p class="note">${msg}</p>`,
     };
+    if (G.audio?.radio) G.audio.radio.preview = tab === 'radio';
     const el = document.activeElement?.dataset?.set;
     pause.innerHTML = `<div class="bg"></div><nav><p class="brand">SoBo<span>Nights</span></p>${NAV.map(([id, n], i) => `<button data-nav="${id}" class="${i === sel ? 'sel' : ''}">${n}</button>`).join('')}</nav><div class="pane">${(panes[tab] || panes.night)()}</div>`;
     if (el) pause.querySelector(`[data-set="${el}"]`)?.focus();
@@ -82,7 +97,9 @@ export function createMenus(G, root, map, hud) {
     try { navigator.clipboard.writeText(u).then(ok, () => { msg = 'Select the link above to copy it.'; if (open === 'pause') drawPause(); }); } catch { msg = 'Select the link above to copy it.'; }
   }
   pause.addEventListener('click', (e) => {
-    const n = e.target.closest('[data-nav]'), q = e.target.closest('[data-q]');
+    const n = e.target.closest('[data-nav]'), q = e.target.closest('[data-q]'), st = e.target.closest('[data-st]'), w = e.target.closest('[data-way]');
+    if (w) return way(w.dataset.way);
+    if (st) { st.dataset.st ? G.audio?.radio?.set(st.dataset.st) : G.audio?.radio?.off(); drawPause(); }
     if (n) act(n.dataset.nav);
     if (q) { settings.quality = q.dataset.q; applySettings(); const u = new URL(sceneUrl()); u.searchParams.set('q', settings.quality); if (G.render?.setQuality) { G.render.setQuality(settings.quality); drawPause(); } else location.href = u.toString(); }
   });
@@ -90,7 +107,7 @@ export function createMenus(G, root, map, hud) {
 
   // ---------- map ----------
   full.innerHTML = `<div class="bg"></div><canvas class="fullmap"></canvas><div class="legend"><h2>South Bombay</h2>${[
-    ['mission', 'Story job'], ['race', 'Street race'], ['food', 'Food and chai'], ['vadapav', 'Vada pav, ₹20'], ['boat', 'Boat job'], ['arms', 'Umbrella shop'], ['garage', 'Garage'], ['station', 'Local trains, ₹10'], ['hospital', 'Hospital'], ['police', 'Police station'], ['objective', 'Objective'], ['waypoint', 'Your waypoint'],
+    ['mission', 'Story mission'], ['objective', 'Mission step'], ['chase', 'Moving target'], ['target', 'Vehicle or person'], ['checkpoint', 'Next race flag'], ['cab', 'Free taxi: carry fares'], ['fare', 'Passenger'], ['door', 'Building to enter'], ['race', 'Street race'], ['food', 'Food and chai'], ['vadapav', 'Vada pav, ₹20'], ['boat', 'Boat job'], ['dabba', 'Tiffin round'], ['sights', 'Sightseeing fare'], ['ferry', 'Harbour launch'], ['arms', 'Umbrella shop'], ['garage', 'Garage'], ['station', 'Local trains, ₹10'], ['hospital', 'Hospital'], ['police', 'Police station'], ['waypoint', 'Your pin or route'],
   ].map(([k, n]) => `<div><img alt="" src="${map.iconUrl(k)}">${n}</div>`).join('')}</div><div class="keys"><kbd>Click</kbd>set or clear a waypoint<kbd>Drag</kbd>move<kbd>Wheel</kbd>zoom<kbd>M</kbd>close</div>`;
   const cv = full.querySelector('canvas');
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -148,7 +165,7 @@ export function createMenus(G, root, map, hud) {
   }
   function titleAct(id) {
     G.audio?.unlock?.(); click();
-    if (id === 'keys') { show('pause'); tab = 'controls'; sel = 3; return drawPause(); }
+    if (id === 'keys') { show('pause'); tab = 'controls'; sel = NAV.findIndex((q) => q[0] === 'controls'); return drawPause(); }
     close();
     if (id === 'continue') G.save.load();
     api.started = true;
@@ -170,6 +187,8 @@ export function createMenus(G, root, map, hud) {
     if (slider && (k === 'ArrowLeft' || k === 'ArrowRight')) return;
     const mv = k === 'ArrowDown' || k === 'KeyS' || (open === 'title' && k === 'ArrowRight') ? 1 : k === 'ArrowUp' || k === 'KeyW' || (open === 'title' && k === 'ArrowLeft') ? -1 : 0;
     if (mv && n) { sel = (sel + mv + n) % n; click(); open === 'pause' ? drawPause() : open === 'shop' ? drawShop() : drawTitle(); e.preventDefault(); }
+    if (open === 'pause' && tab === 'missions' && /^Digit[1-9]$/.test(k)) return way(ways[+k.slice(5) - 1]?.id);
+    if (k === 'Enter' && e.target?.dataset?.way) return;
     if (k === 'Enter' || k === 'NumpadEnter') { open === 'pause' ? act(NAV[sel][0]) : open === 'shop' ? buy(sel) : titleAct(titleItems[sel][0]); e.preventDefault(); }
     if (open === 'shop' && /^Digit[1-9]$/.test(k)) buy(+k.slice(5) - 1);
   });
