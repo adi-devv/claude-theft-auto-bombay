@@ -1,759 +1,798 @@
 {
- "suite": "world",
- "about": "World and renderer: landmark silhouettes, wet roads, storm, docks, collisions.",
- "defaults": {
-  "seed": 1947,
-  "freeze": 1,
-  "hud": 0
- },
- "before": [
-  {
-   "perf": 1200
-  }
- ],
- "scenarios": [
-  {
-   "name": "w-causeway",
-   "params": {
-    "pos": "causeway",
-    "time": 20.8,
-    "weather": "clear",
-    "cam": "42,1.7,500,176,1,62"
-   },
-   "steps": [
-    {
-     "shot": "w-causeway"
-    }
-   ]
+  "suite": "world",
+  "about": "World and renderer: landmark silhouettes, wet roads, storm, docks, collisions.",
+  "defaults": {
+    "seed": 1947,
+    "freeze": 1,
+    "hud": 0
   },
-  {
-   "name": "w-bmc",
-   "params": {
-    "pos": "cst",
-    "time": 19,
-    "weather": "clear"
-   },
-   "steps": [
+  "before": [
     {
-     "shot": "w-bmc"
+      "perf": 1200
     }
-   ],
-   "look": {
-    "landmark": "bmc",
-    "bearing": 128,
-    "dist": 100,
-    "height": 12,
-    "fov": 64
-   }
-  },
-  {
-   "name": "w-storm",
-   "params": {
-    "pos": "marine-drive",
-    "time": 21.5,
-    "weather": "storm",
-    "cam": "-476,2.2,60,352,2,62"
-   },
-   "steps": [
+  ],
+  "scenarios": [
     {
-     "shot": "w-storm"
-    }
-   ]
-  },
-  {
-   "name": "w-highcourt",
-   "params": {
-    "pos": "churchgate",
-    "time": 17.6,
-    "weather": "clear"
-   },
-   "steps": [
-    {
-     "shot": "w-highcourt"
-    }
-   ],
-   "look": {
-    "landmark": "highcourt",
-    "bearing": 262,
-    "dist": 110,
-    "height": 6,
-    "fov": 62
-   }
-  },
-  {
-   "name": "w-docks",
-   "params": {
-    "pos": "cst",
-    "time": 18.2,
-    "weather": "clear",
-    "cam": "438,34,-480,62,-12,62"
-   },
-   "steps": [
-    {
-     "shot": "w-docks"
-    }
-   ]
-  },
-  {
-   "name": "w-rail",
-   "params": {
-    "pos": "churchgate",
-    "time": 18.4,
-    "weather": "clear",
-    "cam": "-290,14,-150,350,-8,62"
-   },
-   "steps": [
-    {
-     "shot": "w-rail"
-    }
-   ]
-  },
-  {
-   "name": "w-taj",
-   "params": {
-    "pos": "gateway",
-    "time": 19.3,
-    "weather": "clear"
-   },
-   "steps": [
-    {
-     "shot": "w-taj"
-    }
-   ],
-   "look": {
-    "landmark": "taj",
-    "bearing": 112,
-    "dist": 100,
-    "height": 6,
-    "fov": 60
-   }
-  },
-  {
-   "name": "w-gateway",
-   "params": {
-    "pos": "gateway",
-    "time": 18.6,
-    "weather": "clear"
-   },
-   "steps": [
-    {
-     "shot": "w-gateway"
-    }
-   ],
-   "look": {
-    "landmark": "gateway",
-    "bearing": 285,
-    "dist": 62,
-    "height": 3,
-    "fov": 62
-   }
-  },
-  {
-   "name": "w-play",
-   "params": {
-    "pos": "flora",
-    "time": 19.5,
-    "weather": "rain"
-   },
-   "steps": [
-    {
-     "assert": "(()=>{const W=__game.G.world,S=W.spawnPoints;return S.parking.length>50&&S.vendors.length>100&&S.cricket.length>4&&S.boats.length===8&&S.rail.length>0&&S.rail.every(r=>r.line!==undefined&&r.pts.length>3)&&W.surface(-620,100)==='water'&&W.surface(-474,-60)==='road'&&W.colliders.blocked(0,W.bounds.maxZ+9,1)&&W.landmarks.length>=30})()",
-     "msg": "spawn points, surfaces, edges and landmarks are registered"
+      "name": "w-causeway",
+      "params": {
+        "pos": "causeway",
+        "time": 20.8,
+        "weather": "clear",
+        "cam": "42,1.7,500,176,1,62"
+      },
+      "steps": [
+        {
+          "shot": "w-causeway"
+        }
+      ]
     },
     {
-     "shot": "w-play"
-    }
-   ]
-  },
-  {
-   "name": "w-low",
-   "params": {
-    "pos": "flora",
-    "time": 27.8,
-    "weather": "clear",
-    "q": "low"
-   },
-   "steps": [
-    {
-     "shot": "w-low"
-    }
-   ]
-  },
-  {
-   "name": "w-med",
-   "params": {
-    "pos": "churchgate",
-    "time": 17.3,
-    "weather": "clear",
-    "q": "med"
-   },
-   "steps": [
-    {
-     "shot": "w-med"
-    }
-   ]
-  },
-  {
-   "name": "c2-causeway-day",
-   "params": {
-    "pos": "causeway",
-    "time": 12,
-    "weather": "clear",
-    "cam": "38,1.75,520,200,2,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-causeway-day"
-    }
-   ]
-  },
-  {
-   "name": "c2-causeway-shop",
-   "params": {
-    "pos": "causeway",
-    "time": 12,
-    "weather": "clear",
-    "cam": "39,1.7,540,270,3,60"
-   },
-   "steps": [
-    {
-     "shot": "c2-causeway-shop"
-    }
-   ]
-  },
-  {
-   "name": "c2-causeway-night",
-   "params": {
-    "pos": "causeway",
-    "time": 21,
-    "weather": "clear",
-    "cam": "38,1.75,520,200,2,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-causeway-night"
-    }
-   ]
-  },
-  {
-   "name": "c2-dn-road",
-   "params": {
-    "pos": "dn-road",
-    "time": 12,
-    "weather": "clear",
-    "cam": "62,1.75,-118,28,4,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-dn-road"
-    }
-   ]
-  },
-  {
-   "name": "c2-fort-shop",
-   "params": {
-    "pos": "flora",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-60,1.7,-14,350,4,62"
-   },
-   "steps": [
-    {
-     "shot": "c2-fort-shop"
-    }
-   ]
-  },
-  {
-   "name": "c2-marine",
-   "params": {
-    "pos": "marine-drive",
-    "time": 16,
-    "weather": "clear",
-    "cam": "-484,3,60,30,6,62"
-   },
-   "steps": [
-    {
-     "shot": "c2-marine"
+      "name": "w-bmc",
+      "params": {
+        "pos": "cst",
+        "time": 19,
+        "weather": "clear"
+      },
+      "steps": [
+        {
+          "shot": "w-bmc"
+        }
+      ],
+      "look": {
+        "landmark": "bmc",
+        "bearing": 128,
+        "dist": 100,
+        "height": 12,
+        "fov": 64
+      }
     },
     {
-     "eval": "(() => { const o = {}, c = __game.G.camera, F = new (Object.getPrototypeOf(c).constructor === Object ? Object : Object)(); let calls = {}; __game.G.scene.traverseVisible((m) => { if (!m.isMesh || !m.geometry) return; const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3 * (m.isInstancedMesh ? m.count : 1), k = (m.name || m.material?.name || 'anon').replace(/:.*|[0-9]+$/g, ''); o[k] = (o[k] || 0) + Math.round(n); calls[k] = (calls[k] || 0) + 1; }); return JSON.stringify(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, v]) => k + ':' + v + '/' + calls[k])); })()",
-     "as": "tris"
-    }
-   ]
-  },
-  {
-   "name": "c2-wankhede",
-   "params": {
-    "pos": "marine-drive",
-    "time": 16,
-    "weather": "clear",
-    "cam": "-500,4,-250,30,5,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-wankhede"
-    }
-   ]
-  },
-  {
-   "name": "c2-oval",
-   "params": {
-    "pos": "oval",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-215,2.2,200,30,-2,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-oval"
-    }
-   ]
-  },
-  {
-   "name": "c2-churchgate-rail",
-   "params": {
-    "pos": "churchgate",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-291.2,2.9,-150,356,-2,66"
-   },
-   "steps": [
-    {
-     "shot": "c2-churchgate-rail"
-    }
-   ]
-  },
-  {
-   "name": "c2-cst-rail",
-   "params": {
-    "pos": "cst",
-    "time": 12,
-    "weather": "clear",
-    "cam": "262,2.9,-505,0,-2,66"
-   },
-   "steps": [
-    {
-     "shot": "c2-cst-rail"
-    }
-   ]
-  },
-  {
-   "name": "c2-docks",
-   "params": {
-    "pos": "ballard",
-    "time": 12,
-    "weather": "clear",
-    "cam": "478,9,-560,40,-8,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-docks"
-    }
-   ]
-  },
-  {
-   "name": "c2-regal",
-   "params": {
-    "pos": "regal",
-    "time": 12,
-    "weather": "clear",
-    "cam": "32,7,440,0,-12,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-regal"
+      "name": "w-storm",
+      "params": {
+        "pos": "marine-drive",
+        "time": 21.5,
+        "weather": "storm",
+        "cam": "-476,2.2,60,352,2,62"
+      },
+      "steps": [
+        {
+          "shot": "w-storm"
+        }
+      ]
     },
     {
-     "eval": "(() => { const G = __game.G, W = G.world, C = W.colliders; let foot = 0, bad = 0; const where = {}; for (const r of W.roadnet.roads) for (const side of [-1, 1]) { const w = side < 0 ? r.footL : r.footR; for (let s = r.sA + 2; s < r.sB - 2; s += 3) { const p = W.roadnet.offsetPoint(r, s, side * (r.half + w * 0.6)); foot++; { const q = C.resolveCircle(p.x, p.z, 0.25, 0.5).shape; if (q) { const t = r.id + ':' + q.tag; bad++; if (/build|landm|wall|colum|shed/.test(q.tag)) where[t] = (where[t] || 0) + 1; } } } } const reach = W.spawnPoints.moorings.map((m) => ({ x: +m.x.toFixed(1), z: +m.z.toFixed(1), water: W.surface(m.x, m.z), shore: W.surface(m.shoreX, m.shoreZ), blocked: C.blocked(m.shoreX, m.shoreZ, 0.3), d: +Math.hypot(m.x - m.shoreX, m.z - m.shoreZ).toFixed(2) })); return JSON.stringify({ foot, bad, where, reach, vada: W.spawnPoints.stalls.filter((q) => q.kind === 'vadapav').map((q) => [Math.round(q.x), Math.round(q.z), +q.heading.toFixed(2)]), stalls: W.spawnPoints.stalls.length, plat: [[-291.3, -152], [-291.3, -160], [-300, -170], [262, -515]].map(([x, z]) => [W.surface(x, z), +W.groundY(x, z).toFixed(2), C.blocked(x, z, 0.3)]) }); })()",
-     "as": "probe"
-    }
-   ]
-  },
-  {
-   "name": "c2-jetty",
-   "params": {
-    "pos": "gateway",
-    "time": 12,
-    "weather": "clear",
-    "cam": "206,4.5,496,60,-10,66"
-   },
-   "steps": [
-    {
-     "shot": "c2-jetty"
-    }
-   ]
-  },
-  {
-   "name": "c2-chowpatty",
-   "params": {
-    "pos": "chowpatty",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-690,4,-862,200,-8,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-chowpatty"
-    }
-   ]
-  },
-  {
-   "name": "c2-bazaar",
-   "params": {
-    "pos": "causeway",
-    "time": 16,
-    "weather": "clear",
-    "cam": "40.5,1.7,556,215,-4,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-bazaar"
-    }
-   ]
-  },
-  {
-   "name": "c2-jetty-close",
-   "params": {
-    "pos": "gateway",
-    "time": 12,
-    "weather": "clear",
-    "cam": "213,2.4,506,75,-10,64"
-   },
-   "steps": [
-    {
-     "shot": "c2-jetty-close"
-    }
-   ]
-  },
-  {
-   "name": "c2-wet",
-   "params": {
-    "pos": "marine-drive",
-    "time": 20.5,
-    "weather": "rain",
-    "cam": "-489,2,-120,350,-4,62"
-   },
-   "steps": [
-    {
-     "shot": "c2-wet"
-    }
-   ]
-  },
-  {
-   "name": "c2-sea",
-   "params": {
-    "pos": "gateway",
-    "time": 12,
-    "weather": "clear",
-    "cam": "216,9,520,95,-6,62"
-   },
-   "steps": [
-    {
-     "shot": "c2-sea"
-    }
-   ]
-  },
-  {
-   "name": "c2-vadapav",
-   "params": {
-    "pos": "dn-road",
-    "time": 12,
-    "weather": "clear",
-    "cam": "45.6,1.75,-130.4,113,-6,58"
-   },
-   "steps": [
-    {
-     "shot": "c2-vadapav"
+      "name": "w-highcourt",
+      "params": {
+        "pos": "churchgate",
+        "time": 17.6,
+        "weather": "clear"
+      },
+      "steps": [
+        {
+          "shot": "w-highcourt"
+        }
+      ],
+      "look": {
+        "landmark": "highcourt",
+        "bearing": 262,
+        "dist": 110,
+        "height": 6,
+        "fov": 62
+      }
     },
     {
-     "eval": "(() => { const o = {}; __game.G.scene.traverse((m) => { if (m.isInstancedMesh && /vada|rack|bags|curio|stall|bin|plate|sign/.test(m.name)) o[m.name] = [m.count, m.instanceMatrix.count, m.visible]; }); return JSON.stringify(o) + JSON.stringify(__game.G.world.spawnPoints.vendors.slice(0, 14).map((v) => [Math.round(v.x), Math.round(v.z), v.kind])); })()",
-     "as": "pools"
-    }
-   ]
-  },
-  {
-   "name": "c2-spawn",
-   "params": {
-    "pos": "causeway",
-    "time": 12,
-    "weather": "clear"
-   },
-   "steps": [
-    {
-     "shot": "c2-spawn",
-     "settle": 0
+      "name": "w-docks",
+      "params": {
+        "pos": "cst",
+        "time": 18.2,
+        "weather": "clear",
+        "cam": "438,34,-480,62,-12,62"
+      },
+      "steps": [
+        {
+          "shot": "w-docks"
+        }
+      ]
     },
     {
-     "eval": "(() => { const G = __game.G, C = G.world.colliders, P = G.player.pos, out = []; for (const [t, n] of [['bin', 0], ['planter', 0], ['sign', 0]]) { const near = C.query(P.x, P.z, 260).filter((q) => q.tag === t && q.breakable && q.ref && q.ref.onBreak); const q = near[0]; if (q) { C.remove(q); q.ref.onBreak({ heading: 0, speed: 8 }); } out.push([t, near.length, q ? C.query(q.x, q.z, 0.05).includes(q) : null]); } const tags = {}; for (const [x, z] of [[-493, -200], [-498, -200], [-499, -200], [-500, -200]]) for (const q of C.query(x, z, 3)) if (q.tag === 'parapet' || q.tag === 'bench') tags[q.tag] = [q.y1, q.ref]; return JSON.stringify({ out, tags }); })()",
-     "as": "break"
+      "name": "w-rail",
+      "params": {
+        "pos": "churchgate",
+        "time": 18.4,
+        "weather": "clear",
+        "cam": "-290,14,-150,350,-8,62"
+      },
+      "steps": [
+        {
+          "shot": "w-rail"
+        }
+      ]
     },
     {
-     "shot": "c2-spawn-b"
-    }
-   ]
-  },
-  {
-   "name": "c3-sea-top",
-   "params": {
-    "pos": "marine",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-900,320,-100,180,-60,60"
-   },
-   "steps": [
+      "name": "w-taj",
+      "params": {
+        "pos": "gateway",
+        "time": 19.3,
+        "weather": "clear"
+      },
+      "steps": [
+        {
+          "shot": "w-taj"
+        }
+      ],
+      "look": {
+        "landmark": "taj",
+        "bearing": 112,
+        "dist": 100,
+        "height": 6,
+        "fov": 60
+      }
+    },
     {
-     "shot": "c3-sea-top"
-    }
-   ]
-  },
-  {
-   "name": "c3-oval-top",
-   "params": {
-    "pos": "churchgate",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-215,190,140,0,-75,60"
-   },
-   "steps": [
+      "name": "w-gateway",
+      "params": {
+        "pos": "gateway",
+        "time": 18.6,
+        "weather": "clear"
+      },
+      "steps": [
+        {
+          "shot": "w-gateway"
+        }
+      ],
+      "look": {
+        "landmark": "gateway",
+        "bearing": 285,
+        "dist": 62,
+        "height": 3,
+        "fov": 62
+      }
+    },
     {
-     "shot": "c3-oval-top"
-    }
-   ]
-  },
-  {
-   "name": "c3-ballard",
-   "params": {
-    "pos": "ballard",
-    "time": 12,
-    "weather": "clear",
-    "cam": "362,14,-392,330,-14,64"
-   },
-   "steps": [
+      "name": "w-play",
+      "params": {
+        "pos": "flora",
+        "time": 19.5,
+        "weather": "rain"
+      },
+      "steps": [
+        {
+          "assert": "(()=>{const W=__game.G.world,S=W.spawnPoints;return S.parking.length>50&&S.vendors.length>100&&S.cricket.length>4&&S.boats.length===8&&S.rail.length>0&&S.rail.every(r=>r.line!==undefined&&r.pts.length>3)&&W.surface(-620,100)==='water'&&W.surface(-474,-60)==='road'&&W.colliders.blocked(0,W.bounds.maxZ+9,1)&&W.landmarks.length>=30})()",
+          "msg": "spawn points, surfaces, edges and landmarks are registered"
+        },
+        {
+          "shot": "w-play"
+        }
+      ]
+    },
     {
-     "shot": "c3-ballard"
-    }
-   ]
-  },
-  {
-   "name": "c3-ships",
-   "params": {
-    "pos": "ballard",
-    "time": 12,
-    "weather": "clear",
-    "cam": "640,14,-640,300,-3,62"
-   },
-   "steps": [
+      "name": "w-low",
+      "params": {
+        "pos": "flora",
+        "time": 27.8,
+        "weather": "clear",
+        "q": "low"
+      },
+      "steps": [
+        {
+          "shot": "w-low"
+        }
+      ]
+    },
     {
-     "shot": "c3-ships"
-    }
-   ]
-  },
-  {
-   "name": "c3-dock-night",
-   "params": {
-    "pos": "ballard",
-    "time": 21,
-    "weather": "clear",
-    "cam": "478,9,-560,40,-8,64"
-   },
-   "steps": [
+      "name": "w-med",
+      "params": {
+        "pos": "churchgate",
+        "time": 17.3,
+        "weather": "clear",
+        "q": "med"
+      },
+      "steps": [
+        {
+          "shot": "w-med"
+        }
+      ]
+    },
     {
-     "shot": "c3-dock-night"
-    }
-   ]
-  },
-  {
-   "name": "c3-marine-lanes",
-   "params": {
-    "pos": "marine",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-500,60,-60,20,-35,62"
-   },
-   "steps": [
+      "name": "c2-causeway-day",
+      "params": {
+        "pos": "causeway",
+        "time": 12,
+        "weather": "clear",
+        "cam": "38,1.75,520,200,2,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-causeway-day"
+        }
+      ]
+    },
     {
-     "shot": "c3-marine-lanes"
-    }
-   ]
-  },
-  {
-   "name": "c3-causeway-night",
-   "params": {
-    "pos": "causeway",
-    "time": 21,
-    "weather": "clear",
-    "cam": "38,1.75,520,200,2,64"
-   },
-   "steps": [
+      "name": "c2-causeway-shop",
+      "params": {
+        "pos": "causeway",
+        "time": 12,
+        "weather": "clear",
+        "cam": "39,1.7,540,270,3,60"
+      },
+      "steps": [
+        {
+          "shot": "c2-causeway-shop"
+        }
+      ]
+    },
     {
-     "shot": "c3-causeway-night"
-    }
-   ]
-  },
-  {
-   "name": "c4-overview",
-   "about": "The whole map by day: lane grid, varied blocks, natural shore.",
-   "params": {
-    "pos": "flora",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-170,1750,-110,0,-89.9,62"
-   },
-   "steps": [
+      "name": "c2-causeway-night",
+      "params": {
+        "pos": "causeway",
+        "time": 21,
+        "weather": "clear",
+        "cam": "38,1.75,520,200,2,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-causeway-night"
+        }
+      ]
+    },
     {
-     "shot": "c4-overview"
-    }
-   ]
-  },
-  {
-   "name": "c4-girgaon-top",
-   "about": "Girgaon blocks from the air.",
-   "params": {
-    "pos": "chowpatty",
-    "time": 10,
-    "weather": "clear",
-    "cam": "-330,200,-640,20,-45,60"
-   },
-   "steps": [
+      "name": "c2-dn-road",
+      "params": {
+        "pos": "dn-road",
+        "time": 12,
+        "weather": "clear",
+        "cam": "62,1.75,-118,28,4,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-dn-road"
+        }
+      ]
+    },
     {
-     "shot": "c4-girgaon-top"
-    }
-   ]
-  },
-  {
-   "name": "c4-colaba-shore",
-   "about": "Colaba west shore: rocks, mud and mangroves.",
-   "params": {
-    "pos": "causeway",
-    "time": 15,
-    "weather": "clear",
-    "cam": "-420,120,760,60,-28,62"
-   },
-   "steps": [
+      "name": "c2-fort-shop",
+      "params": {
+        "pos": "flora",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-60,1.7,-14,350,4,62"
+      },
+      "steps": [
+        {
+          "shot": "c2-fort-shop"
+        }
+      ]
+    },
     {
-     "shot": "c4-colaba-shore"
-    }
-   ]
-  },
-  {
-   "name": "c4-gateway-dusk",
-   "about": "Sea off the Gateway at dusk.",
-   "params": {
-    "pos": "gateway",
-    "time": 18.2,
-    "weather": "clear",
-    "cam": "320,9,517,280,0,55"
-   },
-   "steps": [
+      "name": "c2-marine",
+      "params": {
+        "pos": "marine-drive",
+        "time": 16,
+        "weather": "clear",
+        "cam": "-484,3,60,30,6,62"
+      },
+      "steps": [
+        {
+          "shot": "c2-marine"
+        },
+        {
+          "eval": "(() => { const o = {}, c = __game.G.camera, F = new (Object.getPrototypeOf(c).constructor === Object ? Object : Object)(); let calls = {}; __game.G.scene.traverseVisible((m) => { if (!m.isMesh || !m.geometry) return; const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3 * (m.isInstancedMesh ? m.count : 1), k = (m.name || m.material?.name || 'anon').replace(/:.*|[0-9]+$/g, ''); o[k] = (o[k] || 0) + Math.round(n); calls[k] = (calls[k] || 0) + 1; }); return JSON.stringify(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, v]) => k + ':' + v + '/' + calls[k])); })()",
+          "as": "tris"
+        }
+      ]
+    },
     {
-     "shot": "c4-gateway-dusk"
-    }
-   ]
-  },
-  {
-   "name": "c4-rail",
-   "about": "Railway corridor from a bridge.",
-   "params": {
-    "pos": "churchgate",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-300,7,-160,355,-8,62"
-   },
-   "steps": [
+      "name": "c2-wankhede",
+      "params": {
+        "pos": "marine-drive",
+        "time": 16,
+        "weather": "clear",
+        "cam": "-500,4,-250,30,5,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-wankhede"
+        }
+      ]
+    },
     {
-     "shot": "c4-rail"
-    }
-   ]
-  },
-  {
-   "name": "c4-junction",
-   "about": "Junction aprons and markings.",
-   "params": {
-    "pos": "churchgate",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-262,17,-52,75,-34,62"
-   },
-   "steps": [
+      "name": "c2-oval",
+      "params": {
+        "pos": "oval",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-215,2.2,200,30,-2,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-oval"
+        }
+      ]
+    },
     {
-     "shot": "c4-junction"
-    }
-   ]
-  },
-  {
-   "name": "c4-trees",
-   "about": "Street trees and median planting at eye level.",
-   "params": {
-    "pos": "marine",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-479,2.4,-60,40,4,62"
-   },
-   "steps": [
+      "name": "c2-churchgate-rail",
+      "params": {
+        "pos": "churchgate",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-291.2,2.9,-150,356,-2,66"
+      },
+      "steps": [
+        {
+          "shot": "c2-churchgate-rail"
+        }
+      ]
+    },
     {
-     "shot": "c4-trees"
-    }
-   ]
-  },
-  {
-   "name": "c4-forecourt",
-   "about": "CST side forecourt that held a lone tower.",
-   "params": {
-    "pos": "ballard",
-    "time": 13.5,
-    "weather": "clear",
-    "cam": "330,9,-395,200,-10,62"
-   },
-   "steps": [
+      "name": "c2-cst-rail",
+      "params": {
+        "pos": "cst",
+        "time": 12,
+        "weather": "clear",
+        "cam": "262,2.9,-505,0,-2,66"
+      },
+      "steps": [
+        {
+          "shot": "c2-cst-rail"
+        }
+      ]
+    },
     {
-     "shot": "c4-forecourt"
-    }
-   ]
-  },
-  {
-   "name": "c4-train-window-cut",
-   "about": "Eye of a passenger in the cutting: banks and city, not a wall.",
-   "params": {
-    "pos": "churchgate",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-414,-3.5,-694,61,6,62"
-   },
-   "steps": [
+      "name": "c2-docks",
+      "params": {
+        "pos": "ballard",
+        "time": 12,
+        "weather": "clear",
+        "cam": "478,9,-560,40,-8,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-docks"
+        }
+      ]
+    },
     {
-     "shot": "c4-train-window-cut"
-    }
-   ]
-  },
-  {
-   "name": "c4-train-window-flat",
-   "about": "Passenger eye on the level, looking across the fence.",
-   "params": {
-    "pos": "churchgate",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-300,2.5,-440,60,3,62"
-   },
-   "steps": [
+      "name": "c2-regal",
+      "params": {
+        "pos": "regal",
+        "time": 12,
+        "weather": "clear",
+        "cam": "32,7,440,0,-12,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-regal"
+        },
+        {
+          "eval": "(() => { const G = __game.G, W = G.world, C = W.colliders; let foot = 0, bad = 0; const where = {}; for (const r of W.roadnet.roads) for (const side of [-1, 1]) { const w = side < 0 ? r.footL : r.footR; for (let s = r.sA + 2; s < r.sB - 2; s += 3) { const p = W.roadnet.offsetPoint(r, s, side * (r.half + w * 0.6)); foot++; { const q = C.resolveCircle(p.x, p.z, 0.25, 0.5).shape; if (q) { const t = r.id + ':' + q.tag; bad++; if (/build|landm|wall|colum|shed/.test(q.tag)) where[t] = (where[t] || 0) + 1; } } } } const reach = W.spawnPoints.moorings.map((m) => ({ x: +m.x.toFixed(1), z: +m.z.toFixed(1), water: W.surface(m.x, m.z), shore: W.surface(m.shoreX, m.shoreZ), blocked: C.blocked(m.shoreX, m.shoreZ, 0.3), d: +Math.hypot(m.x - m.shoreX, m.z - m.shoreZ).toFixed(2) })); return JSON.stringify({ foot, bad, where, reach, vada: W.spawnPoints.stalls.filter((q) => q.kind === 'vadapav').map((q) => [Math.round(q.x), Math.round(q.z), +q.heading.toFixed(2)]), stalls: W.spawnPoints.stalls.length, plat: [[-291.3, -152], [-291.3, -160], [-300, -170], [262, -515]].map(([x, z]) => [W.surface(x, z), +W.groundY(x, z).toFixed(2), C.blocked(x, z, 0.3)]) }); })()",
+          "as": "probe"
+        }
+      ]
+    },
     {
-     "shot": "c4-train-window-flat"
-    }
-   ]
-  },
-  {
-   "name": "c4-train-window-ramp",
-   "about": "Passenger eye where the line drops into the cutting.",
-   "params": {
-    "pos": "churchgate",
-    "time": 12,
-    "weather": "clear",
-    "cam": "-350,-2,-584,40,5,62"
-   },
-   "steps": [
+      "name": "c2-jetty",
+      "params": {
+        "pos": "gateway",
+        "time": 12,
+        "weather": "clear",
+        "cam": "206,4.5,496,60,-10,66"
+      },
+      "steps": [
+        {
+          "shot": "c2-jetty"
+        }
+      ]
+    },
     {
-     "shot": "c4-train-window-ramp"
+      "name": "c2-chowpatty",
+      "params": {
+        "pos": "chowpatty",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-690,4,-862,200,-8,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-chowpatty"
+        }
+      ]
+    },
+    {
+      "name": "c2-bazaar",
+      "params": {
+        "pos": "causeway",
+        "time": 16,
+        "weather": "clear",
+        "cam": "40.5,1.7,556,215,-4,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-bazaar"
+        }
+      ]
+    },
+    {
+      "name": "c2-jetty-close",
+      "params": {
+        "pos": "gateway",
+        "time": 12,
+        "weather": "clear",
+        "cam": "213,2.4,506,75,-10,64"
+      },
+      "steps": [
+        {
+          "shot": "c2-jetty-close"
+        }
+      ]
+    },
+    {
+      "name": "c2-wet",
+      "params": {
+        "pos": "marine-drive",
+        "time": 20.5,
+        "weather": "rain",
+        "cam": "-489,2,-120,350,-4,62"
+      },
+      "steps": [
+        {
+          "shot": "c2-wet"
+        }
+      ]
+    },
+    {
+      "name": "c2-sea",
+      "params": {
+        "pos": "gateway",
+        "time": 12,
+        "weather": "clear",
+        "cam": "216,9,520,95,-6,62"
+      },
+      "steps": [
+        {
+          "shot": "c2-sea"
+        }
+      ]
+    },
+    {
+      "name": "c2-vadapav",
+      "params": {
+        "pos": "dn-road",
+        "time": 12,
+        "weather": "clear",
+        "cam": "45.6,1.75,-130.4,113,-6,58"
+      },
+      "steps": [
+        {
+          "shot": "c2-vadapav"
+        },
+        {
+          "eval": "(() => { const o = {}; __game.G.scene.traverse((m) => { if (m.isInstancedMesh && /vada|rack|bags|curio|stall|bin|plate|sign/.test(m.name)) o[m.name] = [m.count, m.instanceMatrix.count, m.visible]; }); return JSON.stringify(o) + JSON.stringify(__game.G.world.spawnPoints.vendors.slice(0, 14).map((v) => [Math.round(v.x), Math.round(v.z), v.kind])); })()",
+          "as": "pools"
+        }
+      ]
+    },
+    {
+      "name": "c2-spawn",
+      "params": {
+        "pos": "causeway",
+        "time": 12,
+        "weather": "clear"
+      },
+      "steps": [
+        {
+          "shot": "c2-spawn",
+          "settle": 0
+        },
+        {
+          "eval": "(() => { const G = __game.G, C = G.world.colliders, P = G.player.pos, out = []; for (const [t, n] of [['bin', 0], ['planter', 0], ['sign', 0]]) { const near = C.query(P.x, P.z, 260).filter((q) => q.tag === t && q.breakable && q.ref && q.ref.onBreak); const q = near[0]; if (q) { C.remove(q); q.ref.onBreak({ heading: 0, speed: 8 }); } out.push([t, near.length, q ? C.query(q.x, q.z, 0.05).includes(q) : null]); } const tags = {}; for (const [x, z] of [[-493, -200], [-498, -200], [-499, -200], [-500, -200]]) for (const q of C.query(x, z, 3)) if (q.tag === 'parapet' || q.tag === 'bench') tags[q.tag] = [q.y1, q.ref]; return JSON.stringify({ out, tags }); })()",
+          "as": "break"
+        },
+        {
+          "shot": "c2-spawn-b"
+        }
+      ]
+    },
+    {
+      "name": "c3-sea-top",
+      "params": {
+        "pos": "marine",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-900,320,-100,180,-60,60"
+      },
+      "steps": [
+        {
+          "shot": "c3-sea-top"
+        }
+      ]
+    },
+    {
+      "name": "c3-oval-top",
+      "params": {
+        "pos": "churchgate",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-215,190,140,0,-75,60"
+      },
+      "steps": [
+        {
+          "shot": "c3-oval-top"
+        }
+      ]
+    },
+    {
+      "name": "c3-ballard",
+      "params": {
+        "pos": "ballard",
+        "time": 12,
+        "weather": "clear",
+        "cam": "362,14,-392,330,-14,64"
+      },
+      "steps": [
+        {
+          "shot": "c3-ballard"
+        }
+      ]
+    },
+    {
+      "name": "c3-ships",
+      "params": {
+        "pos": "ballard",
+        "time": 12,
+        "weather": "clear",
+        "cam": "640,14,-640,300,-3,62"
+      },
+      "steps": [
+        {
+          "shot": "c3-ships"
+        }
+      ]
+    },
+    {
+      "name": "c3-dock-night",
+      "params": {
+        "pos": "ballard",
+        "time": 21,
+        "weather": "clear",
+        "cam": "478,9,-560,40,-8,64"
+      },
+      "steps": [
+        {
+          "shot": "c3-dock-night"
+        }
+      ]
+    },
+    {
+      "name": "c3-marine-lanes",
+      "params": {
+        "pos": "marine",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-500,60,-60,20,-35,62"
+      },
+      "steps": [
+        {
+          "shot": "c3-marine-lanes"
+        }
+      ]
+    },
+    {
+      "name": "c3-causeway-night",
+      "params": {
+        "pos": "causeway",
+        "time": 21,
+        "weather": "clear",
+        "cam": "38,1.75,520,200,2,64"
+      },
+      "steps": [
+        {
+          "shot": "c3-causeway-night"
+        }
+      ]
+    },
+    {
+      "name": "c4-overview",
+      "about": "The whole map by day: lane grid, varied blocks, natural shore.",
+      "params": {
+        "pos": "flora",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-170,1750,-110,0,-89.9,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-overview"
+        }
+      ]
+    },
+    {
+      "name": "c4-girgaon-top",
+      "about": "Girgaon blocks from the air.",
+      "params": {
+        "pos": "chowpatty",
+        "time": 10,
+        "weather": "clear",
+        "cam": "-330,200,-640,20,-45,60"
+      },
+      "steps": [
+        {
+          "shot": "c4-girgaon-top"
+        }
+      ]
+    },
+    {
+      "name": "c4-colaba-shore",
+      "about": "Colaba west shore: rocks, mud and mangroves.",
+      "params": {
+        "pos": "causeway",
+        "time": 15,
+        "weather": "clear",
+        "cam": "-420,120,760,60,-28,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-colaba-shore"
+        }
+      ]
+    },
+    {
+      "name": "c4-gateway-dusk",
+      "about": "Sea off the Gateway at dusk.",
+      "params": {
+        "pos": "gateway",
+        "time": 18.2,
+        "weather": "clear",
+        "cam": "320,9,517,280,0,55"
+      },
+      "steps": [
+        {
+          "shot": "c4-gateway-dusk"
+        }
+      ]
+    },
+    {
+      "name": "c4-rail",
+      "about": "Railway corridor from a bridge.",
+      "params": {
+        "pos": "churchgate",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-300,7,-160,355,-8,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-rail"
+        }
+      ]
+    },
+    {
+      "name": "c4-junction",
+      "about": "Junction aprons and markings.",
+      "params": {
+        "pos": "churchgate",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-262,17,-52,75,-34,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-junction"
+        }
+      ]
+    },
+    {
+      "name": "c4-trees",
+      "about": "Street trees and median planting at eye level.",
+      "params": {
+        "pos": "marine",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-479,2.4,-60,40,4,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-trees"
+        }
+      ]
+    },
+    {
+      "name": "c4-forecourt",
+      "about": "CST side forecourt that held a lone tower.",
+      "params": {
+        "pos": "ballard",
+        "time": 13.5,
+        "weather": "clear",
+        "cam": "330,9,-395,200,-10,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-forecourt"
+        }
+      ]
+    },
+    {
+      "name": "c4-train-window-cut",
+      "about": "Eye of a passenger in the cutting: banks and city, not a wall.",
+      "params": {
+        "pos": "churchgate",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-414,-3.5,-694,61,6,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-train-window-cut"
+        }
+      ]
+    },
+    {
+      "name": "c4-train-window-flat",
+      "about": "Passenger eye on the level, looking across the fence.",
+      "params": {
+        "pos": "churchgate",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-300,2.5,-440,60,3,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-train-window-flat"
+        }
+      ]
+    },
+    {
+      "name": "c4-train-window-ramp",
+      "about": "Passenger eye where the line drops into the cutting.",
+      "params": {
+        "pos": "churchgate",
+        "time": 12,
+        "weather": "clear",
+        "cam": "-350,-2,-584,40,5,62"
+      },
+      "steps": [
+        {
+          "shot": "c4-train-window-ramp"
+        }
+      ]
+    },
+    {
+      "name": "c5-marine-row",
+      "about": "No two alike: the Marine Drive frontage from the bay.",
+      "params": {
+        "cam": "-640,34,-130,95,-8,55",
+        "time": 16
+      },
+      "steps": [
+        {
+          "shot": "c5-marine-row"
+        }
+      ]
+    },
+    {
+      "name": "c5-azad",
+      "about": "Azad Maidan at eye level: railings, trees, goal posts, varied fronts behind.",
+      "params": {
+        "cam": "-60,3,-420,250,4,60",
+        "time": 10
+      },
+      "steps": [
+        {
+          "shot": "c5-azad"
+        }
+      ]
+    },
+    {
+      "name": "c5-shops-3am",
+      "about": "Causeway after closing time: a few lit shops only.",
+      "params": {
+        "cam": "46,2.6,470,170,2,60",
+        "time": 3
+      },
+      "steps": [
+        {
+          "shot": "c5-shops-3am"
+        }
+      ]
     }
-   ]
-  }
- ]
+  ]
 }

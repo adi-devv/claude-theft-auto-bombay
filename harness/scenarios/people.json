@@ -1186,6 +1186,116 @@
      "msg": "the chase camera is not inside or against any car"
     }
    ]
+  },
+  {
+   "name": "people-canopy-camera",
+   "about": "The chase camera with a stall canopy between it and the car on DN Road (round 4 wanted-chase framing): the car stays in view.",
+   "params": {
+    "pos": "flora",
+    "time": 19,
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "step": 30
+    },
+    {
+     "eval": "(()=>{const G=__game.G,C=G.world.colliders;window.__st=[...C.shapes].filter(q=>q.tag==='stall'&&q.type!=='circle').sort((a,b)=>Math.hypot(a.x-97,a.z+230)-Math.hypot(b.x-97,b.z+230))[0];const q=__st;__game.debug.spawnVehicle('sedan',true);window.__put=(d,h)=>{const v=G.player.vehicle,s=Math.sin(h),c=-Math.cos(h);__game.debug.teleport(q.x+s*d,q.z+c*d,h);const u=G.player.vehicle||v;G.cameraSys.snap();__game.step(20);return {arm:__game.telemetry().systems.camera.arm,mode:G.player.mode}};window.__seen=()=>{const G=__game.G,v=G.player.vehicle||G.player,c=G.camera.position;let hit=0,n=0;const q=__st;for(const y of [0.5,1.0,1.4])for(const k of [-0.7,0,0.7]){n++;const h=v.heading,tx=v.pos.x+Math.cos(h)*k,tz=v.pos.z+Math.sin(h)*k,ty=v.pos.y+y;for(let t=0;t<1;t+=0.01){const x=c.x+(tx-c.x)*t,yy=c.y+(ty-c.y)*t,z=c.z+(tz-c.z)*t,dx=x-q.x,dz=z-q.z;if(Math.abs(dx*q.cos+dz*q.sin)<q.hx+0.3&&Math.abs(-dx*q.sin+dz*q.cos)<q.hz+0.6&&yy>2.0&&yy<2.7){hit++;break}}}return {hidden:hit/n,camY:+c.y.toFixed(2),fov:+G.camera.fov.toFixed(1)}};return {x:q.x,z:q.z,hx:q.hx,hz:q.hz,y1:q.y1}})()",
+     "as": "stall"
+    },
+    {
+     "eval": "(()=>{const a=__put(4.6,0.602);return window.__r={...a,...__seen()}})()",
+     "as": "behind"
+    },
+    {
+     "shot": "behind"
+    },
+    {
+     "assert": "__r.hidden===0&&__r.mode==='driving'",
+     "msg": "behind: no canopy between the camera and the car"
+    },
+    {
+     "eval": "(()=>{const a=__put(3.6,0.602);return window.__r={...a,...__seen()}})()",
+     "as": "close"
+    },
+    {
+     "shot": "close"
+    },
+    {
+     "assert": "__r.hidden===0&&__r.mode==='driving'",
+     "msg": "close: no canopy between the camera and the car"
+    },
+    {
+     "eval": "(()=>{const a=__put(5.2,2);return window.__r={...a,...__seen()}})()",
+     "as": "along"
+    },
+    {
+     "shot": "along"
+    },
+    {
+     "assert": "__r.hidden===0&&__r.mode==='driving'",
+     "msg": "along: no canopy between the camera and the car"
+    }
+   ]
+  },
+  {
+   "name": "people-recoil",
+   "about": "The same rifle hold before a shot, at the kick, and taking a bullet while aiming.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "wait": 4000
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player.pos,g=G.world.groundY(P.x,P.z)||0.15;window.__ch=[0,1,2,3].map(i=>{const c=G.characters.create({seed:300+i,outfit:i===3?'shirt':'thug'});c.setPose(P.x+(i-1.5)*1.25,g,P.z-9,Math.PI/2);c.play('aimLong',{fade:0});for(let k=0;k<40;k++)c.update(1/60,0);return c});const m=c=>{c.root.updateMatrixWorld(true);const e=c.hand('right').matrixWorld.elements,h=c.rig.bones[4].matrixWorld.elements;return{x:e[12],y:e[13],dir:[e[8],e[9],e[10]],hx:h[12],hy:h[13]}};const b=__ch.map(m);__ch[1].play('fireLong',{fade:0.03,restart:true});for(let k=0;k<2;k++)__ch[1].update(1/60,0);__ch[2].flinch(1);__ch[2].update(1/60,0);__ch[3].play('hit',{fade:0.05,restart:true});for(let k=0;k<6;k++)__ch[3].update(1/60,0);const n=__ch.map(m);window.__k={kickBack:+Math.abs(n[1].x-b[1].x).toFixed(3),kickTurnDeg:+(Math.acos(Math.min(1,n[1].dir.reduce((q,v,i)=>q+v*b[1].dir[i],0)/(Math.hypot(...n[1].dir)*Math.hypot(...b[1].dir))))*57.3).toFixed(1),flinchHead:+Math.hypot(n[2].hx-b[2].hx,n[2].hy-b[2].hy).toFixed(3),hitHead:+Math.hypot(n[3].hx-b[3].hx,n[3].hy-b[3].hy).toFixed(3)};__game.debug.cam(P.x,g+1.25,P.z-9+3.6,0,-1,50);return __k})()",
+     "as": "recoil"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "kick-and-flinch"
+    },
+    {
+     "assert": "__k.kickTurnDeg>1.5&&__k.flinchHead>0.04&&__k.hitHead>0.04",
+     "msg": "the gun kicks and a bullet rocks the body"
+    }
+   ]
+  },
+  {
+   "name": "people-crowd-budget",
+   "about": "Triangles the instanced crowd costs at Regal Circle, per build, beside what the full figure would cost for everyone.",
+   "params": {
+    "pos": "regal",
+    "time": 18,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "wait": 6000
+    },
+    {
+     "eval": "(()=>{const t=[];__game.G.scene.traverse(o=>{if(/^crowd/.test(o.name)&&o.isInstancedMesh)t.push([o.name,o.visible?o.count:0,o.geometry.index.count/3])});const n=t.reduce((s,q)=>s+q[1],0);return window.__c={builds:t.map(q=>q.join(' ')),people:n,crowdTris:t.reduce((s,q)=>s+q[1]*q[2],0),fullTris:n*t.find(q=>q[0]==='crowd')[2]}})()",
+     "as": "crowd"
+    },
+    {
+     "shot": "regal"
+    },
+    {
+     "assert": "__c.crowdTris<=110000",
+     "msg": "the crowd costs at most 110k triangles"
+    }
+   ]
   }
  ]
 }

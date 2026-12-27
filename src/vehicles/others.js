@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Builder, M, PART, mat, withPart, curve, lerp, sstep, clamp } from './geo.js';
 import { person } from './cars.js';
 
-const YEL = mat(0xf2b705, 0.6), CANVAS = mat(0xe9ad08, 0.82), BLK = mat(0x0d0d10, 0.3);
+const YEL = mat(0xf2b705, 0.32), CANVAS = mat(0xe9ad08, 0.82), BLK = mat(0x0d0d10, 0.3);
 const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 
 export function buildAuto(lod = 0) {
@@ -38,7 +38,6 @@ export function buildAuto(lod = 0) {
   if (!lod) { // canvas welts, a pressed moulding round the tub, lips on the rear arches
     b.use(mat(0xb98a08, 0.8)); for (const q of [cz[4], back[2]]) b.tube(canopyRow(q[0] - 0.01, q[1] + 0.006, q[2] + 0.006, q[3]), 0.008, 5, false);
     for (const s of [1, -1]) {
-      b.use(M.black).tube([[s * 0.607, 0.75, 0.1], [s * 0.645, 0.75, 0.45], [s * 0.655, 0.75, 1.02], [s * 0.565, 0.75, 1.31]], 0.012, 6);
       b.use(BLK).tube(range(-0.12, Math.PI + 0.12, 12).map((a) => [s * 0.652, 0.2 + Math.sin(a) * 0.262, 0.86 + Math.cos(a) * 0.262]), 0.013, 6, false);
       b.use(M.rubber).box(s * 0.56, 0.2, 1.17, 0.17, 0.22, 0.01).use(M.steel).tube([[s * 0.52, 0.33, 1.36], [s * 0.52, 0.45, 1.4], [s * 0.3, 0.45, 1.4]], 0.012, 6);
     }
@@ -59,6 +58,7 @@ export function buildAuto(lod = 0) {
   for (const s of [1, -1]) {
     const col = (z) => { const d = Math.abs(z - wz), lo = d < R ? Math.max(0.27, wr + Math.sqrt(R * R - d * d)) : 0.27, w = tw(z); return [[s * w * 0.95, lo, z], [s * w, lerp(lo, 0.87, 0.4), z], [s * w, 0.74, z], [s * w, 0.75, z], [s * w * 0.99, 0.87, z]]; };
     b.grid(Z.map(col), { pick: (i, j) => (j >= 2 ? YEL : BLK) });
+    if (!lod) b.use(M.black).tube(Z.map((z) => [s * (tw(z) + 0.002), 0.75, z]), 0.013, 6); // the moulding lies along the paint line, bend for bend
     const inner = range(0, 10, 10).map((i) => { const a = (i / 10) * Math.PI; return [wz + Math.cos(a) * R, wr + Math.sin(a) * R]; });
     b.use(M.black).grid([inner.map(([z, y]) => [s * 0.64, Math.max(0.27, y), z]), inner.map(([z, y]) => [s * 0.4, Math.max(0.27, y), z])]); b.box(s * 0.4, 0.35, wz, 0.01, 0.3, 0.5);
     // Front edge of the tub and sill board.
@@ -70,8 +70,9 @@ export function buildAuto(lod = 0) {
   b.use(M.interior).box(0, 0.3, 0.1, 1.04, 0.04, 1.9).box(0, 0.6, 1.2, 1.1, 0.6, 0.02);
   b.use(M.chrome).box(0, 0.33, 1.35, 1.1, 0.05, 0.03);
   // Seats: driver's perch and passenger bench.
-  b.use(mat(0x6d1f1a, 0.6)).box(0, 0.6, -0.14, 0.62, 0.1, 0.32).box(0, 0.62, 0.78, 1.08, 0.14, 0.46).box(0, 0.9, 1.05, 1.08, 0.5, 0.1, { rx: 0.14 });
-  b.use(M.trim).box(0, 0.44, -0.12, 0.5, 0.26, 0.26).box(0, 0.82, 0.05, 0.94, 0.4, 0.03);
+  b.use(mat(0x6d1f1a, 0.6)).loft([{ x: 0, y: 0.605, z: -0.33, w: 0.27, h: 0.025, e: 4 }, { x: 0, y: 0.605, z: -0.3, w: 0.315, h: 0.052, e: 4 }, { x: 0, y: 0.61, z: -0.14, w: 0.325, h: 0.062, e: 4 }, { x: 0, y: 0.615, z: 0.01, w: 0.315, h: 0.055, e: 4 }, { x: 0, y: 0.615, z: 0.035, w: 0.28, h: 0.03, e: 4 }], { seg: 18 })
+    .loft([{ x: 0, y: 0.85, z: -0.02, w: 0.25, h: 0.085, e: 4 }, { x: 0, y: 0.85, z: 0.0, w: 0.3, h: 0.115, e: 4 }, { x: 0, y: 0.85, z: 0.04, w: 0.3, h: 0.115, e: 4 }], { seg: 18 }).box(0, 0.62, 0.78, 1.08, 0.14, 0.46).box(0, 0.9, 1.05, 1.08, 0.5, 0.1, { rx: 0.14 });
+  b.use(M.trim).box(0, 0.44, -0.13, 0.6, 0.24, 0.33).box(0, 0.82, 0.05, 0.94, 0.4, 0.03);
   b.use(M.steel).tube([[-0.5, 1.08, 0.04], [0.5, 1.08, 0.04]], 0.013, 5);
   // Handlebar and column.
   const hb = withPart(M.black, 0);
@@ -221,7 +222,7 @@ export function buildScooter(lod = 0) {
   if (!lod) b.use(M.steel).tube([[-0.12, 0.2, 0.2], [-0.16, 0.06, 0.32]], 0.009, 5).tube([[0.1, 0.36, 0.5], [0.1, 0.55, 0.42]], 0.02, 7);
   bars(b, 0.31, 1.0, -0.36, 0.06); mirrors(b, 0.24, 1.02, -0.38);
   b.use(M.trim).box(0, 0.575, 0.98, 0.17, 0.09, 0.012, { rx: -0.25 });
-  rider(b, 0, 0.8, 0.12, { shirt: 0x7f8fa3, trousers: 0x2c2f38, helmet: 0xb32020, footY: 0.31, footZ: -0.26, barZ: -0.32, barY: 1.0, barX: 0.28, upright: true, knee: 0.17 });
+  rider(b, 0, 0.8, 0.12, { shirt: 0x7f8fa3, trousers: 0x2c2f38, helmet: 0xb32020, lean: 0.04, footY: 0.296, footZ: -0.13, barZ: -0.313, barY: 0.994, barX: 0.268, knee: [0.15, -0.03, -0.39] });
   return { body: b, glass: g };
 }
 
@@ -250,7 +251,7 @@ export function buildBike(lod = 0) {
   guard(b, P, -0.78, 0.31, 0.345, 0.06, 0.5, 2.3); guard(b, M.black, 0.62, 0.31, 0.35, 0.07, 0.25, 1.7);
   b.use(M.trim).box(0, 0.6, 1.0, 0.16, 0.02, 0.08, { rx: 0.6 });
   bars(b, 0.36, 1.05, -0.42, 0.1); mirrors(b, 0.27, 1.07, -0.45);
-  rider(b, 0, 0.84, 0.18, { shirt: 0x3a2b24, trousers: 0x232a3a, helmet: 0x18191c, footY: 0.36, footZ: 0.04, barZ: -0.36, barY: 1.05, barX: 0.33, knee: 0.2 });
+  rider(b, 0, 0.84, 0.18, { shirt: 0x3a2b24, trousers: 0x232a3a, helmet: 0x18191c, gloves: 0x1a1714, lean: 0.17, footY: 0.354, footZ: 0.1, barZ: -0.343, barY: 1.043, barX: 0.312, knee: [0.2, -0.05, -0.36] });
   return { body: b, glass: g };
 }
 
@@ -263,20 +264,38 @@ function bars(b, w, y, z, back) {
 }
 function mirrors(b, x, y, z) { for (const s of [1, -1]) { b.use(M.black).tube([[s * x * 0.8, y, z], [s * (x + 0.05), y + 0.17, z - 0.03]], 0.006, 4); b.sphere(s * (x + 0.06), y + 0.2, z - 0.03, 0.062, 0.042, 0.016, 10, 6); b.use(M.chrome).sphere(s * (x + 0.06), y + 0.2, z - 0.022, 0.052, 0.034, 0.012, 10, 6); } }
 
+const M_SOLE = mat(0x2b2723, 0.9, 0, 0, PART.DRIVER);
 // Full seated rider for two-wheelers.
 function rider(b, x, y, z, o) {
   const P = PART.DRIVER, sh = mat(o.shirt, 0.85, 0, 0, P), tr = mat(o.trousers, 0.85, 0, 0, P), skin = mat(0x754a30, 0.6, 0, 0, P), hel = mat(o.helmet, 0.22, 0, 0, P), vis = mat(0x0a0b0e, 0.1, 0.2, 0, P), shoe = mat(0x17120f, 0.7, 0, 0, P);
-  const lean = o.upright ? 0.06 : -0.12;
-  b.use(sh).loft([{ x, y: y - 0.02, z, w: 0.16, h: 0.13 }, { x, y: y + 0.18, z: z + lean * 0.4, w: 0.16, h: 0.11 }, { x, y: y + 0.4, z: z + lean, w: 0.21, h: 0.12 }, { x, y: y + 0.5, z: z + lean * 1.1, w: 0.18, h: 0.09 }, { x, y: y + 0.55, z: z + lean * 1.1, w: 0.06, h: 0.05 }], { axis: 'y', seg: 12 });
-  const hz = z + lean * 1.2 - 0.02, hy = y + 0.71;
-  b.use(skin).tube([[x, y + 0.52, z + lean], [x, y + 0.64, hz]], 0.05, 7);
+  const L = o.lean, hem = mat(o.shirt, 0.95, 0, 0, P); hem.c = hem.c.map((c) => c * 0.55);
+  // Jacket: seat, waist, rib cage, shoulders and collar, the back curving as it leans to the bars.
+  const T = [[-0.03, 0.155, 0.135, 0.02], [0.03, 0.17, 0.135, 0.015], [0.1, 0.158, 0.118, 0], [0.2, 0.162, 0.112, -0.14], [0.32, 0.182, 0.12, -0.42], [0.41, 0.192, 0.118, -0.7], [0.475, 0.178, 0.1, -0.88], [0.52, 0.125, 0.08, -0.97], [0.55, 0.072, 0.066, -1.03]];
+  b.use(sh).loft(T.map(([h, w, d, k]) => ({ x, y: y + h, z: z + (k > 0 ? k : k * L), w, h: d, e: 2.3 })), { axis: 'y', seg: 18 });
+  b.use(hem).loft([{ x, y: y + 0.035, z: z + 0.012, w: 0.176, h: 0.139, e: 2.3 }, { x, y: y + 0.065, z: z + 0.008, w: 0.172, h: 0.133, e: 2.3 }], { axis: 'y', seg: 18, cap: false });
+  if (!b.lod) b.loft([{ x, y: y + 0.535, z: z - L * 1.0, w: 0.074, h: 0.07 }, { x, y: y + 0.575, z: z - L * 1.05, w: 0.064, h: 0.062 }], { axis: 'y', seg: 14, cap: false }).tube([[x, y + 0.08, z - 0.13], [x, y + 0.2, z - 0.113 - L * 0.14], [x, y + 0.32, z - 0.121 - L * 0.42], [x, y + 0.5, z - 0.094 - L * 0.93]], 0.005, 4);
+  const hz = z - L * 1.12 - 0.025, hy = y + 0.695;
+  b.use(skin).tube([[x, y + 0.52, z - L], [x, y + 0.63, hz + 0.01]], 0.052, 9);
   b.use(hel).loft([{ x, y: hy - 0.12, z: hz + 0.005, w: 0.085, h: 0.1, e: 2.3 }, { x, y: hy - 0.09, z: hz - 0.004, w: 0.108, h: 0.132, e: 2.3 }, { x, y: hy, z: hz + 0.005, w: 0.124, h: 0.143, e: 2.2 }, { x, y: hy + 0.075, z: hz + 0.012, w: 0.117, h: 0.133, e: 2.1 }, { x, y: hy + 0.13, z: hz + 0.016, w: 0.08, h: 0.09 }, { x, y: hy + 0.152, z: hz + 0.018, w: 0.03, h: 0.035 }], { axis: 'y', seg: 16 });
   if (!b.lod) { const R = (y, k) => range(-1.12, 1.12, 9).map((a) => [x + Math.sin(a) * 0.129 * k, y, hz + 0.004 - Math.cos(a) * 0.15 * k]); b.use(vis).grid([R(hy - 0.045, 0.985), R(hy - 0.035, 1.01), R(hy + 0.045, 1.0), R(hy + 0.055, 0.965)]); b.use(mat(0xe8e6df, 0.4, 0, 0, P)).grid([range(-1, 1, 6).map((a) => [x + a * 0.012, hy + 0.153 - Math.abs(a) * 0.001, hz - 0.01 + 0.0 * a]), range(-1, 1, 6).map((a) => [x + a * 0.014, hy + 0.081, hz - 0.121])]); } else b.use(vis).box(x, hy, hz - 0.1, 0.17, 0.08, 0.1);
+  const hand = o.gloves ? mat(o.gloves, 0.7, 0, 0, P) : skin, mid = (A, B, k, dx = 0, dy = 0, dz = 0) => [A[0] + (B[0] - A[0]) * k + dx, A[1] + (B[1] - A[1]) * k + dy, A[2] + (B[2] - A[2]) * k + dz];
   for (const s of [1, -1]) {
-    const S = [x + s * 0.19, y + 0.45, z + lean], E = [x + s * (o.barX + 0.03), y + 0.24, z - 0.16], H = [x + s * o.barX, o.barY + 0.02, o.barZ];
-    b.use(sh).sphere(S[0] - s * 0.015, S[1] + 0.005, S[2], 0.068, 0.066, 0.075, 9, 6).tube([S, E], [0.062, 0.047], 8).tube([E, H], [0.044, 0.034], 7); b.use(skin).sphere(H[0], H[1], H[2], 0.042, 0.035, 0.05, 7, 5);
-    const hip = [x + s * 0.09, y + 0.03, z + 0.02], knee = [x + s * o.knee, y - 0.06, z - 0.38], foot = [x + s * 0.15, o.footY + 0.08, o.footZ];
-    b.use(tr).tube([hip, knee], [0.09, 0.066], 8).tube([knee, foot], [0.064, 0.045], 8); b.sphere(...knee, 0.066, 0.066, 0.066, 8, 5); b.use(shoe).box(foot[0], foot[1] - 0.05, foot[2] - 0.05, 0.085, 0.08, 0.25, { taperFront: 0.8 });
+    // Arm: deltoid, upper arm, bent elbow, forearm narrowing to the cuff; the wrist sits behind the grip.
+    const S = [x + s * 0.178, y + 0.455, z - L * 0.84], H = [x + s * o.barX, o.barY, o.barZ], W = [H[0] + s * 0.004, H[1] + 0.028, H[2] + 0.075], E = mid(S, W, 0.5, s * 0.055, -0.1, 0.035);
+    b.use(sh).sphere(S[0] - s * 0.006, S[1] + 0.002, S[2], 0.066, 0.068, 0.07, 12, 8).tube([S, mid(S, E, 0.35, s * 0.006), mid(S, E, 0.8), E], [0.063, 0.06, 0.05, 0.048], 10).sphere(...E, 0.049, 0.049, 0.049, 10, 6).tube([E, mid(E, W, 0.3), W], [0.047, 0.045, 0.032], 10);
+    if (b.lod) b.use(hand).sphere(H[0], H[1] + 0.01, H[2] + 0.02, 0.042, 0.035, 0.055, 7, 5);
+    else { // palm on the back of the grip, four fingers hooked over it, the thumb underneath
+      b.use(hem).tube([mid(E, W, 0.9), W], 0.035, 9);
+      b.use(hand).tube([W, [H[0], H[1] + 0.022, H[2] + 0.03]], [0.027, 0.034], 8).sphere(H[0], H[1] + 0.02, H[2] + 0.022, 0.042, 0.02, 0.032, 10, 6);
+      for (let i = 0; i < 4; i++) { const X = H[0] + (i - 1.5) * 0.02; b.tube([[X, H[1] + 0.029, H[2] + 0.012], [X, H[1] + 0.024, H[2] - 0.02], [X, H[1] - 0.006, H[2] - 0.03], [X, H[1] - 0.027, H[2] - 0.012]], [0.0115, 0.011, 0.0105, 0.009], 6); }
+      b.tube([[H[0] - s * 0.036, H[1] + 0.012, H[2] + 0.03], [H[0] - s * 0.044, H[1] - 0.016, H[2] + 0.018], [H[0] - s * 0.03, H[1] - 0.028, H[2] - 0.006]], [0.012, 0.011, 0.009], 6);
+    }
+    // Leg: thigh along the tank, knee, calf, then a boot with its sole on the peg or the floorboard.
+    const hip = [x + s * 0.085, y + 0.045, z + 0.02], K = [x + s * o.knee[0], y + o.knee[1], z + o.knee[2]], fx = x + s * (o.gloves ? 0.165 : 0.115), A = [fx, o.footY + 0.1, o.footZ];
+    b.use(tr).tube([hip, mid(hip, K, 0.4, s * 0.008, 0.008), mid(hip, K, 0.85), K], [0.092, 0.086, 0.066, 0.063], 11).sphere(...K, 0.064, 0.064, 0.064, 11, 7).tube([K, mid(K, A, 0.35, 0, 0, 0.018), mid(K, A, 0.8), A], [0.06, 0.06, 0.047, 0.047], 10);
+    const fy = o.footY;
+    b.use(shoe).tube([[fx, fy + 0.13, o.footZ - 0.004], [fx, fy + 0.05, o.footZ + 0.006]], [0.044, 0.04], 9).loft([{ x: fx, y: fy + 0.034, z: o.footZ + 0.066, w: 0.026, h: 0.026 }, { x: fx, y: fy + 0.042, z: o.footZ + 0.045, w: 0.037, h: 0.038, e: 2.6 }, { x: fx, y: fy + 0.045, z: o.footZ - 0.03, w: 0.041, h: 0.041, e: 2.6 }, { x: fx + s * 0.004, y: fy + 0.034, z: o.footZ - 0.11, w: 0.047, h: 0.03, e: 2.6 }, { x: fx + s * 0.004, y: fy + 0.028, z: o.footZ - 0.165, w: 0.04, h: 0.024, e: 2.4 }, { x: fx + s * 0.002, y: fy + 0.024, z: o.footZ - 0.192, w: 0.018, h: 0.014 }], { seg: 12 });
+    if (!b.lod) b.use(M_SOLE).box(fx, fy + 0.005, o.footZ - 0.06, 0.078, 0.014, 0.235, { taperFront: 0.75 });
   }
 }
 

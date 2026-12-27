@@ -3,7 +3,7 @@
   "about": "Traffic, pedestrians, wanted level, police and ambient life. Every scenario first installs window.L, a few probes used by the steps.",
   "before": [
     {
-      "eval": "(() => {\n  const g = __game, G = g.G, L = window.L = {};\n  L.ai = () => g.telemetry().systems.ai;\n  L.soak = (n, k = 60) => { // n samples, k steps apart\n    const o = { moving: 0, bodies: 0, live: 0, speed: 0, off: 0, wrong: 0, stuck: [], maxStuck: 0, vehicles: 0, chars: 0, road: 0, wall: 0, water: 0, held: {}, box: 0, near: 0, bad: [], stucks: [] };\n    for (let i = 0; i < n; i++) {\n      g.step(k);\n      const a = L.ai(), t = a.traffic, p = a.peds;\n      o.box = Math.max(o.box, t.stoppedInBox || 0); o.near += L.near(100).traffic / n; o.moving += t.bodiesMoving; o.bodies += t.bodies; o.live += t.live / n; o.speed += t.allMeanSpeed / n; o.off = Math.max(o.off, t.offRoad); o.wrong = Math.max(o.wrong, t.wrongWay);\n      o.stuck.push(t.stuck); o.maxStuck = Math.max(o.maxStuck, t.maxStuck); o.vehicles = Math.max(o.vehicles, G.vehicles.length); o.chars = Math.max(o.chars, p.characters);\n      o.road = Math.max(o.road, p.strayOnRoad); o.wall = Math.max(o.wall, p.inWall); o.atWall = Math.max(o.atWall || 0, p.atWall || 0); o.water = Math.max(o.water, p.water);\n      for (const h in t.held) o.held[h] = (o.held[h] || 0) + t.held[h];\n      for (const b of p.bad) if (o.bad.length < 12) o.bad.push(b.join(' '));\n      for (const q of G.traffic.agents) if ((q.stuckT > 5 || (q.stuckT > 2.5 && !q.legs[0].road)) && o.stucks.length < 16) o.stucks.push([i, q.id, q.type, q.why, q.fullBy || '', q.stuckT.toFixed(0), q.x.toFixed(0), q.z.toFixed(0), 'for', q.yieldTo ? q.yieldTo.id + (q.yieldTo.legs[0].road ? 'r' + (q.yieldTo.legs[0].len - q.yieldTo.u).toFixed(0) : 'in') + 'v' + q.yieldTo.v.toFixed(1) : '', 'gap', q.gap.toFixed(1), q.gapAgent ? q.gapAgent.id + q.gapAgent.why : q.gapPed ? 'ped' : q.gapVeh ? 'veh' : '-', q.veh ? 'body' : 'far', q.legs[0].road ? 'road ' + (q.legs[0].len - q.u).toFixed(0) : 'junction', q.latErr.toFixed(1), 'v' + q.v.toFixed(1), 'a' + q.a.toFixed(1), q.pedWait ? 'PW' : '', q.legs[0].path ? q.legs[0].path.from.id + '>' + q.legs[0].path.to.id + ' ' + q.u.toFixed(0) + '/' + q.legs[0].len.toFixed(0) : ''].join(' '));\n    }\n    const a = L.ai(), t = a.traffic;\n    o.hurt = 100 - G.player.health;\n    Object.assign(o, { redRuns: t.redRuns, collisions: t.collisions, resolved: t.jamsResolved, honks: t.honks, agents: t.agents, maxStuckEver: t.maxStuckEver, snapped: t.snapped || 0, eased: t.eased || 0, overtakes: t.overtakes, filters: t.filters, pedYields: t.pedYields, crossings: a.peds.crossings, bumped: (a.peds.aiHits || []).length, aiHits: a.peds.aiHits, peds: a.peds.total, parts: a.stepParts, byType: t.byType });\n    o.stepMs = +Object.values(a.stepParts).reduce((x, y) => x + y, 0).toFixed(2); o.live = +o.live.toFixed(1); o.speed = +o.speed.toFixed(2);\n    o.near = +o.near.toFixed(1); o.flowShare = +((o.moving + (o.held.red || 0) + (o.held.queue || 0) + (o.held.halt || 0) + (o.held.person || 0)) / Math.max(1, o.bodies)).toFixed(3); o.movingShare = +(o.moving / Math.max(1, o.bodies)).toFixed(3); o.lateStuck = Math.max(...o.stuck.slice(-10)); delete o.stuck;\n    return (L.last = o);\n  };\n  L.near = (r = 100) => { // vehicles within r metres of the player: simulated, all moving things, parked\n    const P = G.player.pos, d = (q) => Math.hypot(q.x - P.x, q.z - P.z), o = { live: 0, traffic: 0, parked: 0, queued: 0 };\n    for (const v of G.vehicles) if (!v.spec.water && d(v.pos) < r) o.live++;\n    for (const a of G.traffic.agents) if (d(a) < r) { o.traffic++; if (a.v < 0.5) o.queued++; }\n    for (const s of G.traffic.parkedSlots) if (!s.gone && d(s) < r) o.parked++;\n    return o;\n  };\n  L.density = (n = 40) => { // averages over n seconds, with step times\n    const o = { live: 0, liveNear: 0, traffic100: 0, traffic60: 0, queued: 0, parked100: 0 };\n    let v = 0;\n    for (let i = 0; i < n; i++) { g.step(60); const a = L.near(100), b = L.near(60); o.live += G.vehicles.length / n; o.liveNear += a.live / n; o.traffic100 += a.traffic / n; o.traffic60 += b.traffic / n; o.queued += a.queued / n; o.parked100 += a.parked / n; }\n    for (const k in o) o[k] = +o[k].toFixed(1);\n    const t = g.telemetry();\n    o.stepMs = t.stepMs; o.parts = t.systems.ai.stepParts; o.ms = Object.fromEntries(Object.entries(t.systems).map(([k, s]) => [k, s.ms]).filter((e) => e[1] > 0.1)); o.draw = t.draw; o.maxStuckEver = t.systems.ai.traffic.maxStuckEver;\n    return (L.last = o);\n  };\n  L.events = (names) => { L.log = []; for (const n of names) G.events.on(n, (e) => { L.log.push([n, +G.time.t.toFixed(1), e && e.stars]); }); };\n  L.had = (n) => L.log.some((e) => e[0] === n);\n  return 'ready';\n})()"
+      "eval": "(() => {\n  const g = __game, G = g.G, L = window.L = {};\n  L.ai = () => g.telemetry().systems.ai;\n  L.soak = (n, k = 60) => { // n samples, k steps apart\n    const o = { moving: 0, bodies: 0, live: 0, speed: 0, off: 0, wrong: 0, stuck: [], maxStuck: 0, vehicles: 0, chars: 0, road: 0, wall: 0, water: 0, held: {}, box: 0, near: 0, bad: [], stucks: [] };\n    for (let i = 0; i < n; i++) {\n      g.step(k);\n      const a = L.ai(), t = a.traffic, p = a.peds;\n      o.box = Math.max(o.box, t.stoppedInBox || 0); o.near += L.near(100).traffic / n; o.moving += t.bodiesMoving; o.bodies += t.bodies; o.live += t.live / n; o.speed += t.allMeanSpeed / n; o.off = Math.max(o.off, t.offRoad); o.wrong = Math.max(o.wrong, t.wrongWay);\n      o.stuck.push(t.stuck); o.maxStuck = Math.max(o.maxStuck, t.maxStuck); o.vehicles = Math.max(o.vehicles, G.vehicles.length); o.chars = Math.max(o.chars, p.characters);\n      o.road = Math.max(o.road, p.strayOnRoad); o.wall = Math.max(o.wall, p.inWall); o.atWall = Math.max(o.atWall || 0, p.atWall || 0); o.water = Math.max(o.water, p.water);\n      o.crowdMost = Math.max(o.crowdMost || 0, p.crowding ? p.crowding.most : 0); o.crowdPairs = (o.crowdPairs || 0) + (p.crowding ? p.crowding.pairs : 0) / n;\n      for (const h in t.held) o.held[h] = (o.held[h] || 0) + t.held[h];\n      for (const b of p.bad) if (o.bad.length < 12) o.bad.push(b.join(' '));\n      for (const q of G.traffic.agents) if ((q.stuckT > 5 || (q.stuckT > 2.5 && !q.legs[0].road)) && o.stucks.length < 16) o.stucks.push([i, q.id, q.type, q.why, q.fullBy || '', q.stuckT.toFixed(0), q.x.toFixed(0), q.z.toFixed(0), 'for', q.yieldTo ? q.yieldTo.id + (q.yieldTo.legs[0].road ? 'r' + (q.yieldTo.legs[0].len - q.yieldTo.u).toFixed(0) : 'in') + 'v' + q.yieldTo.v.toFixed(1) : '', 'gap', q.gap.toFixed(1), q.gapAgent ? q.gapAgent.id + q.gapAgent.why : q.gapPed ? 'ped' : q.gapVeh ? 'veh' : '-', q.veh ? 'body' : 'far', q.legs[0].road ? 'road ' + (q.legs[0].len - q.u).toFixed(0) : 'junction', q.latErr.toFixed(1), 'v' + q.v.toFixed(1), 'a' + q.a.toFixed(1), q.pedWait ? 'PW' : '', q.legs[0].path ? q.legs[0].path.from.id + '>' + q.legs[0].path.to.id + ' ' + q.u.toFixed(0) + '/' + q.legs[0].len.toFixed(0) : ''].join(' '));\n    }\n    const a = L.ai(), t = a.traffic;\n    o.hurt = 100 - G.player.health;\n    Object.assign(o, { redRuns: t.redRuns, collisions: t.collisions, resolved: t.jamsResolved, worst: t.worst, contacts: t.contacts || 0, honks: t.honks, agents: t.agents, maxStuckEver: t.maxStuckEver, snapped: t.snapped || 0, eased: t.eased || 0, overtakes: t.overtakes, filters: t.filters, pedYields: t.pedYields, crossings: a.peds.crossings, bumped: (a.peds.aiHits || []).length, aiHits: a.peds.aiHits, peds: a.peds.total, parts: a.stepParts, byType: t.byType });\n    o.stepMs = +Object.values(a.stepParts).reduce((x, y) => x + y, 0).toFixed(2); o.live = +o.live.toFixed(1); o.speed = +o.speed.toFixed(2);\n    o.near = +o.near.toFixed(1); o.flowShare = +((o.moving + (o.held.red || 0) + (o.held.queue || 0) + (o.held.halt || 0) + (o.held.fear || 0) + (o.held.person || 0)) / Math.max(1, o.bodies)).toFixed(3); o.movingShare = +(o.moving / Math.max(1, o.bodies)).toFixed(3); o.lateStuck = Math.max(...o.stuck.slice(-10)); delete o.stuck;\n    return (L.last = o);\n  };\n  L.near = (r = 100) => { // vehicles within r metres of the player: simulated, all moving things, parked\n    const P = G.player.pos, d = (q) => Math.hypot(q.x - P.x, q.z - P.z), o = { live: 0, traffic: 0, parked: 0, queued: 0 };\n    for (const v of G.vehicles) if (!v.spec.water && d(v.pos) < r) o.live++;\n    for (const a of G.traffic.agents) if (d(a) < r) { o.traffic++; if (a.v < 0.5) o.queued++; }\n    for (const s of G.traffic.parkedSlots) if (!s.gone && d(s) < r) o.parked++;\n    return o;\n  };\n  L.density = (n = 40) => { // averages over n seconds, with step times\n    const o = { live: 0, liveNear: 0, traffic100: 0, traffic60: 0, queued: 0, parked100: 0 };\n    let v = 0;\n    for (let i = 0; i < n; i++) { g.step(60); const a = L.near(100), b = L.near(60); o.live += G.vehicles.length / n; o.liveNear += a.live / n; o.traffic100 += a.traffic / n; o.traffic60 += b.traffic / n; o.queued += a.queued / n; o.parked100 += a.parked / n; }\n    for (const k in o) o[k] = +o[k].toFixed(1);\n    const t = g.telemetry();\n    o.stepMs = t.stepMs; o.parts = t.systems.ai.stepParts; o.ms = Object.fromEntries(Object.entries(t.systems).map(([k, s]) => [k, s.ms]).filter((e) => e[1] > 0.1)); o.draw = t.draw; o.maxStuckEver = t.systems.ai.traffic.maxStuckEver;\n    return (L.last = o);\n  };\n  L.events = (names) => { L.log = []; for (const n of names) G.events.on(n, (e) => { L.log.push([n, +G.time.t.toFixed(1), e && e.stars]); }); };\n  L.had = (n) => L.log.some((e) => e[0] === n);\n  L.wheel = (type = 'sedan', cruise = 17) => { // put the player at the wheel of a car that drives itself: L.go(steps)\n    const m = L.drv;\n    g.debug.spawnVehicle(type, true);\n    const v = G.player.vehicle, raw = { ...v.ctrl }; let on = false;\n    v.ctrl = new Proxy(raw, { set(t, k, x) { if (on || !['throttle', 'brake', 'steer', 'handbrake'].includes(k)) t[k] = x; return true; } });\n    const st = ['flora', 'cst', 'crawford', 'ballard', 'regal'].map((k) => G.world.map.PLACES[k]);\n    const D = m.createDriver(G, v, m.lanePath(G.world.roadnet, st, { lane: 0 }), { cruise });\n    L.go = (n) => { for (let i = 0; i < n; i++) { on = true; D.update(1 / 60); on = false; g.step(1); G.player.health = 100; v.health = Math.max(v.health, 900); } };\n    return v.type;\n  };\n  import('/src/missions/driver.js').then((m) => (L.drv = m));\n  return 'ready';\n})()"
     }
   ],
   "scenarios": [
@@ -23,6 +23,10 @@
         {
           "assert": "L.last.flowShare > 0.85 && L.last.movingShare > 0.55 && L.last.speed > 2.5",
           "msg": "over 85% of live vehicles are moving or lawfully waiting (a red light, its queue, a zebra, a bus stop), and most are moving"
+        },
+        {
+          "assert": "L.last.crowdMost <= 3 && L.last.crowdPairs < 3",
+          "msg": "people keep apart: never four within an arm of one spot"
         },
         {
           "assert": "L.last.live >= 23",
@@ -91,6 +95,10 @@
           "msg": "over 85% of live vehicles are moving or lawfully waiting (a red light, its queue, a zebra, a bus stop), and most are moving"
         },
         {
+          "assert": "L.last.crowdMost <= 3 && L.last.crowdPairs < 3",
+          "msg": "people keep apart: never four within an arm of one spot"
+        },
+        {
           "assert": "L.last.live >= 23",
           "msg": "the road around the player is busy"
         },
@@ -155,6 +163,10 @@
         {
           "assert": "L.last.flowShare > 0.85 && L.last.movingShare > 0.55 && L.last.speed > 2.5",
           "msg": "over 85% of live vehicles are moving or lawfully waiting (a red light, its queue, a zebra, a bus stop), and most are moving"
+        },
+        {
+          "assert": "L.last.crowdMost <= 3 && L.last.crowdPairs < 3",
+          "msg": "people keep apart: never four within an arm of one spot"
         },
         {
           "assert": "L.last.live >= 23",
@@ -223,6 +235,10 @@
           "msg": "over 85% of live vehicles are moving or lawfully waiting (a red light, its queue, a zebra, a bus stop), and most are moving"
         },
         {
+          "assert": "L.last.crowdMost <= 3 && L.last.crowdPairs < 3",
+          "msg": "people keep apart: never four within an arm of one spot"
+        },
+        {
           "assert": "L.last.live >= 23",
           "msg": "the road around the player is busy"
         },
@@ -287,6 +303,10 @@
         {
           "assert": "L.last.flowShare > 0.85 && L.last.movingShare > 0.55 && L.last.speed > 2.5",
           "msg": "over 85% of live vehicles are moving or lawfully waiting (a red light, its queue, a zebra, a bus stop), and most are moving"
+        },
+        {
+          "assert": "L.last.crowdMost <= 3 && L.last.crowdPairs < 3",
+          "msg": "people keep apart: never four within an arm of one spot"
         },
         {
           "assert": "L.last.live >= 23",
@@ -816,6 +836,47 @@
       ]
     },
     {
+      "name": "traffic-gunfire",
+      "about": "Shots in the street: drivers stop short, back away, or leave the car and run; nobody cruises past.",
+      "params": {
+        "manual": 1,
+        "pos": "flora",
+        "time": 17
+      },
+      "steps": [
+        {
+          "step": 300
+        },
+        {
+          "eval": "(() => {\n  const G = __game.G, p = G.player.pos, near = () => G.traffic.agents.filter((a) => a.role === 'traffic' && Math.hypot(a.x - p.x, a.z - p.z) < 40), o = window.F = { before: near().filter((a) => a.v > 2).length, cruisers: 0, samples: 0 };\n  G.player.god = true;\n  const s0 = { ...G.traffic.stats };\n  for (let i = 0; i < 24; i++) {\n    G.events.emit('weapon:fired', { by: 'player', weapon: 'pistol', x: p.x, y: 1.4, z: p.z, dir: { x: 1, y: 0, z: 0 } });\n    __game.step(30);\n    if (i >= 8) { o.samples++; o.cruisers += near().filter((a) => a.v > 2 && a.fear !== 'back' && a.role === 'traffic').length; }\n  }\n  const t = L.ai().traffic; o.held = t.held; o.bailed = t.bailed - s0.bailed; o.backedOff = t.backedOff - s0.backedOff; o.cruising = +(o.cruisers / o.samples).toFixed(2); o.afraid = t.afraid;\n  return o;\n})()",
+          "as": "gunfire"
+        },
+        {
+          "assert": "F.before >= 3 && F.cruising < 1",
+          "msg": "nobody cruises within 40 m of the shots"
+        },
+        {
+          "assert": "F.bailed + F.backedOff >= 3 && F.bailed >= 1",
+          "msg": "some back away, some leave the car and run"
+        },
+        {
+          "shot": "street",
+          "settle": 0
+        },
+        {
+          "step": 1500
+        },
+        {
+          "eval": "(() => { const t = L.ai().traffic; return (window.Q = { afraid: t.afraid, dangers: t.dangers, moving: t.bodiesMoving, bodies: t.bodies, stuck: t.maxStuck }); })()",
+          "as": "after"
+        },
+        {
+          "assert": "Q.afraid === 0 && Q.moving / Q.bodies > 0.4",
+          "msg": "and the street comes back to life"
+        }
+      ]
+    },
+    {
       "name": "ped-hurt",
       "about": "Hitting and killing a pedestrian: reactions and events; a driver dragged out of a car reacts.",
       "params": {
@@ -915,6 +976,10 @@
         {
           "assert": "X.s && X.stars === 0",
           "msg": "searching, then clear"
+        },
+        {
+          "assert": "X.t >= 35 && X.t <= 55",
+          "msg": "losing one star takes about 40 s, not a moment"
         }
       ]
     },
@@ -1072,7 +1137,7 @@
           "eval": "__game.debug.setWanted(3)"
         },
         {
-          "eval": "(() => { const m = { cars: 0, off: 0, types: {}, near: 999, elite: 0 }; for (let i = 0; i < 30; i++) { __game.G.player.health = 100; __game.step(60); const p = L.ai().police; m.cars = Math.max(m.cars, p.cars); m.off = Math.max(m.off, p.officers); p.carTypes.forEach((t) => (m.types[t] = 1)); m.near = Math.min(m.near, p.nearestCar); m.elite = Math.max(m.elite, __game.G.peds.filter((q) => q.elite).length); } m.veh = __game.G.vehicles.length; return (window.M = m); })()",
+          "eval": "(() => { const m = { cars: 0, off: 0, types: {}, near: 999, elite: 0 }; for (let i = 0; i < 30; i++) { for (let q = 0; q < 20; q++) { __game.G.player.health = 100; __game.step(3); } const p = L.ai().police; m.cars = Math.max(m.cars, p.cars); m.off = Math.max(m.off, p.officers); p.carTypes.forEach((t) => (m.types[t] = 1)); m.near = Math.min(m.near, p.nearestCar); m.elite = Math.max(m.elite, __game.G.peds.filter((q) => q.elite).length); } m.veh = __game.G.vehicles.length; return (window.M = m); })()",
           "as": "force"
         },
         {
@@ -1092,7 +1157,30 @@
           "msg": "vehicle budget holds"
         },
         {
+          "assert": "__game.G.player.mode === 'foot' && __game.G.player.wanted === 3",
+          "msg": "alive and still wanted for the picture"
+        },
+        {
           "shot": "stars-3",
+          "settle": 0
+        },
+        {
+          "eval": "__game.debug.setWanted(0); __game.debug.place('flora'); __game.step(30); L.wheel()",
+          "as": "car"
+        },
+        {
+          "step": 1
+        },
+        {
+          "eval": "(() => { const G = __game.G, P = G.police; L.go(120); __game.debug.setWanted(3); const a = P.stats.rams, o = (window.R = { fastest: 0, near: 99, halted: 0 }); for (let i = 0; i < 45; i++) { L.go(60); const v = G.player.vehicle; if (v) { o.fastest = Math.max(o.fastest, +v.speed.toFixed(1)); if (Math.abs(v.speed) < 1) o.halted++; } o.near = Math.min(o.near, L.ai().police.nearestCar); if (i === 14) o.in15s = P.stats.rams - a; } o.rams = P.stats.rams - a; o.pits = P.stats.pits; o.ramSpeed = P.stats.ramSpeed; o.pursuit = P.stats.longestPursuit; return o; })()",
+          "as": "drive"
+        },
+        {
+          "assert": "R.rams >= 1",
+          "msg": "at the wheel: patrol cars ram"
+        },
+        {
+          "shot": "chase-3",
           "settle": 0
         }
       ]
@@ -1116,7 +1204,7 @@
           "eval": "__game.debug.setWanted(5)"
         },
         {
-          "eval": "(() => { const m = { cars: 0, off: 0, types: {}, near: 999, elite: 0 }; for (let i = 0; i < 30; i++) { __game.G.player.health = 100; __game.step(60); const p = L.ai().police; m.cars = Math.max(m.cars, p.cars); m.off = Math.max(m.off, p.officers); p.carTypes.forEach((t) => (m.types[t] = 1)); m.near = Math.min(m.near, p.nearestCar); m.elite = Math.max(m.elite, __game.G.peds.filter((q) => q.elite).length); } m.veh = __game.G.vehicles.length; return (window.M = m); })()",
+          "eval": "(() => { const m = { cars: 0, off: 0, types: {}, near: 999, elite: 0 }; for (let i = 0; i < 30; i++) { for (let q = 0; q < 20; q++) { __game.G.player.health = 100; __game.step(3); } const p = L.ai().police; m.cars = Math.max(m.cars, p.cars); m.off = Math.max(m.off, p.officers); p.carTypes.forEach((t) => (m.types[t] = 1)); m.near = Math.min(m.near, p.nearestCar); m.elite = Math.max(m.elite, __game.G.peds.filter((q) => q.elite).length); } m.veh = __game.G.vehicles.length; return (window.M = m); })()",
           "as": "force"
         },
         {
@@ -1136,7 +1224,30 @@
           "msg": "vehicle budget holds"
         },
         {
+          "assert": "__game.G.player.mode === 'foot' && __game.G.player.wanted === 5",
+          "msg": "alive and still wanted for the picture"
+        },
+        {
           "shot": "stars-5",
+          "settle": 0
+        },
+        {
+          "eval": "__game.debug.setWanted(0); __game.debug.place('flora'); __game.step(30); L.wheel()",
+          "as": "car"
+        },
+        {
+          "step": 1
+        },
+        {
+          "eval": "(() => { const G = __game.G, P = G.police; L.go(120); __game.debug.setWanted(5); const a = P.stats.rams, o = (window.R = { fastest: 0, near: 99, halted: 0 }); for (let i = 0; i < 45; i++) { L.go(60); const v = G.player.vehicle; if (v) { o.fastest = Math.max(o.fastest, +v.speed.toFixed(1)); if (Math.abs(v.speed) < 1) o.halted++; } o.near = Math.min(o.near, L.ai().police.nearestCar); if (i === 14) o.in15s = P.stats.rams - a; } o.rams = P.stats.rams - a; o.pits = P.stats.pits; o.ramSpeed = P.stats.ramSpeed; o.pursuit = P.stats.longestPursuit; return o; })()",
+          "as": "drive"
+        },
+        {
+          "assert": "R.rams >= 1",
+          "msg": "at the wheel: patrol cars ram"
+        },
+        {
+          "shot": "chase-5",
           "settle": 0
         }
       ]

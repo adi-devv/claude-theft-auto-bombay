@@ -19,11 +19,11 @@ export const lin = (hex) => { _c.setHex(hex); return [_c.r, _c.g, _c.b]; };
 export const M = {
   paint: { c: lin(0xffffff), p: 1, r: 0.32, m: 0.0 },
   black: { c: lin(0x0b0b0d), p: 0, r: 0.55, m: 0 },
-  rubber: { c: lin(0x141414), p: 0, r: 0.85, m: 0 },
+  rubber: { c: lin(0x121212), p: 0, r: 0.95, m: 0 },
   trim: { c: lin(0x1b1c1f), p: 0, r: 0.6, m: 0.1 },
   interior: { c: lin(0x1d1a18), p: 0, r: 0.9, m: 0 },
   seat: { c: lin(0x4a3528), p: 0, r: 0.75, m: 0 },
-  chrome: { c: lin(0xd8dade), p: 0, r: 0.14, m: 1 },
+  chrome: { c: lin(0xe4e6ea), p: 0, r: 0.09, m: 1 },
   steel: { c: lin(0x8c8f94), p: 0, r: 0.38, m: 0.9 },
   engine: { c: lin(0x4a4c50), p: 0, r: 0.45, m: 0.85 },
   head: { c: lin(0xc9ced4), p: 0, r: 0.1, m: 0.55, part: 1 },

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createField, RECT } from './field.js';
 import { Geo } from './geo.js';
 import { createFacadeTextures } from './textures.js';
-import { cityMaterial } from './materials.js';
+import { cityMaterial, shopOpen } from './materials.js';
 import { noiseTex } from '../render/shared.js';
 import { SHADOW_LAYER } from '../render/index.js';
 import { buildRoads, buildFootpaths, buildSplat, buildLand, buildSea, buildEdges, buildRail, beachY } from './ground.js';
@@ -17,7 +17,7 @@ import { buildDocks } from './docks.js';
 import { createShore } from './shore.js';
 
 const CH = 128;
-const NEAR = 225; // metres from the camera to a chunk's edge where full detail switches on
+const NEAR = 225, HEAVY = 150; // metres from the camera to a chunk's edge where full detail switches on; dense chunks later
 
 export default function create(G) {
   const W = G.world, { map, roadnet, colliders } = W;
@@ -26,7 +26,7 @@ export default function create(G) {
   let props, city, tick = 0, warm = null;
   const free = function () { this.array = null; }; // the GPU has it; give the heap back
 
-  const chunk = (x, z) => { const i = Math.floor(x / CH), j = Math.floor(z / CH), k = `${i},${j}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = { near: new Geo(), far: new Geo(), edge: new Geo(), i, j })); return c; };
+  const chunk = (x, z) => { const i = Math.floor(x / CH), j = Math.floor(z / CH), k = `${i},${j}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = { near: new Geo(), far: new Geo(), todo: [], i, j })); return c; };
   const nearGeo = (x, z) => chunk(x, z).near, farGeo = (x, z) => chunk(x, z).far;
   // Walls, rails and quays are light enough to stay on at any distance.
   const bigEdge = new Map();
@@ -38,6 +38,11 @@ export default function create(G) {
     group.add(m); return m;
   }
   const build = (g) => { const b = g.build(); if (!b) return null; for (const k in b.attributes) b.attributes[k].onUpload(free); b.index.onUpload(free); return b; };
+  // Full detail of one chunk, built when it is first wanted (or when nothing else is waiting).
+  function detail(c) {
+    const t = performance.now(), g = c.near; for (const fn of c.todo) fn(g); c.todo = null; stats.nearTris += g.tris; c.near = null; c.detail = false;
+    const b = build(g); if (b) { c.near = mesh(b, { name: 'near' }); c.near.visible = false; c.near.userData.tris = g.tris; } const ms = performance.now() - t; stats.detailMs = Math.max(stats.detailMs || 0, +ms.toFixed(1)); stats.detailSum = +((stats.detailSum || 0) + ms).toFixed(1);
+  }
   const pause = () => new Promise((r) => setTimeout(r, 0));
 
   function pitches() { // cricket strips laid out on the maidans
@@ -64,6 +69,26 @@ export default function create(G) {
     }
   }
 
+  // Iron railings on a knee wall round every maidan, open at gates; football goals on the two
+  // northern ones.
+  function maidans() {
+    for (const z of map.ZONES) {
+      if (z.use !== 'cricket' || !z.poly) continue; let cx = 0, cz = 0; for (const q of z.poly) { cx += q[0] / z.poly.length; cz += q[1] / z.poly.length; }
+      for (let i = 0; i < z.poly.length; i++) {
+        const a = z.poly[i], b = z.poly[(i + 1) % z.poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[0] - a[0], -(b[1] - a[1])), n = Math.max(1, Math.round(L / 4)), l = L / n / 2, ix = Math.cos(h), iz = Math.sin(h), sd = (cx - a[0]) * ix + (cz - a[1]) * iz > 0 ? 1 : -1;
+        for (let k = 0; k < n; k++) {
+          if (k % 9 === 4) continue; const t = (k + 0.5) / n; let x = 0, y = 0, ok = false; for (const inn of [0.6, 1.6, 2.6, 3.6]) { x = a[0] + (b[0] - a[0]) * t + ix * sd * inn; y = a[1] + (b[1] - a[1]) * t + iz * sd * inn; if (F.outerDist(x, y) > 0.35) { ok = true; break; } } const r = F.railAt(x, y);
+          if (!ok || F.overlaps(x, y, 0.3, l, h, 0) || F.inKeep(x, y) || (r && r.d < r.half + 1) || !map.isLand(x, y)) continue;
+          edgeGeo(x, y).at(x, 0.1, y, h).flood(0).mat('rustic', '#a09682', { seed: 5 }).box(-0.16, 0, -l, 0.16, 0.5, l, 2.4, { front: false, back: false }).mat('metal', '#2f4a3a').box(-0.025, 1.45, -l, 0.025, 1.51, l, 2, { front: false, back: false });
+          chunk(x, y).todo.push((g) => { g.at(x, 0.1, y, h).flood(0).mat('metal', '#2f4a3a'); for (let u = -l + 0.1; u < l; u += 0.22) g.box(-0.014, 0.5, u, 0.014, 1.62, u + 0.028, 2, { back: false, top: false }); g.mat('ashlar', '#b3a88f').box(-0.24, 0, -l - 0.2, 0.24, 1.75, -l + 0.2, 2.4); });
+          colliders.addBox(x, y, 0.16, l, h, { y1: 1.6, tag: 'railing', low: true, breakable: true });
+        }
+      }
+      if (z.id === 'oval') continue;
+      for (const [dx, dz, h] of [[-34, 26, 0.3], [18, 40, 1.2]]) for (const e of [-1, 1]) { const x = cx + dx + Math.sin(h) * e * 24, y = cz + dz - Math.cos(h) * e * 24; if (F.zoneAt(x, y) !== z) continue; const g = edgeGeo(x, y).at(x, 0.1, y, h).flood(0).mat('smooth', '#f2f0ea'); for (const s of [-3, 3]) { g.cbox(s, 0, 0, 0.12, 2.4, 0.12, 2); const c = Math.cos(h), n = Math.sin(h); colliders.addCircle(x + s * c, y + s * n, 0.1, { y1: 2.4, tag: 'post' }); } g.cbox(0, 2.3, 0, 6.1, 0.12, 0.12, 2, { bottom: true }); }
+    }
+  }
+
   let F, shore;
   const out = { signs: [], shopGlow: [], beacons: [], masses: [], tetrapods: [], treeAt: [], yardTrees: [], shrubs: [], landmarkSigns: [], landmarkSigns0: [], jettyLamps: [], platforms: [], jets: null };
 
@@ -80,8 +105,8 @@ export default function create(G) {
       for (const [id, b, dist, r = 9, sp = 0.32] of [['cst', 228, 150], ['flora_fountain', 215, 72, 10, 0.3], ['eros', 75, 108], ['crawford', 150, 112], ['townhall', 268, 130, 7, 0.2], ['bmc', 128, 120], ['museum', 262, 80], ['highcourt', 266, 130, 30, 0.12]]) { const l = map.LANDMARKS.find((q) => q.id === id), a = (b * Math.PI) / 180; F.keepOpen(l.x + Math.sin(a) * dist, l.z - Math.cos(a) * dist, l.x, l.z, r, sp, dist); }
       const P = pitches(); W.spawnPoints.cricket = P;
       buildRoads(G, group); buildFootpaths(G, group, F); lap('roads'); await pause();
-      shore = createShore(map); buildLand(G, group, F, buildSplat(G, P), shore); buildSea(G, group, shore); lap('land'); await pause();
-      out.jets = planJetties(G); out.edgeGeo = edgeGeo; buildEdges(G, edgeGeo, F, out); buildJetties(G, edgeGeo, out.jets, out); stats.shore = shore.dress(G, edgeGeo); buildRail(G, edgeGeo, nearGeo, F, out); medians(); lap('edges');
+      shore = createShore(map); buildLand(G, group, F, buildSplat(G, P), shore); buildSea(G, group, shore, F); lap('land'); await pause();
+      out.jets = planJetties(G); out.edgeGeo = edgeGeo; buildEdges(G, edgeGeo, F, out); buildJetties(G, edgeGeo, out.jets, out); stats.shore = shore.dress(G, edgeGeo); buildRail(G, edgeGeo, nearGeo, F, out); medians(); maidans(); lap('edges');
 
       const L = buildLandmarks(G, F, (def, g) => {
         if (def.id === 'cst') { cstShed(g, colliders); }
@@ -90,10 +115,10 @@ export default function create(G) {
       });
       W.landmarks = L.records; for (const m of L.masses) out.masses.push({ ...m, landmark: true }); out.landmarkSigns = [...L.signs, ...out.landmarkSigns0]; lap('landmarks'); await pause();
 
-      const bl = createBuildings(G, F, nearGeo, farGeo, out); bl.streets(); lap('streets'); await pause(); buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }); bl.blocks(); walls(); bl.beyond(); stats.buildings = bl.count; lap('blocks'); await pause();
+      const bl = createBuildings(G, F, nearGeo, farGeo, out, (x, z, fn) => { chunk(x, z).todo.push(fn); }); bl.streets(); lap('streets'); await pause(); buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }); bl.blocks(); walls(); bl.beyond(); stats.buildings = bl.count; lap('blocks'); await pause();
       for (const c of chunks.values()) {
-        c.cx = (c.i + 0.5) * CH; c.cz = (c.j + 0.5) * CH; stats.nearTris += c.near.tris; stats.farTris += c.far.tris;
-        const n = build(c.near), f = build(c.far); c.near = n && mesh(n, { name: 'near' }); if (c.near) c.near.visible = false; c.far = f && mesh(f, { name: 'far' }); if (f) c.shadow = mesh(f, { shadowOnly: true, name: 'shadow' });
+        c.cx = (c.i + 0.5) * CH; c.cz = (c.j + 0.5) * CH; stats.farTris += c.far.tris;
+        const f = build(c.far); c.detail = !!(c.near.v || c.todo.length); if (!c.detail) c.near = null; c.far = f && mesh(f, { name: 'far' }); if (f) c.shadow = mesh(f, { shadowOnly: true, name: 'shadow' });
       }
       for (const g of bigEdge.values()) { const b = build(g); if (b) mesh(b, { name: 'edge' }); } lap('mesh'); await pause();
 
@@ -117,16 +142,18 @@ export default function create(G) {
 
     frame() {
       if (!props) return;
+      const hr = G.time.clock ?? 12; shopOpen.value = hr < 0.5 ? 0.6 : hr < 6.5 ? 0.1 : hr < 9 ? 0.6 : hr < 23 ? 1 : 0.8;
       const p = G.camera.position, pp = G.params?.cam ? p : G.player?.pos ?? p; props.frame();
       const h = CH / 2; let next = null, nd = 1e9;
       if (warm) { warm.near.visible = !!warm.on; warm.near.frustumCulled = true; warm.near.geometry.setDrawRange(0, Infinity); warm.ready = true; warm = null; }
       for (const c of chunks.values()) {
-        const dx = Math.max(0, Math.abs(p.x - c.cx) - h), dz = Math.max(0, Math.abs(p.z - c.cz) - h), d = Math.hypot(dx, dz, Math.max(0, p.y - 30)), e = Math.hypot(Math.max(0, Math.abs(pp.x - c.cx) - h), Math.max(0, Math.abs(pp.z - c.cz) - h)), on = d < (c.on ? NEAR + 15 : NEAR) || (e < 90 && d > 400);
+        const dx = Math.max(0, Math.abs(p.x - c.cx) - h), dz = Math.max(0, Math.abs(p.z - c.cz) - h), d = Math.hypot(dx, dz, Math.max(0, p.y - 30)), e = Math.hypot(Math.max(0, Math.abs(pp.x - c.cx) - h), Math.max(0, Math.abs(pp.z - c.cz) - h)), lim = c.near?.userData?.tris > 9000 ? HEAVY : NEAR, on = d < (c.on ? lim + 15 : lim) || (e < 90 && d > 400);
         // Detail not yet on the GPU goes up one chunk a frame, nearest first, drawn with nothing in it.
-        if (c.near && !c.ready) { if (d < nd) { nd = d; next = c; } if (!(on && d < 60)) continue; c.ready = true; }
+        if ((c.detail || c.near) && !c.ready) { if (d < nd) { nd = d; next = c; } if (!(on && d < 60)) continue; if (c.detail) detail(c); c.ready = true; }
         if (on === c.on) continue; c.on = on; if (c.near) c.near.visible = on; if (c.far) c.far.visible = !on || !c.near;
       }
-      if (next && !next.ready) { warm = next; next.near.geometry.setDrawRange(0, 0); next.near.frustumCulled = false; next.near.visible = true; }
+      if (next && next.detail && !next.ready && (nd < NEAR + 60 || tick % 4 === 0)) detail(next); // its mesh goes up on a later frame
+      else if (next && !next.detail && !next.ready) { warm = next; next.near.geometry.setDrawRange(0, 0); next.near.frustumCulled = false; next.near.visible = true; }
       if (tick++ % 20 === 0) { let sea = !map.isLand(p.x, p.z); for (let i = 0; i < 8 && !sea; i++) sea = !map.isLand(p.x + Math.sin(i * 0.785) * 60, p.z + Math.cos(i * 0.785) * 60); W.nearSea = sea; }
     },
     telemetry: () => stats,

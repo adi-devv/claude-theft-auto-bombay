@@ -351,12 +351,13 @@ export function seaMaterial(coast, rect) {
 
 // ---------- buildings and landmarks ----------
 // uv = bays × floors. aData = layer, seed, lit chance (0-255), flood (colour 3 bits | level 5 bits)
+export const shopOpen = { value: 1 }; // share of shops with their lights on: 1 in the evening, a few after midnight
 export function cityMaterial(facA, facB) {
   return std('sb-city', {
-    uniforms: { uFacA: { value: facA }, uFacB: { value: facB } }, vertexColors: true, defines: { L_PANEL: `${LAYERS.panel}.0`, L_CLOCK: `${LAYERS.clock}.0`, L_SHOP: `${LAYERS.shop}.0`, L_ASHLAR: `${LAYERS.ashlar}.0`, L_RUSTIC: `${LAYERS.rustic}.0`, L_BANDED: `${LAYERS.banded}.0`, L_BRICK: `${LAYERS.brick}.0`, L_ROOF: `${LAYERS.roof}.0` },
+    uniforms: { uFacA: { value: facA }, uFacB: { value: facB }, uShopOpen: shopOpen }, vertexColors: true, defines: { L_PANEL: `${LAYERS.panel}.0`, L_CLOCK: `${LAYERS.clock}.0`, L_SHOP: `${LAYERS.shop}.0`, L_ASHLAR: `${LAYERS.ashlar}.0`, L_RUSTIC: `${LAYERS.rustic}.0`, L_BANDED: `${LAYERS.banded}.0`, L_BRICK: `${LAYERS.brick}.0`, L_ROOF: `${LAYERS.roof}.0` },
     vPars: 'attribute vec2 uv2f; attribute vec4 aData; varying vec2 vFu; varying vec4 vDt;', vMain: 'vFu = uv2f; vDt = aData;',
     pars: /* glsl */`
-      uniform highp sampler2DArray uFacA, uFacB; varying vec2 vFu; varying vec4 vDt;
+      uniform highp sampler2DArray uFacA, uFacB; uniform float uShopOpen; varying vec2 vFu; varying vec4 vDt;
       float h21( vec2 p, float s ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) + s * 0.0713 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
       vec3 sbFlood( float id ) {
         return id < 0.5 ? vec3( 1.0, 0.60, 0.26 ) : id < 1.5 ? vec3( 1.0, 0.86, 0.66 ) : id < 2.5 ? vec3( 1.0, 0.42, 0.16 ) : id < 3.5 ? vec3( 0.36, 0.52, 1.0 ) : id < 4.5 ? vec3( 0.95, 0.30, 0.62 ) : id < 5.5 ? vec3( 0.30, 0.95, 0.62 ) : id < 6.5 ? vec3( 1.0, 0.82, 0.56 ) : vec3( 0.85, 0.92, 1.0 );
@@ -372,17 +373,20 @@ export function cityMaterial(facA, facB) {
       vec2 wu = vec2( vWp.x * 0.7 + vWp.z * 0.7, vWp.y );
       float st = texture2D( uNoise, vec2( ( vWp.x + vWp.z ) * 0.115 + ( vWp.x - vWp.z ) * 0.021, vWp.y * 0.013 + seed * 0.13 ) ).g;
       float bl = texture2D( uNoise, wu * 0.021 + seed * 0.071 ).r, fi = texture2D( uNoise, wu * 0.23 ).r;
-      float dirt = wall * ( smoothstep( 0.48, 0.80, st ) * 0.42 + smoothstep( 0.52, 0.82, bl ) * 0.26 );
+      float dirt = wall * ( smoothstep( 0.47, 0.77, st ) * 0.48 + smoothstep( 0.52, 0.82, bl ) * 0.30 );
       dirt += wall * exp( - max( vWp.y, 0.0 ) * 0.75 ) * 0.42 * ( 0.5 + fi );
       dirt *= ( 1.0 - ta.a ) * ( 1.0 - 0.55 * step( 0.72, max( max( tint.r, tint.g ), tint.b ) * 0.98 ) + 0.25 );
-      vec3 col = ta.rgb * mix( tint, vec3( 1.0 ), ta.a );
+      // Repainted, sun-bleached and damp patches: a wall is several tints, not one.
+      float pa = texture2D( uNoise, wu * vec2( 0.047, 0.031 ) + seed * 0.37 ).g, pb = texture2D( uNoise, wu * 0.0095 + seed * 0.19 ).r;
+      vec3 patches = mix( vec3( 1.0 ), vec3( 1.13, 1.06, 0.94 ), smoothstep( 0.50, 0.56, pa ) ) * mix( vec3( 1.0 ), vec3( 0.84, 0.86, 0.84 ), smoothstep( 0.50, 0.66, pb ) );
+      vec3 col = ta.rgb * mix( tint * mix( vec3( 1.0 ), patches, wall ), vec3( 1.0 ), ta.a );
       float det = smoothstep( 26.0, 3.0, sbD ), stone = 0.0;
       if ( layer >= L_ASHLAR && layer <= L_BANDED ) {
         // Every block gets its own shade and grain, keyed to the wall and not to the tile.
         vec2 gd = layer == L_RUSTIC ? vec2( 2.0, 5.0 ) : layer == L_BRICK ? vec2( 8.0, 28.0 ) : vec2( 4.0, 8.0 );
         vec2 q = vFu * gd; float rw = floor( q.y ); q.x += mod( rw, 2.0 ) * 0.5; float bh = h21( vec2( floor( q.x ), rw ), seed + 3.0 ), b2 = h21( vec2( rw, floor( q.x ) ), seed + 11.0 );
         float res = 1.0 - smoothstep( 0.4, 1.3, max( fwidth( q.x ), fwidth( q.y ) ) ); stone = res;
-        col *= 1.0 + ( ( bh - 0.5 ) * 0.30 + step( 0.9, b2 ) * -0.16 ) * res; col = mix( col, col * vec3( 1.10, 0.98, 0.84 ), b2 * 0.55 * res );
+        col *= 1.0 + ( ( bh - 0.5 ) * 0.42 + step( 0.9, b2 ) * -0.18 ) * res; col = mix( col, col * vec3( 1.10, 0.98, 0.84 ), b2 * 0.55 * res );
       }
       // Fine grain and hairline weathering that only resolves within a few metres.
       if ( det > 0.0 && ta.a < 0.9 ) {
@@ -403,12 +407,12 @@ export function cityMaterial(facA, facB) {
         float on, id = h21( cell, seed );
         float bright;
         vec3 lc;
-        if ( layer == L_PANEL ) { sbEmis = tint * glass * ( 0.25 + 2.6 * uLamp ); col = tint * 0.6; }
+        if ( layer == L_PANEL ) { sbEmis = tint * glass * ( 0.25 + 2.6 * uLamp ) * ( lit > 0.75 ? 1.0 : step( h21( vec2( seed, 3.0 ), 1.0 ), uShopOpen ) ); col = tint * 0.6; }
         else if ( layer == L_CLOCK ) { sbEmis = vec3( 1.0, 0.86, 0.58 ) * glass * 0.95 * uLamp; }
         else {
           // Which rooms are lit, and by what: tungsten, tube light, a television.
           float lvl = lit * uWindows;
-          bool shop = layer > L_SHOP - 0.5 && layer < L_SHOP + 6.5;
+          bool shop = layer > L_SHOP - 0.5 && layer < L_SHOP + 6.5; if ( shop ) lvl *= step( h21( vec2( seed, 3.0 ), 1.0 ), uShopOpen );
           on = step( id, lvl );
           float k = h21( cell + 17.0, seed );
           lc = k < 0.64 ? vec3( 1.0, 0.60, 0.27 ) : k < 0.86 ? vec3( 0.88, 0.95, 0.84 ) : k < 0.95 ? vec3( 1.0, 0.76, 0.46 ) : vec3( 0.42, 0.62, 1.0 );
@@ -433,7 +437,7 @@ export function cityMaterial(facA, facB) {
           // Past the point where rooms resolve, use the average so towers do not sparkle.
           vec3 avg = vec3( 1.0, 0.72, 0.42 ) * 0.36 * lvl;
           em = mix( em, avg, smoothstep( 0.55, 1.6, fwu ) );
-          if ( shop ) em = em * ( ta.rgb * 2.4 + 0.08 ) + ta.rgb * step( 0.9, lit ) * 0.10; // tubes burn all day at the back
+          if ( shop ) em = em * ( ta.rgb * 2.4 + 0.08 ) + ta.rgb * step( 0.9, lit ) * 0.10 * uShopOpen; // tubes burn all day at the back
           sbEmis = em * glass * 1.25;
         }
         sbRough = mix( sbRough, 0.07, step( 0.6, glass ) );
@@ -470,7 +474,7 @@ export function propMaterial() {
 
 export function foliageMaterial(tex) {
   const m = std('sb-leaf', {
-    side: THREE.DoubleSide, vertexColors: true, map: tex, alphaTest: 0.42,
+    side: THREE.DoubleSide, vertexColors: true, map: tex, alphaTest: 0.36, alphaToCoverage: true,
     vPars: 'attribute vec4 aMat; varying vec4 vMt;',
     vMain: /* glsl */`vMt = aMat;
       #ifdef USE_INSTANCING
@@ -480,7 +484,7 @@ export function foliageMaterial(tex) {
       #endif`,
     pars: 'varying vec4 vMt;',
     color: /* glsl */`
-      if ( vMt.y > 0.5 ) { vec4 tx = texture2D( map, vMapUv ); diffuseColor.rgb = tx.rgb * vColor.rgb; diffuseColor.a = tx.a; }
+      if ( vMt.y > 0.5 ) { vec4 tx = texture2D( map, vMapUv ); diffuseColor.rgb = tx.rgb * vColor.rgb; diffuseColor.a = tx.a * smoothstep( 0.10, 0.34, abs( dot( sbWn, sbV ) ) ); }
       else { float n = texture2D( uNoise, vWp.xy * 0.6 + vWp.z ).g; diffuseColor.rgb = vColor.rgb * ( 0.6 + 0.8 * n ); }
       sbRough = 0.82; sbN = vMt.y > 0.5 ? normalize( vGn ) : sbWn;`,
     end: /* glsl */`

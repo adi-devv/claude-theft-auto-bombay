@@ -110,10 +110,17 @@ export function createSky(G, renderer) {
           if ( ca > 0.6 && h < 0.62 ) {
             float s0 = uBolt.z, y = h;
             float px = ( texture2D( uNoise, vec2( y * 0.55 + s0, s0 ) ).r - 0.5 ) * 0.34 + ( texture2D( uNoise, vec2( y * 2.7, s0 + 0.4 ) ).g - 0.5 ) * 0.07;
-            float bx = px + ( 0.34 - y ) * 0.55 + ( texture2D( uNoise, vec2( y * 2.1 + 0.3, s0 + 0.7 ) ).g - 0.5 ) * 0.09;
-            float wd = 0.0011 + 0.0012 * y, m1 = abs( sa - px ), m2b = abs( sa - bx );
-            float ch = exp( - m1 * m1 / ( wd * wd ) ) + 0.45 * exp( - m2b * m2b / ( wd * wd * 0.4 ) ) * step( y, 0.34 ) * smoothstep( 0.10, 0.2, y );
-            col += vec3( 0.80, 0.86, 1.0 ) * uBolt.w * ( ch * 14.0 + 0.45 * exp( - m1 * 34.0 ) ) * smoothstep( 0.62, 0.45, y );
+            px += ( texture2D( uNoise, vec2( y * 8.0, s0 + 0.2 ) ).g - 0.5 ) * 0.022;
+            float wd = 0.0010 + 0.0030 * y, m1 = abs( sa - px ), ch = exp( - m1 * m1 / ( wd * wd ) ), gl = exp( - m1 * 60.0 ) + 0.35 * exp( - m1 * 14.0 );
+            // Forks: each leaves the channel lower down, to one side or the other, thins and dies out.
+            for ( int i = 0; i < 5; i ++ ) {
+              float fi = float( i ), top = 0.47 - fi * 0.075 - 0.04 * fract( s0 * 7.3 + fi * 0.37 ), dn = top - y, len = 0.10 + 0.13 * fract( s0 * 13.1 + fi * 0.61 );
+              if ( dn < 0.0 || dn > len ) continue;
+              float bx = px + ( fract( fi * 0.5 + s0 * 3.0 ) < 0.5 ? -1.0 : 1.0 ) * dn * ( 0.5 + 0.6 * fract( s0 * 5.7 + fi * 0.43 ) ) + ( texture2D( uNoise, vec2( y * 3.4 + fi * 0.17, s0 + 0.7 ) ).g - 0.5 ) * 0.10 * smoothstep( 0.0, 0.04, dn );
+              float mb = abs( sa - bx ), wb = wd * 0.6, fd = 1.0 - dn / len;
+              ch += 0.5 * fd * exp( - mb * mb / ( wb * wb ) ); gl += 0.35 * fd * exp( - mb * 90.0 );
+            }
+            col += ( vec3( 0.86, 0.90, 1.0 ) * ch * 15.0 + vec3( 0.42, 0.50, 1.0 ) * gl * 1.5 ) * uBolt.w * smoothstep( 0.62, 0.45, y );
           }
         }
         if ( uEnv > 0.5 ) {
@@ -144,7 +151,11 @@ export function createSky(G, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envRT = null, envKey = null;
 
+  // three.js ignores material.envMapIntensity for a scene-wide environment, so a material that
+  // sets one gets the same map as its own (same shader program) and the number then counts.
+  const envMats = new Set();
   const sky = {
+    adopt(m) { if (m?.isMeshStandardMaterial && m.envMapIntensity !== 1 && !m.envMap && sky.envMap) { envMats.add(m); m.envMap = sky.envMap; } },
     sunDir: new V3(), moonDir: new V3(), lightDir: new V3(), lightColor: new THREE.Color(), lightIntensity: 0,
     exposure: 1, horizon: new THREE.Color(), envMap: null, hemiSky: new THREE.Color(), hemiGround: new THREE.Color(),
     update, bolt: dayUniforms.uBolt.value,
@@ -153,11 +164,13 @@ export function createSky(G, renderer) {
       const key = `${Math.round(G.time.hours * 6)}|${Math.round(G.weather.haze * 5)}|${Math.round(G.weather.rain * 4)}`;
       if (!force && key === envKey) return false;
       envKey = key;
-      const next = pmrem.fromScene(envScene, 0, 0.1, 100, { size: 128 });
-      envRT?.dispose();
+      const next = pmrem.fromScene(envScene, 0, 0.1, 100, { size: 256 });
+      const old = envRT;
       envRT = next;
       sky.envMap = next.texture;
       G.scene.environment = next.texture;
+      for (const m of envMats) m.envMap = next.texture;
+      old?.dispose();
       if (G.render) G.render.envMap = next.texture;
       return true;
     },

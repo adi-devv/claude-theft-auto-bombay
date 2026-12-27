@@ -55,10 +55,11 @@ export const C = {
 };
 // How each marker kind looks everywhere.
 export const KIND = {
-  mission: { glyph: 'tiffin', color: C.lamp }, objective: { glyph: 'target', color: C.hibiscus }, target: { glyph: 'car', color: C.hibiscus },
+  // `shape` is the outline on the maps, so a kind is known by its form as well as its colour.
+  mission: { glyph: 'tiffin', color: C.lamp, shape: 'circle' }, objective: { glyph: 'target', color: C.hibiscus, shape: 'diamond' }, target: { glyph: 'car', color: C.hibiscus, shape: 'diamond' },
   arms: { glyph: 'umbrella', color: C.orchid }, food: { glyph: 'cup', color: C.leaf }, garage: { glyph: 'wrench', color: C.sea },
   vadapav: { glyph: 'pav', color: '#ff9d3c' }, boat: { glyph: 'boat', color: C.sea },
-  race: { glyph: 'flag', color: '#ff8fc0' }, checkpoint: { glyph: 'flag', color: '#ff8fc0' }, fare: { glyph: 'person', color: '#ffe06a' },
+  race: { glyph: 'flag', color: '#ff8fc0', shape: 'circle' }, checkpoint: { glyph: 'flag', color: '#ff8fc0', shape: 'diamond' }, fare: { glyph: 'person', color: '#ffe06a', shape: 'diamond' },
   station: { glyph: 'train', color: '#e7c6ff' },
-  hospital: { glyph: 'cross', color: '#ffffff' }, police: { glyph: 'shield', color: '#7fb2ff' }, waypoint: { glyph: 'pin', color: C.cream },
+  hospital: { glyph: 'cross', color: '#ffffff', shape: 'cross' }, police: { glyph: 'shield', color: '#6ea6ff', shape: 'shield' }, waypoint: { glyph: 'pin', color: C.orchid, shape: 'pin' },
 };

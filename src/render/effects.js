@@ -14,7 +14,7 @@ const range = (attr, lo, hi) => { attr.clearUpdateRanges(); attr.addUpdateRange(
 const tmpC = new THREE.Color();
 
 // ---------- the shared program ----------
-// uFx: 0 glows, 1 particles, 2 decals, 3 rain streaks, 4 splashes. Meshes use only the attributes
+// uFx: 0 glows, 1 particles, 2 decals, 3 rain streaks, 4 splashes, 5 contact shade. Meshes use only the attributes
 // their kind needs: aPos, aCol, aMisc and aVel mean different things to each.
 const FX_VS = GLOBAL_GLSL + /* glsl */`
   attribute vec4 aPos, aCol, aMisc; attribute vec3 aVel;
@@ -64,29 +64,34 @@ const FX_VS = GLOBAL_GLSL + /* glsl */`
       float c = cos( aPos.w ), s = sin( aPos.w ); vec2 q = position.xy * 0.5 * aCol.yz; q = vec2( q.x * c - q.y * s, q.x * s + q.y * c );
       vec3 w = aPos.xyz + ( dot( aMisc.xy, aMisc.xy ) > 0.1 ? vec3( - aMisc.y * q.x, q.y, aMisc.x * q.x ) : vec3( q.x, 0.0, q.y ) ); // aMisc set: on a wall facing it
       gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
+    } else if ( uFx > 4.5 ) {
+      // Contact shade: aPos = centre + heading, aCol = half width, half length, strength, softness.
+      vM = aCol; vec2 q = position.xy * ( aCol.xy + aCol.w ); vR.xy = q;
+      float c = cos( aPos.w ), s = sin( aPos.w );
+      gl_Position = projectionMatrix * viewMatrix * vec4( aPos.x + c * q.x + s * q.y, aPos.y, aPos.z + s * q.x - c * q.y, 1.0 );
     } else {
       vec4 mv;
       if ( uFx < 3.5 ) {
         vM.x = -1.0;
         vec3 box = vec3( 34.0, 20.0, 34.0 );
-        vec3 v = vec3( uWind * 5.5, -13.0 - aPos.w * 4.0, uWind * 2.0 );
+        vec3 v = vec3( 1.1 + uWind * 4.5, -13.0 - aPos.w * 4.0, uWind * 2.0 );
         vec3 p = mod( aPos.xyz * box + v * uTime - cameraPosition, box ) - box * 0.5 + cameraPosition;
         mv = viewMatrix * vec4( p, 1.0 );
         vec3 d = normalize( ( viewMatrix * vec4( v, 0.0 ) ).xyz );
         vec2 dir = length( d.xy ) > 0.01 ? normalize( d.xy ) : vec2( 0.0, 1.0 );
-        float dist = - mv.z, len = 0.42, wid = 0.005 + dist * 0.00085;
+        float dist = - mv.z, len = 0.36 + 0.22 * aPos.w, wid = 0.0022 + dist * 0.00095;
         mv.xyz += d * position.y * len; mv.xy += vec2( -dir.y, dir.x ) * position.x * wid;
         vec3 lamp = texture2D( sbLampMap, ( p.xz - sbRect.xy ) * sbRect.zw ).rgb;
         lamp *= lamp * smoothstep( 13.0, 7.0, p.y ); lamp = mix( vec3( dot( lamp, vec3( 0.4, 0.4, 0.2 ) ) ), lamp, 0.55 );
-        vC = vec4( uLight * 2.2 + mix( 0.06, 0.09, uLamp ) + lamp * uLamp * 3.0 + uFlash, 1.0 );
-        vC.a = smoothstep( 1.2, 4.5, dist ) * smoothstep( 17.0, 9.0, dist ) * step( aPos.w, uRain * 1.05 ) * step( 0.0, p.y );
+        vC = vec4( uLight * 1.7 + mix( 0.05, 0.06, uLamp ) + lamp * uLamp * 1.5 + uFlash, 1.0 );
+        vC.a = smoothstep( 1.5, 5.5, dist ) * smoothstep( 17.0, 10.0, dist ) * step( aPos.w, uRain * 1.05 ) * step( 0.0, p.y );
       } else {
         float per = 0.28 + aPos.w * 0.12, k = uTime / per + aPos.z * 7.0, slot = floor( k ); vM.x = fract( k );
         vec2 r = vec2( h1( slot * 1.31 + aPos.x * 113.0 ), h1( slot * 2.17 + aPos.y * 71.0 ) );
         vec2 box = vec2( 30.0 );
         vec2 xz = mod( r * box - cameraPosition.xz, box ) - box * 0.5 + cameraPosition.xz;
         mv = viewMatrix * vec4( xz.x, 0.03, xz.y, 1.0 );
-        float sz = 0.02 + 0.075 * vM.x;
+        float sz = 0.025 + 0.10 * vM.x;
         mv.x += position.x * sz; mv.y += position.y * 0.32 * sz;
         vec3 lamp = texture2D( sbLampMap, ( xz - sbRect.xy ) * sbRect.zw ).rgb;
         vC = vec4( uLight * 1.3 + lamp * lamp * uLamp * 1.6 + uFlash, step( aPos.w, uRain * 1.2 ) * smoothstep( 16.0, 8.0, - mv.z ) );
@@ -114,16 +119,21 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
           // Flame: hot where dense and young; it breaks up from the thin parts as it cools.
           // Levels stay under white so that the billows keep their shading; uSelf holds them
           // there when the exposure opens up at night.
-          float cut = age * 0.62, bil = t.b * ( 0.72 + 0.28 * n.y ), heat = clamp( t.a * 0.62 + bil * 0.75 - age * 1.05 - 0.16, 0.0, 1.0 );
-          a = smoothstep( cut, cut + 0.40, t.a );
-          vec3 fl = mix( vec3( 0.055, 0.010, 0.004 ), vec3( 1.15, 0.20, 0.022 ), smoothstep( 0.02, 0.40, heat ) );
-          fl = mix( fl, vec3( 2.5, 0.95, 0.16 ), smoothstep( 0.36, 0.72, heat ) );
-          fl = mix( fl, vec3( 4.2, 2.5, 0.85 ), smoothstep( 0.72, 1.0, heat ) );
+          // Two octaves of rolling noise tear every billow into tongues with sooty gaps between.
+          vec2 nu = vP * 0.16 * vR.x + vP.yx * 0.16 * vec2( - vR.y, vR.y ) + vM.x * 7.3 + vec2( 0.0, - age * 0.10 );
+          float nz = texture2D( uNoise, nu ).g * 0.62 + texture2D( uNoise, nu * 2.9 + 0.37 ).g * 0.38, tear = ( nz - 0.5 ) * 2.2;
+          float cut = age * 0.70 + 0.04, bil = t.b * ( 0.80 + 0.20 * n.y ) * ( 0.62 + 0.76 * nz ), heat = clamp( t.a * 0.55 + bil * 0.55 + tear * 0.42 - age * 1.15 + 0.02, 0.0, 1.0 );
+          a = smoothstep( cut, cut + 0.30, t.a + tear * 0.34 ) * smoothstep( 0.0, 0.10, t.a );
+          vec3 fl = mix( vec3( 0.055, 0.010, 0.004 ), vec3( 1.15, 0.17, 0.016 ), smoothstep( 0.10, 0.46, heat ) );
+          fl = mix( fl, vec3( 3.2, 1.05, 0.15 ), smoothstep( 0.42, 0.76, heat ) );
+          fl = mix( fl, vec3( 9.0, 5.6, 2.2 ), smoothstep( 0.72, 1.0, heat ) );
           col *= fl * ( 0.25 + 0.95 * bil );
           cover = 0.90;
         } else {
-          float cut = age * 0.38;
-          a = smoothstep( cut, cut + 0.62, t.a );
+          float cut = age * 0.38, big = smoothstep( 0.25, 0.8, vR.z );
+          vec2 nu = vP * 0.15 * vR.x + vP.yx * 0.15 * vec2( - vR.y, vR.y ) + vM.x * 5.1; float nz = texture2D( uNoise, nu ).g * 0.65 + texture2D( uNoise, nu * 3.1 ).g * 0.35;
+          a = smoothstep( cut, cut + 0.58, t.a + ( nz - 0.5 ) * 0.75 * big ) * smoothstep( 0.0, 0.12, t.a );
+          t.b *= mix( 1.0, 0.55 + 0.9 * nz, big );
           float wrap = clamp( dot( n, uSunV ) * 0.6 + 0.4, 0.0, 1.0 );
           vec3 alb = vC.rgb / max( uLight, vec3( 1e-3 ) );
           col = vC.rgb * ( 0.62 + 0.38 * n.y ) * ( 0.45 + 0.75 * t.b ) + alb * uSunC * wrap * wrap * ( 0.35 + 0.65 * t.b );
@@ -147,7 +157,7 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
         float an = atan( vP.y, vP.x ), j = 0.5 + 0.5 * cos( an * 5.0 + vM.x * 6.0 ) * cos( an * 2.0 + vM.x * 11.0 );
         float reach = 0.30 + 0.62 * j * j;
         a = pow( max( 0.0, 1.0 - r / reach ), 1.5 ) + 0.35 * exp( - r * r * 9.0 ) * smoothstep( 1.0, 0.7, r ); cover = 0.0;
-        col = mix( col, vec3( 18.0, 14.0, 9.0 ), smoothstep( 0.30, 0.0, r ) );
+        col = mix( col, vec3( 13.0, 10.0, 6.0 ), smoothstep( 0.30, 0.0, r ) );
       } else {
         a = 0.45 * exp( - r * r * 5.5 ) * smoothstep( 1.0, 0.6, r ) * ( 1.0 - age * age ); cover = 0.0;
         if ( uRes.x > 1.0 ) a *= clamp( ( textureLod( uPrev, gl_FragCoord.xy / uRes, 0.0 ).a - vR.w ) / ( vR.z * 0.6 + 0.02 ), 0.0, 1.0 );
@@ -176,12 +186,15 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
         return;
       } else { a = smoothstep( 1.0, 0.4, r + ( n - 0.5 ) ) * 0.6; c = vec3( 0.3 ); }
       gl_FragColor = vec4( mix( vec3( 1.0 ), c, clamp( a, 0.0, 1.0 ) ), 1.0 );
+    } else if ( uFx > 4.5 ) {
+      float e = length( max( abs( vR.xy ) - vM.xy * 0.86, 0.0 ) ) / ( vM.w + min( vM.x, vM.y ) * 0.14 );
+      gl_FragColor = vec4( vec3( 1.0 - vM.z * ( 1.0 - smoothstep( 0.0, 1.0, e ) ) ), 1.0 );
     } else {
       float a, k = 0.35;
-      if ( vM.x < -0.5 ) a = ( 1.0 - vP.x * vP.x ) * ( 1.0 - vP.y * vP.y ) * vC.a * 0.46;
+      if ( vM.x < -0.5 ) a = ( 1.0 - vP.x * vP.x ) * ( 1.0 - vP.y * vP.y ) * vC.a * 0.26;
       else {
         float r = length( vP ), ring = smoothstep( 0.26, 0.0, abs( r - 0.72 ) ) + smoothstep( 0.35, 0.0, r ) * step( vM.x, 0.35 );
-        a = ring * ( 1.0 - vM.x ) * vC.a * 0.32; k = 0.3;
+        a = ring * ( 1.0 - vM.x ) * vC.a * 0.46; k = 0.3;
       }
       if ( a < 0.005 ) discard;
       gl_FragColor = vec4( vC.rgb * a, a * k );
@@ -293,8 +306,8 @@ export function createParticles(G, capacity = 1600) {
   const N = capacity;
   // Simulated state, then the sorted copies the GPU sees.
   const P = new Float32Array(N * 4), Cl = new Float32Array(N * 4), Ms = new Float32Array(N * 4), vel = new Float32Array(N * 3), spin = new Float32Array(N);
-  const life = new Float32Array(N), max = new Float32Array(N), base = new Float32Array(N), grow = new Float32Array(N), grav = new Float32Array(N), drag = new Float32Array(N), alpha = new Float32Array(N), floor = new Float32Array(N);
-  const ALL = [[P, 4], [Cl, 4], [Ms, 4], [vel, 3], [spin, 1], [life, 1], [max, 1], [base, 1], [grow, 1], [grav, 1], [drag, 1], [alpha, 1], [floor, 1]];
+  const life = new Float32Array(N), max = new Float32Array(N), base = new Float32Array(N), grow = new Float32Array(N), grav = new Float32Array(N), drag = new Float32Array(N), alpha = new Float32Array(N), floor = new Float32Array(N), trail = new Float32Array(N);
+  const ALL = [[P, 4], [Cl, 4], [Ms, 4], [vel, 3], [spin, 1], [life, 1], [max, 1], [base, 1], [grow, 1], [grav, 1], [drag, 1], [alpha, 1], [floor, 1], [trail, 1]];
   const uP = new Float32Array(N * 4), uC = new Float32Array(N * 4), uM = new Float32Array(N * 4), uV = new Float32Array(N * 3), key = new Float32Array(N), order = [];
   const g = quad(), A = [dyn(uP, 4), dyn(uC, 4), dyn(uM, 4), dyn(uV, 3)];
   g.setAttribute('aPos', A[0]); g.setAttribute('aCol', A[1]); g.setAttribute('aMisc', A[2]); g.setAttribute('aVel', A[3]);
@@ -303,26 +316,41 @@ export function createParticles(G, capacity = 1600) {
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 1005; mesh.matrixAutoUpdate = false;
   G.scene.add(mesh);
-  let live = 0;
+  let live = 0; const trails = [];
   const R = G.rng.fx, byDepth = (a, b) => key[b] - key[a];
   const move = (a, b) => { for (const [arr, n] of ALL) for (let i = 0; i < n; i++) arr[a * n + i] = arr[b * n + i]; };
+  // An explosion, drawn in layers: a white-hot core, many small tongues of flame thrown up and
+  // out, black smoke that rolls up through them, a skirt of dust, embers, and burning wreckage
+  // trailing smoke. Callers ask for a large burst of 'fire' and get all of it.
+  function blast(x, y, z, r) {
+    const k = r / 7, L = (o) => ({ layer: true, ...o });
+    emit('flashball', x, y + 0.9 * k, z, L({ size: 3.4 * k, life: 1.6, grow: 5 * k }));
+    emit('fire', x, y + 0.2, z, L({ count: 22, size: 3.0 * k, speed: 3.6 * k, up: 1.7, life: 1.25, off: 1.2 * k, drag: 2.4 }));
+    emit('fire', x, y + 0.6 * k, z, L({ count: 34, size: 1.7 * k, speed: 9 * k, up: 3.0, life: 1.35, off: 1.7 * k, drag: 2.6 }));
+    emit('smoke', x, y + k, z, L({ count: 26, size: 2.8 * k, speed: 4.2 * k, up: 3.0, life: 1.5, off: 1.5 * k, drag: 1.2, color: 0x2b2825, alpha: 1.45, grow: 1.1 * k }));
+    emit('dust', x, y - 0.4, z, L({ count: 18, size: 1.6 * k, speed: 7 * k, up: 0.3, life: 1.2, off: 1.2 * k, drag: 2.2, alpha: 0.8 }));
+    emit('embers', x, y, z, L({ count: 46, speed: 2.2 * k }));
+    emit('debris', x, y, z, L({ count: 12, size: 1.7, speed: 1.6 * k, up: 2.0, color: 0x15120f, life: 1.4, trail: 1 }));
+  }
   function emit(kind, x, y, z, o = {}) {
     const K = KINDS[kind];
     if (!K) return;
+    if (kind === 'fire' && !o.layer && (o.count ?? 0) > 16 && (o.size ?? 1) > 1.2) return blast(x, y, z, o.radius ?? 7);
+    if (kind === 'smoke' && !o.layer && (o.count ?? 0) > 12 && (o.size ?? 1) > 1.2) return; // the blast brought its own
     const count = Math.min(o.count ?? K.n, 80);
     const dir = o.dir, dx = o.dirX ?? dir?.x ?? 0, dy = o.dirY ?? dir?.y ?? 0, dz = o.dirZ ?? dir?.z ?? 0;
     const spread = o.spread ?? 1, scale = o.size ?? o.scale ?? 1, exact = o.vx !== undefined;
-    const burst = K.shape === 0 && scale > 1.2 && count > 8; // an explosion rather than a trickle
+    const burst = !o.layer && K.shape === 0 && scale > 1.2 && count > 8; // an explosion rather than a trickle
     if (o.color !== undefined) tmpC.set(o.color);
     for (let c = 0; c < count; c++) {
       let i = live;
       if (live < N) live++; else i = Math.floor(R.next() * N);
       const a = R.next() * Math.PI * 2, e = R.next(), sp = R.range(K.speed[0], K.speed[1]) * (o.speed ?? 1);
-      const s = Math.sqrt(1 - e * e) * spread, off = burst ? scale * 0.45 * R.next() : 0.08 * scale;
+      const s = Math.sqrt(1 - e * e) * spread, off = o.off ? o.off * R.next() : burst ? scale * 0.45 * R.next() : 0.08 * scale;
       vel[i * 3] = exact ? o.vx : Math.cos(a) * s * sp + dx * sp; vel[i * 3 + 1] = exact ? o.vy : e * K.up * (o.up ?? 1) * (burst ? 1.6 : 1) + dy * sp; vel[i * 3 + 2] = exact ? o.vz : Math.sin(a) * s * sp + dz * sp;
-      P[i * 4] = exact ? x : x + Math.cos(a) * off; P[i * 4 + 1] = y + (burst ? off * e : 0); P[i * 4 + 2] = exact ? z : z + Math.sin(a) * off;
+      P[i * 4] = exact ? x : x + Math.cos(a) * off; P[i * 4 + 1] = y + (burst || o.off ? off * e : 0); P[i * 4 + 2] = exact ? z : z + Math.sin(a) * off;
       life[i] = 0; max[i] = R.range(K.life[0], K.life[1]) * (o.life ?? 1) * (burst && !K.add ? 1.7 : 1);
-      base[i] = R.range(K.size[0], K.size[1]) * scale; grow[i] = o.grow ?? K.grow * scale; grav[i] = K.grav; drag[i] = burst ? K.drag + 1.8 : K.drag;
+      base[i] = R.range(K.size[0], K.size[1]) * scale; grow[i] = o.grow ?? K.grow * scale; grav[i] = K.grav; drag[i] = o.drag ?? (burst ? K.drag + 1.8 : K.drag); trail[i] = o.trail ?? 0;
       alpha[i] = K.alpha * (o.alpha ?? 1); spin[i] = K.shape === 0 ? R.range(-0.5, 0.5) : R.range(-9, 9);
       floor[i] = K.shape === 0 || exact ? -100 : Math.min(y, (G.world?.groundY?.(x, z) ?? 0) + 0.03);
       const j = 0.8 + R.next() * 0.4, k = o.color !== undefined ? (K.add ? 2.6 : 1) : 0;
@@ -331,7 +359,6 @@ export function createParticles(G, capacity = 1600) {
     }
     // Companions that callers never have to ask for.
     if (kind === 'blood') emit('mist', x, y, z, { count: Math.min(4, 1 + count / 4 | 0), dirX: dx, dirY: dy, dirZ: dz });
-    else if (kind === 'fire' && burst) emit('embers', x, y, z, { count: 26, speed: 1.6 });
   }
   return {
     emit,
@@ -351,7 +378,13 @@ export function createParticles(G, capacity = 1600) {
         if (life[i] > dt * 1.01 || !Ms[p + 2]) { P[p] += vel[v] * dt; P[p + 1] += vel[v + 1] * dt; P[p + 2] += vel[v + 2] * dt; }
         if (P[p + 1] < floor[i]) { P[p + 1] = floor[i]; vel[v] *= 0.5; vel[v + 2] *= 0.5; vel[v + 1] *= -0.3; spin[i] *= 0.4; }
         Ms[p] += spin[i] * dt;
+        if (trail[i] && t < 0.75 && dt > 0 && trails.length < 48 && Math.hypot(vel[v], vel[v + 1], vel[v + 2]) > 1.5) trails.push(P[p], P[p + 1], P[p + 2], t);
       }
+      for (let i = 0; i < trails.length; i += 4) {
+        emit('smoke', trails[i], trails[i + 1], trails[i + 2], { count: 1, size: 0.36, speed: 0.3, up: 0.3, life: 0.32, color: 0x2e2a26, alpha: 0.9 });
+        if (trails[i + 3] < 0.35) emit('fire', trails[i], trails[i + 1], trails[i + 2], { count: 1, size: 0.34, speed: 0.3, life: 0.4 });
+      }
+      trails.length = 0;
       g.instanceCount = live; mesh.visible = live > 0;
       if (!live) return;
       order.length = live;
@@ -401,6 +434,41 @@ export function createDecals(G, capacity = 640) {
       mesh.visible = count > 0; g.instanceCount = count;
       if (dirty) { A.needsUpdate = true; B.needsUpdate = true; Nw.needsUpdate = true; dirty = false; }
     },
+  };
+}
+
+// ---------- contact shade ----------
+// A soft dark patch under every vehicle and person near the camera: one draw call. It says
+// "this stands on the ground" in open shade, at night and in rain, where there is no sun shadow.
+export function createContacts(G, capacity = 160) {
+  const a = new Float32Array(capacity * 4), b = new Float32Array(capacity * 4);
+  const g = quad(), A = dyn(a, 4), B = dyn(b, 4);
+  g.setAttribute('aPos', A); g.setAttribute('aCol', B); g.instanceCount = 0;
+  const m = fxMaterial(5, {}, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, forceSinglePass: true, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false; mesh.renderOrder = 985; mesh.matrixAutoUpdate = false;
+  G.scene.add(mesh);
+  let n = 0;
+  const put = (c, p, heading, hx, hz, k, soft, far) => {
+    if (n >= capacity) return;
+    const d = Math.hypot(p.x - c.x, p.z - c.z);
+    if (d > far) return;
+    const y = G.world?.groundY?.(p.x, p.z) ?? 0;
+    k *= Math.min(1, (1 - d / far) * 3) * Math.max(0, 1 - Math.max(0, p.y - y) / 1.2);
+    if (k < 0.02) return;
+    const i = n++ * 4;
+    a[i] = p.x; a[i + 1] = y + 0.016; a[i + 2] = p.z; a[i + 3] = heading; b[i] = hx; b[i + 1] = hz; b[i + 2] = k; b[i + 3] = soft;
+  };
+  return {
+    frame(cam) {
+      const c = cam.position; n = 0;
+      for (const v of G.vehicles) if (v.pos && !v.spec?.water) { const two = v.spec?.twoWheeler; put(c, v.pos, v.heading ?? 0, two ? 0.16 : v.hx ?? 0.8, v.hz ?? 2, two ? 0.6 : 0.80, two ? 0.3 : 0.55, 90); }
+      const pl = G.player; if (pl.mode === 'foot') put(c, pl.pos, 0, 0.15, 0.15, 0.62, 0.36, 90);
+      for (const p of G.peds) if (p.pos && !p.vehicle) put(c, p.pos, 0, 0.15, 0.15, 0.62, 0.36, 60);
+      mesh.visible = n > 0; g.instanceCount = n;
+      if (n) { range(A, 0, n); range(B, 0, n); }
+    },
+    get count() { return n; },
   };
 }
 

@@ -6,6 +6,9 @@ import { stationsOf } from '../missions/trains.js';
 const S = 1.5, OX = -900, OZ = -1070, MW = 1460, MH = 1930; // px per metre, world origin and extent
 const FONT = 'Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif';
 const TAU = Math.PI * 2;
+const SEA = '#17506a', SEA2 = '#24627c', PARK = '#3f7f4d';
+const ROAD = { avenue: { w: 3, fill: '#ffe3a8', edge: '#7a5326' }, street: { w: 0, fill: '#cbbccb', edge: '#17121f' }, lane: { w: -2, fill: '#80738e', edge: '#17121f' } }; // extra metres of width, colours
+const roadLook = (r) => (r.kind === 'avenue' ? ROAD.avenue : r.lanes > 1 || r.kind === 'street' ? ROAD.street : ROAD.lane);
 
 const SHORT = {
   'Chhatrapati Shivaji Maharaj Marg': 'C. S. M. Marg', 'Mahatma Gandhi Road': 'M. G. Road', 'Dadabhai Naoroji Road': 'D. N. Road',
@@ -28,22 +31,22 @@ export function createMap(G) {
   base.width = MW * S; base.height = MH * S;
   const land = document.createElement('canvas').getContext('2d'); // kept tiny: only for patterns
   land.canvas.width = 48; land.canvas.height = 24;
-  land.fillStyle = '#123a45'; land.fillRect(0, 0, 48, 24);
-  land.strokeStyle = '#1b4c57'; land.lineWidth = 1.6;
+  land.fillStyle = SEA; land.fillRect(0, 0, 48, 24);
+  land.strokeStyle = SEA2; land.lineWidth = 1.6;
   for (const [ox, oy] of [[0, 8], [24, 20]]) for (const dx of [-48, 0, 48]) { land.beginPath(); land.arc(ox + dx + 12, oy + 8, 12, Math.PI * 1.15, Math.PI * 1.85); land.stroke(); }
 
   function build() {
     const g = base.getContext('2d');
     g.fillStyle = g.createPattern(land.canvas, 'repeat'); g.fillRect(0, 0, base.width, base.height);
     const poly = (pts) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1])))); g.closePath(); };
-    poly(map.LAND); g.lineWidth = 7; g.strokeStyle = '#5fb7ad55'; g.stroke(); g.fillStyle = '#2b2438'; g.fill();
-    const zc = { grass: '#33513d', sand: '#8a7450', plaza: '#443a52', rail: '#231d2e', road: '#443a52' };
+    poly(map.LAND); g.lineWidth = 12; g.strokeStyle = '#8fdcd366'; g.stroke(); g.fillStyle = '#2b2438'; g.fill();
+    const zc = { grass: PARK, sand: '#c9a566', plaza: '#443a52', rail: '#231d2e', road: '#443a52' };
     for (const z of map.ZONES) {
       if (z.circle) { g.beginPath(); g.arc(X(z.circle.x), Z(z.circle.z), z.circle.r * S, 0, TAU); } else poly(z.poly);
       g.fillStyle = z.use === 'restricted' ? '#231d2e' : zc[z.surface] || '#443a52'; g.fill();
     }
     // Building footprints straight from the collision world.
-    g.fillStyle = '#3d3450'; g.strokeStyle = '#4d4263'; g.lineWidth = 1;
+    g.fillStyle = '#382f4a'; g.strokeStyle = '#453a5a'; g.lineWidth = 1;
     try {
       for (const s of G.world.colliders.shapes) {
         if (s.low || (s.y1 ?? 0) < 4) continue;
@@ -65,11 +68,11 @@ export function createMap(G) {
     // Roads: casing, then fill, avenues last.
     g.lineCap = g.lineJoin = 'round';
     const line = (r) => { g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z)))); };
-    const order = [...net.roads].sort((a, b) => a.lanes - b.lanes);
-    for (const r of order) { line(r); g.lineWidth = (r.width + 5) * S; g.strokeStyle = '#17121f'; g.stroke(); }
-    for (const n of net.nodes.values()) if (n.kind === 'roundabout') { g.beginPath(); g.arc(X(n.x), Z(n.z), n.r * S, 0, TAU); g.fillStyle = '#b9aa97'; g.fill(); }
-    for (const r of order) { line(r); g.lineWidth = Math.max(7, r.width - 1) * S; g.strokeStyle = r.kind === 'avenue' ? '#e9c98d' : r.kind === 'street' ? '#b9aa97' : '#93869a'; g.stroke(); }
-    for (const n of net.nodes.values()) if (n.kind === 'roundabout') { g.beginPath(); g.arc(X(n.x), Z(n.z), n.island * S, 0, TAU); g.fillStyle = '#33513d'; g.fill(); }
+    const rank = (q) => (q.kind === 'avenue' ? 9 : roadLook(q) === ROAD.street ? 5 : 1), order = [...net.roads].sort((a, b) => rank(a) - rank(b) || a.lanes - b.lanes);
+    for (const r of order) { const k = roadLook(r); line(r); g.lineWidth = (r.width + 6 + k.w) * S; g.strokeStyle = k.edge; g.stroke(); }
+    for (const n of net.nodes.values()) if (n.kind === 'roundabout') { g.beginPath(); g.arc(X(n.x), Z(n.z), n.r * S, 0, TAU); g.fillStyle = ROAD.street.fill; g.fill(); }
+    for (const r of order) { const k = roadLook(r); line(r); g.lineWidth = Math.max(6, r.width - 1 + k.w) * S; g.strokeStyle = k.fill; g.stroke(); }
+    for (const n of net.nodes.values()) if (n.kind === 'roundabout') { g.beginPath(); g.arc(X(n.x), Z(n.z), n.island * S, 0, TAU); g.fillStyle = PARK; g.fill(); }
   }
 
   // ---------- labels ----------
@@ -122,20 +125,33 @@ export function createMap(G) {
   }
 
   // ---------- shared overlays ----------
-  // A blip: a tile with cut corners and the kind's glyph.
-  function blip(g, x, y, s, color, glyph, edge = false) {
-    const r = s / 2, k = s * 0.24;
+  // A blip: the outline says what sort of place it is, the glyph says which.
+  function outline(g, x, y, s, shape) {
+    const r = s / 2;
     g.beginPath();
-    g.moveTo(x - r + k, y - r); g.lineTo(x + r - k, y - r); g.lineTo(x + r, y - r + k); g.lineTo(x + r, y + r - k); g.lineTo(x + r - k, y + r); g.lineTo(x - r + k, y + r); g.lineTo(x - r, y + r - k); g.lineTo(x - r, y - r + k); g.closePath();
-    g.fillStyle = C.ink; g.lineWidth = s * 0.2; g.strokeStyle = C.ink; g.stroke();
-    g.fillStyle = color; g.fill();
-    g.fillStyle = C.ink; drawGlyph(g, glyph, x, y, s * 0.78);
-    if (edge) { g.fillStyle = color; }
+    if (shape === 'circle') g.arc(x, y, r * 1.05, 0, TAU);
+    else if (shape === 'diamond') { const d = r * 1.32; g.moveTo(x, y - d); g.lineTo(x + d, y); g.lineTo(x, y + d); g.lineTo(x - d, y); g.closePath(); }
+    else if (shape === 'shield') { g.moveTo(x, y - r * 1.15); g.lineTo(x + r, y - r * 0.75); g.lineTo(x + r, y); g.quadraticCurveTo(x + r * 0.85, y + r * 0.85, x, y + r * 1.25); g.quadraticCurveTo(x - r * 0.85, y + r * 0.85, x - r, y); g.lineTo(x - r, y - r * 0.75); g.closePath(); }
+    else if (shape === 'cross') { const a = r * 0.42, b = r * 1.08; [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]].forEach(([p, q], i) => (i ? g.lineTo(x + p, y + q) : g.moveTo(x + p, y + q))); g.closePath(); }
+    else if (shape === 'pin') { g.arc(x, y - r * 0.35, r * 0.85, Math.PI * 0.84, Math.PI * 2.16); g.lineTo(x, y + r * 1.3); g.closePath(); }
+    else { const k = s * 0.2; g.moveTo(x - r + k, y - r); g.lineTo(x + r - k, y - r); g.lineTo(x + r, y - r + k); g.lineTo(x + r, y + r - k); g.lineTo(x + r - k, y + r); g.lineTo(x - r + k, y + r); g.lineTo(x - r, y + r - k); g.lineTo(x - r, y - r + k); g.closePath(); }
   }
+  function blip(g, x, y, s, color, glyph, shape) {
+    outline(g, x, y, s, shape);
+    g.lineJoin = 'round'; g.lineWidth = s * 0.26; g.strokeStyle = C.ink; g.stroke();
+    g.fillStyle = shape === 'cross' ? '#ff4b4b' : color; g.fill();
+    if (shape === 'cross') { g.lineWidth = s * 0.1; g.strokeStyle = '#fff'; g.stroke(); return; }
+    if (shape === 'shield') { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, q = s * (i % 2 ? 0.12 : 0.3); g.lineTo(x + Math.sin(a) * q, y - Math.cos(a) * q); } g.closePath(); g.fill(); return; }
+    if (shape === 'pin') { g.fillStyle = C.ink; g.beginPath(); g.arc(x, y - s * 0.18, s * 0.17, 0, TAU); g.fill(); return; }
+    g.fillStyle = C.ink; drawGlyph(g, glyph, x, y, s * (shape === 'diamond' ? 0.7 : 0.78));
+  }
+  const mark = (g, x, y, s, m) => { const k = KIND[m.kind] || KIND.objective; blip(g, x, y, s, m.color || k.color, m.glyph || k.glyph, k.shape); };
+  // The same marker as a picture, for the legend.
+  function iconUrl(kind) { const c = document.createElement('canvas'); c.width = c.height = 64; mark(c.getContext('2d'), 32, 32, 38, { kind }); return c.toDataURL(); }
   function arrow(g, x, y, rot, s) {
     g.save(); g.translate(x, y); g.rotate(rot);
     g.beginPath(); g.moveTo(0, -s); g.lineTo(s * 0.72, s * 0.8); g.lineTo(0, s * 0.42); g.lineTo(-s * 0.72, s * 0.8); g.closePath();
-    g.lineJoin = 'round'; g.lineWidth = s * 0.5; g.strokeStyle = C.ink; g.stroke(); g.fillStyle = '#fff6e2'; g.fill();
+    g.lineJoin = 'round'; g.lineWidth = s * 0.75; g.strokeStyle = C.ink; g.stroke(); g.lineWidth = s * 0.3; g.strokeStyle = C.sea; g.stroke(); g.fillStyle = '#ffffff'; g.fill();
     g.restore();
   }
   function strokeRoute(g, f, w) {
@@ -144,7 +160,7 @@ export function createMap(G) {
     // Skip the part of the first segment behind the player's nearest point.
     gps.pts.forEach((p, i) => { const q = f(p.x, p.z); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); });
     g.lineCap = g.lineJoin = 'round';
-    g.lineWidth = w * 1.7; g.strokeStyle = C.ink; g.stroke(); g.lineWidth = w; g.strokeStyle = C.hibiscus; g.stroke();
+    g.lineWidth = w * 1.75; g.strokeStyle = C.ink; g.stroke(); g.lineWidth = w; g.strokeStyle = gps.waypoint ? '#a45cff' : '#ff3d3d'; g.stroke();
   }
 
   // ---------- minimap ----------
@@ -165,13 +181,13 @@ export function createMap(G) {
     archPath(g, cx, cy, r + em * 0.95, sill + em * 0.3); g.fillStyle = 'rgba(23,18,31,.86)'; g.fill();
     g.save();
     archPath(g, cx, cy, r, sill); g.clip();
-    g.fillStyle = '#123a45'; g.fillRect(0, 0, w, h);
+    g.fillStyle = SEA; g.fillRect(0, 0, w, h);
     const R = (Math.hypot(w, h) * 0.78) / zoom;
     g.save();
     g.translate(px, py); g.rotate(-heading); g.scale(zoom, zoom);
     g.drawImage(base, X(p.x - R), Z(p.z - R), 2 * R * S, 2 * R * S, -R, -R, 2 * R, 2 * R);
     g.restore();
-    strokeRoute(g, at, em * 0.42);
+    strokeRoute(g, at, em * 0.55);
     // Road names, the closest anchor per name, always readable left to right.
     const pick = new Map(), fx = p.x + sh * 20, fz = p.z - ch * 20, lim = (r * 0.92) / zoom;
     for (const a of anchors) {
@@ -182,15 +198,20 @@ export function createMap(G) {
     }
     const placed = [];
     for (const [name, { a }] of [...pick].sort((m, n) => m[1].d - n[1].d)) {
-      if (placed.length >= 5) break;
+      if (placed.length >= 4) break;
       const [x, y] = at(a.x, a.z);
-      if (Math.hypot(x - px, y - py) < em * 1.6 && placed.length) continue;
-      if (placed.some((q) => Math.hypot(q[0] - x, q[1] - y) < em * 3)) continue;
       let rot = a.h - heading - Math.PI / 2;
       rot = Math.atan2(Math.sin(rot), Math.cos(rot)); if (rot > Math.PI / 2) rot -= Math.PI; else if (rot < -Math.PI / 2) rot += Math.PI;
-      const c = label(name, Math.max(9, Math.round(em * 0.94)));
-      g.save(); g.translate(x, y); g.rotate(rot); g.drawImage(c, -c.width / 2, -c.height / 2); g.restore();
-      placed.push([x, y]);
+      const c = label(name, Math.max(10, Math.round(em * 1.02))), level = Math.abs(rot) > 0.62;
+      if (level) rot = 0;
+      // Slid sideways until the whole name is inside the arch; left out if it would cover the player.
+      const hw = c.width / 2 * Math.cos(rot), hh = c.height / 2 + c.width / 2 * Math.abs(Math.sin(rot)), top = y - hh, room = (top >= cy ? r : Math.sqrt(Math.max(0, r * r - (cy - top) ** 2))) - hw - em * 0.2;
+      if (room < 0 || y + hh > sill) continue;
+      const lx = level ? Math.min(cx + room, Math.max(cx - room, x)) : x; if (Math.abs(lx - cx) > room) continue;
+      if (Math.abs(lx - px) < hw + em * 0.7 && Math.abs(y - py) < hh + em * 0.9) continue;
+      if (placed.some((q) => Math.abs(q[0] - lx) < hw + q[2] && Math.abs(q[1] - y) < hh + q[3])) continue;
+      g.save(); g.translate(lx, y); g.rotate(rot); g.drawImage(c, -c.width / 2, -c.height / 2); g.restore();
+      placed.push([lx, y, hw, hh]);
     }
     for (const l of map.LANDMARKS) {
       if (!ICON[l.id]) continue;
@@ -199,6 +220,8 @@ export function createMap(G) {
       g.fillStyle = C.ink; g.globalAlpha = 0.75; g.beginPath(); g.arc(x, y, em * 0.72, 0, TAU); g.fill(); g.globalAlpha = 1;
       g.fillStyle = '#e8d4b0'; drawGlyph(g, ICON[l.id], x, y, em * 1.02);
     }
+    // Beacons lit: the whole map takes the colour of the lamps, red and blue by turns.
+    if (G.player.wanted > 0) { const cool = G.wantedSys?.searching, k = 0.5 + 0.5 * Math.sin(G.time.t * 6); g.globalAlpha = (0.1 + 0.03 * G.player.wanted) * (cool ? 0.5 : 1); g.fillStyle = k > 0.5 ? '#ff2a2a' : '#2a62ff'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
     g.restore();
 
     const inside = (x, y, m) => (y >= cy ? Math.abs(x - cx) <= r - m && y <= sill - m : Math.hypot(x - cx, y - cy) <= r - m);
@@ -211,14 +234,14 @@ export function createMap(G) {
       return [px + (bx - px) * lo, py + (by - py) * lo, true];
     };
     const sv = map.SERVICES;
-    for (const q of stations) { const b = place(q.x, q.z, em * 0.7, false); if (b) blip(g, b[0], b[1], em * 1.35, KIND.station.color, 'train'); }
-    for (const q of sv.hospitals) { const b = place(q.x, q.z, em * 0.7, false); if (b) blip(g, b[0], b[1], em * 1.25, KIND.hospital.color, 'cross'); }
-    for (const q of sv.policeStations) { const b = place(q.x, q.z, em * 0.7, false); if (b) blip(g, b[0], b[1], em * 1.25, KIND.police.color, 'shield'); }
+    for (const q of stations) { const b = place(q.x, q.z, em * 0.7, false); if (b) mark(g, b[0], b[1], em * 1.4, { kind: 'station' }); }
+    for (const q of sv.hospitals) { const b = place(q.x, q.z, em * 0.7, false); if (b) mark(g, b[0], b[1], em * 1.5, { kind: 'hospital' }); }
+    for (const q of sv.policeStations) { const b = place(q.x, q.z, em * 0.7, false); if (b) mark(g, b[0], b[1], em * 1.4, { kind: 'police' }); }
     const ms = [...G.markers].filter((m) => m.blip).sort((a, b) => (a.fixed ? 0 : 1) - (b.fixed ? 0 : 1));
     for (const m of ms) {
-      const k = KIND[m.kind] || KIND.objective, main = !m.fixed || m.kind === 'mission';
+      const main = !m.fixed || m.kind === 'mission';
       const b = place(m.x, m.z, em * 0.8, main);
-      if (b) blip(g, b[0], b[1], em * (main ? 1.55 : 1.3), m.color || k.color, m.glyph || k.glyph);
+      if (b) mark(g, b[0], b[1], em * (main ? 1.6 : 1.35), m);
     }
     if (G.player.wanted > 0) {
       police.length = 0;
@@ -227,10 +250,11 @@ export function createMap(G) {
       const on = Math.floor(G.time.t * 4) % 2;
       for (const q of police) { const b = place(q.pos.x, q.pos.z, em * 0.4, false); if (!b) continue; g.beginPath(); g.arc(b[0], b[1], em * (q.spec ? 0.42 : 0.28), 0, TAU); g.fillStyle = on ? '#ff4b4b' : '#5a9bff'; g.fill(); g.lineWidth = em * 0.12; g.strokeStyle = C.ink; g.stroke(); }
     }
-    arrow(g, px, py, G.player.heading - heading, em * 0.78);
-    // North tick on the arch.
-    const na = -heading - Math.PI / 2, nx = cx + Math.cos(na) * (r - em * 0.2), ny = cy + Math.sin(na) * (r - em * 0.2);
-    if (ny <= cy) { g.font = `700 ${em * 0.95}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = em * 0.3; g.strokeStyle = C.ink; g.strokeText('N', nx, ny + em * 0.5); g.fillStyle = C.lamp; g.fillText('N', nx, ny + em * 0.5); }
+    // North: a badge that rides round the rim, always on it.
+    { const dx = -Math.sin(heading), dy = -Math.cos(heading), nx0 = px, ny0 = py; let lo = 0, hi = r * 3; for (let i = 0; i < 12; i++) { const k = (lo + hi) / 2; if (inside(nx0 + dx * k, ny0 + dy * k, em * 0.75)) lo = k; else hi = k; }
+      const nx = nx0 + dx * lo, ny = ny0 + dy * lo; g.beginPath(); g.arc(nx, ny, em * 0.72, 0, TAU); g.fillStyle = C.ink; g.fill(); g.lineWidth = em * 0.13; g.strokeStyle = C.lamp; g.stroke();
+      g.font = `700 ${em * 0.98}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = C.lamp; g.fillText('N', nx, ny + em * 0.05); }
+    arrow(g, px, py, G.player.heading - heading, em * 0.85); // last, so nothing ever covers it
 
     // ---- the necklace: health as a string of street lamps round the arch, armour inside it ----
     const pl = G.player, rr = r + em * 0.5, side = sill - cy, total = side * 2 + Math.PI * rr, N = 30;
@@ -267,35 +291,39 @@ export function createMap(G) {
     for (const r of net.roads) { const l = r.sB - r.sA; const q = seen.get(r.name) || []; q.push({ r, l }); seen.set(r.name, q); }
     for (const [name, list] of seen) { list.sort((a, b) => b.l - a.l); list.slice(0, list.length > 2 ? 2 : 1).forEach(({ r, l }, i) => spines.push({ name, r, l, minor: i > 0 })); }
   }
-  function textAlong(g, name, road, size) {
-    const h = net.sample(road, (road.sA + road.sB) / 2).heading, flip = Math.sin(h) < -0.02 || (Math.abs(Math.sin(h)) <= 0.02 && Math.cos(h) < 0);
+  // Letters set along the road, slid along it to a stretch that no marker covers.
+  function textAlong(g, name, road, size, taken) {
     g.font = `600 ${size}px ${FONT}`;
-    const width = g.measureText(name).width / view.zoom;
-    if (width > road.sB - road.sA + 12) return false;
-    let s = (road.sA + road.sB) / 2 + (flip ? width / 2 : -width / 2);
-    for (const chr of name) {
-      const w = g.measureText(chr).width / view.zoom, q = net.sample(road, s + (flip ? -w / 2 : w / 2));
-      const [x, y] = toScreen(q.x, q.z);
-      g.save(); g.translate(x, y); g.rotate(q.heading - Math.PI / 2 + (flip ? Math.PI : 0));
-      g.lineWidth = size * 0.3; g.strokeStyle = '#f3e4c4'; g.lineJoin = 'round'; g.strokeText(chr, 0, 0); g.fillStyle = '#1d1626'; g.fillText(chr, 0, 0); g.restore();
-      s += flip ? -w : w;
-    }
+    const width = g.measureText(name).width / view.zoom, len = road.sB - road.sA;
+    if (width > len + 12) return false;
+    const mid = (road.sA + road.sB) / 2, play = Math.max(0, (len - width) / 2), pad = size * 0.55;
+    const run = (at) => {
+      const h = net.sample(road, at).heading, flip = Math.sin(h) < -0.02 || (Math.abs(Math.sin(h)) <= 0.02 && Math.cos(h) < 0), out = [];
+      let s = at + (flip ? width / 2 : -width / 2);
+      for (const chr of name) { const w = g.measureText(chr).width / view.zoom, q = net.sample(road, s + (flip ? -w / 2 : w / 2)), [x, y] = toScreen(q.x, q.z); out.push({ chr, x, y, a: q.heading - Math.PI / 2 + (flip ? Math.PI : 0) }); s += flip ? -w : w; }
+      return out;
+    };
+    const clear = (o) => !o.some((q) => taken.some((t) => q.x > t[0] - pad && q.x < t[2] + pad && q.y > t[1] - pad && q.y < t[3] + pad));
+    let best = null;
+    for (const k of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95]) { const o = run(mid + play * k); if (clear(o)) { best = o; break; } }
+    if (!best) return false;
+    for (const pass of [0, 1]) for (const q of best) { g.save(); g.translate(q.x, q.y); g.rotate(q.a); if (pass) { g.fillStyle = '#1d1626'; g.fillText(q.chr, 0, 0); } else { g.lineWidth = size * 0.34; g.strokeStyle = '#f8ead0'; g.lineJoin = 'round'; g.strokeText(q.chr, 0, 0); } g.restore(); }
+    for (const q of best) taken.push([q.x - pad, q.y - pad, q.x + pad, q.y + pad]);
     return true;
   }
   function drawFull(g, w, h, em) {
     view.w = w; view.h = h;
-    g.fillStyle = '#123a45'; g.fillRect(0, 0, w, h);
+    g.fillStyle = SEA; g.fillRect(0, 0, w, h);
     const [x0, y0] = toScreen(OX, OZ);
     g.imageSmoothingQuality = 'high';
     g.drawImage(base, x0, y0, MW * view.zoom, MH * view.zoom);
     strokeRoute(g, toScreen, em * 0.4);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const size = Math.max(em * 0.95, Math.min(em * 1.2, view.zoom * 13));
-    for (const s of spines) if (!s.minor || view.zoom > 0.8) textAlong(g, s.name, s.r, size) || textAlong(g, SHORT[s.name] || s.name, s.r, size);
     // Icons first (their boxes are remembered), then names in whatever free place is nearest.
     const taken = [], box = (x, y, hw, hh) => taken.push([x - hw, y - hh, x + hw, y + hh]);
     const cover = (x, y, hw, hh) => { let n = 0; for (const t of taken) n += Math.max(0, Math.min(x + hw, t[2]) - Math.max(x - hw, t[0])) * Math.max(0, Math.min(y + hh, t[3]) - Math.max(y - hh, t[1])); return n; };
-    const icon = (p, size, color, glyph) => { const [x, y] = toScreen(p.x, p.z); blip(g, x, y, size, color, glyph); box(x, y, size * 0.62, size * 0.62); };
+    const icons = [], icon = (p, size, m) => { const [x, y] = toScreen(p.x, p.z); icons.push([x, y, size, m]); box(x, y, size * 0.66, size * 0.66); };
     const marks = [];
     for (const l of map.LANDMARKS) {
       const [x, y] = toScreen(l.x, l.z);
@@ -304,11 +332,15 @@ export function createMap(G) {
       marks.push({ l, x, y });
     }
     const sv = map.SERVICES;
-    for (const q of stations) icon(q, em * 1.5, KIND.station.color, 'train');
-    for (const q of sv.hospitals) icon(q, em * 1.3, KIND.hospital.color, 'cross');
-    for (const q of sv.policeStations) icon(q, em * 1.3, KIND.police.color, 'shield');
-    for (const m of [...G.markers].filter((q) => q.blip).sort((a, b) => (a.fixed ? 0 : 1) - (b.fixed ? 0 : 1))) { const k = KIND[m.kind] || KIND.objective; icon(m, em * (m.fixed && m.kind !== 'mission' ? 1.4 : 1.8), m.color || k.color, m.glyph || k.glyph); }
+    for (const q of stations) icon(q, em * 1.5, { kind: 'station' });
+    for (const q of sv.hospitals) icon(q, em * 1.45, { kind: 'hospital' });
+    for (const q of sv.policeStations) icon(q, em * 1.35, { kind: 'police' });
+    for (const m of [...G.markers].filter((q) => q.blip).sort((a, b) => (a.fixed ? 0 : 1) - (b.fixed ? 0 : 1))) icon(m, em * (m.fixed && m.kind !== 'mission' ? 1.35 : 1.8), m);
     { const [x, y] = toScreen(G.player.pos.x, G.player.pos.z); box(x, y, em, em); }
+    // Road names go where no marker sits on them, then the markers themselves.
+    for (const s of spines) if (!s.minor || view.zoom > 0.8) textAlong(g, s.name, s.r, size, taken) || textAlong(g, SHORT[s.name] || s.name, s.r, size, taken);
+    for (const [x, y, z, m] of icons) mark(g, x, y, z, m);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
     // must: draw in the least covered place even when none is free.
     const name = (text, x, y, size, weight, fill, halo, spots, must) => {
       g.font = `${weight} ${size}px ${FONT}`;
@@ -324,12 +356,15 @@ export function createMap(G) {
     const beside = (hw, hh) => [[em + hw, 0], [-em - hw, 0], [0, em * 0.95 + hh], [0, -em * 0.95 - hh], [em + hw, hh * 1.6], [-em - hw, hh * 1.6], [em + hw, -hh * 1.6], [-em - hw, -hh * 1.6]];
     marks.sort((a, b) => (ICON[b.l.id] ? 1 : 0) - (ICON[a.l.id] ? 1 : 0));
     for (const { l, x, y } of marks) if (l.name) name(l.name, x, y, em * 0.92, 600, '#d9c6e8', '#17121f', beside, false);
+    // The water, named as on a chart, wherever there is open sea on screen.
+    for (const [text, wx, wz] of [['ARABIAN SEA', -760, -330], ['BACK BAY', -640, 60], ['BOMBAY HARBOUR', 420, 330]]) { const [sx, sy] = toScreen(wx, wz); g.font = `italic 600 ${em * 1.35}px ${FONT}`; const hw = g.measureText(text).width / 2; if (cover(sx, sy, hw, em) > 0) continue; g.fillStyle = '#a9dbe6cc'; g.fillText(text, sx, sy); }
     const [x, y] = toScreen(G.player.pos.x, G.player.pos.z);
-    arrow(g, x, y, G.player.heading, em);
+    arrow(g, x, y, G.player.heading, em * 1.15);
   }
 
   return {
-    build, base, gps, updateGps, setWaypoint, drawMini, drawFull, view, toWorld, toScreen, ICON, FONT,
-    fit(w, h) { view.zoom = Math.min(w / 1330, h / 1830); view.x = -170; view.z = -105; },
+    build, base, gps, updateGps, setWaypoint, iconUrl, drawMini, drawFull, view, toWorld, toScreen, ICON, FONT,
+    // The whole city, in the part of the screen the legend leaves free.
+    fit(w, h) { const side = w > h * 1.3 ? 0.21 : 0; const foot = side ? 0.1 : 0; view.zoom = Math.min((w * (1 - side)) / 1330, (h * (1 - foot)) / 1880); view.x = -120 + (w * side) / 2 / view.zoom; view.z = -90 + (h * foot) / 2 / view.zoom; },
   };
 }

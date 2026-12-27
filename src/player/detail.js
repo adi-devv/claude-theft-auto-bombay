@@ -25,14 +25,11 @@ float cNoise(vec3 p) { return cNd(p).x; }
 float cBand(float d, float w, float aa) { return (1.0 - smoothstep(w - aa, w + aa, abs(d))) * min(1.0, 1.4 * w / aa); } // fades out when thinner than a pixel
 float cSm(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); } // also for a > b
 float cSq(float x) { return x * x; }
-float cLine(float p, float w, float r) { // hairline height by azimuth: the same line as shape.js
-  float h = 1.6; // one exit: an early return trips the HLSL compiler's uninitialised warning
-  if (w > 0.5) h = p < 0.7 ? mix(1.7, 1.69, cSm(0.0, 0.7, p)) : p < 1.1 ? mix(1.69, 1.65, cSm(0.7, 1.1, p)) : p < 1.45 ? mix(1.65, 1.612, cSm(1.1, 1.45, p)) : p < 2.1 ? mix(1.612, 1.59, cSm(1.45, 2.1, p)) : mix(1.59, 1.555, cSm(2.1, 3.1416, p));
-  else {
+float cLine(float p, float w, float r) { // hairline height by azimuth: the same line as shape.js, as a sum of steps (no branches: nothing for HLSL to call uninitialised)
   float a = 1.706 + r * 0.03, b = 1.708 + r * 0.035, c = 1.678 + r * 0.02;
-  h = p < 0.5 ? mix(a, b, cSm(0.0, 0.5, p)) : p < 0.95 ? mix(b, c, cSm(0.5, 0.95, p)) : p < 1.2 ? mix(c, 1.655, cSm(0.95, 1.2, p)) : p < 1.35 ? mix(1.655, 1.628, cSm(1.2, 1.35, p)) : p < 1.62 ? mix(1.628, 1.655, cSm(1.35, 1.62, p)) : p < 2.1 ? mix(1.655, 1.6, cSm(1.62, 2.1, p)) : mix(1.6, 1.565, cSm(2.1, 3.1416, p));
-  }
-  return h;
+  float hw = 1.7 - 0.01 * cSm(0.0, 0.7, p) - 0.04 * cSm(0.7, 1.1, p) - 0.038 * cSm(1.1, 1.45, p) - 0.022 * cSm(1.45, 2.1, p) - 0.035 * cSm(2.1, 3.1416, p);
+  float hm = a + (b - a) * cSm(0.0, 0.5, p) + (c - b) * cSm(0.5, 0.95, p) + (1.655 - c) * cSm(0.95, 1.2, p) - 0.027 * cSm(1.2, 1.35, p) + 0.027 * cSm(1.35, 1.62, p) - 0.055 * cSm(1.62, 2.1, p) - 0.035 * cSm(2.1, 3.1416, p);
+  return mix(hm, hw, step(0.5, w));
 }`;
 const COLOR = /* glsl */`
 float cA = vColor.a * 65535.0 / 256.0, cCode = floor(cA), cFrac = clamp((cA - cCode - 0.1) / 0.8, 0.0, 1.0), cSlot = floor(cCode / 16.0), cDet = cCode - cSlot * 16.0, cFlag = step(8.0, cDet), cPat = cDet - cFlag * 8.0;
@@ -41,9 +38,9 @@ vec3 cG = vec3(0.0); // slope of the surface detail, in bind space
 float cRough = 0.86, cNear = 1.0 - cSm(9.0, 22.0, vViewPosition.z), ax = abs(vBind.x), aaB = max(length(vec3(length(dFdx(vBind)), length(dFdy(vBind)), 0.0)) * 0.5, 1e-5);
 vec3 cCol = vColor.rgb; bool cArm = cFrac > 0.5 && ((cSlot > 0.5 && cSlot < 1.5) || (cSlot > 7.5 && cSlot < 8.5));
 if (cSlot < 0.5) {
-  cRough = 0.52;
+  cRough = 0.6;
   vec4 mottle = cNd(vBind * 34.0), pore = cNd((vBind + vBind.yzx * 0.71 - vBind.zxy * 0.43) * 430.0); float fp = cSm(0.00042, 0.0002, aaB); // off-axis, and gone before its cells near a pixel: a lattice in step with the screen is moire
-  cCol *= 0.95 + 0.1 * mottle.x; cCol *= 1.0 + 0.10 * (pore.x - 0.5) * fp; cG += pore.yzw * 0.05 * fp;
+  cCol *= 0.88 + 0.22 * mottle.x; { vec4 big = cNd(vBind * 11.0 + 5.0); cCol = mix(cCol, cCol * vec3(1.1, 0.9, 0.85), cSm(0.35, 0.75, big.x) * 0.6); cG += big.yzw * 0.05 + mottle.yzw * 0.045 * cSm(0.006, 0.002, aaB); } cCol *= 1.0 + 0.10 * (pore.x - 0.5) * fp; cG += pore.yzw * 0.05 * fp;
   if (vBind.y > 1.3 && vBind.y < 1.53) cCol *= mix(0.62, 1.0, clamp(cSm(1.538, 1.475, vBind.y), 0.0, 1.0));
   if (vBind.y < 0.91 && ax > 0.16) { // hands: paler palm, creases over the knuckles
     float t = (0.803 - vBind.y) / 0.07, back = cSm(0.219, 0.228, ax - 0.012 * clamp(t, 0.0, 1.0) * 0.0);
@@ -56,6 +53,13 @@ if (cSlot < 0.5) {
     float y = vBind.y, wm = cFlag;
     cCol *= 1.0 - 0.22 * cSm(0.021, 0.0, length(vec2(ax - 0.029, (y - 1.6305) * 1.5))) - 0.12 * cSm(0.012, 0.0, length(vec2(ax - 0.014, (y - 1.647) * 0.8)));
     cCol = mix(cCol, cCol * vec3(1.07, 0.92, 0.89), 0.55 * cSm(0.034, 0.0, length(vec2(ax - 0.045, y - 1.6))) + 0.45 * cSm(0.018, 0.0, length(vec2(ax, y - 1.604))));
+    { // the folds of a face: nose wing to mouth corner, under the eye, across the forehead and beside the eyes of older men
+      float old = step(4.5, cPat) * (1.0 - wm), wr = 0.55 + 0.45 * old - 0.3 * wm, t = clamp((1.603 - y) / 0.034, 0.0, 1.0), nl = ax - (0.0175 + 0.0165 * t + 0.003 * sin(t * 3.14)), fw = max(aaB, 0.0013), fine2 = cSm(0.0011, 0.0005, aaB); // further off, lines round the eyes read as spectacles
+      float f1 = cBand(nl, 0.0012, fw) * cSm(0.0, 0.18, t) * cSm(1.0, 0.75, t); cCol *= 1.0 - 0.42 * wr * f1; cG.x += sign(vBind.x) * wr * 0.7 * cBand(nl, 0.004, 0.003) * sign(nl) * cSm(0.0, 0.2, t) * cSm(1.0, 0.7, t);
+      float eb = y - (1.6295 - 0.0035 * (1.0 - cSq((ax - 0.031) / 0.017))), f2 = cBand(eb, 0.0009, fw) * cSm(0.018, 0.010, abs(ax - 0.031)); cCol *= 1.0 - 0.3 * wr * f2 * fine2; cG.y += 0.45 * wr * fine2 * cBand(eb, 0.0028, 0.002) * sign(eb) * cSm(0.018, 0.01, abs(ax - 0.031));
+      float fy = (y - 1.674 - 0.0025 * cos(ax * 60.0)) / 0.0085, fl = abs(fract(fy) - 0.5), f3 = old * (1.0 - cSm(0.05, 0.05 + max(0.12, aaB * 200.0), fl)) * step(0.0, fy) * step(fy, 3.0) * cSm(0.05, 0.03, ax); cCol *= 1.0 - 0.3 * f3;
+      cCol *= 1.0 + 0.10 * cSm(0.007, 0.001, ax) * step(1.6, y) * step(y, 1.655);
+    }
     float hairy = step(5.5, cPat), st = max(cSm(1.592, 1.574, y - ax * 0.35), cBand(y - 1.585 + ax * 0.15, 0.007, 0.004) * cSm(0.036, 0.026, ax)) * cSm(0.078, 0.045, ax) * cSm(-0.02, -0.06, vBind.z);
     { float mx = clamp(ax / 0.031, 0.0, 1.0), mc = 1.5862 - 0.0075 * mx * mx, mw = 0.0056 * (1.0 - 0.6 * mx * mx) - 0.0016 * cSm(0.004, 0.0, ax), fm = cSm(0.0005, 0.0002, aaB);
       vec4 gr = cNd(vec3(vBind.x * 700.0 + (y - 1.58) * 500.0 * sign(vBind.x), y * 130.0, 3.0));
@@ -69,18 +73,19 @@ if (cSlot < 0.5) {
     cCol *= 1.0 - 0.6 * cBand(y - 1.5707 + 0.001 * cx, 0.0009, max(aaB, 0.0007)) * cSm(0.0265, 0.018, ax);
     cCol *= 1.0 - 0.65 * cSm(0.0044, 0.0014, length(vec2(ax - 0.0085, (y - 1.5985) * 1.6)));
     // Eye opening: an almond between the lids. Close-up heads have eyeballs behind it.
-    vec2 e = vec2(ax - 0.031, y - 1.6397); float u = clamp(e.x / 0.0142, -1.0, 1.0), k = 1.0 - u * u, bot = -0.0033 * k + 0.0011 * u, top = mix(0.0046 * k * (1.0 + 0.14 * u) + 0.0011 * u, bot + 0.0002, vAux.y);
+    vec2 e = vec2(ax - 0.031, y - 1.6397); float u = clamp(e.x / 0.0142, -1.0, 1.0), k = 1.0 - u * u, bot = -0.0029 * k + 0.0011 * u, top = mix(0.0038 * k * (1.0 + 0.14 * u) + 0.0011 * u, bot + 0.0002, vAux.y);
     float open = cSm(top + aaB * 0.6, top - aaB * 0.6, e.y) * cSm(bot - aaB * 0.6, bot + aaB * 0.6, e.y) * step(abs(e.x), 0.0142);
     if (cFrac > 0.5) { if (open > 0.5) discard; }
     else {
-      open *= min(1.0, 0.006 / aaB); float ir = length(vec2(e.x - vAux.z * 0.004 * sign(vBind.x), e.y - 0.0007));
-      vec3 ball = vec3(0.50, 0.46, 0.42) * (1.0 - 0.45 * cSm(0.007, 0.0142, abs(e.x)));
-      ball = mix(ball, vec3(0.022, 0.012, 0.008), cSm(0.0062, 0.0048, ir)); ball = mix(ball, vec3(0.035, 0.022, 0.017), cSm(0.0014, 0.0032, aaB));
+      open *= min(1.0, 0.006 / aaB); float ir = length(vec2(e.x - vAux.z * 0.0035 * sign(vBind.x), e.y - 0.0003));
+      vec3 ball = vec3(0.29, 0.26, 0.23) * (1.0 - 0.45 * cSm(0.007, 0.0142, abs(e.x)));
+      ball = mix(ball, vec3(0.022, 0.012, 0.008), cSm(0.0076, 0.0060, ir)); ball *= mix(0.45, 1.0, cSm(0.0058, 0.0022, e.y)); ball += 0.35 * cSm(0.0013, 0.0006, length(vec2(e.x * sign(vBind.x) - 0.0018, e.y - 0.0016))) * cSm(0.0016, 0.0008, aaB); ball = mix(ball, vec3(0.035, 0.022, 0.017), cSm(0.0012, 0.0024, aaB));
       cCol = mix(cCol, ball, open); cRough = mix(cRough, 0.2, open);
     }
     float edge = cSm(0.0172, 0.0125, abs(e.x)), lash = cBand(e.y - top - 0.0005, 0.0006 + wm * 0.0006, max(aaB * 0.6, 0.0006)) * edge;
     cCol = mix(cCol, vec3(0.02, 0.013, 0.011), lash * 0.85); cCol = mix(cCol, cCol * vec3(0.72, 0.56, 0.52), cBand(e.y - bot + 0.0005, 0.0008, max(aaB * 0.7, 0.0005)) * edge * (0.7 + wm * 0.3));
-    float cr = e.y - top - 0.0038 - 0.0012 * k; cCol *= 1.0 - 0.34 * cBand(cr, 0.0008, 0.0012) * edge; cG.y += 0.5 * cBand(cr, 0.0014, 0.0012) * sign(cr) * -edge;
+    float cr = e.y - top - 0.0038 - 0.0012 * k; float lidF = cSm(0.0011, 0.0005, aaB); cCol *= 1.0 - 0.34 * lidF * cBand(cr, 0.0008, 0.0012) * edge; cG.y += 0.5 * lidF * cBand(cr, 0.0014, 0.0012) * sign(cr) * -edge;
+    cCol *= 1.0 - 0.24 * cBand(y - 1.6495, 0.0035, 0.0045) * cSm(0.008, 0.017, ax) * cSm(0.052, 0.04, ax); // the brow's soft shade on the upper lid
     // Brows: short hairs leaning outwards, thinner towards the temple, with soft edges.
     float bu = clamp((ax - 0.0125) / 0.037, 0.0, 1.0), by = 1.6578 + 0.0062 * sin(bu * 2.1) - 0.0015 * bu, bw = (0.0040 - wm * 0.0015) * (1.0 - 0.6 * bu * bu), fb = cSm(0.0006, 0.00025, aaB);
     float bh = cNoise(vec3((ax - (y - by) * 1.3) * 900.0, y * 90.0, 7.0)), brow = cSm(bw + 0.0018, bw - 0.0016, abs(y - by) + (bh - 0.5) * 0.003 * fb) * cSm(0.0085, 0.0165, ax) * cSm(0.0525, 0.044, ax);
@@ -88,11 +93,11 @@ if (cSlot < 0.5) {
     if (wm > 0.5) cCol = mix(cCol, vec3(0.42, 0.012, 0.02), cSm(0.0034, 0.0026, length(vec2(vBind.x, y - 1.668))));
   }
 } else if (cSlot > 10.5 && cSlot < 11.5) { // eyeball
-  vec2 e = vec2(ax - 0.031, vBind.y - 1.6397); float sg = sign(vBind.x), r = length(vec2(e.x - vAux.z * 0.0042 * sg, e.y - 0.0007)), an = atan(e.y, e.x);
-  cCol = vec3(0.52, 0.475, 0.435) * mix(vec3(1.0), vec3(0.95, 0.72, 0.66), cSm(0.006, 0.013, abs(e.x)));
-  float ir = cSm(0.0060, 0.0053, r); cCol = mix(cCol, mix(vec3(0.085, 0.036, 0.014), vec3(0.03, 0.013, 0.006), 0.5 + 0.5 * sin(an * 23.0)) * (0.6 + 0.8 * cSm(0.0052, 0.0028, r)), ir); cCol = mix(cCol, vec3(0.008), max(cBand(r - 0.0055, 0.0005, 0.0005) * 0.7, cSm(0.0025, 0.0020, r)));
-  cCol *= mix(0.38, 1.0, cSm(0.0058, 0.0012, e.y)) * mix(0.6, 1.0, cSm(0.0150, 0.0095, abs(e.x))) * mix(0.75, 1.0, cSm(-0.005, -0.002, e.y)); // the lids' shadow
-  cCol += vec3(0.55) * cSm(0.0013, 0.0006, length(vec2(e.x * sg - 0.0018, e.y - 0.0028))); cRough = 0.12;
+  vec2 e = vec2(ax - 0.031, vBind.y - 1.6397); float sg = sign(vBind.x), r = length(vec2(e.x - vAux.z * 0.0036 * sg, e.y - 0.0003)), an = atan(e.y, e.x);
+  cCol = vec3(0.36, 0.325, 0.29) * mix(vec3(1.0), vec3(0.95, 0.72, 0.66), cSm(0.006, 0.013, abs(e.x)));
+  float ir = cSm(0.0070, 0.0062, r); cCol = mix(cCol, mix(vec3(0.09, 0.037, 0.014), vec3(0.05, 0.02, 0.008), 0.5 + 0.5 * sin(an * 23.0)) * (0.6 + 0.8 * cSm(0.0060, 0.0032, r)), ir); cCol = mix(cCol, vec3(0.008), max(cBand(r - 0.0064, 0.0005, 0.0005) * 0.7, cSm(0.0030, 0.0025, r)));
+  cCol *= mix(0.32, 1.0, cSm(0.0046, 0.0010, e.y)) * mix(0.6, 1.0, cSm(0.0150, 0.0095, abs(e.x))) * mix(0.75, 1.0, cSm(-0.005, -0.002, e.y)); // the lids' shadow
+  cCol += vec3(0.6) * cSm(0.0013, 0.0007, length(vec2(e.x * sg - 0.0019, e.y - 0.0016))) + vec3(0.12) * cSm(0.0014, 0.0005, length(vec2(e.x * sg + 0.0021, e.y + 0.0020))); cRough = 0.12;
 } else if (cSlot > 12.5) { cCol = mix(cCol * 1.25, vec3(0.5, 0.3, 0.25), 0.35); cRough = 0.32; // nails
 } else if ((cSlot > 3.5 && cSlot < 4.5) || (cSlot > 9.5 && cSlot < 10.5)) {
   bool beard = cSlot > 9.0;
@@ -101,10 +106,10 @@ if (cSlot < 0.5) {
   float s1 = dot(p, per), s2 = dot(p, dir), wv = 0.004 * sin(s2 * 60.0 + s1 * 20.0);
   vec4 n1 = cNd(vec3((p.x + wv) * 150.0, (s1 + wv) * 150.0, s2 * 8.0)), n0 = cNd(vec3((p.x + wv) * 52.0, (s1 + wv) * 52.0, s2 * 5.0 + 3.0)), n2 = cNd(vec3((p.x + wv) * 620.0, (s1 + wv) * 620.0, s2 * 30.0 + 9.0));
   float f1 = cSm(0.0028, 0.0012, aaB), f2 = cSm(0.0006, 0.00025, aaB), h1 = mix(0.5, n1.x, f1), h2 = mix(0.5, n2.x, f2);
-  if (beard) { if (cFrac < 0.42 + 0.3 * f2 * (n2.x - 0.5)) discard; cCol *= 0.55 + 0.45 * cFrac; }
+  if (beard) { if (cFrac < 0.42 + 0.34 * f2 * (n2.x - 0.5) + 0.12 * f1 * (n1.x - 0.5)) discard; cCol = mix(vec3(0.05, 0.03, 0.022), cCol, cSm(0.3, 0.85, cFrac)); }
   else if (cFrac < 0.5) { float hh = vBind.y - cLine(abs(atan(vBind.x, -vBind.z - 0.004)), cFlag, cPat / 3.0); if (hh < (mix(0.5, n2.x * 0.55 + n1.x * 0.45, max(f2, 0.35 * f1)) - 0.62) * 0.012) discard; }
-  cG += ((n0.y * vec3(1, 0, 0) + n0.z * per) * 0.16 + (n1.y * vec3(1, 0, 0) + n1.z * per) * 0.34 * f1 + (n2.y * vec3(1, 0, 0) + n2.z * per) * 0.22 * f2);
-  cCol *= (0.7 + 0.6 * n0.x) * (0.4 + 1.2 * h1) * (0.62 + 0.76 * h2); cRough = 0.5;
+  cG += ((n0.y * vec3(1, 0, 0) + n0.z * per) * 0.24 + (n1.y * vec3(1, 0, 0) + n1.z * per) * 0.5 * f1 + (n2.y * vec3(1, 0, 0) + n2.z * per) * 0.22 * f2);
+  cCol = (cCol + 0.006) * (0.5 + 1.0 * n0.x) * (0.25 + 1.5 * h1) * (0.5 + 1.0 * h2) + vec3(0.03, 0.021, 0.015) * cSm(0.58, 0.85, h1) * f1; cRough = 0.66;
 } else if (cSlot > 2.5 && cSlot < 3.5) { cRough = 0.5; if (vBind.y > 0.045) cCol *= 1.0 - 0.35 * cBand(vBind.z + 0.112, 0.0012, max(aaB, 0.0008)); }
 else if (cSlot > 6.5 && cSlot < 7.5) { cRough = 0.8; }
 else if (cSlot > 5.5 && cSlot < 6.5) { cRough = 0.42; }
@@ -117,9 +122,12 @@ else {
   float fA = cSm(0.011, 0.004, aaB), fB = cSm(0.006, 0.0022, aaB);
   vec3 kA = cArm ? vec3(16.0, 30.0, 26.0) : legs ? vec3(30.0, 7.0, 34.0) : vec3(34.0, mix(5.0, 24.0, cSm(1.18, 1.36, y)), 30.0), kB = vec3(18.0, 118.0, 34.0);
   float pA = dot(vec3(ax, q.yz), kA) + 5.0 * w1.x, pB = dot(vec3(ax, q.yz), kB) + 6.0 * w2.x, lA = cos(pA), lB = cos(pB); vec3 sgx = vec3(sign(q.x), 1.0, 1.0);
-  float aA = (cSlot > 11.5 ? 0.24 : 0.17) * stiff * cSm(0.25, 0.75, w2.x) * fA, aB = 0.42 * stiff * joint * cSm(0.15, 0.6, w1.x) * fB;
+  float aA = (cSlot > 11.5 ? 0.3 : 0.29) * stiff * cSm(0.2, 0.7, w2.x) * fA, aB = 0.52 * stiff * joint * cSm(0.1, 0.55, w1.x) * fB;
   cG += aA * lA * (kA * sgx + 5.0 * w1.yzw * vec3(13.0, 6.0, 13.0)) / length(kA) + aB * lB * (kB * sgx + 6.0 * w2.yzw * vec3(23.0, 9.0, 23.0)) / length(kB);
-  cCol *= 1.0 - 0.9 * aA * (0.5 - 0.5 * sin(pA)) - 0.55 * aB * (0.5 - 0.5 * sin(pB)); cRough = 0.9;
+  { vec4 soft3 = cNd(q * 6.5 + 21.0); cG += soft3.yzw * 0.09; cCol *= 0.9 + 0.2 * soft3.x; } // broad, soft undulation: cloth is never one flat tone
+  cCol *= 1.0 - 0.95 * aA * (0.5 - 0.5 * sin(pA)) - 0.6 * aB * (0.5 - 0.5 * sin(pB)); cRough = 0.9;
+  if (torso) cCol *= 1.0 - 0.38 * cSm(0.115, 0.165, ax) * cSm(1.41, 1.3, y) * cSm(0.95, 1.06, y); else if (cArm) cCol *= 1.0 - 0.3 * cSm(0.205, 0.17, ax) * cSm(1.42, 1.34, y); // shade where the arm hangs against the body
+  if (legs) cCol *= 1.0 - 0.4 * cSm(0.05, 0.01, ax) * cSm(0.92, 0.84, y);
   float fine = cSm(0.00046, 0.0002, aaB), cu = cArm ? q.z + ax : 0.15 * asin(clamp(q.x / 0.19, -1.0, 1.0)) * 1.15 + step(0.0, q.z) * 0.012, soft = clamp(aaB * 60.0, 0.05, 0.5), seam = max(aaB, 0.0007);
   // Weave, up close.
   { float wa = (q.x + q.z) * 2900.0, wb = y * 2900.0; cCol *= 1.0 + 0.09 * fine * sin(wa) * sin(wb); cG += 0.05 * fine * vec3(cos(wa), cos(wb), cos(wa)); }
@@ -169,7 +177,7 @@ diffuseColor.rgb = cCol;`;
 const BUMP = /* glsl */`#include <normal_fragment_maps>
 { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection, lim = 0.7 * max(length(sx), length(sy));
   normal = normalize(abs(det) * normal - sign(det) * (clamp(dot(cG, dFdx(vBind)), -lim, lim) * r1 + clamp(dot(cG, dFdy(vBind)), -lim, lim) * r2) + normal * 1e-9);
-  if (cSlot < 0.5) normal = normalize(normal + viewMatrix[1].xyz * 0.32 - normalize(-vViewPosition) * 0.12); } // light bleeds round skin`;
+  if (cSlot < 0.5) normal = normalize(normal + viewMatrix[1].xyz * 0.16 - normalize(-vViewPosition) * 0.06); } // light bleeds round skin`;
 
 export function characterDetail(sh) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind; varying vec3 vAux; varying float vFill;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position; vAux = getBoneMatrix(21.0)[3].xyz; vFill = getBoneMatrix(21.0)[2].x;');

@@ -45,19 +45,20 @@ export const CSS = `
 .heat.cool svg.lit { opacity: .55; }
 .heat p { margin: .2em 0 0; font-size: 1.05em; font-weight: 600; }
 
-/* --- bottom left: weapon and street plates --- */
-.bl { position: absolute; left: 1.6em; bottom: 1.5em; display: flex; flex-direction: column; align-items: flex-start; gap: .8em; }
-.gun { display: flex; align-items: center; gap: .9em; background: linear-gradient(90deg, ${C.ink}d9, ${C.ink}a8 75%, ${C.ink}00); padding: .5em 2.6em .5em .8em; }
+/* --- bottom left: street plates over the arch map --- */
+.bl { position: absolute; left: 1.3em; bottom: 1.2em; display: flex; flex-direction: column; align-items: flex-start; gap: .8em; }
+.gun { display: flex; align-items: center; gap: .9em; justify-content: flex-end; text-align: right; background: linear-gradient(270deg, ${C.ink}d9, ${C.ink}a8 75%, ${C.ink}00); padding: .5em .8em .5em 2.6em; }
 .gun svg { width: 5.6em; height: 2.1em; color: ${C.cream}; }
 .gun .n:empty { display: none; } .gun .n { font-size: 1.95em; font-weight: 700; line-height: 1; } .gun .n small { font-size: .56em; color: ${C.dim}; font-weight: 600; margin-left: .35em; }
 .gun .n.low { color: ${C.hibiscus}; } .gun .w { font-size: .98em; color: ${C.dim}; font-weight: 600; margin-top: .1em; }
-.gun .rl { height: .22em; background: ${C.lamp}; transform-origin: 0 50%; margin-top: .25em; }
+.gun .rl { height: .22em; background: ${C.lamp}; transform-origin: 100% 50%; margin-top: .25em; }
 .place { opacity: 0; transform: translateX(-1em); transition: opacity .45s, transform .45s cubic-bezier(.2,.8,.2,1); } .place.on { opacity: 1; transform: none; }
 .place h2 { margin: 0; font-size: 2.7em; font-weight: 700; line-height: .98; letter-spacing: -.01em; } .place h2 + p { margin: .15em 0 0; font-size: 1.3em; color: ${C.lamp}; font-weight: 600; }
 .plate { display: inline-block; background: ${C.plate}; color: #fff; font-weight: 700; font-size: 1.15em; padding: .3em .85em .32em; border: .14em solid #fff; outline: .16em solid ${C.plate}; border-radius: .18em; box-shadow: 0 .2em .6em #0008; margin: .16em; }
 
-/* --- bottom right: arch map and speed fan --- */
-.br { position: absolute; right: 1.3em; bottom: 1.2em; display: flex; align-items: flex-end; gap: .9em; }
+/* --- bottom right: speed fan over the weapon --- */
+.br { position: absolute; right: 1.3em; bottom: 1.2em; display: flex; flex-direction: column; align-items: flex-end; gap: .7em; }
+.mapbox { width: 18em; }
 .mini { width: 18em; height: 19.6em; display: block; }
 .sill { background: ${C.ink}e8; display: flex; justify-content: space-between; padding: .25em 1.2em .35em; font-size: 1.05em; font-weight: 700; margin: -.1em .1em 0; }
 .sill svg { width: .95em; height: .95em; vertical-align: -.1em; margin-right: .3em; } .sill .h { color: #ffd58a; } .sill .h.low { color: ${C.hibiscus}; } .sill .a { color: ${C.sea}; }
@@ -66,18 +67,18 @@ export const CSS = `
 .fan .v { font-size: 1.05em; font-weight: 600; } .fan .r { font-size: .98em; color: ${C.lamp}; font-weight: 600; min-height: 1.3em; }
 
 /* --- centre --- */
-.bc { position: absolute; left: 41.5%; bottom: 2.4em; transform: translateX(-50%); width: 33em; max-width: 40vw; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .8em; }
+.bc { position: absolute; left: 51%; bottom: 2.4em; transform: translateX(-50%); width: 33em; max-width: 40vw; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .8em; }
 .sub { font-size: 1.42em; font-weight: 500; background: ${C.ink}c9; padding: .35em .9em .42em; display: none; line-height: 1.3; font-family: "Segoe UI", system-ui, sans-serif; } .sub.on { display: inline-block; } .sub b { color: ${C.lamp}; font-weight: 700; margin-right: .45em; }
 .prompt { display: none; align-items: center; gap: .65em; font-size: 1.25em; font-weight: 600; background: ${C.ink}d6; padding: .35em .95em .35em .4em; } .prompt.on { display: flex; }
 kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em; text-align: center; background: ${C.cream}; color: ${C.ink}; padding: .1em .45em .14em; border-bottom: .16em solid ${C.lamp}; }
 .xh { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: none; } .xh.on { display: block; }
 .xh i { position: absolute; width: .17em; height: .75em; background: #fff; box-shadow: 0 0 0 1px ${C.ink}cc; left: -.085em; top: 0; transform-origin: 50% 0; }
 .xh u { position: absolute; width: .26em; height: .26em; border-radius: 50%; background: ${C.lamp}; left: -.13em; top: -.13em; box-shadow: 0 0 0 1px ${C.ink}; }
-.hm { position: absolute; left: 50%; top: 50%; width: 2.6em; height: 2.6em; margin: -1.3em; opacity: 0; background: linear-gradient(45deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, #fff 47% 53%, transparent 53%); -webkit-mask: radial-gradient(circle, transparent 38%, #000 39%); mask: radial-gradient(circle, transparent 38%, #000 39%); }
+.hm { position: absolute; left: 50%; top: 50%; width: 3.4em; height: 3.4em; margin: -1.7em; filter: drop-shadow(0 0 1px #000); opacity: 0; background: linear-gradient(45deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, #fff 47% 53%, transparent 53%); -webkit-mask: radial-gradient(circle, transparent 38%, #000 39%); mask: radial-gradient(circle, transparent 38%, #000 39%); }
 .hm.kill { background: linear-gradient(45deg, transparent 45%, ${C.hibiscus} 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, ${C.hibiscus} 45% 55%, transparent 55%); }
 .hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, #d0202099 100%); box-shadow: inset 0 0 5em #d02020aa; } .hurt.steel { background: radial-gradient(ellipse at center, transparent 45%, #35c4b577 100%); box-shadow: inset 0 0 5em #35c4b588; }
 .sill .h { transition: transform .2s; } .sill .h.hit { color: ${C.hibiscus}; transform: scale(1.35); transform-origin: 0 60%; }
-.from { position: absolute; left: 50%; top: 50%; width: 22em; height: 22em; margin: -11em; opacity: 0; } .from::before { content: ''; position: absolute; left: 50%; top: 0; width: 7em; height: 1.1em; margin-left: -3.5em; background: ${C.hibiscus}; clip-path: polygon(50% 0, 100% 100%, 50% 45%, 0 100%); }
+.from { position: absolute; left: 50%; top: 50%; width: 15em; height: 15em; margin: -7.5em; opacity: 0; border-radius: 50%; background: conic-gradient(from -26deg, transparent, ${C.hibiscus} 18deg 34deg, transparent 52deg); -webkit-mask: radial-gradient(closest-side, transparent 90%, #000 91%); mask: radial-gradient(closest-side, transparent 90%, #000 91%); }
 .count { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 10em; font-weight: 700; line-height: 1; opacity: 0; color: ${C.cream}; } .count.go { animation: punch .95s forwards; }
 
 /* --- the job ticket --- */
@@ -119,7 +120,7 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 .url { font-family: ui-monospace, Consolas, monospace; font-size: 1.05em; background: #ffffff12; padding: .7em 1em; user-select: text; word-break: break-all; max-width: 40em; }
 .fullmap { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; display: block; }
 .legend { position: absolute; right: 1.8em; top: 1.6em; background: ${C.ink}ee; padding: 1.1em 1.5em 1.2em 1.2em; width: 18.5em; border-top: .3em solid ${C.lamp}; }
-.legend h2 { margin: 0 0 .5em; font-size: 1.7em; } .legend div { display: flex; align-items: center; gap: .7em; font-size: 1.12em; padding: .16em 0; } .legend i { width: 1.55em; height: 1.55em; display: grid; place-content: center; color: ${C.ink}; } .legend i svg { width: 1.2em; height: 1.2em; display: block; }
+.legend h2 { margin: 0 0 .5em; font-size: 1.7em; } .legend div { display: flex; align-items: center; gap: .7em; font-size: 1.12em; padding: .16em 0; } .legend i { width: 1.55em; height: 1.55em; display: grid; place-content: center; color: ${C.ink}; } .legend i svg { width: 1.2em; height: 1.2em; display: block; } .legend img { width: 2.1em; height: 2.1em; margin: -.2em; }
 .keys { position: absolute; left: 1.8em; bottom: 1.4em; background: ${C.ink}ee; padding: .5em 1em; font-size: 1.12em; } .keys kbd { margin: 0 .3em 0 .9em; } .keys kbd:first-child { margin-left: 0; }
 .shop { position: absolute; left: 7%; top: 14%; width: 40em; background: ${C.ink}f5; padding: 0 0 1.2em; clip-path: ${step('.5em', '.25em')}; }
 .shop header { padding: 1.2em 1.7em 1em; color: ${C.ink}; } .shop header h2 { margin: 0; font-size: 2.35em; font-weight: 700; line-height: 1; letter-spacing: -.01em; } .shop header p { margin: .35em 0 0; font-size: 1.15em; font-weight: 600; }
@@ -149,13 +150,14 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 @media (max-width: 860px), (max-aspect-ratio: 8/5) {
   .ticket { font-size: .72em; left: 57%; }
   .tl { width: 21em; } .job { padding-right: 1.5em; }
-  .br { flex-direction: column; align-items: flex-end; gap: .3em; font-size: .85em; }
-  .bl { max-width: 17em; } .place h2 { font-size: 2em; }
+  .br { gap: .3em; font-size: .85em; } .mapbox { font-size: .85em; }
+  .bl { max-width: 24em; gap: .4em; } .place h2 { font-size: 1.8em; }
   .bc { left: 50%; width: calc(100vw - 38em); max-width: none; bottom: 1.5em; }
   .menu nav { left: 4%; top: 9%; width: 15em; } .pane { left: calc(4% + 17em); top: 9%; right: 3%; bottom: 5%; }
   .menu nav button { font-size: 1.35em; } .brand { font-size: 2.6em; margin-bottom: .7em; }
   .set label { width: 8em; } .set input { width: 11em; } .shop { left: 3%; top: 5%; } .down h1 { font-size: 6.6em; }
 }
+@media (max-height: 420px) and (min-aspect-ratio: 8/5) { .bc { left: 50%; width: 27em; } .bl { gap: .2em; } .place h2 { font-size: 1.5em; } .place h2 + p { display: none; } .plate { font-size: 1em; } }
 @media (max-height: 420px) { .pane { top: 5%; bottom: 3%; } .pane h2 { margin-bottom: .35em; } .pane .keymap table { font-size: 1.02em; } .cols.keymap { gap: .5em 1.5em; } }
 @media (prefers-reduced-motion: reduce) { #ui *, #ui *::before { animation-duration: .01s !important; transition: none !important; } }
 `;

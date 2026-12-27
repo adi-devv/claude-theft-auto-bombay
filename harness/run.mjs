@@ -237,6 +237,10 @@ async function main() {
       '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
       '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', '--no-default-browser-check',
       '--hide-scrollbars', '--force-device-scale-factor=1',
+      // Development runs ask a dual-GPU laptop for its discrete GPU, to go faster. The game is a
+      // website for ordinary machines: scored round captures set HARNESS_GPU=integrated, so
+      // performance is always measured on the integrated GPU, as in rounds 1–4.
+      ...(process.env.HARNESS_GPU === 'integrated' ? [] : ['--force_high_performance_gpu']),
     ],
   });
   const results = [];

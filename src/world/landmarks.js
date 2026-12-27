@@ -1,7 +1,7 @@
 // Hero landmarks. Each is written into its own Geo (one mesh, one draw call) in local space:
 // +X right, front facade faces −Z, origin at the footprint centre, y = 0 at footpath level.
 import { Geo, rgb } from './geo.js';
-import { H, arcadeBlock, giantWheel, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
+import { H, arcadeBlock, edwardBlock, giantWheel, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
 import { I, blackHorse, wellington, portMemorial, gatehouse, runFountains } from './lm-icons.js';
 
 // ---------- shared vocabulary ----------
@@ -172,6 +172,8 @@ B.bmc = (g, k, l, box) => {
     const ex = s < 0 ? x0 : x1; k.mass(ex - 3.6, -1.6, ex + 3.6, 7, 0, 30, 'gothic', S, { bw: 3.6, fh: 6, lit: 0.4, seed: 6 }); g.mat('banded', S).gable(ex - 3.8, -1.9, ex + 3.8, 7, 30, 5.5, 'z', 4, true);
     for (const x of [ex - 3.6, ex + 3.6]) k.turret(x, -1.4, 1.5, 0, 33, { cap: 'onion', capH: 2.6, col: S, capCol: T, finial: 2 });
     for (let i = 1; i < 5; i++) k.pinnacle(x0 + i * 5.2, -0.4, 27.2, 4, T, 0.65);
+    { const m = (x0 + x1) / 2 - s * 1.5; g.mat('gothic', S, { lit: 0.5, seed: 8 }).box(m - 3.4, 5.8, -2.6, m + 3.4, 31, 3, 5, { bottom: true, top: false }); g.mat('banded', S).gable(m - 3.8, -3.0, m + 3.8, 8, 31, 6.5, 'z', 4, true); g.mat('rose', S, { lit: 0.8 }).wall(m + 1.7, -3.1, m - 1.7, -3.1, 31.2, 34.6, 1, 1); for (const x of [m - 3.5, m + 3.5]) k.turret(x, -2.6, 1.05, 5.4, 34, { cap: 'onion', capH: 2, col: S, capCol: T, finial: 1.6 }); g.mat('ashlar', T); for (const y of [11, 21.6, 30.6]) g.box(m - 3.7, y, -2.95, m + 3.7, y + 0.5, 0, 3, { bottom: true });
+      for (const x of [m - 7.6, m + 7.6]) { g.mat('gothic', S, { lit: 0.6 }).box(x - 1.5, 27, 0.4, x + 1.5, 30.6, 5, 4, { top: false }); g.mat('ashlar', T).gable(x - 1.8, 0, x + 1.8, 6, 30.6, 2.8, 'z', 4, true); } }
     g.pop();
   }
   // Central tower: porch, belfry, bulbous dome.
@@ -242,7 +244,7 @@ B.rajabai = (g, k, l, box) => {
 };
 
 B.highcourt = (g, k, l, box) => {
-  const S = '#6b665f', T = '#d6c8a8', SL = '#4d5257'; g.flood(0.62, 6);
+  const S = '#a89c88', T = '#eadfc4', SL = '#6a6f74'; g.flood(0.62, 6);
   k.mass(-55, -14, 55, 16, 0, 22, 'gothic', S, { bw: 4.2, fh: 5.5, lit: 0.36, seed: 6, front: false, roof: null });
   // Pale-trimmed galleries, floor on floor.
   for (const [a, b] of [[-46, -13], [13, 46]]) { k.arches(a, b, 0, 6.2, 8, -17, { col: S, layer: 'ashlar', depth: 0.9, back: 2 }); g.mat('verandah', S, { lit: 0.5, seed: 9 }).wall(b, -16, a, -16, 6.4, 22, 8, 3); g.mat('ashlar', T); for (const y of [6, 11.4, 16.6, 21.7]) g.box(a, y, -17.3, b, y + 0.45, -14, 3, { back: false, bottom: true }); g.mat('roof', '#8f877a').floor(a, -17, b, -14, 22); for (let x = a + 2; x < b; x += 4.1) k.pinnacle(x, -16.8, 22.1, 3, T, 0.5); }
@@ -252,7 +254,8 @@ B.highcourt = (g, k, l, box) => {
     k.mass(s * 50.5 - 5, -19, s * 50.5 + 5, 16, 0, 25, 'gothic', S, { bw: 5, fh: 6.2, lit: 0.36, seed: 3 }); g.mat('ribs', SL).hip(s * 50.5 - 5, -19, s * 50.5 + 5, 16, 25, 9, 4.6, 3, 0.4); for (const x of [-5, 5]) k.turret(s * 50.5 + x, -19, 1.4, 0, 28, { col: S, capH: 6, capCol: T, capLayer: 'ashlar' });
   }
   // Two octagonal towers with conical caps beside the central tower.
-  for (const x of [-12.5, 12.5]) { g.mat('gothic', S, { lit: 0.4, seed: 4 }).prism(x, -16.4, 3.5, 0, 35, 8, 0.7, 6); for (const y of [11, 22, 34.6]) g.mat('ashlar', T).prism(x, -16.4, 3.95, y, y + 0.55, 8, 0.6, 0.2); g.mat('ashlar', T).spire(x, -16.4, 3.9, 35.2, 12, 8); k.statue(x, 46.4, -16.4, 2.8, T); }
+  for (const x of [-14.6, 14.6]) { g.mat('gothic', S, { lit: 0.4, seed: 4 }).prism(x, -17, 4.0, 0, 46, 8, 0.7, 8); for (const y of [11, 22, 33.5, 45.6]) g.mat('ashlar', T).prism(x, -17, 4.5, y, y + 0.6, 8, 0.6, 0.2); g.mat('jali', T).prism(x, -17, 4.4, 46.2, 47.4, 8, 1, 1); g.mat('ashlar', T).spire(x, -17, 3.9, 46.4, 15, 8); k.statue(x, 60.6, -17, 3, T); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; k.pinnacle(x + Math.sin(a) * 4.2, -17 + Math.cos(a) * 4.2, 46.2, 3.4, T, 0.5); } }
+  g.mat('gothic', S, { lit: 0.4, seed: 7 }); for (const x of [-13.2, 9]) g.wall(x + 4.2, -14, x, -14, 0, 22, 1, 4);
   k.mass(-9, -18, 9, 4, 0, 44, 'gothic', S, { bw: 4.5, fh: 6.6, lit: 0.4, seed: 12, front: false, roof: null }); g.mat('gothic', S, { lit: 0.55, seed: 8 }).wall(9, -18, -9, -18, 10, 44, 4, 5); k.arches(-9, 9, 0, 10, 3, -18.8, { col: S, layer: 'ashlar', depth: 1, k: 0.9 });
   for (const y of [10, 23, 43.4]) k.cornice(-9, -18, 9, 4, y, 0.6, 0.5, T, 'ashlar'); for (const x of [-9, 9]) for (const z of [-18, 4]) k.turret(x, z, 1.5, 24, 47, { col: S, capH: 6, capCol: T, capLayer: 'ashlar' }); k.parapet(-9, -18, 9, 4, 44, 1.4, T);
   // Steep slate spire roof with a gabled dormer on each face, pinnacles and a flag.
@@ -392,7 +395,9 @@ export const kalaGhoda = (g, colliders, x, z, heading) => blackHorse(g, collider
 
 // Works that belong to a landmark's setting; they share its mesh, so they cost no draw call.
 const SETTING = {
-  regal_cinema(g, k, c) { const s = c.site(22, 574, 13, 8, 1.47, 'causeway_block', 26); if (s) arcadeBlock(g, k, s.box, 13, 8, { S: '#efdcae', T: '#fffaf0', D: '#a8432c', h: 15.8, bay: 4.2, onion: false, arch: 0.5, wall: 'verandah' }); g.at(32, 0.14, 410, 0); wellington(g); c.colliders.addCircle(32, 410, 6.6, { y1: 8, tag: 'landmark', ref: { id: 'regal_cinema' } }); c.lamp(32, 402); c.lamp(32, 418); },
+  regal_cinema(g, k, c) { const s = c.site(22, 574, 13, 8, 1.47, 'causeway_block', 26); if (s) arcadeBlock(g, k, s.box, 13, 8, { S: '#efdcae', T: '#fffaf0', D: '#a8432c', h: 15.8, bay: 4.2, onion: false, arch: 0.5, wall: 'verandah', awn: 1 });
+    for (const [x, z, hd, hw, o] of [[74, 566, -1.65, 12, { S: '#e9b98a', T: '#fff4dc', D: '#3f7f6c', h: 15.8, arch: 0.5, wall: 'shutter', awn: 2 }], [26, 690, 1.47, 11, { S: '#cfd8c4', T: '#fffaf0', D: '#b5503a', h: 15.8, arch: 0.85, wall: 'verandah', awn: 3 }], [84, 688, -1.67, 11, { S: '#f0d38c', T: '#fff8e6', D: '#8a3a2c', h: 20.2, arch: 0.5, wall: 'archwin', awn: 4 }]]) { const b = c.site(x, z, hw, 8, hd, 'causeway_block', 16); if (b) arcadeBlock(g, k, b.box, hw, 8, { bay: 4.2, onion: false, ...o }); }
+    g.at(32, 0.14, 410, 0); wellington(g); c.colliders.addCircle(32, 410, 6.6, { y1: 8, tag: 'landmark', ref: { id: 'regal_cinema' } }); c.lamp(32, 402); c.lamp(32, 418); },
   // Two arcaded Gothic blocks facing each other across D. N. Road, below the Flora end.
   flora_fountain(g, k, c) { for (const [x, z, hd, o] of [[60, -166, 2.06, { S: '#d9b27c', T: '#f4e4bd', D: '#b5503a' }], [104, -146, 5.2, { S: '#a99478', T: '#eadcb8', D: '#8d8f86' }]]) { const s = c.site(x, z, 17, 9, hd, 'dn_block', 26); if (s) arcadeBlock(g, k, s.box, 17, 9, o); } },
   townhall(g, k, c) { horniman(g, k, c.F, c.colliders, c.masses); c.lamp(205, 12); },
@@ -401,7 +406,9 @@ const SETTING = {
   eros(g, k, c) { const s = c.site(-438, -137, 11.5, 11.5, 4.712, 'soona', 16); if (s) soona(g, k, s.box, 11.5); },
   gpo(g, k, c) { const s = c.site(330, -172, 17, 11, Math.PI, 'port_trust', 40); if (s) { portTrust(g, k, s.box, 17, 11); c.lamp(s.x - 8, s.z + 16); c.lamp(s.x + 8, s.z + 16); }
     const m = c.site(312, -164, 3.4, 3.4, 0, 'port_memorial', 30); if (m) { portMemorial(g, m.box); c.lamp(m.x, m.z, 0.35); }
-    const h = c.site(456, -150, 10.5, 5, -Math.PI / 2, 'ballard_gatehouse', 14); if (h) { gatehouse(g, k, h.box); c.lamp(h.x - 8, h.z, 0.3); } },
+    const h = c.site(456, -150, 10.5, 5, -Math.PI / 2, 'ballard_gatehouse', 14); if (h) { gatehouse(g, k, h.box); c.lamp(h.x - 8, h.z, 0.3); }
+    const P = Math.PI, looks = [['#f0dcae', '#fff6de', '#7fae9c'], ['#b98a70', '#fff0d6', '#6f7f86'], ['#d8d3c4', '#ffffff', '#7fae9c'], ['#e8bf83', '#fff4da', '#a8503a']];
+    [[402, -174, P], [316, -124, 0], [268, -172, P / 2], [346, -122, 0],[402, -122, 0], [342, -236, P / 2], [388, -224, -P / 2], [342, -296, P / 2], [390, -290, -P / 2]].forEach(([x, z, hd], i) => { const b = c.site(x, z, 13, 8, hd, 'ballard_block', 12); if (b) edwardBlock(g, k, b.box, 13, 8, looks[i % 4], 17.6 + (i % 3) * 4.2, i); }); },
   malabar(g, k, c) {
     let b = null;
     for (let x = -730; x <= -660; x += 3) for (let z = -930; z <= -850; z += 3) { if (c.map.zoneAt(x, z)?.id !== 'chowpatty' || c.F.outerDist(x, z) < 6) continue; const d = Math.hypot(x + 692, z + 880); if (!b || d < b[2]) b = [x, z, d]; }

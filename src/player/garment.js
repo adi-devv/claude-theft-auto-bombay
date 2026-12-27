@@ -7,7 +7,7 @@ const SPREAD = 0.5, C = Math.cos(SPREAD), S = Math.sin(SPREAD), JX = 0.185, JY =
 const { abs, max, min, sin } = Math;
 // Arm along the bind pose: height → centre x, radius across, radius front to back.
 const AX = [0.86, 0.2255, 0.9, 0.2245, 1.0, 0.221, 1.14, 0.215, 1.3, 0.199, 1.425, 0.18];
-const ARX = [0.86, 0.0255, 0.92, 0.0275, 0.98, 0.036, 1.06, 0.0425, 1.14, 0.0395, 1.24, 0.0425, 1.36, 0.0465, 1.425, 0.041];
+const ARX = [0.86, 0.0255, 0.92, 0.0275, 0.98, 0.036, 1.06, 0.0425, 1.14, 0.0395, 1.24, 0.0425, 1.36, 0.0455, 1.425, 0.036];
 const ARZ = [0.86, 0.0215, 0.92, 0.0255, 0.98, 0.034, 1.06, 0.0415, 1.14, 0.0405, 1.24, 0.049, 1.36, 0.0545, 1.425, 0.051];
 const SLEEVE = { cap: 1.27, half: 1.175, three: 1.02, full: 0.893, none: 9 };
 
@@ -21,11 +21,11 @@ export function garmentField(o, kind = 'top') {
   const cx = hang && (o.tuck ? [1.03, 0.137 - f * 0.012, 1.075, 0.153 - f * 0.018, 1.2, 0.156 - f * 0.014] : o.kurta ? [0.56, 0.206 - f * 0.012, 0.9, 0.188 - f * 0.006, 1.05, 0.166 - f * 0.018, 1.2, 0.158 - f * 0.015] : jacket ? [0.9, 0.156, 0.945, 0.17, 1.2, 0.165] : f ? [0.86, 0.168, 1.05, 0.142, 1.2, 0.142] : [0.86, 0.168, 1.05, 0.163, 1.2, 0.16]);
   const cz = hang && (o.tuck ? [1.03, 0.1, 1.075, 0.113, 1.2, 0.113] : o.kurta ? [0.56, 0.158, 0.9, 0.142, 1.05, 0.12 - f * 0.012, 1.2, 0.116 - f * 0.01] : jacket ? [0.9, 0.114, 0.945, 0.13, 1.2, 0.123] : f ? [0.86, 0.12, 1.05, 0.1, 1.2, 0.106] : [0.86, 0.124, 1.05, 0.118, 1.2, 0.118]);
   const armD = (qx, qy, qz) => { // tube along the bound arm, rounded over the shoulder
-    const y = max(cut - 0.03, min(1.425, qy));
+    const y = max(cut - 0.03, min(1.41, qy));
     const slack = skin ? 0 : o.sleeve === 'full' ? 0.009 + 0.004 * ss(0.92, 1.0, y) - (o.cuff || jacket ? 0.004 * ss(0.945, 0.925, y) : 0) : 0.006 + 0.011 * ss(1.4, cut, y) * (f ? 0.5 : 1);
     const rx = track(y, ARX) * bulk + slack + (jacket ? 0.004 : 0), rz = track(y, ARZ) * bulk + slack + (jacket ? 0.004 : 0);
     const dx = qx - track(y, AX) + f * 0.013, dz = qz - 0.012 + (y < 1.14 ? (1.14 - y) * 0.05 : 0);
-    let d = (hypot(dx / rx, dz / rz, max(0, qy - 1.42) / 0.036) - 1) * min(rx, rz);
+    let d = (hypot(dx / rx, dz / rz, max(0, qy - 1.405) / 0.036) - 1) * min(rx, rz);
     if (!skin && y < 1.3) { const j = Math.exp(-(((y - 1.13) / 0.05) ** 2)); d += 0.0022 * j * sin(y * 150 + qz * 40) + 0.0014 * sin(y * 70 + dz * 45 + 1); }
     return smax(d, cut - qy, 0.007);
   };

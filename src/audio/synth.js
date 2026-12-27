@@ -17,7 +17,7 @@ export function createSynth(ctx) {
   function noise(out, t, { type = 'bandpass', f = 1000, f2 = null, q = 1, a = 0.002, d = 0.2, g = 1, src = white, rate = 1 }) {
     const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), v = ctx.createGain();
     s.buffer = src; s.loop = true; s.playbackRate.value = rate; fl.type = type; fl.Q.value = q;
-    fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + a + d);
+    fl.frequency.setValueAtTime(Math.min(f, ctx.sampleRate * 0.49), t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + a + d);
     env(v, t, a, g, d); s.connect(fl).connect(v).connect(out); s.start(t, rnd.next() * 1.5); s.stop(t + a + d + 0.05);
   }
   function tone(out, t, { type = 'sine', f = 440, f2 = null, a = 0.004, d = 0.2, g = 0.5, hold = 0, detune = 0 }) {
@@ -100,7 +100,7 @@ export function createSynth(ctx) {
     const s = S[name];
     if (!s) return false;
     const g = ctx.createGain(), lp = ctx.createBiquadFilter(), pn = ctx.createStereoPanner();
-    g.gain.value = gain; lp.type = 'lowpass'; lp.frequency.value = 18000 * Math.pow(0.05, far) + 300; pn.pan.value = Math.max(-1, Math.min(1, pan));
+    g.gain.value = gain; lp.type = 'lowpass'; lp.frequency.value = Math.min(ctx.sampleRate * 0.49, 18000 * Math.pow(0.05, far) + 300); pn.pan.value = Math.max(-1, Math.min(1, pan));
     g.connect(lp).connect(pn).connect(out);
     let send = null;
     if (reverb && s.wet) { send = ctx.createGain(); send.gain.value = s.wet * (0.45 + far * 0.7); lp.connect(send).connect(reverb); }

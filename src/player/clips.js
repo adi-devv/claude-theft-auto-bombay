@@ -35,29 +35,34 @@ function ground(extra = 0) {
 }
 
 // Locomotion from standing to sprint. ph in cycles, v in m/s.
-export const strideLength = (v) => (v < 2 ? 1.0 + 0.32 * v / 1.4 : lerp(1.46, 3.3, ss(1.6, 6.4, v)));
+export const strideLength = (v) => (v < 2 ? 1.0 + 0.32 * v / 1.4 : lerp(1.46, 3.65, ss(1.6, 7.2, v)));
+// Per way of walking (looks.js BUILD): step, arm swing, elbow, lean, sway, knee bend, feet apart, arms out.
+const STYLE = [[1.08, 1.3, 0.34, 0.045, 0.9, 0, 0.02, -0.055], [0.95, 0.85, 0.14, 0, 1.5, 0, 0.02, -0.06], [0.9, 0.75, 0.22, -0.035, 2.1, 0.05, 0.065, 0.0], [0.68, 0.45, 0.5, 0.17, 1.2, 0.16, 0.045, -0.04]];
+export const stepOf = (g, v) => lerp(STYLE[g || 0][0], 1, ss(1.7, 2.6, v));
 function gait(ph, v, s) {
+  const Y = STYLE[s.g || 0], sty = 1 - ss(1.7, 2.6, v), step = lerp(1, Y[0], sty);
   const run = ss(1.9, 3.2, v), spr = ss(3.9, 5.7, v), wk = min(1.25, max(0.25, v / 1.45));
-  const A = lerp(0.4 * wk, lerp(0.64, 0.84, spr), run), bias = lerp(0.05, lerp(0.22, 0.34, spr), run);
+  const A = lerp(0.4 * wk * step, lerp(0.64, 0.84, spr), run), bias = lerp(0.05, lerp(0.22, 0.34, spr), run);
   for (const [T, S, F, o] of [[B.thighR, B.shinR, B.footR, 0], [B.thighL, B.shinL, B.footL, PI]]) {
     const th = ph * TAU + o, sw = max(0, cos(th + 0.25)), st = max(0, -cos(th));
     const a = bias + A * sin(th);
-    const kn = lerp(0.08 + 0.82 * wk * pow(max(0, cos(th - 0.12)), 1.5) + 0.12 * st, 0.32 + lerp(1.25, 1.75, spr) * pow(sw, 1.15) + 0.25 * st, run);
+    const kn = lerp(0.08 + Y[5] + 0.82 * wk * step * pow(max(0, cos(th - 0.12)), 1.5) + 0.12 * st, 0.32 + lerp(1.25, 1.75, spr) * pow(sw, 1.15) + 0.25 * st, run);
     const off = pow(max(0, -sin(th)), 3); // toe-off
-    set(T, a, 0, (T === B.thighR ? 1 : -1) * 0.02); set(S, -kn);
+    set(T, a + Y[5] * 0.5 * sty, 0, (T === B.thighR ? 1 : -1) * lerp(0.02, Y[6], sty)); set(S, -kn);
     set(F, clamp(-(a - kn) * (0.75 - 0.45 * sw) - off * lerp(0.35, 0.6, run) + 0.16 * pow(max(0, sin(th)), 4) * (1 - run), -0.9, 0.6));
   }
-  const w = ph * TAU, sw = sin(w), arm = lerp(0.36 * wk, lerp(0.62, 0.95, spr), run), el = lerp(0.24, lerp(1.35, 1.6, spr), run);
-  set(B.armR, -arm * sw - 0.02 * run, 0, lerp(0.05, 0.16, run)); set(B.armL, arm * sw - 0.02 * run, 0, -lerp(0.05, 0.16, run));
+  const w = ph * TAU, sw = sin(w), arm = lerp(0.36 * wk * Y[1], lerp(0.62, 0.95, spr), run), el = lerp(Y[2], lerp(1.35, 1.6, spr), run);
+  const out = lerp(s.female || s.wide ? max(Y[7], -0.02) : Y[7], 0.16, run); // the shoulders are wider than the hips: hanging arms come in a little
+  set(B.armR, -arm * sw - 0.02 * run + Y[3] * 0.8 * sty, 0, out); set(B.armL, arm * sw - 0.02 * run + Y[3] * 0.8 * sty, 0, -out);
   set(B.foreR, el - 0.28 * sw * lerp(0.6, 1, run), 0, -0.12 * run); set(B.foreL, el + 0.28 * sw * lerp(0.6, 1, run), 0, 0.12 * run);
   set(B.handR, 0.05); set(B.handL, 0.05);
-  const lean = lerp(0.02, lerp(0.11, 0.24, spr), run);
-  set(B.hips, -lean * 0.4, 0.1 * sw * lerp(0.8, 1.4, run) * wk, 0.035 * cos(w) * lerp(1, 0.6, run));
-  set(B.spine, -lean * 0.4, -0.07 * sw * wk, -0.03 * cos(w)); set(B.chest, -lean * 0.4, -0.13 * sw * lerp(0.7, 1.4, run) * min(1, wk), 0);
+  const lean = lerp(0.02 + Y[3], lerp(0.11, 0.24, spr), run);
+  set(B.hips, -lean * 0.4, 0.1 * sw * lerp(0.8, 1.4, run) * wk, 0.035 * cos(w) * lerp(Y[4], 0.6, run));
+  set(B.spine, -lean * 0.4, -0.07 * sw * wk, -0.03 * cos(w) * lerp(Y[4], 1, run)); set(B.chest, -lean * 0.4, -0.13 * sw * lerp(0.7, 1.4, run) * min(1, wk), 0);
   set(B.neck, lean * 0.4, 0.04 * sw); set(B.head, lean * 0.7, 0.05 * sw, 0);
   if (s.female && run < 0.5) { P[B.hips * 3 + 2] *= 1.7; }
   ground(run * lerp(0.035, 0.06, spr) * (0.5 - 0.5 * cos(2 * w + 0.6)));
-  P[HX] = 0.018 * cos(w) * (1 - run) * -1;
+  P[HX] = 0.018 * lerp(Y[4], 1, run) * cos(w) * (1 - run) * -1;
 }
 // Standing on one hip, breathing, shifting weight now and then. People other than the player
 // (seeded variety `s.v`) also fold their arms, put a hand on the hip or clasp them behind.
@@ -65,7 +70,7 @@ function stand(t, s, br = 1) {
   const b = sin(t * 1.5 + s.o), side = ss(-0.35, 0.35, sin(t * 0.21 + s.o * 2)), sw = side * 2 - 1, mid = 1 - abs(sw), l = br > 0 ? 1 : 0;
   set(B.hips, 0, 0.05 * sw * l, 0.055 * sw * l); set(B.spine, 0.012 * b * br - 0.01, 0, -0.05 * sw * l); set(B.chest, 0.02 * b * br - 0.012, 0.04 * sin(t * 0.23 + s.o) * l, -0.012 * sw * l);
   set(B.neck, -0.02); set(B.head, 0.02 * b - 0.02, 0.35 * sin(t * 0.31 + s.o * 3) * sin(t * 0.17) * l, 0.02 * sw * l);
-  arms(0.02 + 0.012 * b, 0.035, 0.26); add(B.armR, 0.04 * sw, -0.12); add(B.armL, -0.04 * sw, 0.12); set(B.handR, 0.1); set(B.handL, 0.1);
+  arms(0.02 + 0.012 * b, l ? (s.wide ? 0.0 : -0.04) : 0.035, l ? 0.17 : 0.26); add(B.armR, 0.04 * sw, -0.12); add(B.armL, -0.04 * sw, 0.12); set(B.handR, 0.1); set(B.handL, 0.1);
   const v = l ? s.v || 0 : 0, w = v ? ss(-0.2, 0.15, sin(t * 0.16 + s.o * 5)) : 0, g = (bn, x, y, z) => { P[bn * 3] = lerp(P[bn * 3], x, w); P[bn * 3 + 1] = lerp(P[bn * 3 + 1], y, w); P[bn * 3 + 2] = lerp(P[bn * 3 + 2], z, w); };
   if (v === 1) { g(B.armR, 0.42, 0, 0.05); g(B.foreR, 1.55, 0, -1.05); g(B.armL, 0.34, 0, -0.05); g(B.foreL, 1.42, 0, 1.05); }
   else if (v === 2) { g(B.armR, -0.28, 0, 0.62); g(B.foreR, 0.5, 0, -1.25); }
@@ -143,7 +148,7 @@ export const CLIPS = {
   punch: { dur: 0.46, f: (u, s, c) => { base(0, s, c); const L = c.count % 2, h = k(u, [0, 0, 0.18, -0.35, 0.42, 1, 0.6, 0.9, 1, 0]), g = 1 - abs(2 * u - 1) * 0.3; set(B.hips, -0.06, (L ? -1 : 1) * 0.35 * h, 0); set(B.spine, -0.08, (L ? -1 : 1) * 0.25 * h); set(B.chest, -0.1, (L ? -1 : 1) * 0.35 * h); set(B.head, 0.1, (L ? 1 : -1) * 0.6 * h);
     const hit = max(0, h), A = L ? B.armL : B.armR, F = L ? B.foreL : B.foreR, A2 = L ? B.armR : B.armL, F2 = L ? B.foreR : B.foreL, q = L ? -1 : 1; set(A, 0.35 * g + 1.2 * hit - 0.5 * max(0, -h), 0, q * (0.25 - 0.45 * hit)); set(F, 1.9 * g - 1.8 * hit); set(A2, 0.6 * g, 0, -q * 0.1); set(F2, 2.0 * g);
     if (c.speed < 0.3) { set(B.thighR, 0.35, 0, 0.1); set(B.shinR, -0.45); set(B.footR, 0.1); set(B.thighL, -0.2, 0, -0.1); set(B.shinL, -0.3); set(B.footL, 0.4); ground(); } } },
-  hit: { dur: 0.42, f: (u, s, c) => { base(0, s, c); const h = k(u, [0, 0, 0.2, 1, 1, 0]); add(B.spine, 0.28 * h, 0.2 * h * s.sg); add(B.chest, 0.25 * h, 0.3 * h * s.sg); add(B.head, 0.3 * h, -0.3 * h * s.sg); add(B.armR, 0.4 * h, 0, 0.5 * h); add(B.armL, 0.5 * h, 0, -0.4 * h); add(B.foreR, 0.6 * h); add(B.foreL, 0.7 * h); } },
+  hit: { dur: 0.42, f: (u, s, c) => { base(0, s, c); const h = 1.1 * k(u, [0, 0, 0.16, 1, 0.4, 0.7, 1, 0]); add(B.spine, 0.28 * h, 0.2 * h * s.sg); add(B.chest, 0.25 * h, 0.3 * h * s.sg); add(B.head, 0.3 * h, -0.3 * h * s.sg); add(B.armR, 0.4 * h, 0, 0.5 * h); add(B.armL, 0.5 * h, 0, -0.4 * h); add(B.foreR, 0.6 * h); add(B.foreL, 0.7 * h); } },
   fall: { dur: 0.75, hold: true, f: (u, s) => { stand(0, s, 0); const w = pow(u, 1.7); arms(0.9, 0.7, 0.6); set(B.thighR, 0.5 * sin(u * PI)); lie(min(1, w * 1.02), 1, s, s.sg); P[HY] += 0.1 * sin(u * PI); } },
   dead: { dur: 0.95, hold: true, f: (u, s) => { stand(0, s, 0); const kn = k(u, [0, 0, 0.4, 1, 1, 0]); set(B.thighR, 0.5 * kn); set(B.shinR, -1.3 * kn); set(B.thighL, 0.35 * kn); set(B.shinL, -1.1 * kn); set(B.spine, -0.2 * kn); arms(0.2, 0.3, 0.4); ground(); lie(ss(0.3, 1, u) ** 1.3, s.sg, s, s.sg); } },
   getUp: { dur: 1.15, f: (u, s) => { stand(0, s, 0); const w = 1 - ss(0.15, 0.95, u), q = sin(ss(0.15, 1, u) * PI); set(B.thighR, 1.3 * q); set(B.shinR, -1.7 * q); set(B.thighL, 0.5 * q); set(B.shinL, -1.5 * q); set(B.spine, -0.5 * q); arms(0.5 * q, 0.2, 0.4 * q); ground(); lie(w * w * (3 - 2 * w), 1, s); } },

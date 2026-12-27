@@ -37,11 +37,24 @@ export default function create(G) {
   function crime(type, severity, x, z, victim) { G.events.emit('crime', { type, severity, x, z, by: 'player', ped: victim }); }
 
   // ---------- damage ----------
+  // However many guns are firing, bullets take health no faster than this many points a second:
+  // a crossfire hurts and keeps hurting, but there is always time to get behind something.
+  const GUARD = { fresh: 13, half: 6, low: 3, burst: 1.3 }; // above 50 health, 25-50, under 25; seconds of it that can land at once
+  const guard = { left: GUARD.fresh * GUARD.burst, t: 0 };
+  function guarded(amount) {
+    // At five stars the law shoots to kill: the cap is 2.5 times higher (dead within about 8 s in the open).
+    const h = G.player.health, rate = (h > 50 ? GUARD.fresh : h > 25 ? GUARD.half : GUARD.low) * (G.player.wanted >= 5 ? 2.5 : 1);
+    guard.left = Math.min(rate * GUARD.burst, guard.left + (G.time.t - guard.t) * rate); guard.t = G.time.t;
+    const k = Math.min(amount, Math.max(0, guard.left)); guard.left -= k;
+    return k;
+  }
   function damagePlayer(amount, { by = null, kind = 'bullet', x, z } = {}) {
     const p = G.player;
     if (!(amount > 0) || p.god || p.health <= 0 || respawn.down.kind || p.mode === 'dead' || p.mode === 'busted' || p.mode === 'cutscene') return 0;
     if (p.inCover && kind === 'bullet') amount *= 0.3;
     if (p.mode === 'driving' && kind === 'bullet') amount *= 0.55;
+    if (kind === 'bullet' && G.player.vehicle && G.player.vehicle.spec?.wheels !== 2) amount *= G.player.vehicle.plated ? 0.15 : 0.6; // doors stop some of it, steel in the doors more
+    if (kind === 'bullet' && by && typeof by === 'object' && !(amount = guarded(amount))) return 0;
     let soaked = false;
     if (p.armour > 0 && kind !== 'fall' && kind !== 'fire') {
       const soak = Math.min(p.armour, amount * 0.75); soaked = soak > amount * 0.5;
@@ -52,7 +65,8 @@ export default function create(G) {
     st.sinceHurt = 0; hurt.kind = kind; hurt.armour = soaked;
     const sx = x ?? by?.pos?.x, sz = z ?? by?.pos?.z;
     hurt.t = G.time.t; hurt.amount = amount;
-    hurt.angle = sx === undefined ? null : Math.atan2(sx - p.pos.x, -(sz - p.pos.z));
+    hurt.angle = sx === undefined || kind === 'crash' || kind === 'fall' ? null : // a knock in the car has no attacker to point at
+      Math.atan2(sx - p.pos.x, -(sz - p.pos.z));
     if (kind === 'bullet' || kind === 'melee') particles('blood', p.pos.x, p.pos.y + 1.2, p.pos.z, { count: 6 });
     G.cameraSys?.shake?.(Math.min(0.6, 0.08 + amount * 0.018));
     // The view is knocked away from the blow, so the direction is felt as well as drawn.
@@ -68,6 +82,8 @@ export default function create(G) {
 
   // Camera kicks go through the same path as the mouse, and most of each kick is handed back.
   function look(dx, dy) { G.input.injectLook?.(dx, dy); kick.yaw -= dx * 0.7; kick.pitch -= dy * 0.7; }
+  // Recoil: a sharp climb of 2-4 degrees (pixels at 0.0023 rad each), nearly all of it handed back.
+  function recoil(dx, dy) { G.input.injectLook?.(dx, dy); kick.yaw -= dx * 0.85; kick.pitch -= dy * 0.92; }
   function settle(dt) {
     if (Math.abs(kick.yaw) + Math.abs(kick.pitch) < 0.05) { kick.yaw = kick.pitch = 0; return; }
     const k = 1 - Math.exp(-9 * dt), dx = kick.yaw * k, dy = kick.pitch * k;
@@ -122,7 +138,7 @@ export default function create(G) {
     if (kind === 'ped') {
       if (t.head) dmg *= 2.1;
       const head = t.head;
-      particles('blood', x, y, z, { count: head ? 10 : 6, dirX: dx, dirZ: dz });
+      if (fx.blood) fx.blood(x, y, z, dx, dz, head); else particles('blood', x, y, z, { count: head ? 14 : 9, dx, dz, dirX: dx, dirZ: dz });
       damagePed(target, dmg, { by, weapon: w.id, x, z, dirX: dx, dirZ: dz, head });
       if (i < 2) G.audio?.play?.('flesh', { x, z });
     } else if (kind === 'player') {
@@ -130,14 +146,14 @@ export default function create(G) {
     } else if (kind === 'vehicle') {
       const v = target;
       if (!v.damage) particles('sparks', x, y, z, { count: 5, nx, nz });
-      const amt = (w.vdmg / w.dmg) * dmg * (mine ? 1 : 0.4); // a parked car beside a gunfight should smoke, not go off at once
+      const amt = (w.vdmg / w.dmg) * dmg * (mine ? 1 : by?.gang ? 0.15 : 0.4); // a parked car beside a gunfight should smoke, not go off at once
       if (v.damage) v.damage(amt, { by, x, z, kind: 'bullet' }); else v.health = Math.max(0, (v.health ?? 1000) - amt);
       if (v === G.player.vehicle && !mine && rng.chance(0.4)) damagePlayer(dmg * 0.4, { by, kind: 'bullet', x: by?.pos?.x, z: by?.pos?.z });
       if (mine) { hit.t = G.time.t; hit.kill = false; hit.kind = 'vehicle'; count.hits++; }
       if (i < 2) G.audio?.play?.('metal', { x, z });
     } else {
       particles(kind === 'ground' ? 'dust' : 'sparks', x, y, z, { count: 4, nx, nz });
-      if (kind === 'ground') particles('dust', x, y, z, { count: 3 });
+      if (fx.puff) fx.puff(x, y, z, nx, nz); else particles('dust', x, y, z, { count: kind === 'ground' ? 3 : 4, nx, nz });
       if (kind === 'ground') decal('bullet', x, z, rng.next() * 6, 0.16); else fx.hole(x, y, z, nx, nz);
       if (i < 1) G.audio?.play?.('ricochet', { x, z, gain: 0.5 });
     }
@@ -293,10 +309,12 @@ export default function create(G) {
     }
     solveAim(w);
     s.clip--; st.cooldown = w.interval;
-    fire('player', p.weapon, O, D, { bloom: st.bloom + (p.aiming ? 0 : 0.006) + (p.speed > 3 && !drive ? 0.01 : 0), spreadMul: drive ? w.carSpread : 1 });
+    // A settled, aimed first round goes where the crosshair is.
+    const settled = p.aiming && st.bloom < 1e-3 && p.speed < 3 && w.pellets === 1;
+    fire('player', p.weapon, O, D, { bloom: st.bloom + (p.aiming ? 0 : 0.006) + (p.speed > 3 && !drive ? 0.01 : 0), spreadMul: drive ? w.carSpread : settled ? 0.15 : 1 });
     st.bloom = Math.min(w.bloomMax, st.bloom + w.bloom);
     G.cameraSys?.shake?.(w.shake);
-    if (!drive) look((rng.next() - 0.5) * w.recoil * 0.7, -w.recoil * (p.aiming ? 1 : 1.35));
+    if (!drive) recoil((rng.next() - 0.5) * w.recoil * 0.45, -w.recoil * (p.aiming ? 1 : 1.2));
     if (s.clip <= 0 && s.ammo > 0) startReload();
   }
 

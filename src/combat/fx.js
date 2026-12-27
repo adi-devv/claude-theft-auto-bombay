@@ -46,11 +46,11 @@ export function createFx(G) {
       emit('tracer', x0 + dx * s, y0 + dy * s, z0 + dz * s, { vx: dx * v, vy: dy * v, vz: dz * v, life: Math.max(0.017, (l - 4) / 240) });
     },
     flash(x, y, z, size = 0.35, life = 0.05, color = 0xffc46b, grow = 0) {
-      if (size > 1.2) emit('flashball', x, y, z, { size: size * 0.55, life: Math.min(life, 0.08) / 0.12, color, grow: grow * 0.25 }); // the fireball carries the blast, this only opens it
-      else {
-        emit('muzzle', x, y, z, { size: size * 0.8, life: life / 0.05 });
-        G.render?.flash?.(x, y, z, 0xffb060, 26, 0.06);
-      }
+      if (size > 1.2) return; // an explosion: the renderer's own burst opens with a flash
+      // Smaller than a hand and gone in two frames; the light it throws does the rest.
+      emit('muzzle', x, y, z, { size: Math.min(0.13, size * 0.38), life: 0.6 });
+      if (G.rng.fx.next() < 0.5) emit('smoke', x, y, z, { count: 1, size: 0.16, life: 0.22, alpha: 0.35, color: 0x8a8780, speed: 0.4 });
+      G.render?.flash?.(x, y, z, 0xffb060, 26, 0.06);
     },
     // The player's shot: aims the model and flashes at its muzzle. False when no model is in hand.
     kick(dx, dy, dz, id) {

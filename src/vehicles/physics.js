@@ -8,10 +8,10 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
 // Normalised lateral force vs slip: rises to 1 at `peak` (rad), then falls to `slide`.
-function tyre(slip, slide, peak) {
+function tyre(slip, slide, peak, fall = 2.2) {
   const x = Math.abs(slip) / peak, s = slip < 0 ? -1 : 1;
   if (x < 1) return s * x * (1.5 - 0.5 * x * x);
-  return s * (1 - (1 - slide) * Math.min(1, (x - 1) / 2.2));
+  return s * (1 - (1 - slide) * Math.min(1, (x - 1) / fall));
 }
 
 const SURF = { road: 1, footpath: 0.97, plaza: 0.97, block: 0.93, grass: 0.72, sand: 0.58, rail: 0.7, water: 0.3 };
@@ -22,14 +22,15 @@ export function initState(v) {
     yawRate: 0, steer: 0, steerAngle: 0, ax: 0, ay: 0, slip: 0, slipF: 0, slipR: 0, spin: 0, rpm: 0.12, gear: 1, shiftT: 0,
     roll: 0, rollV: 0, pitch: 0, pitchV: 0, tip: 0, tipV: 0, tipped: false, tipDir: 0, tipT: 0, y: 0, vy: 0, gPitch: 0, gRoll: 0,
     surf: 'road', wheelAng: 0, wheelAngR: 0, drifting: false, airborne: false, asleep: false, still: 0, gy: [0, 0, 0, 0], gyi: 0,
-    trip: 0, lockS: 0, lockT: 9, fyF: 0, fyR: 0, xfer: 0, thrL: 0, brk: 0, lift: 0, bob: 0,
+    trip: 0, push: 0, hbT: 0, lockS: 0, lockT: 9, fyF: 0, fyR: 0, xfer: 0, thrL: 0, brk: 0, lift: 0, bob: 0,
   });
 }
 
 // World callbacks: env = { groundY(x,z), surface(x,z), wet }.
 export function stepVehicle(v, dt, env, full) {
   if (v.spec.water) return stepBoat(v, dt, env);
-  const s = v.spec, c = v.ctrl, h = v.heading;
+  // The player's car has tyres that let go (spec.live); everybody else drives inside the grip limit.
+  const live = v.driver === 'player', s = live ? v.spec.live : v.spec, c = v.ctrl, h = v.heading;
   const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
   let u = v.vel.x * fx + v.vel.z * fz, w = v.vel.x * rx + v.vel.z * rz;
   const a = -s.zF, b = s.zR, L = s.wheelbase, m = s.mass, I = s.inertia;
@@ -49,11 +50,15 @@ export function stepVehicle(v, dt, env, full) {
   const want = driven ? clamp(c.steer || v.follow || 0, -1, 1) : 0;
   const SLIP_PEAK = s.peak, rate = (s.steerRate / (1 + Math.abs(u) * s.steerLag)) * (want === 0 || Math.sign(want) !== Math.sign(v.steer) ? 1.6 : 1) * dt;
   v.steer += clamp(want - v.steer, -rate, rate);
-  const mu = s.mu * (SURF[v.surf] ?? 0.95) * (1 - 0.3 * env.wet) * (v.flat ? 0.8 : 1);
+  // Short or gentle steering has the everyday grip; only a wheel held hard over (v.push) or a slide meets the limit tyres.
+  const base = v.spec, hard = live ? Math.max(v.push, Math.min(1, v.hbT * 2), Math.min(1, Math.abs(v.slip))) : 1, mix = (a, b) => a + (b - a) * hard;
+  const sMu = mix(base.mu, s.mu), mu = sMu * (SURF[v.surf] ?? 0.95) * (1 - 0.3 * env.wet) * (v.flat ? 0.8 : 1);
   const u2 = Math.max(1, u * u);
   let gripAsk = s.grip;
   if (s.tipG && v.driver !== 'player') gripAsk = Math.min(gripAsk, (0.72 * s.tipG) / mu); // AI autos corner sanely
-  const limit = Math.min(s.steer, Math.atan((L * mu * G9 * gripAsk) / u2) + SLIP_PEAK * 0.75 * Math.min(1, Math.abs(u) / 8));
+  // Full lock held for more than a moment asks for more slip than the front tyres have: they wash wide.
+  v.push = live && Math.abs(want) > 0.9 && Math.abs(v.steer) > 0.85 && u > 7 ? Math.min(1, v.push + dt / 0.4) : Math.max(0, v.push - dt / 0.25);
+  const limit = Math.min(s.steer, Math.atan((L * mu * G9 * gripAsk) / u2) + SLIP_PEAK * (0.75 + s.over * v.push) * Math.min(1, Math.abs(u) / 8));
   v.steerLimit = limit;
   let delta = v.steer * limit;
   const beta = Math.abs(u) > 3 ? Math.atan2(w, Math.abs(u)) : 0;
@@ -78,7 +83,7 @@ export function stepVehicle(v, dt, env, full) {
   if (thr !== 0 && !v.airborne) {
     if (thr > 0) {
       const cut = v.shiftT > 0 ? 0.35 : 1;
-      drive = thr * Math.min(s.a0, s.power / Math.max(speed, 1.5)) * m * cut * (0.9 + 0.1 * Math.sin(v.rpm * 3)) * (v.health < 350 ? 0.75 : 1);
+      drive = thr * Math.min(s.a0, s.power / Math.max(speed, 1.5)) * m * cut * (0.9 + 0.1 * Math.sin(v.rpm * 3)) * (v.health < 220 ? (v.misfire > 0 ? 0.1 : 0.78) : 1);
       if (u < -0.5) drive = m * s.brake * G9 * 0.8; // rolling backwards: brake first
     } else {
       if (u > 0.8) drive = -m * s.brake * G9 * 0.7 * -thr;
@@ -95,21 +100,22 @@ export function stepVehicle(v, dt, env, full) {
   if (hb) { fxR = -Math.sign(u) * Math.min(Nr * mu * s.hbrake, capU * 0.5); latR = speed > 3 ? s.hbGrip : 1; }
 
   // ---- axles ----
-  const muF = mu, muR = mu * s.muRear * (1 - s.liftOff * v.lift);
-  const maxF = muF * Nf, maxR = muR * Nr;
+  const muF = mu, muR = mu * mix(base.muRear, s.muRear) * (1 - mix(base.liftOff, s.liftOff) * v.lift);
+  const maxF = muF * Nf, maxR = muR * Nr, kx = base.mu / sMu; // kx: tyres pull and stop better than they corner
   let wheelspin = 0;
-  if (thr > 0 && !hb) { // cornering first, then power: a sensible right foot
-    const room = Math.max(0.25, 1 - s.feather * Math.min(1, Math.abs(v.ay) / (mu * G9)));
-    fxF = Math.min(fxF, maxF * Math.max(room, 1 - 2 * Math.abs(v.steer))); fxR = Math.min(fxR, maxR * Math.max(room, 1 - 2 * Math.abs(v.steer)));
+  if (thr > 0 && !hb) { // cornering first, then power: a sensible right foot, until the wheel is held hard over
+    const room = Math.max(0.25, 1 - (s.feather + (s.boot - s.feather) * v.push) * Math.min(1, Math.abs(v.ay) / (mu * G9)));
+    fxF = Math.min(fxF, maxF * kx * Math.max(room, 1 - 2 * Math.abs(v.steer))); fxR = Math.min(fxR, maxR * kx * Math.max(room, 1 - 2 * Math.abs(v.steer)));
   }
-  if (Math.abs(fxF) > maxF * 0.98) { if (thr) wheelspin = Math.max(wheelspin, Math.abs(fxF) / maxF - 0.98); fxF = Math.sign(fxF) * maxF * (thr ? 0.9 : 0.96); }
-  if (Math.abs(fxR) > maxR * 0.98) { if (thr) wheelspin = Math.max(wheelspin, Math.abs(fxR) / maxR - 0.98); fxR = Math.sign(fxR) * maxR * (thr ? 0.88 : 0.94); }
-  const latF = Math.sqrt(Math.max(0.12, 1 - (fxF / maxF) ** 2)), latRR = Math.sqrt(Math.max(0.12, 1 - (fxR / maxR) ** 2)) * latR;
+  const topF = maxF * kx, topR = maxR * kx;
+  if (Math.abs(fxF) > topF * 0.98) { if (thr) wheelspin = Math.max(wheelspin, Math.abs(fxF) / topF - 0.98); fxF = Math.sign(fxF) * topF * (thr ? 0.9 : 0.96); }
+  if (Math.abs(fxR) > topR * 0.98) { if (thr) wheelspin = Math.max(wheelspin, Math.abs(fxR) / topR - 0.98); fxR = Math.sign(fxR) * topR * (thr ? 0.88 : 0.94); }
+  const latF = Math.sqrt(Math.max(0.12, 1 - (fxF / topF) ** 2)), latRR = Math.sqrt(Math.max(0.12, 1 - (fxR / topR) ** 2)) * latR;
   const vlF = (w + a * v.yawRate) * cd - u * sd, vgF = u * cd + (w + a * v.yawRate) * sd;
   const vlR = w - b * v.yawRate;
   const eps = 1.2;
   const sF = Math.atan2(vlF, Math.max(eps, Math.abs(vgF))), sR = Math.atan2(vlR, Math.max(eps, speed));
-  let fyF = -maxF * latF * tyre(sF, s.slide, SLIP_PEAK), fyR = -maxR * latRR * tyre(sR, s.slide, SLIP_PEAK);
+  let fyF = -maxF * latF * tyre(sF, s.slide, SLIP_PEAK, s.fall), fyR = -maxR * latRR * tyre(sR, s.slide, SLIP_PEAK, s.fall);
   // A lifted wheel carries nothing, so grip falls away as a three-wheeler tips: it balances, warns, then goes.
   if (s.tipG && v.tip) { const k = Math.max(0.2, 1 - (v.trip ? 0.35 : 1) * s.tipEase * Math.abs(v.tip)); fyF *= k; fyR *= k; }
   // At low speed cap each force to what stops the sideways motion in one step (no jitter).
@@ -132,7 +138,8 @@ export function stepVehicle(v, dt, env, full) {
   // Handbrake turns slide wide: the tail steps out to 40 degrees or so and hangs there while the car
   // carries its speed round the arc. Only as it slows to a crawl may it swing right round.
   v.hbT = hb && speed > 3 ? 0.5 : Math.max(0, (v.hbT || 0) - dt);
-  if (v.hbT && speed + Math.abs(w) > 4) {
+  if (live) liveYaw(v, s, dt, hb, want, u, w);
+  else if (v.hbT && speed + Math.abs(w) > 4) {
     const V = Math.hypot(u, w), out = v.yawRate * beta < 0 ? Math.abs(beta) : 0, k = clamp((out - 0.3) / 0.4, 0, 1);
     const lim = (1.25 * (1 - k) + Math.min(0.75, (0.55 * mu * G9) / V) * k) * (1 + clamp((8 - V) / 5, 0, 0.6));
     if (Math.abs(v.yawRate) > lim) v.yawRate += (Math.sign(v.yawRate) * lim - v.yawRate) * Math.min(1, 12 * dt);
@@ -156,6 +163,26 @@ export function stepVehicle(v, dt, env, full) {
   bodyMotion(v, s, dt, ay, ax);
   v.wheelAng = (v.wheelAng + (u / s.wheelR) * dt) % (Math.PI * 2);
   v.wheelAngR = (v.wheelAngR + ((hb ? 0 : u) / s.wheelR + wheelspin * 14 * Math.sign(thr || 1)) * dt) % (Math.PI * 2);
+}
+
+// The player's car sideways. With the handbrake on and the wheel turned the car pivots round its front
+// tyres at a rate the model is known for; opposite lock takes that spin off again. Without the handbrake
+// a slide past what the driver could hold is damped, so a power slide hangs there and does not loop.
+function liveYaw(v, s, dt, hb, want, u, w) {
+  const V = Math.hypot(u, w), slide = V > 3 ? Math.atan2(Math.abs(w), u) : 0;
+  if (V < 3.5) return;
+  if (hb) {
+    if (Math.abs(want) > 0.3) {
+      const go = v.steer * s.hbYaw * clamp((V - 2) / 8, 0, 1), same = go * v.yawRate >= 0;
+      v.yawRate += (go - v.yawRate) * Math.min(1, (same && Math.abs(v.yawRate) > Math.abs(go) ? 2.5 : s.hbBite) * dt);
+    } else v.yawRate *= Math.max(0, 1 - 1.2 * dt);
+    return;
+  }
+  if (slide > 0.2 && v.yawRate * w < 0) { // the tail is still going round
+    const caught = want * v.yawRate < 0 ? Math.abs(want) : 0; // steering into it
+    const k = clamp((slide - s.hang) / 0.3, 0, 1);
+    v.yawRate *= Math.max(0, 1 - (caught * 5 + (v.hbT ? 0.5 : 1) * k * 7) * dt);
+  }
 }
 
 function gearbox(v, s, speed, thr, dt) {

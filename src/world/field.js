@@ -9,10 +9,13 @@ export const bank = (y) => (y > -0.02 ? 0 : Math.min(8, -y * 1.5));
 
 export function createField(G) {
   const { roadnet, map } = G.world;
+  // Same answer as map.zoneAt, with the zones' bounding boxes asked first.
+  const zb = map.ZONES.map((z) => { const q = z.poly, c = z.circle; return q ? [z, Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1]))] : [z, c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r]; });
+  const zoneAt = (x, z) => { for (let i = 0; i < zb.length; i++) { const b = zb[i]; if (x < b[1] || x > b[2] || z < b[3] || z > b[4]) continue; const q = b[0]; if (q.circle ? (x - q.circle.x) ** 2 + (z - q.circle.z) ** 2 <= q.circle.r * q.circle.r : map.pointInPoly(x, z, q.poly)) return q; } return null; };
   const road = new Float32Array(NX * NZ).fill(50); // < 0 on carriageway
   const outer = new Float32Array(NX * NZ).fill(50); // < 0 inside kerb-to-building-line corridor
   const seg = new Int32Array(NX * NZ).fill(-1); // nearest road index × 1024 + segment
-  const i2 = (i, j) => j * NX + i;
+  const i2 = (i, j) => j * NX + i, nodeOf = new Uint8Array(NX * NZ); // 1 = a junction may be within 3 m
 
   // Land that may be built on, rasterised once: no zone, no railway, no sea.
   const buildable = new Uint8Array(NX * NZ), land = new Uint8Array(NX * NZ);
@@ -32,15 +35,17 @@ export function createField(G) {
   const stamp = (cx0, cz0, cx1, cz1, fn) => {
     const a = Math.max(0, Math.floor((cx0 - RECT.x0) / CELL)), b = Math.min(NX - 1, Math.ceil((cx1 - RECT.x0) / CELL));
     const c = Math.max(0, Math.floor((cz0 - RECT.z0) / CELL)), d = Math.min(NZ - 1, Math.ceil((cz1 - RECT.z0) / CELL));
-    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) fn(RECT.x0 + i * CELL, RECT.z0 + j * CELL, i2(i, j));
+    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) fn(RECT.x0 + i * CELL, RECT.z0 + j * CELL, j * NX + i);
   };
   for (const r of roadnet.roads) {
     const fm = Math.max(r.footL, r.footR), R = r.half + fm + 9;
-    for (let k = 0; k < r.pts.length - 1; k++) {
-      const p = r.pts[k], q = r.pts[k + 1], dx = q.x - p.x, dz = q.z - p.z, l2 = dx * dx + dz * dz || 1, l = Math.sqrt(l2);
+    for (let k = 0, e = 0; k < r.pts.length - 1; k = e) {
+      // A straight run of samples is stamped as one segment.
+      const p = r.pts[k]; for (e = k + 1; e + 1 < r.pts.length && e - k < 6; e++) { const a = r.pts[k + 1], b = r.pts[e + 1], ux = a.x - p.x, uz = a.z - p.z; if (Math.abs((b.x - p.x) * uz - (b.z - p.z) * ux) > 0.02 * Math.sqrt(ux * ux + uz * uz)) break; }
+      const q = r.pts[e], dx = q.x - p.x, dz = q.z - p.z, l2 = dx * dx + dz * dz || 1, l = Math.sqrt(l2);
       stamp(Math.min(p.x, q.x) - R, Math.min(p.z, q.z) - R, Math.max(p.x, q.x) + R, Math.max(p.z, q.z) + R, (x, z, n) => {
-        const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l2));
-        const d = Math.hypot(x - p.x - dx * t, z - p.z - dz * t);
+        let t = ((x - p.x) * dx + (z - p.z) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const ex = x - p.x - dx * t, ez = z - p.z - dz * t, d = Math.sqrt(ex * ex + ez * ez);
         const side = ((x - p.x) * -dz + (z - p.z) * dx) / l; // + = right of A→B
         const a = d - r.half, b = a - (side < 0 ? r.footL : r.footR);
         if (a < road[n]) { road[n] = a; seg[n] = r.index * 1024 + k; }
@@ -51,7 +56,7 @@ export function createField(G) {
   for (const nd of roadnet.nodes.values()) {
     const R = nd.radius + 14;
     stamp(nd.x - R, nd.z - R, nd.x + R, nd.z + R, (x, z, n) => {
-      const d = Math.hypot(x - nd.x, z - nd.z) - nd.radius;
+      const d = Math.sqrt((x - nd.x) ** 2 + (z - nd.z) ** 2) - nd.radius; if (d < 6) nodeOf[n] = 1;
       if (d < road[n]) road[n] = d;
       if (d - 3.5 < outer[n]) outer[n] = d - 3.5;
     });
@@ -75,7 +80,7 @@ export function createField(G) {
       for (let k = 0; k < r.pts.length - 1; k++) {
         const p = r.pts[k], q = r.pts[k + 1], dx = q.x - p.x, dz = q.z - p.z, l2 = dx * dx + dz * dz || 1, l = Math.sqrt(l2), R = r.half + r.footL + 14;
         stamp(Math.min(p.x, q.x) - R, Math.min(p.z, q.z) - R, Math.max(p.x, q.x) + R, Math.max(p.z, q.z) + R, (x, z, n) => {
-          const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l2)), d = Math.hypot(x - p.x - dx * t, z - p.z - dz * t), old = seaD.get(n);
+          const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l2)), ex = x - p.x - dx * t, ez = z - p.z - dz * t, d = Math.sqrt(ex * ex + ez * ez), old = seaD.get(n);
           if (!old || d < old[0]) seaD.set(n, [d, (x - p.x) * -dz + (z - p.z) * dx < 0, r.half, r.footL]);
         });
       }
@@ -97,42 +102,60 @@ export function createField(G) {
 
   // Rail corridors: distance to the centreline and track height there.
   const rails = map.RAIL.map((r) => ({ ...r, half: (r.tracks * r.gauge) / 2 + 1.6 }));
+  const railSeg = rails.flatMap((r) => r.pts.slice(1).map((q, k) => { const p = r.pts[k], dx = q[0] - p[0], dz = q[1] - p[1]; return { r, ax: p[0], az: p[1], ay: p[2], dx, dz, dy: q[2] - p[2], l2: dx * dx + dz * dz }; }));
   function railAt(x, z) {
-    let best = null, bd = 1e9;
-    for (const r of rails) for (let k = 0; k < r.pts.length - 1; k++) {
-      const [ax, az, ay] = r.pts[k], [bx, bz, by] = r.pts[k + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
-      if (d < bd) { bd = d; const y = ay + (by - ay) * t; best = { rail: r, d, y, half: r.half + bank(y) }; }
+    let best = null, bd = 1e18, bt = 0;
+    for (let i = 0; i < railSeg.length; i++) {
+      const s = railSeg[i]; let t = ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const ex = x - s.ax - s.dx * t, ez = z - s.az - s.dz * t, d = ex * ex + ez * ez; if (d < bd) { bd = d; best = s; bt = t; }
     }
-    return best;
+    if (!best) return null; const y = best.ay + best.dy * bt; return { rail: best.r, d: Math.sqrt(bd), y, half: best.r.half + bank(y) };
+  }
+
+  // Nearest road segment at any distance: rings of 40 m cells outwards. Ties go to the segment
+  // roadnet.nearest() would have met first, so both give the same answer.
+  const RC = 40, rcell = new Map(), rk = (a, b) => (a + 500) * 1000 + b + 500;
+  {
+    const S = []; for (const r of roadnet.roads) for (let k = 0; k < r.pts.length - 1; k++) { const p = r.pts[k], q = r.pts[k + 1]; S.push({ r, p, q, dx: q.x - p.x, dz: q.z - p.z, a0: Math.floor(Math.min(p.x, q.x) / RC), a1: Math.floor(Math.max(p.x, q.x) / RC), b0: Math.floor(Math.min(p.z, q.z) / RC), b1: Math.floor(Math.max(p.z, q.z) / RC) }); }
+    S.map((s, i) => [s, i]).sort((u, v) => u[0].a0 - v[0].a0 || u[0].b0 - v[0].b0 || u[1] - v[1]).forEach(([s], i) => { s.rank = i; s.l2 = s.dx * s.dx + s.dz * s.dz || 1; for (let a = s.a0; a <= s.a1; a++) for (let b = s.b0; b <= s.b1; b++) { const k = rk(a, b); let c = rcell.get(k); if (!c) rcell.set(k, (c = [])); c.push(s); } });
+  }
+  function roadAt(x, z, max = 260) { // { road, s, side } or null
+    const a = Math.floor(x / RC), b = Math.floor(z / RC), edge = Math.min(x - a * RC, (a + 1) * RC - x, z - b * RC, (b + 1) * RC - z); let bd = max * max, best = null, bt = 0;
+    for (let n = 0; n <= 7; n++) {
+      if (n && ((n - 1) * RC + edge) ** 2 > bd) break;
+      for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j += i === -n || i === n ? 1 : 2 * n || 1) {
+        const c = rcell.get(rk(a + i, b + j)); if (!c) continue;
+        for (let k = 0; k < c.length; k++) { const s = c[k]; let t = ((x - s.p.x) * s.dx + (z - s.p.z) * s.dz) / s.l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const px = s.p.x + s.dx * t, pz = s.p.z + s.dz * t, d = (x - px) * (x - px) + (z - pz) * (z - pz); if (d < bd || (best && d === bd && s.rank < best.rank)) { bd = d; best = s; bt = t; } }
+      }
+    }
+    return best && { road: best.r, s: best.p.s + (best.q.s - best.p.s) * bt, side: ((x - best.p.x) * -best.dz + (z - best.p.z) * best.dx) / Math.sqrt(best.l2) };
   }
 
   // Oriented footprints already taken, in a coarse hash.
   const taken = new Map(), H = 24;
   const hk = (a, b) => a * 4096 + b;
   const cells = (o, fn) => { const r = Math.hypot(o.hx, o.hz); for (let a = Math.floor((o.x - r) / H); a <= Math.floor((o.x + r) / H); a++) for (let b = Math.floor((o.z - r) / H); b <= Math.floor((o.z + r) / H); b++) fn(hk(a + 100, b + 100)); };
-  const mk = (x, z, hx, hz, heading) => ({ x, z, hx, hz, c: Math.cos(heading), s: Math.sin(heading) });
+  const mk = (x, z, hx, hz, heading) => ({ x, z, hx, hz, c: Math.cos(heading), s: Math.sin(heading), r: Math.sqrt(hx * hx + hz * hz) });
   const sat = (A, B, tol) => {
     const dx = B.x - A.x, dz = B.z - A.z;
-    for (const [o, p] of [[A, B], [B, A]]) {
-      for (const [ux, uz, h] of [[o.c, o.s, o.hx], [-o.s, o.c, o.hz]]) {
-        const d = Math.abs(dx * ux + dz * uz), r = p.hx * Math.abs(p.c * ux + p.s * uz) + p.hz * Math.abs(-p.s * ux + p.c * uz);
-        if (d >= h + r - tol) return false;
-      }
-    }
-    return true;
+    const cc = Math.abs(A.c * B.c + A.s * B.s), sc = Math.abs(A.c * B.s - A.s * B.c);
+    return Math.abs(dx * A.c + dz * A.s) < A.hx + B.hx * cc + B.hz * sc - tol && Math.abs(dz * A.c - dx * A.s) < A.hz + B.hx * sc + B.hz * cc - tol
+      && Math.abs(dx * B.c + dz * B.s) < B.hx + A.hx * cc + A.hz * sc - tol && Math.abs(dz * B.c - dx * B.s) < B.hz + A.hx * sc + A.hz * cc - tol;
   };
   const claim = (x, z, hx, hz, heading, ref) => { const o = mk(x, z, hx, hz, heading); o.ref = ref; cells(o, (k) => { let c = taken.get(k); if (!c) taken.set(k, (c = [])); c.push(o); }); return o; };
   const overlaps = (x, z, hx, hz, heading, tol = 0) => {
-    const o = mk(x, z, hx, hz, heading); let hit = false;
-    cells(o, (k) => { if (hit) return; const c = taken.get(k); if (c) for (const t of c) if (sat(o, t, tol)) { hit = true; return; } });
-    return hit;
+    const o = mk(x, z, hx, hz, heading), r = o.r, a1 = Math.floor((x + r) / H), b1 = Math.floor((z + r) / H);
+    for (let a = Math.floor((x - r) / H); a <= a1; a++) for (let b = Math.floor((z - r) / H); b <= b1; b++) {
+      const c = taken.get(hk(a + 100, b + 100)); if (!c) continue;
+      for (let i = 0; i < c.length; i++) { const t = c[i], dx = t.x - x, dz = t.z - z, q = r + t.r + Math.abs(tol) * 2; if (dx * dx + dz * dz < q * q && sat(o, t, tol)) return true; }
+    }
+    return false;
   };
 
   // Open ground kept free of ordinary buildings: forecourts and long views of landmarks.
   const keep = [];
   const keepOpen = (x, z, tx, tz, r, spread, len) => { const l = Math.hypot(tx - x, tz - z) || 1; keep.push({ x, z, fx: (tx - x) / l, fz: (tz - z) / l, r, spread, len: len ?? l }); };
-  const inKeep = (x, z, tight = 1) => keep.some((k) => { const dx = x - k.x, dz = z - k.z, f = dx * k.fx + dz * k.fz; return f > -k.r && f < k.len && Math.abs(dx * -k.fz + dz * k.fx) < (k.r + Math.max(0, f) * k.spread) * tight; });
+  const inKeep = (x, z, tight = 1) => { for (let i = 0; i < keep.length; i++) { const k = keep[i], dx = x - k.x, dz = z - k.z, f = dx * k.fx + dz * k.fz; if (f > -k.r && f < k.len && Math.abs(dx * -k.fz + dz * k.fx) < (k.r + Math.max(0, f) * k.spread) * tight) return true; } return false; };
 
   // Can a building stand here? Samples the footprint edge and interior.
   function freeForBuilding(x, z, hx, hz, heading, clear = 0, noZones = true) {
@@ -141,13 +164,13 @@ export function createField(G) {
       const lx = -hx + (2 * hx * i) / nx, lz = -hz + (2 * hz * j) / nz, wx = x + lx * c - lz * s, wz = z + lx * s + lz * c;
       if (sampleArr(outer, wx, wz) < clear) return false;
       const n = cellAt(wx, wz); if (n < 0 || !(noZones ? buildable : land)[n]) return false;
-      for (const k of keep) { const dx = wx - k.x, dz = wz - k.z, f = dx * k.fx + dz * k.fz; if (f > -k.r && f < k.len && Math.abs(dx * -k.fz + dz * k.fx) < k.r + Math.max(0, f) * k.spread) return false; }
+      if (inKeep(wx, wz)) return false;
     }
     return true;
   }
 
   return {
     road, outer, i2, roadDist: (x, z) => sampleArr(road, x, z), outerDist: (x, z) => sampleArr(outer, x, z),
-    keepOpen, inKeep, seg, land, buildable, isLand, cellAt, railAt, rails, claim, overlaps, freeForBuilding, footprints: taken,
+    keepOpen, inKeep, seg, land, buildable, isLand, cellAt, railAt, roadAt, zoneAt, nodeOf, rails, claim, overlaps, freeForBuilding, footprints: taken,
   };
 }

@@ -3,26 +3,33 @@ import * as THREE from 'three';
 import { RECT, CELL, NX, NZ, bank } from './field.js';
 import { roadMaterial, footpathMaterial, groundMaterial, seaMaterial } from './materials.js';
 
+import { beyondEdge } from './buildings.js';
+
 const KERB = 0.15;
 export const SEA_Y = -1.55;
 const CH = 380; // ground chunk size
 
+class Arr { // growable typed array
+  constructor(T) { this.a = new T(3072); this.length = 0; }
+  push(a, b, c, d, e, f) { let n = this.length; if (n + 6 > this.a.length) { const o = this.a; this.a = new o.constructor(o.length * 2); this.a.set(o); } const q = this.a; q[n++] = a; if (b !== undefined) { q[n++] = b; if (c !== undefined) { q[n++] = c; if (d !== undefined) { q[n++] = d; if (e !== undefined) { q[n++] = e; q[n++] = f; } } } } this.length = n; }
+  get data() { return this.a.subarray(0, this.length); }
+}
 // Accumulates triangles per chunk and turns them into meshes.
 class Chunks {
   constructor(attrs) { this.attrs = attrs; this.m = new Map(); }
   get(x, z) {
-    const k = `${Math.floor(x / CH)},${Math.floor(z / CH)}`;
+    const k = (Math.floor(x / CH) + 50) * 100 + Math.floor(z / CH) + 50;
     let c = this.m.get(k);
-    if (!c) { c = { n: 0, idx: [], pos: [], nor: [] }; for (const a in this.attrs) c[a] = []; this.m.set(k, c); }
+    if (!c) { c = { n: 0, idx: new Arr(Uint32Array), pos: new Arr(Float32Array), nor: new Arr(Int8Array) }; for (const a in this.attrs) c[a] = new Arr(Float32Array); this.m.set(k, c); }
     return c;
   }
   meshes(material, group, name) {
     for (const c of this.m.values()) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(c.nor), 4, true));
-      for (const a in this.attrs) g.setAttribute(a, new THREE.Float32BufferAttribute(c[a], this.attrs[a]));
-      g.setIndex(c.n > 65535 ? new THREE.Uint32BufferAttribute(c.idx, 1) : new THREE.Uint16BufferAttribute(c.idx, 1));
+      g.setAttribute('position', new THREE.BufferAttribute(c.pos.data, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(c.nor.data, 4, true));
+      for (const a in this.attrs) g.setAttribute(a, new THREE.BufferAttribute(c[a].data, this.attrs[a]));
+      g.setIndex(new THREE.BufferAttribute(c.n > 65535 ? c.idx.data : new Uint16Array(c.idx.data), 1));
       const m = new THREE.Mesh(g, material);
       m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name;
       group.add(m);
@@ -62,9 +69,9 @@ export function buildFootpaths(G, group, F) {
   const { roadnet } = G.world, C = new Chunks({ aKerb: 2 });
   const put = (c, x, y, z, nx, ny, nz, k, s) => { c.pos.push(x, y, z); c.nor.push(nx * 127, ny * 127, nz * 127, 0); c.aKerb.push(k, s); return c.n++; };
   const station = (x, z) => { // running length for the kerb paint
-    const nd = roadnet.nodeAt(x, z, 3);
+    const nc = F.cellAt(x, z), nd = F.nodeOf[nc] ? roadnet.nodeAt(x, z, 3) : null;
     if (nd) return Math.atan2(x - nd.x, -(z - nd.z)) * nd.radius + 500;
-    const k = F.seg[F.cellAt(x, z)]; if (!(k >= 0)) return 0;
+    const k = F.seg[nc]; if (!(k >= 0)) return 0;
     const r = roadnet.roads[k >> 10], p = r.pts[k & 1023], q = r.pts[(k & 1023) + 1], dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1;
     return p.s + ((x - p.x) * dx + (z - p.z) * dz) / l;
   };
@@ -74,7 +81,7 @@ export function buildFootpaths(G, group, F) {
     for (let i = 0; i < poly.length; i++) {
       const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
       if (fa >= 0) out.push(a);
-      if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb), p = a.map((v, k) => v + (b[k] - v) * t); out.push(p); if (cut) cut.push(p); }
+      if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb), p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]; out.push(p); if (cut) cut.push(p); }
     }
     return out;
   };
@@ -85,7 +92,8 @@ export function buildFootpaths(G, group, F) {
   const full = new Uint8Array(NX * NZ);
   for (let j = 0; j < NZ - 1; j++) {
     for (let i = 0; i < NX - 1; i++) {
-      const n = j * NX + i, r = [F.road[n], F.road[n + 1], F.road[n + 1 + NX], F.road[n + NX]], o = [F.outer[n], F.outer[n + 1], F.outer[n + 1 + NX], F.outer[n + NX]];
+      const n = j * NX + i, O = F.outer, Q = F.road; if ((O[n] >= 0 && O[n + 1] >= 0 && O[n + 1 + NX] >= 0 && O[n + NX] >= 0) || (Q[n] <= 0 && Q[n + 1] <= 0 && Q[n + 1 + NX] <= 0 && Q[n + NX] <= 0)) continue;
+      const r = [Q[n], Q[n + 1], Q[n + 1 + NX], Q[n + NX]], o = [O[n], O[n + 1], O[n + 1 + NX], O[n + NX]];
       const rmin = Math.min(...r), rmax = Math.max(...r), omin = Math.min(...o), omax = Math.max(...o);
       if (rmax <= 0 || omin >= 0) continue;
       const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
@@ -161,26 +169,24 @@ export function beachY(G, x, z) { // sand level outside the land outline
   const L = G.world.map.LAND; let d = 1e9;
   for (let i = 0, j = L.length - 1; i < L.length; j = i++) {
     const ax = L[j][0], az = L[j][1], dx = L[i][0] - ax, dz = L[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    const ex = x - ax - dx * t, ez = z - az - dz * t; d = Math.min(d, ex * ex + ez * ez);
   }
-  return 0.05 - d * 0.062;
+  return 0.05 - Math.sqrt(d) * 0.062;
 }
 
 export function buildLand(G, group, F, splat, shelf) {
   const { map, roadnet } = G.world, C = new Chunks({});
   const S = 3, nx = Math.floor((RECT.x1 - RECT.x0) / S), nz = Math.floor((RECT.z1 - RECT.z0) / S), use = new Uint8Array(nx * nz);
   // Beyond the sea wall there is no land mesh: the water comes in under the tetrapods.
-  const wall = roadnet.roads.filter((r) => r.id.startsWith('md'));
+  const wall = new Set(roadnet.roads.filter((r) => r.id.startsWith('md')));
   const shore = (x, z) => {
-    const k = F.seg[F.cellAt(x, z)]; if (!(k >= 0)) return false; const r = roadnet.roads[k >> 10]; if (!wall.includes(r)) return false;
+    const k = F.seg[F.cellAt(x, z)]; if (!(k >= 0)) return false; const r = roadnet.roads[k >> 10]; if (!wall.has(r)) return false;
     const p = r.pts[k & 1023], q = r.pts[(k & 1023) + 1], side = (x - p.x) * -(q.z - p.z) + (z - p.z) * (q.x - p.x);
-    return side < 0 && F.outerDist(x, z) > 0.3 && !(x < -545 && z < -735) && !map.zoneAt(x, z);
+    return side < 0 && F.outerDist(x, z) > 0.3 && !(x < -545 && z < -735) && !F.zoneAt(x, z);
   };
-  const c2 = [[0, 0], [S, 0], [0, S], [S, S]];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = RECT.x0 + i * S, z = RECT.z0 + j * S;
-    let land = 0, cover = true, hole = false;
-    for (const [a, b] of c2) { if (F.isLand(x + a, z + b)) land++; if (F.outerDist(x + a, z + b) > -1.0) cover = false; if (F.roadDist(x + a, z + b) < 0.35) hole = true; }
+    const a = j * 2 * NX + i * 2, b = a + 2, c = a + 2 * NX, d = c + 2, O = F.outer, Q = F.road, land = F.land[a] + F.land[b] + F.land[c] + F.land[d], cover = O[a] <= -1 && O[b] <= -1 && O[c] <= -1 && O[d] <= -1, hole = Q[a] < 0.35 || Q[b] < 0.35 || Q[c] < 0.35 || Q[d] < 0.35;
     if (!land || cover || shore(x + S / 2, z + S / 2)) continue;
     if (hole) { use[j * nx + i] = 2; continue; }
     const r = F.railAt(x + S / 2, z + S / 2);
@@ -202,12 +208,14 @@ export function buildLand(G, group, F, splat, shelf) {
   const q = S / 4;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     if (use[j * nx + i] !== 2) continue;
+    // Away from the coast the raster is as good as the outline, and only a cutting needs the rails.
+    const n0 = j * 2 * NX + i * 2, rl = F.railAt(RECT.x0 + (i + 0.5) * S, RECT.z0 + (j + 0.5) * S), cutting = rl && rl.d < rl.half + S; let coast = false; for (let b = -1; b <= 3 && !coast; b++) for (let a = -1; a <= 3; a++) if (F.land[n0 + b * NX + a] !== 1) { coast = true; break; }
     for (let b = 0; b < 4; b++) {
       let run = -1;
       for (let a = 0; a <= 4; a++) {
         const x = RECT.x0 + i * S + (a + 0.5) * q, z = RECT.z0 + j * S + (b + 0.5) * q;
-        let ok = a < 4 && !shore(x, z) && map.isLand(x, z) && F.roadDist(x, z) > 0.75;
-        if (ok) { const r = F.railAt(x, z); if (r && r.y < -0.02 && r.d < r.half - 0.1) ok = false; }
+        let ok = a < 4 && F.roadDist(x, z) > 0.75 && !shore(x, z) && (!coast || map.isLand(x, z));
+        if (ok && cutting) { const r = F.railAt(x, z); if (r && r.y < -0.02 && r.d < r.half - 0.1) ok = false; }
         if (ok && run < 0) run = a;
         if (!ok && run >= 0) { quad(RECT.x0 + i * S + run * q, z - q / 2, RECT.x0 + i * S + a * q, z + q / 2); run = -1; }
       }
@@ -227,28 +235,36 @@ export function buildLand(G, group, F, splat, shelf) {
   }
   // Foreshore shelves outside the outline.
   for (const [x0, z0, x1, z1] of shelf.zones) {
-    const st = 6; for (let x = x0; x < x1; x += st) for (let z = z0; z < z1; z += st) {
-      const cs = [[x, z], [x + st, z], [x + st, z + st], [x, z + st]], ys = cs.map(([a, b]) => (map.isLand(a, b) ? -0.1 : shelf.height(a, b) ?? -3)); if (Math.max(...ys) < -2.5 || cs.every(([a, b]) => map.isLand(a, b)) || seen.has(x * 4096 + z)) continue; seen.add(x * 4096 + z);
+    const st = 6, W = Math.ceil((z1 - z0) / st) + 1, Y = new Float32Array(W * (Math.ceil((x1 - x0) / st) + 1)), yAt = (x, z) => Y[Math.round((x - x0) / st) * W + Math.round((z - z0) / st)];
+    // Heights once per grid corner; 9 marks dry land.
+    for (let i = 0; x0 + i * st < x1 + st; i++) for (let j = 0; j < W; j++) { const x = x0 + i * st, z = z0 + j * st; Y[i * W + j] = map.isLand(x, z) ? 9 : shelf.height(x, z) ?? -3; }
+    for (let x = x0; x < x1; x += st) for (let z = z0; z < z1; z += st) {
+      const cs = [[x, z], [x + st, z], [x + st, z + st], [x, z + st]], hs = cs.map(([a, b]) => yAt(a, b)), ys = hs.map((y) => (y === 9 ? -0.1 : y)); if (Math.max(...ys) < -2.5 || hs.every((y) => y === 9) || seen.has(x * 4096 + z)) continue; seen.add(x * 4096 + z);
       const c = C.get(x, z), k = cs.map(([a, b], n) => put(c, a, ys[n], b)); c.idx.push(k[0], k[2], k[1], k[0], k[3], k[2]);
     }
   }
   // City north and south of the playable edge.
-  for (const [x0, z0, x1, z1] of [[-830, -1500, 560, -1098], [-170, 898, 176, 1250]]) for (let x = x0; x < x1; x += 200) for (let z = z0; z < z1; z += 200) quad(x, z, Math.min(x + 200, x1), Math.min(z + 200, z1));
+  for (const [z0, z1] of [[-1998, -1098], [898, 1498]]) for (let z = z0; z < z1; z += 12) {
+    const [a, b] = beyondEdge(z), [d, e] = beyondEdge(z + 12), c = C.get((a + b) / 2, z + 6), k = [put(c, a, 0.13, z), put(c, b, 0.13, z), put(c, e, 0.13, z + 12), put(c, d, 0.13, z + 12), put(c, a - 14, -2, z), put(c, d - 14, -2, z + 12), put(c, b + 14, -2, z), put(c, e + 14, -2, z + 12)];
+    c.idx.push(k[0], k[2], k[1], k[0], k[3], k[2]); c.idx.push(k[4], k[3], k[0], k[4], k[5], k[3]); c.idx.push(k[1], k[7], k[6], k[1], k[2], k[7]);
+  }
   const rect = new THREE.Vector4(RECT.x0, RECT.z0, 1 / (RECT.x1 - RECT.x0), 1 / (RECT.z1 - RECT.z0));
   C.meshes(groundMaterial(splat, rect), group, 'land');
 }
 
-export function buildSea(G, group, shore) {
-  const { map } = G.world, W = 240, H = 336, d8 = new Uint8Array(W * H * 2), L = map.LAND, land = new Uint8Array(W * H);
+export function buildSea(G, group, shore, F) {
+  const { map } = G.world, W = 240, H = 336, d8 = new Uint8Array(W * H * 2), L = map.LAND, land = new Uint8Array(W * H), D = new Float32Array(W * H).fill(3600), cw = (RECT.x1 - RECT.x0) / W, ch = (RECT.z1 - RECT.z0) / H;
+  // Squared distance to the coast, written outwards from each stretch of it up to 60 m.
+  for (let a = 0, b = L.length - 1; a < L.length; b = a++) {
+    const ax = L[b][0], az = L[b][1], dx = L[a][0] - ax, dz = L[a][1] - az, l2 = dx * dx + dz * dz || 1, lo = (v, o, c) => Math.max(0, Math.floor((v - 62 - o) / c)), hi = (v, o, c, n) => Math.min(n - 1, Math.ceil((v + 62 - o) / c));
+    for (let j = lo(Math.min(az, L[a][1]), RECT.z0, ch), j1 = hi(Math.max(az, L[a][1]), RECT.z0, ch, H); j <= j1; j++) for (let i = lo(Math.min(ax, L[a][0]), RECT.x0, cw), i1 = hi(Math.max(ax, L[a][0]), RECT.x0, cw, W); i <= i1; i++) {
+      const x = RECT.x0 + (i + 0.5) * cw, z = RECT.z0 + (j + 0.5) * ch, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), ex = x - ax - dx * t, ez = z - az - dz * t, d = ex * ex + ez * ez; if (d < D[j * W + i]) D[j * W + i] = d;
+    }
+  }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = RECT.x0 + ((i + 0.5) / W) * (RECT.x1 - RECT.x0), z = RECT.z0 + ((j + 0.5) / H) * (RECT.z1 - RECT.z0);
-    if (map.isLand(x, z)) { land[j * W + i] = 1; continue; }
-    let d = 3600;
-    for (let a = 0, b = L.length - 1; a < L.length; b = a++) {
-      const ax = L[b][0], az = L[b][1], dx = L[a][0] - ax, dz = L[a][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ex = x - ax - dx * t, ez = z - az - dz * t;
-      d = Math.min(d, ex * ex + ez * ez);
-    }
-    d = Math.sqrt(d); if (inSandSlope(x, z)) d = Math.max(0, d - 26); else if (shore.inside(x, z)) { const n = shore.near(x, z); if (n.w >= 3) d = Math.min(60, Math.max(0, n.d - n.w)); }
+    if (F.isLand(x, z)) { land[j * W + i] = 1; continue; }
+    let d = Math.sqrt(D[j * W + i]); if (inSandSlope(x, z)) d = Math.max(0, d - 26); else if (shore.inside(x, z)) { const n = shore.near(x, z); if (n.w >= 3) d = Math.min(60, Math.max(0, n.d - n.w)); }
     d8[(j * W + i) * 2] = Math.min(255, (d / 60) * 255);
   }
   // Green channel: cells well inside the land, where the sea must not draw at all. The rail

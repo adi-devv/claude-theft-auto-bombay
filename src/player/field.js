@@ -1,14 +1,14 @@
 // The human rig (bones, joints, colour slots), small maths and the signed distance fields of
 // the head and torso. Bones past the 17 posed joints: two finger hinges per hand, and 'aux',
 // which moves nothing: its matrix carries per-person values to the shader (characters.js).
-export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'fingL', 'tipL', 'fingR', 'tipR', 'aux'];
-export const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15, 7, 17, 10, 19, -1];
+export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'fingL', 'tipL', 'fingR', 'tipR', 'aux', 'indR', 'indTipR'];
+export const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15, 7, 17, 10, 19, -1, 10, 22];
 export const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 export const JOINT = [
   [0, 0.96, 0], [0, 1.07, 0.005], [0, 1.25, 0.01], [0, 1.475, 0.015], [0, 1.56, 0],
   [-0.185, 1.425, 0.01], [-0.215, 1.14, 0.015], [-0.225, 0.885, 0.0], [0.185, 1.425, 0.01], [0.215, 1.14, 0.015], [0.225, 0.885, 0.0],
   [-0.092, 0.92, 0], [-0.1, 0.5, -0.004], [-0.102, 0.085, 0.012], [0.092, 0.92, 0], [0.1, 0.5, -0.004], [0.102, 0.085, 0.012],
-  [-0.221, 0.8, -0.004], [-0.2145, 0.763, -0.004], [0.221, 0.8, -0.004], [0.2145, 0.763, -0.004], [0, 0, 0],
+  [-0.221, 0.8, -0.004], [-0.2145, 0.763, -0.004], [0.221, 0.8, -0.004], [0.2145, 0.763, -0.004], [0, 0, 0], [0.221, 0.8, -0.034], [0.2145, 0.763, -0.036],
 ];
 export const THIGH = 0.42, SHIN = 0.415, HIP_Y = 0.96, HIP_DROP = 0.04, ANKLE = 0.085;
 
@@ -56,8 +56,8 @@ export function torsoSDF(x, y, z, o) {
   d = smin(d, ell(x, y - 1.1, z - 0.008, 0.135 - f * 0.02, 0.16, 0.094 - f * 0.01), 0.05);
   if (o.belly) d = smin(d, ell(x, y - 1.08, z + 0.03, 0.12 + o.belly * 0.07, 0.13, 0.07 + o.belly * 0.2), 0.06);
   d = f ? smin(d, ell(a - 0.066, y - 1.305, z + 0.07, 0.052, 0.056, 0.046), 0.05) : smin(d, ell(a - 0.065, y - 1.345, z + 0.052, 0.075, 0.06, 0.044), 0.05);
-  d = smin(d, ell(a - 0.156 + f * 0.02, y - 1.416, z - 0.012, 0.063 - f * 0.01, 0.052, 0.055 - f * 0.006), 0.06);
-  d = smin(d, capsule(a, y, z, 0.02, 1.492, 0.02, 0.145, 1.448, 0.014, 0.034 - f * 0.005, 0.026), 0.045);
+  d = smin(d, ell(a - 0.152 + f * 0.02, y - 1.4, z - 0.012, 0.06 - f * 0.01, 0.05, 0.055 - f * 0.006), 0.06);
+  d = smin(d, capsule(a, y, z, 0.02, 1.494, 0.02, 0.145, 1.43, 0.014, 0.034 - f * 0.005, 0.026), 0.045);
   d = smin(d, ell(a - 0.07, y - 0.925, z - 0.07, 0.072, 0.075, 0.055), 0.045);
   return d;
 }

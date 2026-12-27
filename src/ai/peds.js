@@ -51,6 +51,7 @@ export function createPeds(G, nav, traffic) {
       onRoad: false, persist: o.persist ?? (role === 'mission' || role === 'thug' || !!o.hostile), elite: !!o.elite,
       edge: null, slot: null, match: null, clip: '', clipT: 0, y: 0, phase: r.range(0, 6), amp: 0,
       t: 0, dx: 0, dz: 0, run: 0, fx: 0, fz: 0, ax: 0, az: 0, dead: false, gone: false, stuckT: 0, dodgeT: 0,
+      slow: 1, pauseT: 0, pauseClip: 'idle', mate: null,
       sees: false, seesT: 0, shotT: r.range(0.4, 1.2), burst: 0, arrestT: 0, punchT: 0, route: null, routeI: 0, routeT: 0, whisk: 0,
       area: null, from: null, goalPt: null, rest: '', side: 0, hug: false, ret: null, after: '', tx: undefined, ddx: 0, ddz: 0, fleeH: 0, blindT: 0, sideS: 0, speed: 0, beat: false, goal: null, mayShoot: false,
       lie: 0, seatY: 0, crimeT: -9, name: o.name || null, unit: o.unit || null, cover: null, maxHealth: 0, blip: o.blip,
@@ -164,7 +165,7 @@ export function createPeds(G, nav, traffic) {
     const w = fp.width(road, side);
     p.edge = { type: 0, road, side, s, dir, off: fp.midOff(road, side) + side * rngOff(p, w), pts: null, u: 0, len: 0, to: null, node: null };
   }
-  const rngOff = (p, w) => (p.brave * 0.62 - 0.2) * Math.max(0, w - 1.2) * (w > 7 ? 1.1 : 1); // keep off the kerb, spread over the width
+  const rngOff = (p, w) => (p.brave * 0.88 - 0.42) * Math.max(0, w - 1.1); // anywhere across the width, a step in from the kerb and the wall
   // Benches, stalls, bins and poles stand on the footpath: shift sideways before reaching one.
   function sidestep(p, e, dt) {
     if (e.offT === undefined) { e.offT = e.base = e.off; }
@@ -196,7 +197,10 @@ export function createPeds(G, nav, traffic) {
     const pts = e.pts;
     for (let i = 1; i < pts.length; i++) {
       const dx = pts[i].x - pts[i - 1].x, dz = pts[i].z - pts[i - 1].z, l = Math.hypot(dx, dz);
-      if (u <= l || i === pts.length - 1) { const t = l > 0 ? Math.min(1, u / l) : 1; out.x = pts[i - 1].x + dx * t; out.z = pts[i - 1].z + dz * t; out.heading = headingTo(dx, dz); return out; }
+      if (u <= l || i === pts.length - 1) { const t = l > 0 ? Math.min(1, u / l) : 1; out.x = pts[i - 1].x + dx * t; out.z = pts[i - 1].z + dz * t; out.heading = headingTo(dx, dz);
+        if (e.type === 1 && e.node) { const nx = out.x - e.node.x, nz = out.z - e.node.z, nl = Math.hypot(nx, nz) || 1; const m = p.brave * 0.8 + (p.mate && p.id > p.mate.id ? 0.72 : 0); out.x += (nx / nl) * m; out.z += (nz / nl) * m; } // each a little further from the kerb
+        return out;
+      }
       u -= l;
     }
     return out;
@@ -240,8 +244,16 @@ export function createPeds(G, nav, traffic) {
   }
   function startCross(p, road, side, end) {
     const s = fp.station(road, end), A = net.offsetPoint(road, s, side * (road.half + 0.9)), B = net.offsetPoint(road, s, -side * (road.half + 0.9));
-    const j = rng.range(-1, 1), hx = Math.sin(A.heading) * j, hz = -Math.cos(A.heading) * j;
-    const pts = [{ x: A.x + hx, z: A.z + hz }, { x: B.x + hx, z: B.z + hz }];
+    let k = 0;
+    for (const q of peds) { const e = q.edge; if (q !== p && e && e.type === 2 && !e.go && e.road === road && e.side === side && e.end === end && !q.dead) k++; }
+    let j = 0, X = A.x, Z = A.z;
+    for (let t = 0; t < 6; t++, k++) { // four abreast, then a row behind, nobody quite in line
+      j = [-0.5, 0.45, -1.4, 1.35][k % 4] + rng.range(-0.18, 0.18);
+      const back = side * (Math.floor(k / 4) % 3) * 0.95 + side * rng.range(0, 0.3);
+      X = A.x + Math.sin(A.heading) * j + Math.cos(A.heading) * back; Z = A.z - Math.cos(A.heading) * j + Math.sin(A.heading) * back;
+      if (!col.blocked(X, Z, 0.35) && !peds.some((q) => q !== p && !q.dead && d2(q, X, Z) < 0.4)) break;
+    }
+    const pts = [{ x: X, z: Z }, { x: B.x + Math.sin(A.heading) * j, z: B.z - Math.cos(A.heading) * j }];
     p.edge = { type: 2, pts, u: 0, len: polyLen(pts), to: { road, side: -side, end }, road, side, s, dir: 1, off: 0, node: net.nodes.get(end === 'a' ? road.a : road.b), end, go: false, wait: 0 };
   }
   // Safe to step out? Red for this road at signals; a gap in the traffic everywhere.
@@ -280,6 +292,12 @@ export function createPeds(G, nav, traffic) {
     return true;
   }
 
+  function loiter(p) {
+    const e = p.edge;
+    p.pauseT = rng.range(5, 16); p.pauseClip = rng.pick(['phone', 'phone', 'idle', 'idle']);
+    net.offsetPoint(e.road, clamp(e.s, e.road.sA, e.road.sB), e.off, tmp);
+    p.tx = wrap(tmp.heading + e.side * (Math.PI / 2) * (p.pauseClip === 'idle' && rng.chance(0.6) ? 1 : -1) + rng.range(-0.7, 0.7));
+  }
   function stepWalk(p, dt, near) {
     const e = p.edge;
     if (!e) { p.state = 'return'; return; }
@@ -289,7 +307,9 @@ export function createPeds(G, nav, traffic) {
         e.wait += dt;
         if ((stepN + p.id) % 15 === 0 && canCross(p, e)) { e.go = true; p.onRoad = true; stats.crossings++; }
         const dx = e.pts[0].x - p.pos.x, dz = e.pts[0].z - p.pos.z, d = Math.hypot(dx, dz);
-        if (near && d > 0.5) want(p, dx / d, dz / d, Math.min(speed, d * 2)); else { p.dx = p.dz = 0; p.tx = headingTo(e.pts[1].x - e.pts[0].x, e.pts[1].z - e.pts[0].z); }
+        if (near && d > 0.5) want(p, dx / d, dz / d, Math.min(speed, d * 2));
+        else if (!near && d > 0.3) { const m = Math.min(d, speed * dt); p.pos.x += (dx / d) * m; p.pos.z += (dz / d) * m; p.heading = headingTo(dx, dz); }
+        else { p.dx = p.dz = 0; p.tx = headingTo(e.pts[1].x - e.pts[0].x, e.pts[1].z - e.pts[0].z); }
         play(p, d > 0.6 ? 'walk' : 'idle');
         if (e.wait > 45) { const v = e.to; setPath(p, v.road, e.side, e.s, v.end === 'a' ? 1 : -1); }
         return;
@@ -301,7 +321,17 @@ export function createPeds(G, nav, traffic) {
         if (e.car === 2) speed = 3.4; // caught in front of one: get out of the way
       }
     }
+    if (e.type === 0) {
+      if (p.pauseT > 0) { // looking at the phone, or at the shops, or at nothing
+        p.pauseT -= dt; p.dx = p.dz = 0;
+        if (!near) p.vel.x = p.vel.z = 0;
+        play(p, p.pauseClip);
+        return;
+      }
+      if ((stepN + p.id) % 240 < 3 && p.brave > 0.55 && !p.mate && p.role === 'civilian' && rng.chance(0.03)) return loiter(p);
+    }
     play(p, 'walk');
+    speed *= p.slow;
     if (e.type === 0) sidestep(p, e, dt);
     if (near) {
       carrot(p, 1.1, tmp);
@@ -423,6 +453,7 @@ export function createPeds(G, nav, traffic) {
     const player = isPlayer(G, info.by), vehicle = info.weapon === 'vehicle' || info.kind === 'runover';
     p.health -= amount;
     stats.hit++;
+    p.character?.flinch?.(1);
     if (vehicle && !player) (stats.aiHits ??= []).push([+G.time.t.toFixed(0), p.state, p.edge?.type ?? '-', p.edge?.go ?? '', net.surface(p.pos.x, p.pos.z), info.vehicle?.type, +(info.speed || 0).toFixed(1), info.vehicle?.driver, info.vehicle?.ai?.agent?.why, +p.pos.x.toFixed(0), +p.pos.z.toFixed(0)].join(' '));
     const dx = num(info.dirX, 0), dz = num(info.dirZ, 0);
     const fx = info.x ?? (p.pos.x - dx), fz = info.z ?? (p.pos.z - dz);
@@ -660,7 +691,7 @@ export function createPeds(G, nav, traffic) {
     const garden = map.ZONES.find((z) => z.id === 'horniman_garden'); if (garden) scatter(garden, 9, ['sitGround', 'talk']);
     for (const st of nav.stops) {
       const n = r.int(2, 4), fx = Math.sin(st.heading), fz = -Math.cos(st.heading);
-      for (let i = 0; i < n; i++) addSlot(st.x - fz * (i - n / 2) * 0.95 - fx * 0.2 * (i % 2), st.z + fx * (i - n / 2) * 0.95 - fz * 0.2 * (i % 2), st.heading + r.range(-0.6, 0.6), r.pick(['idle', 'phone', 'idle', 'talk']));
+      for (let i = 0; i < n; i++) { const al = (i - n / 2) * 1.15 + r.range(-0.2, 0.2), bk = r.range(-0.15, 0.55); addSlot(st.x - fz * al - fx * bk, st.z + fx * al - fz * bk, st.heading + r.range(-0.6, 0.6), r.pick(['idle', 'phone', 'idle', 'talk'])); }
     }
     // Commuters on the platforms.
     for (const l of map.RAIL) if (l.platform) {
@@ -768,6 +799,7 @@ export function createPeds(G, nav, traffic) {
     return !(d > R_WALK + 40 || (!all && (d > R_WALK || d < 25 || (d < 62 && traffic.visible(x, z)))) || d2At(x, z, P.pos.x, P.pos.z) < 12 || d2At(x, z, focus.cx, focus.cz) < 14);
   };
   const d2At = (x, z, a, b) => (x - a) * (x - a) + (z - b) * (z - b);
+  const crowded = (x, z, r) => { for (const q of peds) if (!q.dead && d2(q, x, z) < r * r) return true; return false; };
   function spawnWalker(all, mustSee) {
     for (let t = 0; t < (mustSee ? 24 : 10); t++) {
       let road, side, s;
@@ -783,19 +815,29 @@ export function createPeds(G, nav, traffic) {
       }
       net.offsetPoint(road, s, fp.midOff(road, side), tmp);
       if (!okSpot(tmp.x, tmp.z, all) || (mustSee && !traffic.seen(tmp.x, tmp.z, 170))) continue;
-      const cop = rng.chance(0.03), n = cop ? 1 : rng.chance(0.3) ? 2 : 1, dir = rng.sign();
+      const roll = rng.next(), cop = rng.chance(0.03), w = fp.width(road, side), n = cop ? 1 : roll < 0.52 ? 1 : roll < 0.84 || w < 2.6 ? 2 : 3, dir = rng.sign();
+      const lo = road.half + 0.5, hi = road.half + Math.max(0.6, w - 0.5), brave = rng.next();
+      const lead = fp.midOff(road, side) + side * rngOff({ brave }, w);
+      net.offsetPoint(road, s, lead, tmp);
+      if (col.blocked(tmp.x, tmp.z, 0.5) || crowded(tmp.x, tmp.z, 1.9)) continue;
+      let first = null, made = 0;
       for (let i = 0; i < n; i++) {
+        const S = clamp(s - (i === 2 ? dir * 0.95 : i * dir * rng.range(-0.25, 0.25)), road.sA + 3, road.sB - 3);
+        let m = Math.abs(lead) + (i === 1 ? 0.78 : i === 2 ? 0.35 : 0);
+        if (m > hi) m = Math.abs(lead) - (i === 1 ? 0.78 : 0.35);
+        if (i && (m < lo || (net.offsetPoint(road, S, side * m, tmp), col.blocked(tmp.x, tmp.z, 0.4)))) break;
         const p = make(cop ? 'cop' : 'civilian', tmp.x, tmp.z, 0, { state: 'walk' });
-        p.beat = cop;
+        p.beat = cop; p.brave = brave;
         if (cop) p.armed = p.weapon = 'pistol';
-        if (i) p.pace = peds[peds.length - 2].pace;
-        setPath(p, road, side, clamp(s, road.sA + 3, road.sB - 3), dir);
-        if (i) p.edge.off = peds[peds.length - 2].edge.off + 0.75;
+        if (first) { p.pace = first.pace; p.mate = first; first.mate = p; } else first = p;
+        setPath(p, road, side, S, dir);
+        p.edge.off = side * m;
         carrot(p, 0, tmp);
         p.pos.x = tmp.x; p.pos.z = tmp.z; p.heading = tmp.heading;
-        walkers++;
+        walkers++; made++;
       }
-      return n;
+      if (all && made === 1 && !cop && brave > 0.55 && w > 2.6 && rng.chance(0.3)) { loiter(first); first.pauseT *= rng.next(); first.heading = first.tx; }
+      return made;
     }
     return 0;
   }
@@ -890,7 +932,7 @@ export function createPeds(G, nav, traffic) {
     if (!best) return 0;
     for (let t = 0; t < (mustSee ? 16 : 6); t++) {
       const q = rng.pick(best.pts), nx = rng.pick(q.to), u = rng.next(), x = q.x + (nx.x - q.x) * u, z = q.z + (nx.z - q.z) * u;
-      if (!okSpot(x, z, all) || (mustSee && !traffic.seen(x, z, 170))) continue;
+      if (!okSpot(x, z, all) || (mustSee && !traffic.seen(x, z, 170)) || crowded(x, z, 1.6)) continue;
       const n = rng.chance(0.35) ? 2 : 1;
       for (let i = 0; i < n; i++) {
         const p = make('civilian', x + i * 0.7, z, headingTo(nx.x - x, nx.z - z), { state: 'stroll' });
@@ -905,7 +947,7 @@ export function createPeds(G, nav, traffic) {
   function stepStroll(p, dt, near) {
     if (p.t > 0) { p.t -= dt; play(p, p.rest || 'idle'); p.vel.multiplyScalar(0.8); return; }
     const q = p.goalPt;
-    let dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = Math.hypot(dx, dz);
+    let dx = q.x + Math.sin(p.seed) * 1.2 - p.pos.x, dz = q.z + Math.cos(p.seed * 1.7) * 1.2 - p.pos.z, d = Math.hypot(dx, dz); // everyone has their own idea of where "there" is
     if (d < 1.3 || p.stuckT > 3) {
       const back = p.stuckT > 3, to = back ? [p.from] : q.to;
       let nx = rng.pick(to);
@@ -1091,11 +1133,14 @@ export function createPeds(G, nav, traffic) {
   }
   function avoid(p) {
     let ax = 0, az = 0;
+    p.slow = 1;
+    const hx = Math.sin(p.heading), hz = -Math.cos(p.heading);
     for (const q of peds) {
       if (q === p || q.dead) continue;
       const dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z, D = dx * dx + dz * dz;
       if (D > 1.96 || D < 1e-6) continue;
-      const d = Math.sqrt(D), f = (1.4 - d) * 1.5;
+      const d = Math.sqrt(D), pal = q.mate === p || p.mate === q, f = pal ? Math.max(0, 0.72 - d) * 2 : (1.4 - d) * 1.5 + Math.max(0, 0.75 - d) * 3;
+      if (!pal && d < 1.25 && -(dx * hx + dz * hz) > 0.75 * d) p.slow = q.speed < 0.3 || Math.cos(q.heading - p.heading) < 0 ? 0.75 : 0.55; // right behind somebody: hang back
       ax += (dx / d) * f - (dz / d) * f * 0.4; az += (dz / d) * f + (dx / d) * f * 0.4; // drift to one side so two people pass
     }
     if (!P.vehicle && p.state !== 'fight' && p.state !== 'hunt') {
@@ -1149,6 +1194,61 @@ export function createPeds(G, nav, traffic) {
     manageSlots(true); manageWalkers(true); makeRoom(true); manageCharacters(CHAR_FIRST);
     populated = true;
   }
+  // Two bodies never share the same ground.
+  const MOVES = { walk: 1, stroll: 1, return: 1, slot: 0 }, body = [];
+  function keepApart() {
+    body.length = 0;
+    for (const p of peds) if (!p.dead && MOVES[p.state] !== undefined && !(p.slot && p.slot.kind.startsWith('sit')) && eyeD2(p) < 50 * 50) body.push(p);
+    for (let i = 0; i < body.length; i++) for (let j = i + 1; j < body.length; j++) {
+      const p = body[i], q = body[j];
+      let dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z;
+      const D = dx * dx + dz * dz;
+      if (D > 0.36) continue;
+      const mp = MOVES[p.state], mq = MOVES[q.state];
+      if (!mp && !mq) continue;
+      let d = Math.sqrt(D);
+      if (d < 0.02) { dx = Math.sin(p.id); dz = Math.cos(p.id); d = 1; }
+      const k = Math.min(0.03, (0.6 - Math.min(0.6, Math.sqrt(D))) * 0.5) / d / Math.max(1, mp + mq) * 2;
+      if (mp && !col.blocked(p.pos.x + dx * k, p.pos.z + dz * k, 0.25)) { p.pos.x += dx * k; p.pos.z += dz * k; }
+      if (mq && !col.blocked(q.pos.x - dx * k, q.pos.z - dz * k, 0.25)) { q.pos.x -= dx * k; q.pos.z -= dz * k; }
+    }
+  }
+  // Further off people keep to their lines, so whoever is in somebody else drops back or steps aside.
+  function keepApartFar() {
+    for (let i = 0; i < peds.length; i++) {
+      const p = peds[i];
+      if (p.dead || (p.state !== 'walk' && p.state !== 'stroll') || eyeD2(p) < 45 * 45) continue;
+      for (const q of peds) {
+        if (q === p || q.dead || d2(q, p.pos.x, p.pos.z) > 0.3) continue;
+        const e0 = p.edge, e1 = q.edge, along = !q.slot && p.state === 'walk' && q.state === 'walk' && e0?.type === 0 && e1?.type === 0 && e0.road === e1.road && e0.side === e1.side;
+        if (along && e0.dir === e1.dir) { // the one behind drops back, never the one in front into the rest
+          const lead = (e0.s - e1.s) * e0.dir;
+          if (lead > 0.02 || (lead > -0.02 && q.id > p.id)) continue;
+        } else if (q.id > p.id && !q.slot) continue;
+        else if (along) { // face to face: step to the side with more room
+          const lo = e0.road.half + 0.35, hi = e0.road.half + fp.width(e0.road, e0.side) - 0.35, m = Math.abs(e0.off), g = m - Math.abs(e1.off), k = (g || 0.1) > 0 ? (m + 0.3 < hi ? m + 0.3 : m - 0.7) : (m - 0.3 > lo ? m - 0.3 : m + 0.7);
+          if (k > lo && k < hi) { e0.off = e0.offT = e0.side * k; continue; }
+        }
+        if (p.state === 'stroll') { const an = p.seed + stepN, x = p.pos.x + Math.sin(an) * 0.5, z = p.pos.z + Math.cos(an) * 0.5; if (!col.blocked(x, z, 0.35) && net.surface(x, z) !== 'road') { p.pos.x = x; p.pos.z = z; } }
+        else if (p.edge?.type === 0 && q.slot) { // somebody standing there: go round
+          const e = p.edge, lo = e.road.half + 0.45, hi = e.road.half + fp.width(e.road, e.side) - 0.45, m = Math.abs(e.off), k = m + 0.7 < hi ? m + 0.7 : m - 0.7;
+          if (k > lo && k < hi) e.off = e.offT = e.base = e.side * k; else e.s += e.dir * 0.5;
+        } else if (p.edge?.type === 0) p.edge.s = clamp(p.edge.s - p.edge.dir * 0.3, p.edge.road.sA + 2.3, p.edge.road.sB - 2.3);
+        else if (p.edge?.type === 1) p.edge.u = Math.max(0, p.edge.u - 0.3);
+        break;
+      }
+    }
+  }
+  function crowding() { // for the harness: people standing in each other, and the most at one spot
+    let pairs = 0, most = 0;
+    for (const p of peds) {
+      if (p.dead || (p.slot && p.slot.kind.startsWith('sit'))) continue;
+      let n = 1;
+      for (const q of peds) if (q !== p && !q.dead && d2(p, q.pos.x, q.pos.z) < 0.42 * 0.42) { n++; if (q.id > p.id) pairs++; }
+      most = Math.max(most, n);
+    }
+    return { pairs, most };
+  }
   function update(dt) {
     stepN++;
     if (!populated || Math.hypot(focus.x - lastFx, focus.z - lastFz) > 40) fill(dt); // first step, a teleport or a camera cut
@@ -1157,6 +1257,7 @@ export function createPeds(G, nav, traffic) {
     if (unarmed && G.combat?.attachWeapon) { unarmed = false; for (const p of peds) if (p.armed && p.character) G.combat.attachWeapon(p, p.weapon); } // made before combat existed
     for (const m of matches) m.update(dt);
     for (let i = peds.length - 1; i >= 0; i--) { const p = peds[i]; if (p) step(p, dt); }
+    if (stepN & 1) keepApart(); else if (stepN % 6 === 0) keepApartFar();
     if (G.time.t < bubbleT && P.mode === 'foot') for (const p of peds) { // and nobody strolls into them while they get their bearings
       const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, d = Math.hypot(dx, dz);
       if (d < 1.7 && d > 0.01 && !p.dead && !p.mission && !p.persistent && !p.unit && !p.hostile) { p.pos.x = P.pos.x + (dx / d) * 1.7; p.pos.z = P.pos.z + (dz / d) * 1.7; }
@@ -1195,7 +1296,7 @@ export function createPeds(G, nav, traffic) {
       const view = { people: 0, clear: 0 }; // in the camera's frame, and not behind a building
       let nearest = 99;
       for (const p of peds) { if (traffic.inView(p.pos.x, p.pos.z, 170)) { view.people++; if (traffic.seen(p.pos.x, p.pos.z, 170)) view.clear++; } if (!p.dead) nearest = Math.min(nearest, Math.sqrt(d2(p, P.pos.x, P.pos.z))); }
-      return { view, nearest: +nearest.toFixed(2), total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, atWall: peds.filter((q) => (q.state === 'stroll' || q.state === 'idle') && !q.slot && Math.hypot(q.vel.x, q.vel.z) < 0.2 && col.blocked(q.pos.x, q.pos.z, 0.9)).length, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };
+      return { view, crowding: crowding(), nearest: +nearest.toFixed(2), total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, atWall: peds.filter((q) => (q.state === 'stroll' || q.state === 'idle') && !q.slot && Math.hypot(q.vel.x, q.vel.z) < 0.2 && col.blocked(q.pos.x, q.pos.z, 0.9)).length, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };
     },
   };
   return S;

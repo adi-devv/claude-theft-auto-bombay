@@ -43,16 +43,18 @@ const fs = (reversed) => /* glsl */`
     // Sixteen rotations in a 4 x 4 tile: the composite averages exactly one tile, so no grid is left.
     ivec2 b = ivec2( gl_FragCoord.xy ) & 3; int bx = b.x ^ b.y;
     float ang = float( ( ( bx & 1 ) << 3 ) | ( ( b.y & 1 ) << 2 ) | ( bx & 2 ) | ( b.y >> 1 ) ) / 16.0 * 6.2832;
-    float R = 0.75 + p.z * 0.012, occ = 0.0;
+    // Taps bunch towards the middle: tight under kerbs and tyres, wide at the foot of a wall.
+    float R = 1.7 + p.z * 0.014, occ = 0.0; int taps = int( uAmt );
     vec2 rad = R / ( p.z * uProj );
-    rad = min( rad, vec2( 0.12 ) );
-    for ( int i = 0; i < 8; i ++ ) {
-      float f = ( float( i ) + 0.5 ) / 8.0, a = ang + float( i ) * 2.39996;
-      vec3 q = P( vUv + vec2( cos( a ), sin( a ) ) * rad * f * 0.5 ) - p;
+    rad = min( rad, vec2( 0.20 ) );
+    for ( int i = 0; i < taps; i ++ ) {
+      float f = ( float( i ) + 0.6 ) / uAmt, a = ang + float( i ) * 2.39996;
+      vec3 q = P( vUv + vec2( cos( a ), sin( a ) ) * rad * f * sqrt( f ) * 0.5 ) - p;
       float len = length( q ) + 1e-4;
-      occ += max( dot( q / len, n ) - 0.12, 0.0 ) * smoothstep( R * 1.6, 0.0, len );
+      float k = min( len / R, 1.0 );
+      occ += max( dot( q / len, n ) - 0.10, 0.0 ) * ( 1.0 - k * k );
     }
-    float ao = clamp( 1.0 - occ * 0.38, 0.0, 1.0 );
+    float ao = clamp( 1.0 - occ * 2.9 / uAmt, 0.12, 1.0 );
     gl_FragColor = vec4( mix( ao, 1.0, smoothstep( 90.0, 160.0, p.z ) ) );
   }
   void bloomPass() {
@@ -88,7 +90,7 @@ const fs = (reversed) => /* glsl */`
         ao += textureLod( tAO, mid + o, 0.0 ).r * w; ws += w;
       }
       ao /= ws;
-      c *= mix( ao, 1.0, smoothstep( 0.6, 3.0, max( c.r, c.g ) * uExposure ) );
+      c *= mix( ao, 1.0, smoothstep( 1.1, 4.0, max( c.r, c.g ) * uExposure ) );
     }
     c = c * uExposure + textureLod( tBloom, vUv, 0.0 ).rgb * uBloom;
     vec2 q = vUv - 0.5;
@@ -154,7 +156,7 @@ export function createPost(renderer, quality) {
   return {
     resize,
     get target() { return main; },
-    render(scene, camera, { exposure, wet, night, time, ssrOn }) {
+    render(scene, camera, { exposure, wet, night, time, ssrOn, aoTaps = 8 }) {
       ssr.uSSR.value = ssrOn && !first ? 1 : 0;
       renderer.setRenderTarget(main);
       renderer.render(scene, camera);
@@ -167,7 +169,7 @@ export function createPost(renderer, quality) {
       ssr.uPrevVP.value.copy(vp);
       first = false;
       if (Q.ao) {
-        aoM.uniforms.tHalf.value = half.texture; aoM.uniforms.uTexel.value.set(1 / half.width, 1 / half.height);
+        aoM.uniforms.uAmt.value = aoTaps; aoM.uniforms.tHalf.value = half.texture; aoM.uniforms.uTexel.value.set(1 / half.width, 1 / half.height);
         const t = Math.tan((camera.fov * Math.PI) / 360);
         aoM.uniforms.uProj.value.set(t * camera.aspect, t);
         pass(aoM, aoRT);

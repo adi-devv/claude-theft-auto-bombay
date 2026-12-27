@@ -1,10 +1,11 @@
 // Mission runner: a mission is a list of stages; each stage has an objective, optional
 // marker/timer, enter(c) and step(c, dt) → true (next) | { fail: 'why' } | nothing. Owner: PLAY.
 import { lanePath, pathHeading, ghost, createDriver } from './driver.js';
+import { createGang, createCrew, gangTally } from './gang.js';
 
 export function createEngine(G, hooks) {
   const net = G.world.roadnet;
-  let run = null, mk = 0;
+  let run = null, mk = 0, report = null; // report: figures of the last job, for telemetry
   const cleanup = []; // mission vehicles left behind, removed once out of sight
 
   // ---------- places ----------
@@ -31,7 +32,7 @@ export function createEngine(G, hooks) {
   // ---------- per-run context handed to stages ----------
   function context(def) {
     const c = {
-      G, kit, def, t: 0, total: 0, data: {}, timer: null, vehicles: [], peds: [], markers: [], bars: [], objective: '', drivers: [], kept: [],
+      G, kit, def, t: 0, total: 0, data: {}, timer: null, vehicles: [], peds: [], markers: [], bars: [], objective: '', drivers: [], kept: [], units: [], zones: [], low: 100, stars: 0, hurt0: G.combat?.counters?.damageTaken || 0, split: [],
       get player() { return G.player; },
       dist: (p) => Math.hypot((p.pos || p).x - G.player.pos.x, (p.pos || p).z - G.player.pos.z),
       at: (p, r = 6) => c.dist(p) < r,
@@ -82,10 +83,20 @@ export function createEngine(G, hooks) {
         if (q) { if (o.hostile) { q.hostile = true; q.armed = q.armed || o.armed; } c.peds.push(q); }
         return q || null;
       },
+      // Khemka's cars on the player's tail, and gunmen behind cover (gang.js).
+      gang(o) { const g = createGang(G, c, o); c.units.push(g); return g; },
+      crew(spots, o) { const g = createCrew(G, c, spots, o); c.units.push(g); return g; },
+      // Hold ordinary traffic out of a street that is about to become a firefight.
+      clear(p, r) { const id = `mission:${def.id}:field${c.zones.length}`; c.zones.push(id); try { G.traffic?.keepClear?.(id, p.x, p.z, r); } catch { /* optional */ } },
+      open() { for (const id of c.zones) { try { G.traffic?.release?.(id); } catch { /* optional */ } } c.zones = []; },
+      // Finished with: towed as soon as it is behind the player, so it does not block the street.
+      retire(v) { const i = c.vehicles.indexOf(v); if (v && i >= 0) { c.vehicles.splice(i, 1); cleanup.push({ v, t: 0, soon: true }); } },
+      callOff() { for (const u of c.units) u.standDown(); c.units = []; },
       alive: (q) => q && q.health > 0 && (G.peds.includes(q) || (G.combat?.dummies || []).includes(q)),
       wanted(n) { if (G.wantedSys?.set) G.wantedSys.set(n); else { const prev = G.player.wanted; G.player.wanted = n; G.events.emit('wanted:changed', { stars: n, prev }); } },
       give(id, ammo) { G.combat?.give?.(id, ammo, true); },
     };
+    c.tally0 = { ...gangTally };
     return c;
   }
 
@@ -126,6 +137,7 @@ export function createEngine(G, hooks) {
 
   function enterStage(i) {
     const c = run.c, st = run.def.stages[i];
+    if (i) c.split.push(Math.round(c.t));
     run.i = i; c.t = 0; c.timer = null; c.unmark(); c.bars = [];
     G.mission.stage = i; G.mission.stages = run.def.stages.length; G.mission.state.bars = c.bars;
     if (st.timer) c.timer = typeof st.timer === 'function' ? st.timer(c) : st.timer;
@@ -139,6 +151,8 @@ export function createEngine(G, hooks) {
 
   function finish() {
     const { c, def } = run;
+    c.split.push(Math.round(c.t)); c.callOff(); c.open();
+    report = { id: def.id, seconds: Math.round(c.total), stages: c.split, lowestHealth: Math.round(c.low), healthLost: Math.round((G.combat?.counters?.damageTaken || 0) - c.hurt0), maxStars: c.stars, pursuerCars: gangTally.cars - c.tally0.cars, pursuerShots: gangTally.shots - c.tally0.shots, pursuerRams: gangTally.rams - c.tally0.rams };
     c.unmark(); c.kept.forEach(release);
     for (const d of c.drivers) { const v = d.vehicle; if (v.ctrl) { v.ctrl.throttle = 0; v.ctrl.brake = 1; } if (v.driver === 'mission') v.driver = null; }
     for (const v of c.vehicles) if (!v.ghost) cleanup.push({ v, t: 0 });
@@ -153,6 +167,7 @@ export function createEngine(G, hooks) {
     kit, context,
     get active() { return run?.def.id || null; },
     get run() { return run; },
+    get report() { return report; },
     start(def) {
       if (run) return false;
       run = { def, i: 0, c: context(def) };
@@ -188,7 +203,8 @@ export function createEngine(G, hooks) {
         if (v === G.player.vehicle) { cleanup[i].t = 0; continue; }
         cleanup[i].t += dt;
         const d = Math.hypot(v.pos.x - G.player.pos.x, v.pos.z - G.player.pos.z);
-        if (d > 140 || (d > 60 && cleanup[i].t > 60)) { G.vehicleSys?.despawn?.(v); cleanup.splice(i, 1); }
+        const e = G.camera.matrixWorld.elements, behind = (v.pos.x - e[12]) * e[8] + (v.pos.z - e[14]) * e[10] > 2;
+        if (d > 140 || (cleanup[i].soon && behind && d > 12 && cleanup[i].t > 3) || (cleanup[i].soon && d > 45 && cleanup[i].t > 20) || (d > 60 && cleanup[i].t > 60)) { G.vehicleSys?.despawn?.(v); cleanup.splice(i, 1); }
       }
       if (!run) return;
       const c = run.c, st = run.def.stages[run.i];
@@ -196,6 +212,8 @@ export function createEngine(G, hooks) {
       if (c.timer !== null) { c.timer -= dt; if (c.timer <= 0) { c.timer = 0; if (!st.overtime) return this.fail(st.late || 'Out of time'); } }
       guardKept(c, dt);
       for (const d of c.drivers) d.update(dt);
+      for (const u of c.units) u.update(dt);
+      c.low = Math.min(c.low, G.player.health); c.stars = Math.max(c.stars, G.player.wanted);
       const r = st.step?.(c, dt);
       if (!run) return; // the stage ended the mission itself
       G.mission.timer = c.timer === null ? 0 : c.timer;

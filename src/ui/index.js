@@ -74,9 +74,12 @@ export default function create(G) {
       };
 
       const ev = G.events;
+      ev.on('vehicle:fire', ({ vehicle }) => { if (vehicle === G.player.vehicle) hud.toast('The engine is on fire. Get out!', 'bad'); });
       ev.on('cash:changed', ({ delta }) => hud.cashChanged(delta));
       ev.on('weapon:fired', ({ by }) => { if (by === 'player') hud.firedAt = G.time.t; });
       ev.on('mission:passed', (e) => banner({ ok: true, head: e.side ? 'Paid out' : 'Job done', title: e.title, stamp: 'PAID', rows: [...(e.note ? [['Result', e.note]] : []), [e.side ? 'Prize' : 'Fee', `₹${rupees(e.reward)}`], ...(e.bonus ? [['Bonus', `₹${rupees(e.bonus)}`]] : [])] }));
+      // A new job on the board: the last one's ticket is put away.
+      ev.on('mission:started', () => { banners.length = 0; if (ticketT > 0) { ticketT = 0; ticket.className = 'ticket'; } });
       ev.on('mission:failed', (e) => banner({ ok: false, head: 'Job blown', title: e.title, text: e.reason, stamp: 'VOID' }));
 
       // The title screen is for people: anything automated or posed goes straight in.

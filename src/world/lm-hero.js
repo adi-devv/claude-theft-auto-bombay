@@ -14,6 +14,9 @@ H.churchgate = (g, k, l, box) => {
   g.mat('curtain', '#d5e0e2', { lit: 0.95, seed: 4 }).wall(31, -4.5, -31, -4.5, 0, 6.4, 12, 1); g.mat('plain', C); g.wall(-31, -6, -31, 14, 0, 7); g.wall(31, 14, 31, -6, 0, 7); g.wall(-31, 14, 31, 14, 0, 7); g.floor(-31, -6, 31, 14, 7);
   g.mat('plain', '#fbf6e8').box(-35, 5.6, -15, 35, 6.5, -4.4, 5, { bottom: true }); g.mat('plain', R).box(-35.1, 6.5, -15.1, 35.1, 7.0, -14.5, 5).box(-35.1, 5.35, -15.1, 35.1, 5.6, -14.8, 5, { bottom: true });
   g.mat('panel', '#fff0d0', { lit: 1 }); for (let x = -30; x <= 30; x += 6) g.box(x - 2, 5.5, -11, x + 2, 5.6, -10.3, 1, { top: false, bottom: true });
+  for (let i = 0; i <= 12; i++) { const x = -31 + i * 5.1667; g.mat('plain', C).box(x - 0.55, 0, -5.3, x + 0.55, 5.6, -4.4, 4, { back: false }); g.mat('plain', R).box(x - 0.6, 1.1, -5.36, x + 0.6, 1.9, -4.4, 4, { back: false, bottom: true }); }
+  for (let i = 0; i < 12; i++) { const x = -31 + (i + 0.5) * 5.1667; g.mat('plain', i % 3 === 1 ? '#1f4f94' : R).box(x - 2, 4.2, -4.95, x + 2, 5.2, -4.5, 4, { back: false, bottom: true }); g.mat('panel', '#fff4d8', { lit: 1 }).box(x - 1.7, 4.45, -5.0, x + 1.7, 4.95, -4.96, 1); g.mat('panel', '#cfc4a8', { lit: 1 }).box(x - 1.95, 2.9, -4.7, x + 1.95, 4.1, -4.56, 1); }
+  g.mat('plain', R).box(-20.2, 28.6, -2.1, 14.2, 29.4, -1.9, 4).box(-20.2, 8.2, -2.1, 14.2, 9.0, -1.9, 4);
   g.mat('smooth', '#b4b8ba'); for (let x = -30; x <= 30; x += 10) for (const e of [-1, 1]) tube(g, [[x, 0, -12.6, 0.3], [x + e * 1.9, 5.6, -12.6, 0.2]], 8);
   // Railway office slab: egg-crate sun-breakers.
   k.mass(-20, -1, 14, 13, 7, 31, 'grid', C, { bw: 3.4, fh: 4, lit: 0.6, seed: 5 });
@@ -202,11 +205,18 @@ export function malabar(g, l) {
   const taken = [], put = (t, s, w, d, h, layer, col, lit, roof) => {
     const p = hill(t, s); for (const q of taken) if (Math.hypot(q[0] - p[0], q[1] - p[2]) < (q[2] + w) * 0.62) return; taken.push([p[0], p[2], w]);
     const q = hill(t + 0.01, s); g.push(p[0], p[1] - 5, p[2], Math.atan2(q[2] - p[2], q[0] - p[0]) + R.range(-0.25, 0.25)); g.mat(layer, col, { lit, seed: R.int(0, 255) }); g.ring([[w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]], 0, h + 5, 3.6, 3.4);
-    if (roof) g.mat('tiles', '#d9977c').hip(-w / 2, -d / 2, w / 2, d / 2, h + 5, 4, null, 3, 0.8); else { g.mat('plain', col).box(-w / 2 - 0.4, h + 5, -d / 2 - 0.4, w / 2 + 0.4, h + 6.2, d / 2 + 0.4, 4); if (h > 40) g.box(-w / 4, h + 6.2, -d / 4, w / 4, h + 11, d / 4, 4); }
+    if (roof) g.mat('tiles', '#d9977c').hip(-w / 2, -d / 2, w / 2, d / 2, h + 5, 4, null, 3, 0.8); else { g.mat('plain', col).box(-w / 2 - 0.4, h + 5, -d / 2 - 0.4, w / 2 + 0.4, h + 6.2, d / 2 + 0.4, 4); if (h > 40) switch (taken.length % 6) {
+      case 0: g.box(-w / 3, h + 6.2, -d / 3, w / 3, h + 13, d / 3, 4).box(-w / 5, h + 13, -d / 5, w / 5, h + 19, d / 5, 4); break; // stepped back twice
+      case 1: g.mat('tiles', '#c98a70').hip(-w / 2, -d / 2, w / 2, d / 2, h + 6.2, 9, null, 3, 0.4); break;
+      case 2: g.cyl(0, 0, d / 2.4, h + 6.2, h + 11, 14, 4); g.cbox(0, h + 11, 0, 0.6, 16, 0.6, 3); break; // drum and mast
+      case 3: g.box(-w / 2, h + 6.2, -d / 2, -w / 6, h + 18, d / 2, 4).box(-w / 6, h + 6.2, -d / 2, w / 6, h + 12, d / 2, 4); break; // sail
+      case 4: g.mat('smooth', '#d8d2c2').dome(0, 0, d / 2.2, h + 6.2, { squash: 0.9, seg: 14, ribs: 7, rows: 5, finial: 4 }); break;
+      default: for (const e of [-1, 1]) g.box(e * w / 2 - 1, h + 6.2, -d / 2, e * w / 2 + 1, h + 12, d / 2, 4); g.box(-w / 2, h + 12, -d / 2, w / 2, h + 13.2, d / 2, 4, { bottom: true }); // open frame
+    } }
     g.pop();
   };
   const cols = ['#f4ecdc', '#e8dcc4', '#fff8ea', '#e2e2dc', '#f0d8b8', '#dfe4e2'], tall = ['modern', 'ribbon', 'modern', 'grid'];
-  for (let i = 0; i < 34; i++) put(0.12 + 0.60 * ((i + R.range(0.1, 0.9)) / 34), R.range(-0.42, 0.12), R.range(11, 17), R.range(10, 14), R.chance(0.3) ? R.range(52, 84) : R.range(24, 46), R.pick(tall), R.pick(cols), 0.5);
+  for (let i = 0; i < 34; i++) put(0.12 + 0.60 * ((i + R.range(0.1, 0.9)) / 34), R.range(-0.42, 0.12), R.range(11, 17), R.range(10, 14), [30, 88, 44, 62, 24, 104, 50, 36, 74, 28, 58][(i * 4) % 11] * R.range(0.88, 1.12), R.pick(tall), R.pick(cols), 0.5);
   // Raj Bhavan: white bungalows with tiled roofs under the trees at the point, and the flag.
   for (const [t, s, w] of [[0.86, -0.35, 26], [0.895, -0.3, 20], [0.925, -0.2, 16], [0.84, -0.7, 14]]) put(t, s, w, 12, 8, 'verandah', '#ffffff', 0.9, true);
   for (let i = 0; i < 70; i++) put(R.range(0.08, 0.82), R.range(-0.84, -0.12), R.range(10, 20), R.range(9, 13), R.range(8, 18), R.pick(['deco', 'modern', 'verandah']), R.pick(cols), 0.55, R.chance(0.35));
@@ -234,7 +244,7 @@ export function tilak(g, colliders, x, z, heading) {
 
 // ---------- Arcaded street blocks: D. N. Road and the Causeway ----------
 // The footpath runs under a tall stone arcade; galleries above, a gabled centre and domed corners.
-export function arcadeBlock(g, k, box, hw, hd, { S, T, D, h = 20.2, bay = 4.6, onion = true, arch = 0.85, wall = 'verandah' }) {
+export function arcadeBlock(g, k, box, hw, hd, { S, T, D, h = 20.2, bay = 4.6, onion = true, arch = 0.85, wall = 'verandah', awn = 0 }) {
   const n = Math.max(3, Math.round((2 * hw) / bay) | 1), w = (2 * hw) / n; g.flood(0.34, 6);
   k.arches(-hw, hw, 0, 7, n, -hd, { layer: 'banded', col: S, depth: 1.0, k: arch, w: 0.74, spring: 0.52, back: 2.3 }); g.mat('plain', T).ceil(-hw, -hd + 0.9, hw, -hd + 3.4, 6.9);
   for (const s of [-1, 1]) { g.push(s * hw, 0, -hd + 1.7, s < 0 ? -Math.PI / 2 : Math.PI / 2); g.mat('banded', S).archPanel(-1.7, 1.7, 0, 7, 2.4, 3.6, arch, 0, 0.6, 4, 6, true); g.pop(); }
@@ -244,7 +254,34 @@ export function arcadeBlock(g, k, box, hw, hd, { S, T, D, h = 20.2, bay = 4.6, o
   // Projecting centre with a steep gable and a rose, and a round corner tower at either end.
   g.mat('gothic', S, { lit: 0.6, seed: 5 }).box(-w * 0.75, 7, -hd - 1.3, w * 0.75, h + 3, -hd + 1, 4.4, { bottom: true, top: false }); g.mat('plain', T).gable(-w * 0.85, -hd - 1.5, w * 0.85, -hd + 5, h + 3, w * 1.1, 'z', 4, true); k.pinnacle(0, -hd - 1.2, h + 3 + w * 1.05, 2.6, T, 0.5);
   for (const s of [-1, 1]) { k.turret(s * hw, -hd + 0.6, 2.5, 7, h + 4.6, { cap: onion ? 'onion' : 'dome', capH: 4.2, layer: wall, col: S, capCol: D, lit: 0.6, finial: 2.2 }); g.mat('plain', T).spire(s * hw, -hd + 0.6, 2.6, 7, -2.6, 8); }
+  if (awn) for (let i = 0; i < n; i++) {
+    const a = -hw + i * w + 0.25, e = a + w - 0.5, col = ['#d2402e', '#1f6fb0', '#2f8f5a', '#e08a1e'][(i + awn) % 4], m = 6;
+    for (let j = 0; j < m; j++) { const u = a + ((e - a) * j) / m, v = a + ((e - a) * (j + 1)) / m; g.mat('plain', j % 2 ? '#fff8ec' : col); g.quad([v, 2.75, -hd - 2.3], [u, 2.75, -hd - 2.3], [u, 3.7, -hd - 0.3], [v, 3.7, -hd - 0.3], 0, 0, 1, 1); g.quad([u, 2.72, -hd - 2.3], [v, 2.72, -hd - 2.3], [v, 3.67, -hd - 0.3], [u, 3.67, -hd - 0.3], 0, 0, 1, 1); g.quad([v, 2.42, -hd - 2.3], [u, 2.42, -hd - 2.3], [u, 2.75, -hd - 2.3], [v, 2.75, -hd - 2.3], 0, 0, 1, 0.3); }
+    if ((i + awn) % 3 === 0) continue; // a gap to walk in by
+    const x = (a + e) / 2; g.mat('plain', '#6b4a30').cbox(x, 0, -hd - 0.5, 1.9, 0.8, 0.8, 3); g.mat('plain', '#e9dcc0').cbox(x, 0.8, -hd - 0.5, 2.1, 0.08, 1.0, 3);
+    for (let j = 0; j < 5; j++) { g.mat('plain', ['#e2b23a', '#c23a6a', '#3a8fb8', '#e8e2d2', '#7a3a9a', '#4a9a4a'][(i * 3 + j + awn) % 6]); g.cbox(x - 0.8 + j * 0.4, 0.88, -hd - 0.5, 0.3, 0.12 + ((i + j) % 3) * 0.12, 0.6, 2); if (j < 4) g.cbox(x - 0.6 + j * 0.4, 1.75, -hd - 0.25, 0.3, 0.85, 0.05, 2); }
+  }
   g.flood(0); box(0, 1.7, hw, hd - 1.7, h);
+}
+
+// ---------- Edwardian office block: rusticated base, giant pilasters, a mansard and corner turrets ----------
+export function edwardBlock(g, k, box, hw, hd, [S, T, D], h, seed) {
+  const F = -hd, n = 7, w = (2 * hw) / n, B = 5.4, up = Math.max(2, Math.round((h - B) / 4)); g.flood(0.42, 6);
+  k.mass(-hw, F, hw, hd, 0, B, 'rustic', S, { bw: w, fh: B, roof: null, front: false }); k.arches(-hw, hw, 0, B, n, F, { layer: 'plain', col: S, k: 0.5, spring: 0.52, depth: 0.7, w: 0.62 }); g.mat('plain', T); for (const y of [0.9, 1.9, 2.9]) g.box(-hw, y, F - 0.08, hw, y + 0.08, F, 4, { back: false });
+  k.mass(-hw, F, hw, hd, B, h, seed % 2 ? 'archwin' : 'sash', S, { bw: w, fh: (h - B) / up, lit: 0.5, seed: 60 + seed, roof: null });
+  k.cornice(-hw, F, hw, hd, B - 0.2, 0.7, 0.55, T); k.cornice(-hw, F, hw, hd, h - 4.2, 0.35, 0.35, T); k.cornice(-hw, F, hw, hd, h - 0.4, 0.9, 1.1, T); k.parapet(-hw, F, hw, hd, h + 0.5, 1.0, T);
+  for (let i = 1; i < n; i++) if (i !== 3 && i !== 4) g.mat('plain', T).box(-hw + i * w - 0.35, B + 0.5, F - 0.4, -hw + i * w + 0.35, h - 4.2, F, 4, { back: false });
+  g.mat('ribs', '#7d8890').hip(-hw + 0.6, F + 0.6, hw - 0.6, hd - 0.6, h + 0.5, 4.6, 2.2, 3); g.mat('plain', '#8f949a').floor(-hw + 2.8, F + 2.8, hw - 2.8, hd - 2.8, h + 5.1);
+  // Centre: a two-storey arch under a segmental pediment; the date and the lamp go over the door.
+  g.mat('plain', S).box(-w * 0.8, B, F - 1.1, w * 0.8, h + 2.2, F + 2, 4, { bottom: true }); g.mat('plain', T).archPanel(-w * 0.8, w * 0.8, B + 0.6, h - 1, w * 0.95, B + 6.5, 0.5, F - 1.5, 0.5, 4, 8); g.mat('sash', S, { lit: 0.8, seed }).wall(w * 0.6, F - 1.14, -w * 0.6, F - 1.14, B + 0.6, h - 1.4, 2, up);
+  g.mat('plain', T).gable(-w * 0.95, F - 1.8, w * 0.95, F + 2, h + 2.2, 2.4, 'z', 4, true); k.pinnacle(0, F - 1.2, h + 4.4, 2.2, T, 0.5);
+  for (const x of [-2 * w, 2 * w]) { g.mat('sash', S, { lit: 0.5 }).box(x - 1.2, h + 0.9, F + 0.4, x + 1.2, h + 3.6, F + 3, 2.6, { top: false }); g.mat('plain', T).gable(x - 1.5, F + 0.1, x + 1.5, F + 3.4, h + 3.6, 1.3, 'z', 3, true); }
+  // Round corner turrets with copper domes.
+  for (const s of [-1, 1]) {
+    const x = s * hw, z = F; g.mat('rustic', S).cyl(x, z, 2.5, 0, B, 14, 5); g.mat('sash', S, { lit: 0.5, seed: 5 }).lathe(x, z, [[2.5, B], [2.5, h + 2.8]], 14, 7, 0, TAU, up + 1); g.mat('plain', T); for (const y of [B - 0.2, h - 0.4, h + 2.6]) g.lathe(x, z, [[2.4, y], [3.1, y + 0.1], [3.1, y + 0.6], [2.4, y + 0.7]], 14, 8);
+    g.mat('ribs', D).dome(x, z, 2.6, h + 3.3, { squash: 1.25, bulge: 0.06, seg: 14, ribs: 7, rows: 6 }); g.mat('plain', T).prism(x, z, 0.55, h + 6.4, h + 7.6, 6, 0.4, 0.4); g.mat('ribs', D).dome(x, z, 0.65, h + 7.6, { squash: 1.2, seg: 8, rows: 3, finial: 1.8 });
+  }
+  g.flood(0); box(0, 0, hw, hd, h);
 }
 
 // The hand-turned giant wheel on Chowpatty beach. Faces −Z; about 15 m high.

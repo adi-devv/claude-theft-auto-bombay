@@ -2,19 +2,18 @@
 // for aiming, cover, melee, being hit, wasted and busted. Contract: sections 4.3 and 4.4.
 import * as THREE from 'three';
 import { createCharacters } from './characters.js';
-import { adoptWeapons } from './guns.js';
-import { mergeParts, WEAPON_PARTS } from '../combat/geo.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const R = 0.32;                       // player collision radius
-const WALK = 1.4, RUN = 3.05, SPRINT = 5.6, AIM = 1.4, COVER = 1.3; // 5, 11 and 20 km/h
+const GRIPS = { scooter: [0.267, 0.993, -0.315], bike: [0.31, 1.043, -0.345] }; // the right handlebar grip, in the vehicle's frame
+const WALK = 1.4, RUN = 3.05, SPRINT = 6.95, AIM = 1.4, COVER = 1.3; // 5, 11 and 25 km/h
 const LONG = { shotgun: 1, rifle: 1 };
 
 export default function create(G) {
   const P = G.player, I = G.input;
-  let ch = null, seq = null, down = null, guns = 0;
+  let ch = null, seq = null, down = null;
   let vy = 0, airborne = false, holdT = 0, punchT = 0, fireT = 0, reloadT = 0, jumpCd = 0, waterT = 0, lightState = null, fallFrom = 0, coverShape = null, walkKey = false, seat = null, sitCd = 0;
   const lean = { f: 0, s: 0, pf: 0, ps: 0 }; // body lean into acceleration and turns, radians
   const safe = { x: P.pos.x, z: P.pos.z, h: P.heading, t: 0 };
@@ -377,6 +376,7 @@ export default function create(G) {
     if (I.pressed('headlights')) lightState = !(lightState ?? v.lightsOn);
     c.lights = lightState;
     P.aiming = P.inCover = P.sprinting = false;
+    if (v.spec.twoWheeler) { const s = v.spec.seat[0], g = GRIPS[v.type] || GRIPS.scooter; ch.bars = [g[0], g[1] - s[1] + 0.05, g[2] - s[2]]; }
     ch.steer = v.steer; ch.play(v.spec.twoWheeler ? 'sitBike' : 'sitCar');
     if (v.sunk && v.sinkT > 1.8) { const d = { ...safe }; exitVehicle(true); hurt(10, null, 'fall'); teleport(d.x, d.z, d.h); G.ui?.toast?.('You swim ashore', 'info'); return; }
     if (v.surf !== 'water' && G.time.t - safe.t > 0.5) { safe.t = G.time.t; safe.x = P.pos.x; safe.z = P.pos.z; safe.h = P.heading; }
@@ -450,12 +450,11 @@ export default function create(G) {
       globalThis.addEventListener?.('keydown', alt(true)); globalThis.addEventListener?.('keyup', alt(false)); globalThis.addEventListener?.('blur', () => { walkKey = false; });
       G.events.on('player:wasted', () => stop('dead', 'dead'));
       G.events.on('player:busted', () => stop('busted', 'handsUp'));
-      G.events.on('player:damaged', (e) => { if (P.mode === 'foot' && !down && P.health > 0 && (e?.amount ?? 5) > 3 && punchT <= 0 && !seat && ch.clip !== 'hit') ch.play('hit', { fade: 0.05, restart: true }); });
+      G.events.on('player:damaged', (e) => { const n = e?.amount ?? 5; if (P.mode !== 'foot' || down || P.health <= 0 || n < 1 || seat) return; const armed = P.aiming || fireT > 0 || punchT > 0 || reloadT > 0; if (armed || n <= 3) ch.flinch(Math.min(1, 0.45 + n / 25), G.time.step & 1 ? -1 : 1); else if (ch.clip !== 'hit') ch.play('hit', { fade: 0.05, restart: true }); });
       G.events.on('weapon:fired', (e) => { if (P.mode !== 'foot' || !ofPlayer(e?.by) || e.weapon === 'fist') return; fireT = 0.7; ch.play(LONG[e.weapon] ? 'fireLong' : 'firePistol', { fade: 0.03, restart: true }); });
     },
     update(dt) {
       if (P.mode !== 'driving' || !P.vehicle) { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; lean.pf = lean.f; lean.ps = lean.s; if (P.mode !== 'foot' || down) lean.f = lean.s = 0; }
-      if (!guns && G.time.step % 30 === 1 && G.scene) guns = adoptWeapons(G.scene, WEAPON_PARTS, mergeParts) || (G.time.step > 600 ? -1 : 0);
       if (P.mode !== 'foot' && P.mode !== 'train') api.prompt = null;
       switch (P.mode) {
         case 'foot': foot(dt); break;

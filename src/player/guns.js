@@ -74,16 +74,3 @@ const MAKE = {
 };
 const cache = {};
 export function weaponGeometry(id) { if (!MAKE[id]) return null; if (!cache[id]) { const b = builder(); MAKE[id](b); cache[id] = b.done(); } return cache[id]; }
-
-// Until combat asks for these itself, put them on the instanced meshes it already draws: found
-// once, by the size of the placeholder each one was built with.
-export function adoptWeapons(scene, parts, merge) {
-  let n = 0; const want = Object.keys(MAKE).filter((id) => parts[id]).map((id) => { const g = merge(parts[id]); g.computeBoundingBox(); const r = { id, count: g.attributes.position.count, box: g.boundingBox }; g.dispose(); return r; });
-  scene.traverse((o) => {
-    if (!o.isInstancedMesh || !o.geometry.attributes.color) return;
-    const q = want.find((w) => w.count === o.geometry.attributes.position.count); if (!q) return;
-    o.geometry.computeBoundingBox(); if (!o.geometry.boundingBox.equals(q.box)) return;
-    o.geometry.dispose(); o.geometry = weaponGeometry(q.id); n++;
-  });
-  return n;
-}

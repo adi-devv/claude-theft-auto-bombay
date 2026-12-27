@@ -91,14 +91,14 @@ export function createMenus(G, root, map, hud) {
   // ---------- map ----------
   full.innerHTML = `<div class="bg"></div><canvas class="fullmap"></canvas><div class="legend"><h2>South Bombay</h2>${[
     ['mission', 'Story job'], ['race', 'Street race'], ['food', 'Food and chai'], ['vadapav', 'Vada pav, ₹20'], ['boat', 'Boat job'], ['arms', 'Umbrella shop'], ['garage', 'Garage'], ['station', 'Local trains, ₹10'], ['hospital', 'Hospital'], ['police', 'Police station'], ['objective', 'Objective'], ['waypoint', 'Your waypoint'],
-  ].map(([k, n]) => `<div><i style="background:${KIND[k].color}">${svg(KIND[k].glyph)}</i>${n}</div>`).join('')}</div><div class="keys"><kbd>Click</kbd>set or clear a waypoint<kbd>Drag</kbd>move<kbd>Wheel</kbd>zoom<kbd>M</kbd>close</div>`;
+  ].map(([k, n]) => `<div><img alt="" src="${map.iconUrl(k)}">${n}</div>`).join('')}</div><div class="keys"><kbd>Click</kbd>set or clear a waypoint<kbd>Drag</kbd>move<kbd>Wheel</kbd>zoom<kbd>M</kbd>close</div>`;
   const cv = full.querySelector('canvas');
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
   const size = () => { const r = dpr(); cv.width = Math.round(root.clientWidth * r); cv.height = Math.round(root.clientHeight * r); };
-  function fitMap() { size(); map.fit(cv.width, cv.height); map.view.zoom *= 1.75; map.view.x = G.player.pos.x; map.view.z = G.player.pos.z; limit(); }
+  function fitMap() { size(); map.fit(cv.width, cv.height); }
   function limit() {
     const v = map.view, hw = cv.width / 2 / v.zoom, hh = cv.height / 2 / v.zoom;
-    v.zoom = Math.min(3.5 * dpr(), Math.max(Math.min(cv.width / 1330, cv.height / 1830), v.zoom));
+    v.zoom = Math.min(3.5 * dpr(), Math.max(Math.min(cv.width / 1700, cv.height / 1880), v.zoom));
     const cl = (x, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, x)));
     v.x = cl(v.x, -860 + hw * 0.5, 520 - hw * 0.5); v.z = cl(v.z, -1040 + hh * 0.8, 830 - hh * 0.8);
   }

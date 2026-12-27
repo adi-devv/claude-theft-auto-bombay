@@ -21,8 +21,9 @@ export function createHud(G, root, map) {
     <div class="tl"><div class="job"><div class="name"></div><div class="obj"></div><div class="row"><div class="timer"></div><div class="far"></div></div><div class="bars"></div></div><div class="toasts" style="display:flex;flex-direction:column;gap:.4em"></div></div>
     <div class="tr sh"><div class="cash"><small>₹</small><span></span></div><div class="clock"></div><div class="heat"><div class="lamps">${beacon.repeat(5)}</div><p></p></div><div class="delta"></div></div>
     <div class="bl"><div class="place sh"><h2></h2><p></p></div><div class="place road"><span class="plate"></span></div>
-      <div class="gun"><div class="ic"></div><div><div class="n"></div><div class="w"></div><div class="rl"></div></div></div></div>
-    <div class="br"><div class="fan sh"><canvas></canvas><div class="v"></div><div class="r"></div></div><div><canvas class="mini"></canvas><div class="sill"><span class="h">${svg('cross')}<b></b></span><span class="a">${svg('shield')}<b></b></span></div></div></div>
+      <div class="mapbox"><canvas class="mini"></canvas><div class="sill"><span class="h">${svg('cross')}<b></b></span><span class="a">${svg('shield')}<b></b></span></div></div></div>
+    <div class="br"><div class="fan sh"><canvas></canvas><div class="v"></div><div class="r"></div></div>
+      <div class="gun"><div><div class="n"></div><div class="w"></div><div class="rl"></div></div><div class="ic"></div></div></div>
     <div class="bc"><div class="prompt"><kbd></kbd><span></span></div><div class="sub"></div></div>
     <div class="xh"><u></u><i></i><i></i><i></i><i></i></div><div class="hm"></div><div class="count sh"></div>`;
   root.appendChild(el);
@@ -156,7 +157,7 @@ export function createHud(G, root, map) {
         const gap = Math.min(4, 0.55 + (cb?.spread || 0) * 34);
         put('gap', gap.toFixed(1), () => ui.xi.forEach((e, i) => { e.style.transform = `rotate(${i * 90}deg) translateY(${gap}em)`; }));
       }
-      const h = cb?.hit, hk = h ? Math.max(0, 1 - (t - h.t) / 0.28) : 0;
+      const h = cb?.hit, hk = h ? Math.max(0, 1 - (t - h.t) / (h.kill ? 0.5 : 0.34)) : 0;
       put('hm', hk.toFixed(1), (v) => { ui.hm.style.opacity = v; });
       if (hk > 0) cls(ui.hm, 'hmk', 'kill', h.kill);
       const u = cb?.hurt, k = u ? Math.max(0, 1 - (t - u.t) / 1.1) : 0;

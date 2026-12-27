@@ -4,10 +4,7 @@
 import * as THREE from 'three';
 import { LAYERS as L } from './textures.js';
 
-class Buf {
-  constructor(T, n = 4096) { this.a = new T(n); this.n = 0; }
-  need(k) { if (this.n + k > this.a.length) { const b = new this.a.constructor(Math.max(this.a.length * 2, this.n + k)); b.set(this.a); this.a = b; } }
-}
+const grow = (a, n) => { const b = new a.constructor(n); b.set(a); return b; };
 const _c = new THREE.Color();
 const colCache = new Map();
 export function rgb(hex) { // sRGB hex → linear bytes
@@ -16,11 +13,18 @@ export function rgb(hex) { // sRGB hex → linear bytes
   return c;
 }
 
+// Takes every call a building makes and writes nothing: the first pass over a building needs only
+// its height, boards, lamps and columns. The walls themselves are built when somebody comes near.
+export const ghostOf = () => {
+  const g = new Geo(), no = () => g; for (const k of ['at', 'push', 'pop', 'mat', 'flood', 'quad', 'tri', 'wall', 'floor', 'ceil', 'box', 'cbox', 'ring', 'cap', 'lathe', 'cyl', 'dome', 'spire', 'prism', 'gable', 'gableEnds', 'hip', 'archPanel', 'steps', 'idx']) g[k] = no; return g;
+};
+
 export class Geo {
   constructor() {
-    this.p = new Buf(Float32Array); this.nn = new Buf(Int8Array); this.uv = new Buf(Float32Array);
-    this.co = new Buf(Uint8Array); this.da = new Buf(Uint8Array); this.ix = new Buf(Uint32Array);
-    this.v = 0;
+    // Colour, layer data and normal are four bytes each: written as one word per vertex.
+    this.size = 1024; this.p = new Float32Array(3072); this.nn = new Uint32Array(1024); this.uv = new Float32Array(2048);
+    this.co = new Uint32Array(1024); this.da = new Uint32Array(1024); this.ix = new Uint32Array(1536);
+    this.v = 0; this.ni = 0;
     this.ox = 0; this.oy = 0; this.oz = 0; this.c = 1; this.s = 0; this.stack = [];
     this.st = { layer: L.plain, col: [220, 220, 220], seed: 0, lit: 0, flood: 0 };
   }
@@ -50,23 +54,21 @@ export class Geo {
 
   // ---- primitives ----
   vert(x, y, z, nx, ny, nz, u, v) {
-    const { p, nn, uv, co, da, st } = this;
-    p.need(3); nn.need(4); uv.need(2); co.need(4); da.need(4);
-    p.a[p.n++] = this.ox + x * this.c - z * this.s; p.a[p.n++] = this.oy + y; p.a[p.n++] = this.oz + x * this.s + z * this.c;
-    nn.a[nn.n++] = (nx * this.c - nz * this.s) * 127; nn.a[nn.n++] = ny * 127; nn.a[nn.n++] = (nx * this.s + nz * this.c) * 127; nn.n++;
-    uv.a[uv.n++] = u; uv.a[uv.n++] = v;
-    co.a[co.n++] = st.col[0]; co.a[co.n++] = st.col[1]; co.a[co.n++] = st.col[2]; co.a[co.n++] = 255;
-    da.a[da.n++] = st.layer; da.a[da.n++] = st.seed; da.a[da.n++] = st.lit; da.a[da.n++] = st.flood;
+    const i = this.v; if (i === this.size) { const n = (this.size *= 2); this.p = grow(this.p, n * 3); this.nn = grow(this.nn, n); this.uv = grow(this.uv, n * 2); this.co = grow(this.co, n); this.da = grow(this.da, n); }
+    const { p, uv, st, c, s } = this, col = st.col, a = i * 3, b = i * 2;
+    p[a] = this.ox + x * c - z * s; p[a + 1] = this.oy + y; p[a + 2] = this.oz + x * s + z * c; uv[b] = u; uv[b + 1] = v;
+    this.nn[i] = (((nx * c - nz * s) * 127) & 255) | (((ny * 127) & 255) << 8) | ((((nx * s + nz * c) * 127) & 255) << 16);
+    this.co[i] = col[0] | (col[1] << 8) | (col[2] << 16) | 0xff000000; this.da[i] = st.layer | (st.seed << 8) | (st.lit << 16) | (st.flood << 24);
     return this.v++;
   }
-  idx(a, b, c) { const x = this.ix; x.need(3); x.a[x.n++] = a; x.a[x.n++] = b; x.a[x.n++] = c; }
+  idx(a, b, c) { const n = this.ni; if (n + 3 > this.ix.length) this.ix = grow(this.ix, this.ix.length * 2); const x = this.ix; x[n] = a; x[n + 1] = b; x[n + 2] = c; this.ni = n + 3; }
   // Counter-clockwise from outside: bottom-left, bottom-right, top-right, top-left.
   quad(a, b, c, d, u0 = 0, v0 = 0, u1 = 1, v1 = 1) {
     let e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2], e2x = d[0] - a[0], e2y = d[1] - a[1], e2z = d[2] - a[2];
     if (e1x * e1x + e1y * e1y + e1z * e1z < 1e-8) { e1x = c[0] - d[0]; e1y = c[1] - d[1]; e1z = c[2] - d[2]; }
     if (e2x * e2x + e2y * e2y + e2z * e2z < 1e-8) { e2x = c[0] - b[0]; e2y = c[1] - b[1]; e2z = c[2] - b[2]; }
     let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
     const i = this.vert(a[0], a[1], a[2], nx, ny, nz, u0, v0);
     this.vert(b[0], b[1], b[2], nx, ny, nz, u1, v0); this.vert(c[0], c[1], c[2], nx, ny, nz, u1, v1); this.vert(d[0], d[1], d[2], nx, ny, nz, u0, v1);
     this.idx(i, i + 1, i + 2); this.idx(i, i + 2, i + 3);
@@ -75,7 +77,7 @@ export class Geo {
   tri(a, b, c, ua = [0, 0], ub = [1, 0], uc = [0.5, 1]) {
     const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2], e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
     let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
     const i = this.vert(a[0], a[1], a[2], nx, ny, nz, ua[0], ua[1]);
     this.vert(b[0], b[1], b[2], nx, ny, nz, ub[0], ub[1]); this.vert(c[0], c[1], c[2], nx, ny, nz, uc[0], uc[1]);
     this.idx(i, i + 1, i + 2);
@@ -218,17 +220,21 @@ export class Geo {
   steps(x0, x1, z0, y0, z1, y1, n) {
     for (let i = 0; i < n; i++) this.box(x0, y0 + ((y1 - y0) * i) / n, z0 + ((z1 - z0) * i) / n, x1, y0 + ((y1 - y0) * (i + 1)) / n, z1, 2, { back: false });
   }
-  get tris() { return this.ix.n / 3; }
+  get tris() { return this.ni / 3; }
   build() {
     if (!this.v) return null;
-    const g = new THREE.BufferGeometry(), cut = (b) => b.a.slice(0, b.n);
-    g.setAttribute('position', new THREE.BufferAttribute(cut(this.p), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(cut(this.nn), 4, true));
-    g.setAttribute('uv2f', new THREE.BufferAttribute(cut(this.uv), 2));
-    g.setAttribute('color', new THREE.BufferAttribute(cut(this.co), 4, true));
-    g.setAttribute('aData', new THREE.BufferAttribute(cut(this.da), 4, false));
-    g.setIndex(new THREE.BufferAttribute(this.v < 65536 ? new Uint16Array(this.ix.a.subarray(0, this.ix.n)) : cut(this.ix), 1));
-    g.computeBoundingSphere(); g.computeBoundingBox();
+    // Views, not copies: the arrays go to the GPU once and are dropped.
+    const g = new THREE.BufferGeometry(), n = this.v, p = this.p, B = (a, T) => new T(a.buffer, 0, n * 4), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    g.setAttribute('position', new THREE.BufferAttribute(p.subarray(0, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(B(this.nn, Int8Array), 4, true));
+    g.setAttribute('uv2f', new THREE.BufferAttribute(this.uv.subarray(0, n * 2), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(B(this.co, Uint8Array), 4, true));
+    g.setAttribute('aData', new THREE.BufferAttribute(B(this.da, Uint8Array), 4, false));
+    const ix = this.ix.subarray(0, this.ni); g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(ix) : ix, 1));
+    for (let i = 0; i < n * 3; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (x < lo[0]) lo[0] = x; if (x > hi[0]) hi[0] = x; if (y < lo[1]) lo[1] = y; if (y > hi[1]) hi[1] = y; if (z < lo[2]) lo[2] = z; if (z > hi[2]) hi[2] = z; }
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     return g;
   }
 }
+// Every shape can be chained, not only walls and boxes. dome() still answers with its top.
+for (const k of ['tri', 'ring', 'cap', 'lathe', 'cyl', 'spire', 'prism', 'gable', 'gableEnds', 'hip', 'archPanel', 'steps']) { const f = Geo.prototype[k]; Geo.prototype[k] = function (...a) { f.apply(this, a); return this; }; }

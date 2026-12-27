@@ -117,6 +117,9 @@ C.lights_fragment_maps += /* glsl */`
     #if defined( RE_IndirectSpecular )
     radiance *= mix( 0.25, 1.0, sbOcc );
     #endif
+    #ifdef L_PANEL
+    irradiance *= mix( 0.55, 1.0, smoothstep( 0.0, 3.2, sbP.y ) ); // the foot of a wall sees half the sky
+    #endif
   #else
   {
     // People, vehicles and props stand close to the ground: what faces down sees little sky.

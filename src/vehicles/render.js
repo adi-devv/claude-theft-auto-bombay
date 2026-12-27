@@ -48,6 +48,9 @@ vec3 vdeform( vec3 p ) {
     float c = cos( iState.w ), s = sin( iState.w ); vec2 q = p.xz - aDoor.xy;
     p.xz = aDoor.xy + vec2( q.x * c + q.y * s, -q.x * s + q.y * c );
   }
+  float hf = floor( iState.x + 0.5 ); // a bumper hanging by one end
+  if ( aMat.w > 10.5 && aMat.w < 11.5 && mod( floor( hf / 16.0 ), 2.0 ) > 0.5 ) { float k = smoothstep( -0.9, 1.0, p.x / uHalf.x ); p.y -= 0.27 * k; p.z -= 0.12 * k; }
+  if ( aMat.w > 11.5 && aMat.w < 12.5 && mod( floor( hf / 32.0 ), 2.0 ) > 0.5 ) { float k = smoothstep( -0.9, 1.0, -p.x / uHalf.x ); p.y -= 0.27 * k; p.z += 0.12 * k; }
   if ( vgone() ) p = vec3( 0.0, 0.5, 0.0 );
   return p;
 }
@@ -78,6 +81,30 @@ float fh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758
 float fn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( fh( i ), fh( i + vec2( 1, 0 ) ), f.x ), mix( fh( i + vec2( 0, 1 ) ), fh( i + 1.0 ), f.x ), f.y ); }
 `;
 
+// What polished paint and glass see: the sharp sky with its clouds, a stepped skyline, the sunlit road.
+// Goes in after the shared lighting, so it replaces the blurred environment for these surfaces.
+const mirror = (normal, out) => /* glsl */`
+#include <lights_fragment_maps>
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+{
+  vec3 mR = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, ${normal} ), viewMatrix ), mP = sbWorldPos( vViewPosition );
+  float mOpen = smoothstep( 0.15, 1.0, sbOcc ), mA = atan( mR.x, mR.z ) * 7.0 + mP.z * 0.05 + mP.x * 0.05, mB = fh( vec2( floor( mA ), 3.0 ) );
+  float mH = mix( 0.40, 0.045, mOpen ) * ( 0.45 + 1.1 * mB ) + 0.1 * uNightV * mB, mW = max( 0.012, fwidth( mR.y ) );
+  vec3 mSky = textureLod( envMap, envMapRotation * normalize( vec3( mR.x, max( mR.y, 0.2 ), mR.z ) ), 0.0 ).rgb * envMapIntensity;
+  vec2 mC = mR.xz / ( max( mR.y, 0.0 ) + 0.22 );
+  float mN = fn( mC * vec2( 3.1, 3.7 ) + 7.0 ) * 0.62 + fn( mC * vec2( 8.3, 9.1 ) ) * 0.38;
+  mN = mix( mN, 0.5, smoothstep( 0.05, 0.3, max( fwidth( mC.x ), fwidth( mC.y ) ) ) ); // clouds squeezed small by a tight curve would only sparkle
+  mSky *= mix( 0.5, 1.6, smoothstep( 0.36, 0.66, mN ) ) * mix( 1.15, 0.75, smoothstep( 0.1, 0.8, mR.y ) );
+  vec3 mRoad = irradiance * vec3( 0.05, 0.049, 0.047 ) + sbSunC * 0.012, mWall = mRoad * ( 0.35 + 0.6 * fh( vec2( floor( mA ), 8.0 ) ) );
+  // By night the skyline is lit windows and lamps, run together where they are too small to draw.
+  vec2 mG = vec2( mA * 5.0, mR.y * 55.0 ), mI = fract( mG ); float mL = max( fwidth( mR.y ) * 55.0, fwidth( mR.x ) * 25.0 );
+  float mWin = step( 0.62, fh( floor( mG ) + 11.0 ) ) * step( 0.25, mI.x ) * step( 0.3, mI.y );
+  mWall += uNightV * vec3( 1.0, 0.64, 0.32 ) * 0.9 * mix( mWin, 0.2, smoothstep( 0.4, 1.2, mL ) );
+  mRoad = mix( mRoad, mSky * 0.45, exp( mR.y * 22.0 ) * 0.6 ); // the far road is hazy and shines
+  ${out} = mix( mR.y < 0.0 ? mRoad : mWall, mSky, smoothstep( mH - mW, mH + mW, mR.y ) );
+}
+#endif`;
+
 export function createVehicleRenderer(G) {
   const uniforms = { uNightV: { value: 0 }, uWetV: { value: 0 }, uSunW: { value: new THREE.Vector3(0, 1, 0) } };
   const built = {};
@@ -94,13 +121,15 @@ export function createVehicleRenderer(G) {
           diffuseColor.rgb = mix( vColor.rgb, vPaintC, vMatv.x );
           // Clean paint; a soft veil of road dust low down, and the body darkening towards the road.
           float dirt = ( 1.0 - smoothstep( 0.18, 0.62, vLocal.y ) ) * 0.3 * ( 0.75 + 0.25 * fn( vLocal.xz * 1.7 ) ) * ( 1.0 - uWetV * 0.6 ) * step( 0.5, vMatv.x + 0.3 );
+          float gls = step( 15.5, vMatv.w ); // windows baked into the middle and far bodies
           diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.10, 0.075 ), dirt ) * mix( 0.62, 1.0, smoothstep( 0.08, 0.6, vLocal.y ) );
           float grime = vStateV.z > 0.0 ? fn( vLocal.xz * 5.0 + vLocal.y * 3.0 ) * 0.6 + fn( vLocal.zy * 17.0 ) * 0.4 : 0.0;
           float burnt = clamp( vStateV.z * ( 0.75 + 0.6 * grime ), 0.0, 1.0 );
           diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.012 ), vec3( 0.075, 0.035, 0.018 ), grime * grime ), burnt );`)
-          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( clamp( vMatv.y + dirt * 0.5, 0.05, 1.0 ), 0.95, burnt );')
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( clamp( vMatv.y + 0.24 * vMatv.x + dirt * 0.5, 0.05, 1.0 ), 0.95, burnt );')
           .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMatv.z * ( 1.0 - burnt );')
-          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatF0 = vec3( 0.085 ); material.clearcoat *= vMatv.x * ( 1.0 - burnt ) * ( 1.0 - dirt );')
+          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatF0 = vec3( 0.10 + 0.08 * gls ); material.clearcoat *= max( max( vMatv.x, gls ), smoothstep( 0.42, 0.34, vMatv.y ) * ( 1.0 - vMatv.z ) ) * ( 1.0 - burnt ) * ( 1.0 - dirt * 0.7 );')
+          .replace('#include <lights_fragment_maps>', mirror('geometryClearcoatNormal', 'clearcoatRadiance') + '\nif ( vMatv.z > 0.8 && vMatv.y < 0.2 ) radiance = mix( radiance, clearcoatRadiance, 0.85 );')
           .replace('#include <emissivemap_fragment>', /* glsl */`
           {
             float part = floor( vMatv.w + 0.5 ); vec3 e = vec3( 0.0 );
@@ -123,10 +152,12 @@ export function createVehicleRenderer(G) {
           // Street lamps and the car's own beam must glint, not white the panel out.
           .replace('#include <opaque_fragment>', 'outgoingLight = min( outgoingLight, totalEmissiveRadiance + vec3( mix( 4.0, 0.75, uNightV ) ) );\n#include <opaque_fragment>');
       } else {
-        f = f.replace('#include <opaque_fragment>', /* glsl */`
-          float fr = pow( 1.0 - abs( dot( normalize( normal ), normalize( vViewPosition ) ) ), 3.0 );
-          diffuseColor.a = mix( diffuseColor.a, 0.92, fr );
-          outgoingLight = min( outgoingLight, vec3( mix( 2.5, 0.32, uNightV ) ) );
+        f = f.replace('#include <lights_fragment_maps>', mirror('geometryNormal', 'radiance')).replace('#include <opaque_fragment>', /* glsl */`
+          // Tinted pane with the sky lying on it: the reflection is added whole, not thinned by the pane's opacity.
+          float fr = 0.13 + 0.87 * pow( 1.0 - abs( dot( normalize( normal ), normalize( vViewPosition ) ) ), 4.0 );
+          float ga = mix( diffuseColor.a, 1.0, fr );
+          outgoingLight = ( outgoingLight * diffuseColor.a * ( 1.0 - fr ) + radiance * fr ) / ga; diffuseColor.a = ga;
+          outgoingLight = min( outgoingLight, vec3( mix( 4.0, 0.32, uNightV ) ) );
           if ( vStateV.y > 0.02 ) {
             vec2 q = vec2( vLocal.x * 2.2 + vLocal.z * 2.2, vLocal.y * 3.2 ); float best = 9.0, sec = 9.0; vec2 ip = floor( q );
             for ( int i = -1; i <= 1; i ++ ) for ( int j = -1; j <= 1; j ++ ) { vec2 c = ip + vec2( i, j ); vec2 o = c + vec2( fh( c ), fh( c + 9.1 ) ) - q; float d = length( o ); if ( d < best ) { sec = best; best = d; } else if ( d < sec ) sec = d; }
@@ -153,7 +184,7 @@ export function createVehicleRenderer(G) {
     const wire = (g, I = T.near) => { g.setAttribute('iPaint', I.paint); g.setAttribute('iDent', I.dent); g.setAttribute('iState', I.state); g.setAttribute('iLamp', I.lamp); };
     wire(bodyG);
     // One material per type only because the half-extents differ; the program is shared.
-    const bodyM = patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.06, roughness: 0.4, metalness: 0, side: THREE.DoubleSide }), half, false);
+    const bodyM = patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.2, roughness: 0.4, metalness: 0, side: THREE.DoubleSide }), half, false);
     T.body = new THREE.InstancedMesh(bodyG, bodyM, CAP);
     T.body.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     T.near.m = T.body.instanceMatrix; T.body.receiveShadow = true; T.body.frustumCulled = false; T.body.count = 0; T.body.visible = false; T.body.name = `veh-${id}`;
@@ -182,7 +213,7 @@ export function createVehicleRenderer(G) {
     G.scene.add(fm);
     if (glassG) {
       wire(glassG);
-      const gm = patch(new THREE.MeshStandardMaterial({ color: 0x070b0d, roughness: 0.05, metalness: 0, transparent: true, opacity: id === 'auto' || id === 'bus' ? 0.2 : 0.34, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, envMapIntensity: 1.3 }), half, true);
+      const gm = patch(new THREE.MeshStandardMaterial({ color: 0x0a1613, roughness: 0.05, metalness: 0, transparent: true, opacity: id === 'auto' || id === 'bus' ? 0.2 : 0.44, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, envMapIntensity: 1.6 }), half, true);
       T.glass = new THREE.InstancedMesh(glassG, gm, CAP);
       T.glass.instanceMatrix = T.body.instanceMatrix;
       T.glass.frustumCulled = false; T.glass.count = 0; T.glass.visible = false; T.glass.renderOrder = 5; T.glass.name = `veh-${id}-glass`;
@@ -195,7 +226,7 @@ export function createVehicleRenderer(G) {
 
   // ---- wheels: one instanced mesh per pattern (steel, alloy, heavy, spoked), near vehicles only ----
   const WCAP = NEAR_MAX * 4 + 8;
-  const wheelM = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const wheelM = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: 1.2, side: THREE.DoubleSide });
   wheelM.onBeforeCompile = (sh) => {
     sh.uniforms.uSunW = uniforms.uSunW;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunW; attribute float iVar; attribute vec4 aMat; varying vec3 vWM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWM = vec3( aMat.y, aMat.z, iVar );').replace('#include <shadowmap_vertex>', VERT_SHADOW);
@@ -327,6 +358,7 @@ export function createVehicleRenderer(G) {
         float arm = d > 0.0 ? exp( -d * d / ( aw * aw * 0.35 ) ) : exp( d / ( 0.7 + 4.2 * g ) );
         float crest = 0.5 + 0.5 * sin( s * 1.25 - m * 1.7 + ns( vQ * 0.35 ) * 4.0 ); crest *= crest;
         arm *= mix( 0.85, 0.05 + 1.05 * crest * ( 0.35 + ns( vec2( s * 0.3, sd + 20.0 ) ) ), min( 1.0, 0.25 + g * 7.0 ) );
+        arm = min( arm, mix( 1.0, 0.22, smoothstep( 0.02, 0.16, g ) ) ); // old crests are threads of foam, never solid patches
         float hw = vV.z * ( 0.85 + 4.5 * g ), c = ( vW.x + ( ns( vec2( s * 0.22, 40.0 ) ) - 0.5 ) * ( 0.4 + 2.4 * g ) ) / hw;
         float wash = exp( -c * c * 1.6 ) * pow( 1.0 - g, 5.0 ) * ( 0.45 + 0.8 * ns( vec2( s * 0.6, vW.x * 0.8 ) ) );
         float inner = ( 1.0 - smoothstep( vV.x - 1.6, vV.x - 0.6, m ) ) * ( 0.12 + 0.5 * pow( 1.0 - g, 6.0 ) ) * ( 1.0 - g );
@@ -426,7 +458,7 @@ export function createVehicleRenderer(G) {
     for (const v of vis) {
       const T = types[v.type], d2 = v._vd, near = d2 < 90 * 90, D = v.dent;
       const ownDriver = v.driver && v.driver !== 'player';
-      let bits = (ownDriver ? 1 : 0) + (!v.destroyed && v.occupants > (v.driver ? 1 : 0) ? 2 : 0) + (v.lost & 1 ? 4 : 0) + (v.lost & 2 ? 8 : 0);
+      let bits = (ownDriver ? 1 : 0) + (!v.destroyed && v.occupants > (v.driver ? 1 : 0) ? 2 : 0) + (v.lost & 1 ? 4 : 0) + (v.lost & 2 ? 8 : 0) + (v.lost & 8 ? 16 : 0) + (v.lost & 16 ? 32 : 0);
       if (v.driver === 'player') bits += 0; if (v.hideDriver) bits &= ~1;
       const on = v.lightsOn && !v.destroyed, blink = (t * 1.5 + v.id * 0.37) % 1 < 0.5;
       const head = on && !(v.lost & 4) ? 1 : 0, tail = v.destroyed ? 0 : (on ? 0.3 : 0) + (v.braking ? 0.9 : 0) + (v.speed < -0.4 && v.driver ? 10 : 0);

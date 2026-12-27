@@ -5,10 +5,12 @@ Marine Drive to the Gateway of India, Churchgate to Crawford Market — running 
 browser on Three.js/WebGL. Every model, texture, sound and animation is generated in code;
 nothing is downloaded at runtime.
 
-> **Status: round 4.** The whole game is playable: the city and its landmarks, over twenty vehicle
+> **Status: round 5.** The whole game is playable: the city and its landmarks, over twenty vehicle
 > models including boats, on-foot movement and combat, dense traffic, pedestrians, vendors, police
-> and a five-star wanted level, five story missions, fares, races, shops, local trains you can
-> ride, a full day and night with monsoon storms, HUD, map, radio and saving. It is still far
+> and a five-star wanted level, five story missions with armed pursuers, fares, races, shops,
+> local trains you can ride, street props that break, crash damage that builds up, a full day
+> and night with monsoon storms, HUD, minimap and full map, radio and saving. Known fault:
+> northbound Marine Drive can jam near Veer Nariman Road. It is still far
 > from the commercial bar it is judged against. Each round an independent critic scores it and
 > the next round fixes that critic's list; scores and usage per round are in
 > [ROUNDS.md](ROUNDS.md).

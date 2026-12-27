@@ -22,6 +22,23 @@ export default function create(G) {
   const solid = (s) => !(s.type === 'circle' && s.r < 0.6) && s.y1 > 0.9 && !s.breakable; // posts and kerb rails do not push the camera
   // Traffic going the other way does not jerk the camera about; what keeps pace with the car does.
   const passing = (v) => { const p = P.vehicle; return !!p && Math.hypot(v.vel.x - p.vel.x, v.vel.z - p.vel.z) > 7; };
+  // Stalls and shelters collide only as high as their counters; what hides a car is the roof above.
+  // Tag → [extra half-width, extra half-depth, underside, top], found by looking at the props.
+  const ROOF = { stall: [0.45, 0.85, 1.5, 2.85], shelter: [0.6, 0.6, 2.3, 3.15] }, roofs = [];
+  function roofHit(o, d, len, m = 0.28) {
+    const C = G.world.colliders; if (!C) return len; let best = len;
+    for (const s of C.query(o.x - d.x * len * 0.5, o.z - d.z * len * 0.5, len * 0.5 + 2.4, roofs)) {
+      const R = ROOF[s.tag]; if (!R || s.type === 'circle') continue;
+      const ox = o.x - s.x, oz = o.z - s.z, px = ox * s.cos + oz * s.sin, pz = -ox * s.sin + oz * s.cos, qx = -(d.x * s.cos + d.z * s.sin), qz = d.x * s.sin - d.z * s.cos, hx = s.hx + R[0] + m, hz = s.hz + R[1] + m;
+      let t0 = 0, t1 = best, ok = true;
+      for (const [p, q, lo, hi] of [[px, qx, -hx, hx], [pz, qz, -hz, hz], [o.y, -d.y, R[2] - m, R[3] + m]]) {
+        if (Math.abs(q) < 1e-6) { if (p < lo || p > hi) ok = false; continue; }
+        const a = (lo - p) / q, b = (hi - p) / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+      }
+      if (ok && t0 < t1) best = Math.max(0.3, t0); // the pivot itself may be under the edge of the roof
+    }
+    return best;
+  }
   // Is a point within r of the inside of a solid shape?
   const near = [];
   function inside(x, y, z, r = 0.22) {
@@ -57,7 +74,7 @@ export default function create(G) {
   function clear(o, d, len) {
     const C = G.world.colliders;
     if (!C) return len;
-    let best = avoid ? carHit(o, d, len) : len;
+    let best = avoid ? Math.min(carHit(o, d, len), roofHit(o, d, len)) : len;
     const rx = -d.z, rz = d.x, rl = Math.hypot(rx, rz) || 1;
     for (const k of [0, 0.3, -0.3]) { const h = C.raycast(o.x + (rx / rl) * k, o.y, o.z + (rz / rl) * k, -d.x, -d.y, -d.z, len + 0.35, solid); if (h && h.dist - 0.35 < best) best = h.dist - 0.35; }
     // Rays that start inside a shape miss it, so walk the end in until it is in the open.
@@ -91,7 +108,7 @@ export default function create(G) {
     let free = clear(piv, dir, len);
     // Blocked close behind (a wall, a roadblock): rise and look down over the roof, never sit in the bodywork.
     const least = Math.min(len - 0.3, big * 0.5 + 2.2); let up = 0;
-    if (free < least) for (const e of [0.2, 0.4, 0.6, 0.8]) { forward(cy, cp - e, want); const f = clear(piv, want, len); if (f > free + 0.25) { free = f; up = e; } if (f >= least) break; }
+    if (free < least) for (const e of [0.2, 0.4, 0.6, 0.8, 1.0]) { forward(cy, cp - e, want); const f = clear(piv, want, len); if (f > free + 0.25) { free = f; up = e; } if (f >= least) break; }
     rise = snapNext ? up : damp(rise, up, up > rise ? 7 : 2.5, dt); if (rise > 0.01) { forward(cy, cp - rise, dir); free = Math.max(clear(piv, dir, len), Math.min(1.6, len)); }
     arm = snapNext ? free : free < arm ? damp(arm, free, 22, dt) : damp(arm, free, 3.2, dt);
     now.p.copy(piv).addScaledVector(dir, -arm); groundClamp(now.p);
@@ -242,7 +259,7 @@ export default function create(G) {
       const v = P.vehicle; if (v && v.speed > 25) { const j = (v.speed - 25) * 0.00006; p += j * Math.sin(T * 71); y += j * Math.sin(T * 59 + 2); }
       cam.rotation.set(p, -y, -r, 'YXZ');
       const f = was.fov + (now.fov - was.fov) * a;
-      const night = G.time?.night ?? G.telemetry?.time?.night ?? 0; G.characters?.setFill?.(P.character, G.debugCam ? 0 : (mode === 'aim' ? 0.055 : 0.03) * night);
+      const night = G.time?.night ?? G.telemetry?.time?.night ?? 0; G.characters?.setFill?.(P.character, G.debugCam ? 0 : (mode === 'aim' ? 0.038 : 0.02) * night);
       if (Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); }
       want.set(P.pos.x, P.pos.y + (P.mode === 'dead' ? 0.4 : 1.2), P.pos.z); G.characters?.clearView?.(G.debugCam || cam.position, want, Math.min(0.1, frameDt || 1 / 60), !G.debugCam);
     },

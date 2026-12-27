@@ -28,6 +28,8 @@ design calls made without asking.
   may continue till 8 without my approval."** Run rounds 1–8 back to back without asking;
   commit, tag, push and log each; after round 8 stop all work and give the full report.
   Read as "stop working", not "power off the computer" — the report says so.
+- **STOP POINT RAISED TO 80% (user, 27 Dec 2026, during round 5: "stop at 80").** Wherever
+  the two rules below say 70%, read 80%.
 - **HARD STOP (user, 26 Dec 2026, start of round 2): "stop if my weekly limit reaches 70%".**
   Check `get_usage` (Weekly · all models) before launching any builders, each time a builder
   or critic reports back, and before each critic. At 70% or more: launch nothing new, stop
@@ -132,6 +134,7 @@ time. The title stays "SoBo Nights" unless the user picks an original one.
 | 2 | 3 | 4 | 3 | 3 | 5 | 5 | 4 | 3.9 |
 | 3 | 4 | 5 | 4 | 6 | 6 | 6 | 5 | 5.1 |
 | 4 | 4 | 4 | 4 | 5 | 6 | 6 | 6 | 5.0 |
+| 5 | 3 | 4 | 3 | 5 | 5 | 5 | 4 | 4.1 |
 
 Round 0 has no game to judge, so no critic ran.
 
@@ -144,6 +147,7 @@ Round 0 has no game to judge, so no critic ran.
 | 2 | 7 (301,779 + 331,589 + 323,616 + 348,984 + 322,720 + 351,170 + 304,417 = 2,284,275) | 1 (134,777) | 2,419,052 | 3,778,896 |
 | 3 | 7 (169,078 + 343,052 + 240,698 + 213,653 + 466,834 + 299,850 + 121,367 = 1,854,532; see note) | 1 (275,453) | 2,129,985 | 5,908,881 |
 | 4 | 6 (281,711 + 317,907 + 310,342 + 125,940 + 351,903 + 285,160 = 1,672,963; VEHICLES' 125,940 probably understates it) | 1 (348,470) | 2,021,433 | 7,930,314 |
+| 5 | 6 (PEOPLE 326,867 + PLAY 545,574 + LOOK 332,026 + CITY 127,355 + VEHICLES 256,818 + LIFE 559,176 = 2,147,816; PLAY and LIFE include a second pass each, and resumed runs and CITY's figure probably understate it) | 1 (279,027) | 2,426,843 | 10,357,157 |
 
 Subagent token counts are the figures each subagent run reports back. The orchestrator
 (Fable 5.2) is not a subagent; its own spend is not metered per round by any tool it can
@@ -748,3 +752,151 @@ that never lets a prop hide the car; police that ram and box, and traffic that r
 gunfire; handling with breakaway and a real handbrake turn; pedestrian spacing; junction
 deadlocks; effects (explosion, muzzle flash, rain); longer and harder missions; load time.
 
+
+## Round 5 — characters, materials, a varied city, police and handling (27 Dec 2026)
+
+### Round 5 log (weekly limit 63% at launch)
+
+Six Opus 5.6 builders launched from the brief in ARCHITECTURE.md section 15: PEOPLE, LOOK,
+CITY, VEHICLES, LIFE, PLAY. Reports are logged below as they arrive (unverified until
+integration).
+
+- PEOPLE (306,164 tokens, 102 tool calls): people 15/24 in its last full run; the nine failures
+  all logged a CITY error in `src/world/index.js` (`next.near.geometry` with `near` undefined)
+  that disabled the world system mid-round; relayed to CITY. Seen: crowd arms hang and swing,
+  sloped shoulders, cloth folds; four gaits with builds; creased faces with iris and
+  highlight; chappals with straps and soles; hands on scooter bars; chase camera rises over
+  stall canopies (new `people-canopy-camera`, car 0% hidden in three framings); sprint
+  25 km/h; new `people-recoil` (rifle kicks 3.1°). Not done: trigger finger not clearly on
+  the trigger, motorbike grip not shot, hard beard edge, load cost not measured. API:
+  `character.flinch(k, dir)`, `character.bars`, `traits().gait`, `BUILD` exported from
+  `looks.js`, bones `indR`, `indTipR`. Requests relayed: CITY to tag shelter and canopy
+  colliders; VEHICLES' `rider()` is the bike mannequin; LIFE to call `flinch` on hits; PLAY to
+  recheck on-foot timing at the new sprint speed.
+- PLAY (first pass; stopped at its token budget): **regression, 0 of 15 `driven-*` gates
+  pass** (round 4: 15). Four runs (m1, m1-seed2026, m3, m3-seed2026) reached "passed" in
+  384–425 s with 27–69 health lost but failed the gate on CITY's mid-round world error; the
+  other eleven fail on the new difficulty (timeouts driving home, target escaped, player or
+  passenger killed, shot dead at three stars in m4 and at the jetty in m5). Seen: 6–8 stages
+  per mission; `src/missions/gang.js` adds pursuers that ram and shoot and gunmen using cover;
+  rifle first shot lands, four-hit kill, 2.48° kick; speedometer clear of the minimap at
+  640×360; no audio clamp warnings; `play-stars-5` passes. Coded, not confirmed: star flicker,
+  `mayShoot`, end markers in the lane, chevron replaced, ticket fix, blood and dust, stagger;
+  crash sound 0–10 per run against 8–66 bumps. `mission-cleanup` expectation changed from one
+  traffic zone to up to two (the finale holds two). API: `engine.report`, stage flag `law`,
+  `G.events.emit` wrapped so pardoned crimes become `crime:pardoned`. Tuning lives in `TUNE`
+  (`story.js`) and `GANG`/`CREW` (`gang.js`). Round 4 missions are saved in the PLAY scratch
+  folder as a fallback. To do at integration: tune until all fifteen pass, or fall back.
+- LOOK: render 17/21, landmarks 36/51 in its full runs; all 19 failures log CITY's mid-round
+  world error (`setDrawRange` of undefined, `src/world/index.js:156`); not all were rerun.
+  Seen: contact shade under vehicles and people and wider ambient occlusion (8 taps, 5 when
+  the governor's scale is below 1); new explosion, small muzzle flash, thin rain, forked
+  lightning; Ballard fronts and turrets, Causeway awnings, Churchgate, High Court, BMC,
+  smaller Gateway dome, varied Malabar towers; warm street bounce on shaded walls. Figures:
+  at most 35 programs, 405 draw calls, 1.31 M triangles. Not done: Nariman Point; rain late
+  frames and load share unmeasured (0.9–3.0 s on the loaded machine, no baseline). API:
+  `material.envMapIntensity` now works if set before the first frame (suggested paint
+  1.0–1.4, glass 1.3–1.8, stone 0.3–0.6); environment map 256 px; a large `fire` burst draws
+  the whole explosion. Mistakes it reported: `run.mjs --help` started a real run and wiped the
+  git-ignored `captures/latest`; a Malabar bug of its own briefly broke the world build.
+- Tokens so far: PEOPLE 306,164; PLAY 297,950 (first pass); LOOK 332,026.
+- CITY: world 52/52, no disabled systems; map check 7,744 passed. The mid-round world crash
+  (`src/world/index.js`) was its own and is fixed. **Both headline targets missed:** world
+  build `blocks` 3,929 → 1,022 ms and total load 24.7 → 13.0 s on the contended machine (target
+  under 1 s; to be measured idle); `soak-regal` 1.63 → 1.57 M triangles and `arrest-mission`
+  1.52 → 1.53 M (target 1.35 M). Seen: varied Marine Drive fronts (`c5-marine-row`, similar
+  grey blocks remain at the right), AC units, grilles, cables, signs and weathering on the
+  Causeway, irregular Colaba shore, Azad Maidan railings and rounder trees. Not done or not
+  confirmed: straight north and south map edges, many signs still lit at 3 am, trees show
+  hatching and were not checked at 5 m, no goal posts or maidan paths, no wire poles or post
+  boxes. API: `F.roadAt/zoneAt/nodeOf`, `beyondEdge`, `bake-core.js`, `signs.js`,
+  `createBuildings(…, later)`, `buildSea(…, F)`, chainable Geo shape methods, a `shelter` roof
+  collider. Requests: the crowd mesh is 200–240k triangles at Regal, the largest single item.
+- Tokens: CITY 127,355 reported after 109 tool calls (probably understated).
+- Decision (user's request, 27 Dec): the harness now runs on the laptop's discrete GPU (GeForce GTX 1650) by default; `HARNESS_GPU=integrated` returns to the AMD integrated GPU that rounds 1–4 were measured on. Frame-time figures from round 5 on are not comparable with earlier rounds; the capture notes say so.
+- Correction to the GPU decision (user, 27 Dec): the game is a website for ordinary machines and the discrete GPU is only there to speed up development. Builders' and integration runs use the GTX 1650; every scored round capture runs with `HARNESS_GPU=integrated`, so performance figures stay comparable with rounds 1–4.
+- LIFE: last full run 35/39, then `wanted-chase` fixed and `wanted-*`/`arrest-*` rerun 11/11
+  (36 of 39 expected). Seen: patrol cars steer round traffic, follow the player's trail and
+  ram (`wanted-3` 2 rams, `wanted-5` 1, `wanted-chase` 2: thin margins; PIT coded but 0 seen);
+  one-star escape 37 s (was about 13); traffic stops, reverses or bails out near gunfire;
+  shelter clump gone; 60 s soaks with 0 force-clears, longest stuck Regal 6.8 s, Causeway
+  7.8 s; `small-hours` 19 vehicles. Failing: `soak-cst` 9.3 s stuck (**regression**, 7.6 s in
+  round 4); `soak-noon-ballard` fails only the new crowding check (4 at one spot, limit 3);
+  new `traffic-gunfire` (2 drivers reacted, 3 required; 15 of 54 vehicles moving 25 s later);
+  ten-minute soaks 13–18 s stuck while the world was broken, not rerun. Not done: train coach
+  sides. Scenario changes: no existing threshold loosened, but soak `flowShare` now counts
+  frightened drivers as lawfully waiting; `wanted-3` and `wanted-5` gained a driving stage;
+  `wanted-escape` requires 35–55 s. API: `G.traffic.addDanger(x,z,r,life)`, `dangers`;
+  `panicAt` makes drivers stop. `driven-m5` fails on mission thugs, not police.
+- Tokens: LIFE 349,092.
+- User feedback after playing the in-progress build (27 Dec): small street objects (carts, poles and the like) should break rather than stop a vehicle; a car must not explode within two high-speed bumps: damage should show and build up gradually to the explosion. Sent to VEHICLES, which was still working.
+- User additions for round 6 (27 Dec, during round 5): (a) iconic buildings carry the lettering the real ones have (the Asiatic Library / Town Hall named as the example); (b) more main missions and more side missions; (c) named characters and a character-driven story of the depth a current big-budget open-world crime game has, with exactly one playable main character. The story, names and missions stay original (the brief forbids copying any existing game's characters or missions).
+- User request (27 Dec): improve the map UI and put the minimap on the left side of the screen. Goes to PLAY with the mission tuning pass in round 5.
+- User additions for round 6 (27 Dec): enterable interiors for iconic cafes, old-style buildings, libraries and museums, and a zoo; stories original and Bombay-focused (confirmed). Decisions: interiors start with an Irani cafe, the Asiatic Library reading room and the museum at Kala Ghoda; cafes keep fictional names (the game states every business is fictional); the real zoo is at Byculla, north of the map limit in the brief, so the in-map animal attraction is the aquarium on Marine Drive unless the user asks for the map to be extended.
+- User addition for round 6 (27 Dec): more music with plenty of options. Decision: more procedural radio stations across genres (all generated in code, original compositions; the brief forbids downloads and copying existing music), with a station picker.
+- VEHICLES: drive 36/36; `soak-cst` passes; `driven-m3` 3/3; `driven-m2` 1/3 (two seeds run
+  out of time; possibly PLAY's gang-car quit threshold). Seen: street props topple or fly (a
+  50 km/h sedan loses 5–15% speed and 1–8 health of 1000; trees, walls and lorries still stop
+  it); crash damage 78 at 60 km/h, 172 at 120, 249 at top speed, the sixth 120 km/h crash
+  starts a 6 s engine fire and then the explosion (hanging bumper, white smoke below 500, dark
+  smoke and misfire below 220). Handling, peak g / drift angle / handbrake yaw in 1.5 s:
+  sports .89/31°/193°, sports2 .94/6°/193°, sedan .75/8°/198°, hatch .80/26°/201°, taxi
+  .73/14°/194°, SUV .69/7°/172°, bus .48/2°/38°, bike .98/7°/143°. Reflective paint and glass
+  (`envMapIntensity` set), rider, auto seat, wake; 35 programs. API: `vehicle:collision` once
+  per impact with `dv`, `broke`, `tag`; `vehicle:fire`; `G.vehicleSys.meter`, `.street`.
+  Requests: felled lamps keep glowing and merged-mesh railings lose collision but stay visible
+  (CITY/LOOK); crash sound only for `dv > 3` (PLAY); train coach sides are in LIFE's file.
+- Tokens: VEHICLES 256,818 (203 tool calls).
+- Integration (orchestrator): map check 7,744 passed; all suites except `play` on the combined tree 230/233 (failing: `traffic-gunfire` street does not recover, `wanted-lethal-5`, `soak-noon-ballard` crowding); four scenes over the triangle budget (worst 1.67 M). Second passes: PLAY (mission tuning, minimap to the left), LIFE (the three failures), PEOPLE (crowd triangles, eyes).
+- PEOPLE second pass: people 25/25. Crowd at Regal about 260k -> 57k triangles for 158 people (three builds by screen size: 1,646 / 654 / 213 triangles); `soak-regal` peak 1.592 M -> 1.401 M; new gate `people-crowd-budget` (110k). Eyes smaller and almond-shaped with a larger iris; the stare is gone in `people-crowd` and `people-lineup`. API: `Crowd.tiers`, `Crowd.triangles`.
+- PLAY second pass (told to wrap up past its 200k budget): driven missions 11/15 in its last full run (m1 3/3 in 355-408 s with 33-51 health lost; m2 2/3; m3 2/3; m4 2/3 at three stars; m5 2/3 in 636-898 s with 30-83 health lost); results vary between runs. Then cuts for the four failures that no driven run has covered: m2-seed7 courier escapes after 30 s (was 14); m3 last leg pardons street crimes; m4-seed2026 capped at two stars; m5-seed7 pardons hitting police on pardoned legs; plated cars stop 85% of bullet damage (was 70%). After the cuts: `mission-` 12/12, `combat-` 6/6, `hud-` 3/3, `menus`, `responsive`. Map UI seen: bottom-left minimap, full map, waypoint route, wanted tint (`hud-driving-2`, `full-map`, `route-on-minimap`, `map-640x360`). Not confirmed: star flicker, chevron, end markers in the lane, ticket, stagger. Tuning lives in `TUNE` (`story.js`), `GANG`/`CREW` (`gang.js`), `GUARD` (`combat/index.js`). Assertions untouched; the scripted driver now shoves through police and jams and swaps wedged cars.
+- LIFE second pass: life still 36/39. `soak-noon-ballard` fixed (worst clump 4 -> 2). `traffic-gunfire` still fails: 37% of vehicles moving 25 s after the shots (needs over 40%; 64% at about 45 s); a circle deadlock and a give-way lock-up fixed; triangles there now 1.497 M. `soak-regal` is a new failure from these changes (longest wait 9.5 s, limit 8, no forced clears). `wanted-lethal-5` was not LIFE's: PLAY's `GUARD` cap on bullet damage made death take about 15 s.
+- Integration (orchestrator): `GUARD` cap in `src/combat/index.js` is 2.5 times higher at five stars; `wanted-lethal-5` passes; smoke 4/4. Full scored capture started with `HARNESS_GPU=integrated`.
+- Tokens: PLAY first pass 297,950 + second pass 247,624; PEOPLE 326,867 in total; LIFE 349,092 + second pass 210,084 (resumed runs report unreliable counts).
+
+### Round 5 result
+
+Scored capture on the integrated GPU: 311 scenarios, 307 pass (`captures/round-5/NOTES.md`).
+Failures: `soak-regal` (a vehicle waits over 8 s), `traffic-gunfire` (the street has not
+recovered 25 s after shots), `driven-m2` and `driven-m2-seed7` (northbound Marine Drive jams
+solid near the Veer Nariman Road junction; 13 of 15 driven mission runs pass, 15 of 15 last
+round). Peak 527 draw calls, 1.50 M triangles, 35 programs. Load: median 5.6 s (8.5 s last
+round), first boot 13.6 s. 23 of 189 real-time rows miss the frame target; resolution scaling
+ended at 0.7 in rain and 0.8 at the default start.
+
+Critic (Fable 5.2, fresh, 128 screenshots, 279,027 tokens; full report in
+`captures/round-5/CRITIC.md`):
+
+| | Graphics | Driving | On-foot | City life | Authenticity | Performance | Bugs | Mean |
+|---|---|---|---|---|---|---|---|---|
+| Round 4 | 4 | 4 | 4 | 5 | 6 | 6 | 6 | 5.0 |
+| Round 5 | 3 | 4 | 3 | 5 | 5 | 5 | 4 | 4.1 |
+
+**The mean fell by 0.9. This round did not close the gap.** Part is reviewer noise (a new
+critic each round), but two drops are regressions this round caused: the Marine Drive
+gridlock and slow recovery after gunfire (from the new traffic-fear and police-steering
+code), and heavier reliance on resolution scaling. Seen working in the browser this round:
+props that break instead of stopping a car, gradual crash damage (crumpled and smoking after
+five hard hits, fire, then explosion), the minimap on the left with a full map and route,
+longer missions with armed pursuers, crowd LOD, varied Marine Drive fronts, faster load.
+
+Critic's top 10, worst first: (1) traffic gridlock breaks a story mission, streets stay dead
+after gunfire; (2) faces and hands grotesque at close range; (3) toy-town materials and
+filler buildings (Ballard stone at the wrong scale, painted-on windows, pastel boxes);
+(4) night exposure (headlights bleach the road, blown-out lamps, pure-white strips, black
+grass); (5) crude trees and grass; (6) local trains at prototype quality; (7) combat and
+arrest animation (cover stands above the roofline, rigid victims, hands do not grip);
+(8) no performance headroom; (9) five stars shows no police in frame; (10) authenticity
+(too many autos, Queen's Necklace does not read as a lamp chain, straight map edges, empty
+plazas at CST and Churchgate).
+
+Decisions: autorickshaws stay (the user asked for them by name) but become a smaller share
+of traffic than taxis. The 960×540 capture size is fixed by the brief.
+
+Usage: weekly limit at 70% after this round's critic (stop point 80%). A round costs about
+7–8% of the weekly limit, so round 6 is planned as the last round that fits.
+
+Top 3 for round 6: (1) traffic that never gridlocks and recovers after a scare, all 15
+driven missions passing again; (2) night exposure, materials and vegetation; (3) the user's
+additions: lettering on iconic buildings, named characters and a longer original story with
+side missions, walk-in interiors, more radio stations.

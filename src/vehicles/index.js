@@ -5,7 +5,11 @@ import * as THREE from 'three';
 import { SPECS } from './specs.js';
 import { stepVehicle, initState, wrap, SEA_Y } from './physics.js';
 import { createVehicleRenderer } from './render.js';
+import { createStreet, kindOf, minSpeed, lossOf } from './street.js';
 
+// Health runs 1000 → 0. SMOKE: white smoke; SICK: dark smoke and an engine that misfires; FIRE: the engine
+// burns for BURN seconds, the last warning, and then it goes up. No crash or bullet can skip that fire.
+const SMOKE = 500, SICK = 220, FIRE = 90, BURN = 6;
 const LIVE_CAP = 64; // vehicles simulated at once, boats at their moorings not counted
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const PAINTS = {
@@ -25,13 +29,13 @@ const PAINTS = {
 };
 
 export default function create(G) {
-  let R = null, nextId = 1;
+  let R = null, street = null, nextId = 1;
   const rng = G.rng.stream('vehicles'), fxr = G.rng.stream('vehicle-fx');
   const env = { groundY: (x, z) => G.world.groundY(x, z), surface: (x, z) => G.world.surface(x, z), wet: 0 };
   const col = new THREE.Color();
   const emit = (kind, x, y, z, o) => G.render?.particles?.emit?.(kind, x, y, z, o);
   const nearCam = (v, r) => { const c = G.camera.position; return (v.pos.x - c.x) ** 2 + (v.pos.z - c.z) ** 2 < r * r; };
-  const counters = { spawned: 0, collisions: 0, explosions: 0, runovers: 0 };
+  const counters = { spawned: 0, collisions: 0, crashes: 0, playerHits: 0, knocked: 0, explosions: 0, runovers: 0 };
 
   function spawn(typeId, x, z, heading = 0, { driver = null, color, parked = false, tags = [], occupants } = {}) {
     const spec = SPECS[typeId];
@@ -43,7 +47,7 @@ export default function create(G) {
       driver, occupants: occupants ?? (driver ? 1 + (spec.seats > 4 ? 6 : (typeId === 'taxi' || typeId === 'auto') && rng.chance(0.6) ? 1 : 0) : 0),
       health: 1000, destroyed: false, onFire: false, radius: spec.radius, hx: spec.hx, hz: spec.hz,
       ai: {}, tags: new Set(tags), dent: [0, 0, 0, 0], crack: 0, burn: 0, lost: 0, doorAngle: 0, doorTarget: 0, lightsOn: false, braking: false, indicator: 0, hazard: false,
-      prev: { x, y: 0, z, h: heading, roll: 0, pitch: 0 }, skidW: [{}, {}, {}, {}], hitT: -1, fuse: 0, lastBy: null, paint: null, sinkT: 0, freshGround: true,
+      prev: { x, y: 0, z, h: heading, roll: 0, pitch: 0 }, skidW: [{}, {}, {}, {}], hitT: -1, fuse: 0, burnT: 0, lastBy: null, paint: null, sinkT: 0, freshGround: true,
       damage, repair, respray, seatWorld, doorWorld, right, moor: null, wake() { this.asleep = false; this.still = 0; },
     };
     initState(v);
@@ -95,16 +99,24 @@ export default function create(G) {
   function damage(amount, { by = null, x, z, kind = 'crash' } = {}) {
     if (this.destroyed || !(amount > 0)) return;
     this.lastBy = by || this.lastBy;
-    this.health = Math.max(0, this.health - amount);
+    let left = this.health - amount;
+    // Only a blast, or damage meant to destroy (1000 and up), sets it off at once; anything else starts the fire.
+    if (kind !== 'explosion' && amount < 1000) {
+      if (!this.onFire && left < FIRE) { left = Math.min(this.health, FIRE - 1); ignite(this); }
+      else if (this.onFire) left = Math.max(left, Math.min(this.health, Math.max(0, 1 - (this.burnT + 1.5) / BURN) * FIRE)); // more hits hurry it by a second or so
+    }
+    this.health = Math.max(0, left);
     if (kind === 'bullet') { this.crack = Math.min(1, this.crack + 0.07); if (x !== undefined) addDent(this, x, z, 0.012); emit('sparks', x ?? this.pos.x, this.pos.y + 0.8, z ?? this.pos.z, { count: 4 }); if (this.asleep) this.wake(); }
     else if (kind === 'explosion') { for (let i = 0; i < 4; i++) this.dent[i] = Math.min(1, this.dent[i] + amount / 1600); this.crack = 1; this.wake(); if (x !== undefined) { const dx = this.pos.x - x, dz = this.pos.z - z, d = Math.hypot(dx, dz) || 1, k = Math.min(9, (amount / this.spec.mass) * 14); this.vel.x += (dx / d) * k; this.vel.z += (dz / d) * k; this.vy = Math.min(5, this.vy + k * 0.5); this.yawRate += fxr.range(-1.5, 1.5); } }
     if (this.health <= 0 && !this.fuse) this.fuse = 0.12 + fxr.range(0, 0.35);
   }
 
+  function ignite(v) { v.onFire = true; v.burnT = 0; v.wake(); G.events.emit('vehicle:fire', { vehicle: v, by: v.lastBy }); }
+
   // As new: panels, glass, lamps and engine. A burnt-out wreck stays a wreck (returns false).
   function repair() {
     if (this.destroyed) return false;
-    this.health = 1000; this.dent.fill(0); this.crack = 0; this.lost = 0; this.burn = 0; this.fuse = 0; this.onFire = false; this.flat = false; this.lastBy = null; this.wake();
+    this.health = 1000; this.dent.fill(0); this.crack = 0; this.lost = 0; this.burn = 0; this.fuse = 0; this.onFire = false; this.burnT = 0; this.flat = false; this.lastBy = null; this.wake();
     G.events.emit('vehicle:repair', { vehicle: this });
     return true;
   }
@@ -121,21 +133,24 @@ export default function create(G) {
     const i = Math.abs(lz) > Math.abs(lx) * 0.85 ? (lz < 0 ? 0 : 1) : lx < 0 ? 2 : 3;
     v.dent[i] = Math.min(1, v.dent[i] + amt);
     v.crack = Math.min(1, v.crack + amt * (i === 0 ? 0.7 : 0.4));
-    if (i === 0 && v.dent[0] > 0.5 && !(v.lost & 1)) { v.lost |= 1; emit('debris', x, v.pos.y + 0.5, z, { count: 14 }); }
-    if (i === 1 && v.dent[1] > 0.5 && !(v.lost & 2)) { v.lost |= 2; emit('debris', x, v.pos.y + 0.5, z, { count: 12 }); }
-    if (v.dent[0] > 0.8) v.lost |= 4; // headlights gone
+    if (i === 0 && v.dent[0] > 0.3) v.lost |= 8; // the bumper hangs by one end, then it is gone
+    if (i === 1 && v.dent[1] > 0.3) v.lost |= 16;
+    if (i === 0 && v.dent[0] > 0.68 && !(v.lost & 1)) { v.lost |= 1; emit('debris', x, v.pos.y + 0.5, z, { count: 14 }); }
+    if (i === 1 && v.dent[1] > 0.68 && !(v.lost & 2)) { v.lost |= 2; emit('debris', x, v.pos.y + 0.5, z, { count: 12 }); }
+    if (v.dent[0] > 0.85) v.lost |= 4; // headlights gone
   }
 
   function crash(v, x, z, dv, other) {
     if (dv < 0.9) return;
-    if (dv > 1.6) { addDent(v, x, z, Math.min(0.55, (dv - 1.2) * 0.04) * Math.min(1.4, v.spec.crash)); if (nearCam(v, 90)) emit('sparks', x, v.pos.y + 0.5, z, { count: Math.min(24, 3 + dv * 2 | 0) }); }
-    const amt = Math.max(0, dv - 2.4) * 26 * v.spec.crash * (v.driver === 'player' ? 0.75 : 1);
+    if (dv > 1.6) { addDent(v, x, z, Math.min(0.24, (dv - 1.2) * 0.011) * Math.min(1.4, v.spec.crash)); if (nearCam(v, 90)) emit('sparks', x, v.pos.y + 0.5, z, { count: Math.min(24, 3 + dv * 2 | 0) }); }
+    // About 80 at 60 km/h into a wall, 175 at 120, 250 to 330 flat out: six to eight hard crashes wreck a car.
+    const amt = Math.min(330, Math.max(0, dv - 2.4) * 4.75) * v.spec.crash;
     if (amt) v.damage(amt, { by: other ? (other.driver === 'player' ? 'player' : other) : v.lastBy, x, z, kind: 'crash' });
     v.wake();
     if (v.spec.tipG && dv > 2.6 && Math.abs((x - v.pos.x) * Math.cos(v.heading) + (z - v.pos.z) * Math.sin(v.heading)) > v.hx * 0.6) v.trip = 0.9; // rammed in the side
     if (v.driver === 'player') {
       G.cameraSys?.shake?.(Math.min(1, dv * 0.07));
-      if (dv > 6.5) hurtPlayer((dv - 6) * 2.4 * (v.spec.twoWheeler ? 1.5 : 1), other || null, 'crash');
+      if (dv > 8) hurtPlayer(v.spec.twoWheeler ? (dv - 6) * 2.4 : Math.min(26, (dv - 7) * 0.6), other || null, 'crash');
       if (v.spec.twoWheeler && dv > 5.5) { tipOver(v, fxr.sign()); G.playerSys?.throwOff?.(dv); }
     } else if (v.spec.twoWheeler && dv > 5 && !v.tipped) tipOver(v, fxr.sign());
   }
@@ -159,13 +174,20 @@ export default function create(G) {
     if (b) { b.vel.x -= Jx * imb; b.vel.z -= Jz * imb; b.yawRate = clamp(b.yawRate - (-rbz * Jx + rbx * Jz) * iIb, -5, 5); }
     return j;
   }
+  // One event per impact. Two bodies that stay pressed together, scrape or bounce are still the same
+  // impact until they have been apart for 0.7 s, unless a much harder blow follows. `dv` is the speed
+  // (m/s) the harder-hit side lost: a nudge is about 1, a crash over 3.
+  const touching = new Map();
   function report(a, b, j, x, z) {
-    const t = G.time.t;
-    if (j / a.spec.mass < 0.7 && (!b || j / b.spec.mass < 0.7)) return;
-    if (t - a.hitT < 0.12 && (!b || t - b.hitT < 0.12)) return;
+    const t = G.time.t, dv = Math.max(j / a.spec.mass, b ? j / b.spec.mass : 0), key = b ? Math.min(a.id, b.id) * 1e6 + Math.max(a.id, b.id) : a.id;
+    const c = touching.get(key), same = c && t - c.t < 0.7;
+    if (same) { c.t = t; if (dv < 1.5 + c.dv * 1.6) return; }
+    if (dv < 0.9) return;
+    if (touching.size > 160) for (const [k, q] of touching) if (t - q.t > 1) touching.delete(k);
+    touching.set(key, { t, dv });
     a.hitT = t; if (b) b.hitT = t;
-    counters.collisions++;
-    G.events.emit('vehicle:collision', { a, b, impulse: j, x, z });
+    counters.collisions++; if (dv > 3) counters.crashes++; if (a.driver === 'player' || b?.driver === 'player') counters.playerHits++;
+    G.events.emit('vehicle:collision', { a, b, impulse: j, dv, x, z });
     if (b && (a.driver === 'player' || b.driver === 'player')) { const o = a.driver === 'player' ? b : a; if (o.tags.has('police') && j / o.spec.mass > 1.5) G.events.emit('crime', { type: 'ramCop', severity: 2, x, z, by: 'player' }); }
   }
 
@@ -176,18 +198,24 @@ export default function create(G) {
     C.query(v.pos.x, v.pos.z, s.radius + 0.2, found);
     if (!found.length) return;
     const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), sp = Math.hypot(v.vel.x, v.vel.z), y = v.pos.y + 0.5;
-    // Smash through breakables first, if there is enough behind the hit; otherwise they are solid.
-    if (sp > 2.2 && sp * Math.sqrt(s.mass) > 75) for (let i = found.length - 1; i >= 0; i--) {
-      const q = found[i];
-      if ((!q.breakable && q.tag !== 'breakable') || q.y1 < v.pos.y + 0.1 || q.y0 > v.pos.y + s.height) continue;
-      let hit = false;
-      for (const o of s.circles) { const dx = v.pos.x + fx * -o - q.x, dz = v.pos.z + fz * -o - q.z; if (dx * dx + dz * dz < (s.hx + q.bound + 0.1) ** 2) { hit = true; break; } }
+    // Street furniture gives way if there is enough speed behind the hit; otherwise it is solid.
+    if (sp > 2.2 && !s.water) for (let i = found.length - 1; i >= 0; i--) {
+      const q = found[i], kind = kindOf(q);
+      if (!kind || !q.cells || sp < minSpeed(kind, s) || q.y1 < v.pos.y + 0.1 || q.y0 > v.pos.y + s.height) continue;
+      let hit = false, px = q.x, pz = q.z;
+      for (const o of s.circles) {
+        const cx = v.pos.x - fx * o, cz = v.pos.z - fz * o, dx = cx - q.x, dz = cz - q.z; let nx = q.x, nz = q.z, r = q.r || 0;
+        if (q.type === 'box') { const a = clamp(dx * q.cos + dz * q.sin, -q.hx, q.hx), b = clamp(-dx * q.sin + dz * q.cos, -q.hz, q.hz); nx += a * q.cos - b * q.sin; nz += a * q.sin + b * q.cos; }
+        if ((cx - nx) ** 2 + (cz - nz) ** 2 < (s.hx + r + 0.06) ** 2) { hit = true; px = nx; pz = nz; break; }
+      }
       if (!hit) continue;
-      C.remove(q); q.ref?.onBreak?.(v);
-      const k = 1 - clamp(75 / s.mass, 0.015, 0.2); v.vel.x *= k; v.vel.z *= k;
-      if (nearCam(v, 100)) { emit('debris', q.x, v.pos.y + 0.5, q.z, { count: 14, dirX: v.vel.x / 8, dirZ: v.vel.z / 8 }); emit('dust', q.x, v.pos.y + 0.4, q.z); }
-      crash(v, q.x, q.z, Math.min(2.2, sp * 0.15), null);
-      G.events.emit('vehicle:collision', { a: v, b: null, impulse: sp * 40, x: q.x, z: q.z, broke: true });
+      street.strike(v, q, kind); C.remove(q); q.ref?.onBreak?.(v);
+      if (q.tag === 'shelter') for (const o of found) if (o.tag === 'shelter' && Math.hypot(o.x - q.x, o.z - q.z) < 4.5) C.remove(o); // legs and roof come down together
+      const k = 1 - lossOf(kind, s); v.vel.x *= k; v.vel.z *= k; counters.knocked++;
+      if (nearCam(v, 100)) { emit('debris', px, v.pos.y + 0.5, pz, { count: 5 + kind.m / 12 | 0, dirX: v.vel.x / 8, dirZ: v.vel.z / 8 }); emit('dust', px, v.pos.y + 0.4, pz); }
+      addDent(v, px, pz, 0.008 + kind.m * 0.00016); v.damage(kind.m * 0.045 * Math.min(1.6, sp / 15), { by: v.lastBy, x: px, z: pz });
+      if (v.driver === 'player') G.cameraSys?.shake?.(0.08 + kind.m * 0.0012);
+      G.events.emit('vehicle:collision', { a: v, b: null, impulse: sp * 40, dv: Math.min(2.2, sp * 0.15), x: q.x, z: q.z, broke: true, tag: q.tag });
     }
     for (const o of s.circles) {
       const cx = v.pos.x - fx * o, cz = v.pos.z - fz * o;
@@ -312,10 +340,11 @@ export default function create(G) {
     }
     if (G.weather.wetness > 0.35 && sp > 6 && hard && phase) for (const w of s.wheelPos) if (w[3]) { const [x, z] = W(w[0], w[1] + 0.25); emit('spray', x, v.pos.y + 0.1, z, { count: 1, size: 0.6 + sp * 0.05, dirX: v.vel.x / sp * 0.5, dirZ: v.vel.z / sp * 0.5, alpha: Math.min(1.4, sp / 14) }); }
     if (v.tipped && sp > 1.5 && phase) { const [x, z] = W(v.tipDir * s.hx, 0); emit('sparks', x, v.pos.y + 0.1, z, { count: 3 }); }
-    if (v.health < 350 && !v.destroyed) {
-      const [x, z] = W(0, s.zF * 0.9), hy = v.pos.y + Math.min(1.1, s.height * 0.55), bad = v.health < 150;
-      if ((step + v.id) % (bad ? 4 : 8) === 0) emit('smoke', x, hy, z, { count: 1, size: bad ? 1.4 : 0.9, color: bad ? 0x15130f : 0x55534f, up: 1.6 });
-      if (bad && (step + v.id) % 4 === 0) emit('fire', x, hy, z, { count: 2, size: 0.7 });
+    if (v.health < SMOKE && !v.destroyed) {
+      const [x, z] = W(0, s.zF * 0.9), hy = v.pos.y + Math.min(1.1, s.height * 0.55), bad = v.health < SICK, n = step + v.id;
+      if (n % (bad ? 4 : 9) === 0) emit('smoke', x, hy, z, { count: 1, size: v.onFire ? 1.7 : bad ? 1.3 : 0.75, color: v.onFire ? 0x100e0c : bad ? 0x2a2723 : 0xd8d8d4, alpha: bad ? 0.7 : 0.3 + 0.3 * (1 - v.health / SMOKE), up: 1.6 });
+      if (v.onFire && n % 3 === 0) emit('fire', x + fxr.range(-0.35, 0.35), hy, z + fxr.range(-0.35, 0.35), { count: 2, size: 0.6 + 0.12 * v.burnT });
+      if (bad && !v.onFire && v.misfire > 0.12 && n % 5 === 0) { const [ex, ez] = W(s.hx * 0.5, s.hz); emit('sparks', ex, v.pos.y + 0.35, ez, { count: 3 }); emit('smoke', ex, v.pos.y + 0.4, ez, { count: 1, size: 0.5, color: 0x1a1816, up: 0.6 }); }
     }
     if (v.destroyed && v.fireT > 0) { if ((step + v.id) % 4 === 0) { const [x, z] = W(fxr.range(-0.5, 0.5), fxr.range(-0.6, 0.6) * s.hz); emit('fire', x, v.pos.y + 0.7, z, { count: 2, size: 1.1 * Math.min(1, v.fireT / 4) }); if (step % 8 < 4) emit('smoke', x, v.pos.y + 1.4, z, { count: 1, size: 1.8, color: 0x0f0e0d, up: 1.8, life: 1.6 }); } }
   }
@@ -329,7 +358,7 @@ export default function create(G) {
       for (const sd of [1, -1]) { const [x, z] = W(sd * s.hx * 0.7, -s.hz * (0.66 - 0.45 * k)); emit('spray', x, SEA_Y + 0.12, z, { count: 1, size: 0.16 + s.hx * 0.05, dirX: c * sd * 1.2 + v.vel.x / sp * 0.6, dirZ: sn * sd * 1.2 + v.vel.z / sp * 0.6, alpha: 0.5 * k }); }
       const [x, z] = W(fxr.range(-0.4, 0.4) * s.hx, s.hz + 0.1); emit('spray', x, SEA_Y + 0.05, z, { count: 1, size: 0.22, dirX: -v.vel.x / sp * 0.5, dirZ: -v.vel.z / sp * 0.5, alpha: 0.35 * k });
     }
-    if (v.health < 350 && (step + v.id) % 6 === 0) { const [x, z] = W(0, s.hz * 0.7); emit(v.health < 150 ? 'fire' : 'smoke', x, v.pos.y + 1.1, z, { count: 1, size: 1 }); }
+    if (v.health < SMOKE && (step + v.id) % 6 === 0) { const [x, z] = W(0, s.hz * 0.7); emit(v.onFire ? 'fire' : 'smoke', x, v.pos.y + 1.1, z, { count: 1, size: 1 }); }
   }
 
   // One boat at every mooring CITY publishes; with no list, look for open water by the Gateway steps.
@@ -376,6 +405,17 @@ export default function create(G) {
     }
   }
 
+  // Handling meter for the player's car: peak lateral g (quarter-second mean), peak drift angle, yaw turned.
+  const meter = { latG: 0, driftDeg: 0, rollDeg: 0, yawDeg: 0, s: 0, reset() { this.latG = this.driftDeg = this.rollDeg = this.yawDeg = this.s = 0; ring.length = 0; }, read() { return { peakLatG: +this.latG.toFixed(2), driftDeg: +this.driftDeg.toFixed(1), rollDeg: +this.rollDeg.toFixed(1), yawDeg: +this.yawDeg.toFixed(0), seconds: +this.s.toFixed(2) }; } }, ring = [];
+  function measure(v, dt, vx, vz) {
+    const sp = Math.hypot(v.vel.x, v.vel.z); if (sp < 2) return;
+    ring.push(Math.abs((v.vel.z - vz) * v.vel.x - (v.vel.x - vx) * v.vel.z) / sp / dt / 9.81); if (ring.length > 15) ring.shift();
+    if (ring.length === 15) meter.latG = Math.max(meter.latG, ring.reduce((a, b) => a + b) / 15);
+    const c = Math.cos(v.heading), s = Math.sin(v.heading), d = Math.abs(Math.atan2(v.vel.x * c + v.vel.z * s, v.vel.x * s - v.vel.z * c)) * 57.2958;
+    if (v.speed > -1 || v.hbT) meter.driftDeg = Math.max(meter.driftDeg, d);
+    meter.rollDeg = Math.max(meter.rollDeg, Math.abs(v.roll) * 57.2958); meter.yawDeg += v.yawRate * dt * 57.2958; meter.s += dt;
+  }
+
   function telemetry() {
     const v = G.player.vehicle, o = { live: G.vehicles.length, awake: 0, drawCalls: R?.stats.calls ?? 0, drawn: R?.stats.drawn ?? 0, near: R?.stats.near ?? 0, mid: R?.stats.mid ?? 0, cap: G.vehicleCap, tris: R?.stats.tris ?? 0, ...counters };
     for (const q of G.vehicles) if (!q.asleep) o.awake++;
@@ -388,11 +428,11 @@ export default function create(G) {
     async init() {
       const types = {};
       for (const [id, s] of Object.entries(SPECS)) types[id] = s;
-      R = createVehicleRenderer(G);
+      R = createVehicleRenderer(G); street = createStreet(G);
       for (const id of Object.keys(SPECS)) { R.buildType(id); await new Promise((r) => setTimeout(r, 0)); }
       // Hard cap for `G.vehicles.length`. Moored boats are allowed for here, so callers compare directly.
       Object.defineProperty(G, 'vehicleCap', { configurable: true, enumerable: true, get: () => { let n = LIVE_CAP; for (const v of G.vehicles) if (v.moor) n++; return n; } });
-      G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats };
+      G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats, meter, street };
     },
     update(dt) {
       env.wet = G.weather.wetness;
@@ -406,23 +446,29 @@ export default function create(G) {
         v.lightsOn = !!v.driver && (v.ctrl.lights === true || (v.ctrl.lights !== false && dark));
         v.braking = !!v.driver && (v.ctrl.brake > 0.1 || (v.ctrl.throttle < 0 && v.speed > 1));
         v.indicator = v.ctrl.indicator || (v.driver === 'ai' && Math.abs(v.ctrl.steer) > 0.35 && Math.abs(v.speed) < 9 ? Math.sign(v.ctrl.steer) : 0);
-        v.hazard = v.tipped || (v.health < 350 && !!v.driver && !v.destroyed);
+        v.hazard = v.tipped || (v.health < SICK && !!v.driver && !v.destroyed);
         if (v.driver || (v.asleep && v.spec.water && (v.pos.x - P.x) ** 2 + (v.pos.z - P.z) ** 2 < 85000)) v.asleep = false;
         if (v.fuse > 0 && !v.destroyed) { v.fuse -= dt; if (v.fuse <= 0) explode(v); }
         if (v.destroyed) { v.fireT -= dt; v.onFire = v.fireT > 0; }
-        else if (v.health < 150) { v.onFire = true; v.health -= 13 * dt; if (v.health <= 0 && !v.fuse) v.fuse = 0.05; }
+        else if (v.health < FIRE) { if (!v.onFire) ignite(v); v.burnT += dt; v.health = Math.max(0, v.health - (FIRE / BURN) * dt); if (v.health <= 0 && !v.fuse) v.fuse = 0.05; }
+        else v.onFire = false;
+        // A sick engine cuts out for a moment every second or so.
+        if (v.health < SICK && v.driver && !v.destroyed) { v.missT = (v.missT || 0) - dt; if (v.missT <= 0) { v.missT = fxr.range(0.5, 1.4); v.misfire = fxr.range(0.15, 0.32); } }
+        if (v.misfire > 0) v.misfire -= dt;
         if (v.tipped && v.driver && v.driver !== 'player' && v.tipT > 6) v.right();
         if (!v.asleep) {
           const full = v.driver === 'player' || (v.pos.x - P.x) ** 2 + (v.pos.z - P.z) ** 2 < 900;
           if (v.driver === 'player') follow(v, step); else v.follow = 0;
+          const vx = v.vel.x, vz = v.vel.z;
           stepVehicle(v, dt, env, full);
+          if (v.driver === 'player') measure(v, dt, vx, vz);
           if (v.moor) { // a slack line holds it until somebody takes it
             if (v.driver) { v.moor = null; v.tags.delete('moored'); }
             else { v.vel.x += ((v.moor.x - v.pos.x) * 0.5 - v.vel.x * 0.6) * dt; v.vel.z += ((v.moor.z - v.pos.z) * 0.5 - v.vel.z * 0.6) * dt; v.yawRate += (wrap(v.moor.h - v.heading) * 0.5 - v.yawRate * 0.4) * dt; }
           }
           if (v.landHit) { const c = Math.sin(v.heading), k = -Math.cos(v.heading); crash(v, v.pos.x + c * v.hz * Math.sign(v.speed || 1), v.pos.z + k * v.hz * Math.sign(v.speed || 1), v.landHit * 0.8, null); report(v, null, v.landHit * v.spec.mass, v.pos.x, v.pos.z); v.landHit = 0; }
           if (v.kerbHit) { if (v.driver === 'player') G.cameraSys?.shake?.(v.kerbHit * 0.14); v.kerbHit = 0; }
-          if (v.tipSlam) { v.damage(v.tipSlam * 14, { kind: 'crash', by: v.lastBy }); if (v.driver === 'player') { G.cameraSys?.shake?.(0.35); G.events.emit('vehicle:collision', { a: v, b: null, impulse: v.spec.mass * 3, x: v.pos.x, z: v.pos.z }); } v.dent[v.tipDir < 0 ? 2 : 3] = Math.min(1, v.dent[v.tipDir < 0 ? 2 : 3] + 0.2); v.tipSlam = 0; if (v.driver === 'player' && v.spec.twoWheeler) G.playerSys?.throwOff?.(4); }
+          if (v.tipSlam) { v.damage(v.tipSlam * 14, { kind: 'crash', by: v.lastBy }); if (v.driver === 'player') { G.cameraSys?.shake?.(0.35); G.events.emit('vehicle:collision', { a: v, b: null, impulse: v.spec.mass * 3, dv: 3, x: v.pos.x, z: v.pos.z }); } v.dent[v.tipDir < 0 ? 2 : 3] = Math.min(1, v.dent[v.tipDir < 0 ? 2 : 3] + 0.2); v.tipSlam = 0; if (v.driver === 'player' && v.spec.twoWheeler) G.playerSys?.throwOff?.(4); }
           if (v.spec.water) { if (!v.destroyed) { v.sinkT = 0; v.sunk = false; } }
           else if (v.surf === 'water') { v.sinkT += dt; if (v.sinkT > 0.6) v.sunk = true; if (v.sinkT > 7 && v !== G.player.vehicle && !v.destroyed) { v.destroyed = true; v.driver = null; } } else { v.sinkT = 0; v.sunk = false; }
           if (Math.abs(v.vel.x) + Math.abs(v.vel.z) > 0.02 || v.driver) statics(v);
@@ -431,7 +477,8 @@ export default function create(G) {
         }
       }
       for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) if (!(L[i].asleep && L[k].asleep)) pair(L[i], L[k]);
-      for (let i = 0; i < L.length; i++) { const v = L[i]; if (!v.asleep) people(v); if (!v.asleep || v.health < 350) effects(v, step); }
+      for (let i = 0; i < L.length; i++) { const v = L[i]; if (!v.asleep) people(v); if (!v.asleep || v.health < SMOKE) effects(v, step); }
+      street.step(dt);
       G.playerSys?.syncToVehicle?.();
     },
     frame(alpha) { R.frame(G.params.manual ? 1 : alpha); },

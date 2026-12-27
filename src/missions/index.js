@@ -63,16 +63,25 @@ export default function create(G) {
   // police are meant, and from then on the law is on its own.
   // In a `lax` stage the noise is part of the job: Bosco has squared the constables.
   let stoodDown = 0;
-  const LAX = new Set(['carjack', 'theft', 'gunfire', 'explosion', 'hitPed', 'killPed', 'ramCop']);
+  // Is this act part of the job? Asked before the law hears of it, so the beacons never flicker.
+  function pardoned(e) {
+    const st = engine?.run?.def.stages[engine.run.i];
+    if (!st || !e || (e.by !== 'player' && e.by !== P)) return false;
+    return !!st.quiet || (!!st.lax && !heat.meant && LAX.has(e.type));
+  }
+  const LAX = new Set(['carjack', 'theft', 'gunfire', 'explosion', 'hitPed', 'killPed', 'ramCop', 'hitCop']);
   const ACCIDENT = new Set(['hitPed', 'killPed', 'hitCop']); // only together with a run-over, see below
   function forgive() {
     const run = engine.run;
+    // Nobody is wanted: whoever was sent out holds fire, in a mission or not.
+    if (!P.wanted) for (const u of G.police?.units || []) if (u.ped?.mayShoot) { u.ped.mayShoot = false; u.ped.arrest = false; stoodDown++; }
     if (!run) return;
     // A `quiet` stage is out of the law's hearing altogether.
     if (run.def.stages[run.i].quiet) { heat.type = ''; if (P.wanted) G.wantedSys?.clear?.(); return; }
     const lax = run.def.stages[run.i].lax;
+    if (run.def.stages[run.i].law) { heat.type = ''; return; }
     // The search is called off: nobody who was sent out keeps shooting.
-    if (!P.wanted) for (const u of G.police?.units || []) if (u.ped?.mayShoot) { u.ped.mayShoot = false; stoodDown++; }
+    if (!P.wanted) for (const u of G.police?.units || []) if (u.ped?.mayShoot) { u.ped.mayShoot = false; u.ped.arrest = false; stoodDown++; }
     if (!run.def.forgive && !lax) { heat.type = ''; return; }
     if (heat.type) {
       // F beside the job's own car, but a rider had pulled up closer: the wrong door, not a robbery.
@@ -158,7 +167,8 @@ export default function create(G) {
       Object.assign(G.stats, { earned: 0, distance: 0, fares: 0, races: 0, missionsPassed: 0, wasted: 0, busted: 0 });
       refresh();
 
-      const ev = G.events;
+      const ev = G.events, emit = ev.emit.bind(ev);
+      ev.emit = (type, e) => (type === 'crime' && pardoned(e) ? emit('crime:pardoned', e) : emit(type, e));
       ev.on('player:wasted', () => { engine.fail('You ended up in hospital'); side.cancel('You ended up in hospital'); refresh(); });
       ev.on('player:busted', () => { engine.fail('You were taken in'); side.cancel('You were taken in'); refresh(); });
       ev.on('player:respawn', () => { autosave = 1; });
@@ -204,7 +214,7 @@ export default function create(G) {
     telemetry() {
       const r = engine.run;
       return {
-        stoodDown, active: G.missions.active, stage: r?.i ?? null, stages: r?.def.stages.length ?? null, timer: r?.c.timer ?? null, bars: G.mission.state.bars?.map((b) => [b.id, +b.value.toFixed(2)]) || [],
+        stoodDown, report: engine.report, active: G.missions.active, stage: r?.i ?? null, stages: r?.def.stages.length ?? null, timer: r?.c.timer ?? null, bars: G.mission.state.bars?.map((b) => [b.id, +b.value.toFixed(2)]) || [],
         done: [...done], next: next()?.id || null, prompt: prompt.text, shops: shops.list.length, races: side.routes.map((q) => ({ id: q.id, length: Math.round(q.length), checkpoints: q.cps.length })),
         fare: side.fare?.stage || null, train: trains.ride.on ? { station: trains.ride.station?.id || null, speed: +trains.ride.speed.toFixed(1), paid: trains.ride.paid } : null, race: side.race ? { cp: side.race.cp, place: side.race.place } : null, save: save.enabled,
       };

@@ -3,13 +3,14 @@
 // (which is also the sun's shadow caster).
 
 import { SIGN_KINDS } from './textures.js';
+import { ghostOf } from './geo.js';
 
 const PAL = {
-  deco: ['#f0e2c0', '#f3ead6', '#e9cf9f', '#dfe6d8', '#f0d3bd', '#e6dcc8', '#d5dfe2', '#f2e5b8'],
+  deco: ['#f3dfa8', '#f6ecd2', '#eec27c', '#c3dcb8', '#f0b799', '#eadcc0', '#aecfdc', '#f5e08e', '#e8a48c', '#f7f1e2', '#d9c3da', '#d8b07c'],
   decoTrim: ['#b5563a', '#3f6f78', '#8a6a3c', '#f7f2e4', '#5d7a56', '#a63c34'],
-  fort: ['#cdbb97', '#b9a584', '#d8cbb0', '#a89a83', '#c9ae80', '#bfa793', '#d9c49a', '#9e9688'],
+  fort: ['#cdbb97', '#b9a584', '#e2d6bc', '#a89a83', '#d4b173', '#c09a82', '#e0c88f', '#9e9688', '#c98f6a', '#d9cfc0', '#b7b38e'],
   ballard: ['#b3aa98', '#a9a294', '#bdb29c', '#a39b8c'],
-  colaba: ['#d9c08f', '#c99f7d', '#b9c4b4', '#d8a88a', '#a9b9c4', '#e0d2b0', '#c7b08c', '#cf9a86', '#dccfb8'],
+  colaba: ['#e0bf7c', '#c98f62', '#a9c4a4', '#dfa07c', '#94b4c8', '#ead9ae', '#c7b08c', '#d18672', '#e6dcc8', '#d9a83e', '#8fb0a4', '#c9a0b0'],
   nariman: ['#d9d6cc', '#c9c5b9', '#b7b4ab', '#e2dfd5', '#a8a59c'],
   modern: ['#ddd6c6', '#cfd6d4', '#e4d8c0', '#d3c3ac', '#c4ccd2', '#e0cdbd'],
   awning: ['#8e2a22', '#1f5a48', '#24507c', '#c08a1e', '#6b2f58', '#7b7264'],
@@ -28,8 +29,17 @@ export function districtOf(x, z, road) {
   return 'fort';
 }
 
-export function createBuildings(G, F, chunkGeo, farGeo, out) {
-  const { colliders, roadnet, map } = G.world;
+// West and east shore of the unreachable land north and south of the map at a given z.
+export function beyondEdge(z) {
+  const n = (u) => Math.sin(u * 0.021) * 26 + Math.sin(u * 0.057 + 1) * 13 + Math.sin(u * 0.13 + 2) * 6;
+  if (z < 0) { const t = Math.max(0, (-1098 - z) / 900); return [-830 + n(z) * Math.min(1, t * 8) + t * 260, 560 + n(z + 400) * Math.min(1, t * 8) - t * 330]; }
+  const t = Math.max(0, (z - 898) / 600); return [-170 + n(z) * Math.min(1, t * 8) + t * t * 140, 176 + n(z + 300) * Math.min(1, t * 8) - t * t * 150];
+}
+
+export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
+  const { roadnet, map } = G.world, real = G.world.colliders, none = { push() {} }, mute = { signs: none, shopGlow: none, beacons: none };
+  let out = city, colliders = real; // both muted while a building's walls are built on demand
+  const ghost = ghostOf();
   let count = 0;
 
   // ---------- shared details ----------
@@ -65,7 +75,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
         const D = 1.5, zi = z + D, G0 = GOODS[kind], o = { seed: sd, lit: 1 };
         last2 = last; last = kind; if (R.chance(0.62)) { const tone = R.pick(FRONTS); g.mat('smooth', tone).wall(c, z - 0.055, a, z - 0.055, top, Math.min(h, top + 1.45)); g.box(a, 0, z - 0.09, l, top, z - 0.04, 3, { back: false, top: false }); g.box(r, 0, z - 0.09, c, top, z - 0.04, 3, { back: false, top: false }); } g.mat(kind, '#ffffff', o).wall(r, zi, l, zi, 0, top, flip, 1); g.wall(l, zi, l, z + 0.2, 0, top, 0.42, 1); g.wall(r, z + 0.2, r, zi, 0, top, 0.42, 1);
         g.mat('concrete', '#7d7262').floor(l, z, r, zi, 0.05, 2); g.mat('plain', '#b9b0a0').ceil(l, z, r, zi, top - 0.01);
-        g.mat('panel', '#ffe9c4', { lit: 1 }).box(cx - 0.6, top - 0.10, z + 0.62, cx + 0.6, top - 0.05, z + 0.70, 1, { top: false, bottom: true });
+        g.mat('panel', '#ffe9c4', { lit: 0.5, seed: sd }).box(cx - 0.6, top - 0.10, z + 0.62, cx + 0.6, top - 0.05, z + 0.70, 1, { top: false, bottom: true });
         const glazed = (kind === 'shopd' || kind === 'shopb' || kind === 'shopc') && R.chance(0.55), m = glazed ? l + (r - l) * 0.62 : r;
         if (glazed) { g.mat('smooth', paint).box(l, 0, z + 0.10, m, 0.5, z + 0.24, 2, { back: false }); g.mat('glazed', '#ffffff', o).wall(m, z + 0.14, l, z + 0.14, 0.5, top, 1, 1); g.mat('smooth', paint).box(m - 0.05, 0.5, z + 0.08, m + 0.03, top, z + 0.3, 2, { top: false }); }
         else {
@@ -126,10 +136,18 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     for (let f = 0; f <= floors; f++) ledge(gh + f * fh - 0.14, f === floors ? 0.75 : 0.5, 0.2, f % 2 ? '#f2ece0' : trim === '#f7f2e4' ? '#e4d6b8' : '#f2ece0');
     ledge(H, 0.05, 0.95, col);
     // Balcony stacks with rounded ends.
-    const V = hz < 4.5 ? 2 : R.int(0, 2);
+    const V = b.v = hz < 4.5 ? 2 + (b.seed & 1) : (b.seed + (b.turn || 0)) % 5;
+    if (V === 3) { // full-height fins and a set-back attic storey
+      const k = Math.max(3, Math.round((hx - r) / 1.7)); g.mat('plain', trim === '#f7f2e4' ? '#d8b98a' : '#f7f2e4'); for (let i = 0; i <= k; i++) { const x = (hx - r - 0.3) * (2 * i / k - 1); g.box(x - 0.14, gh + 0.1, z0 - 0.62, x + 0.14, H + 1.5, z0 + 0.05, 4, { back: false, bottom: true }); }
+      const q = hx * 0.72; g.mat('office', col, o).box(-q, H, z0 + 2.4, q, H + 3.1, hz - 1.2, 3.1, { top: false }); g.mat('plain', trim).box(-q - 0.6, H + 3.1, z0 + 1.8, q + 0.6, H + 3.32, hz - 0.8, 4, { bottom: true });
+    }
+    if (V === 4) { // off-centre drum tower with portholes, eyebrows on the plain wing
+      const s = b.seed & 2 ? 1 : -1, x = s * hx * 0.42; g.mat('plain', '#f3ecdc').cyl(x, z0 + 0.7, 2.3, gh, H + 3.4, 14); g.mat('plain', trim).cyl(x, z0 + 0.7, 2.6, H + 3.4, H + 3.7, 14); g.mat('plain', '#f3ecdc').cyl(x, z0 + 0.7, 1.4, H + 3.7, H + 5.4, 12); g.mat('metal', '#d8d4c8').cbox(x, H + 5.4, z0 + 0.7, 0.08, 3.4, 0.08, 2);
+      for (let f = 0; f < floors; f++) { const y = gh + f * fh; g.mat('panel', '#e8c890', { lit: 1 }).cbox(x, y + 1.3, z0 - 1.6, 0.7, 0.9, 0.08, 2); g.mat('plain', trim).box(x - 2.4, y + fh - 0.5, z0 - 1.75, x + 2.4, y + fh - 0.36, z0, 3, { back: false, bottom: true }); const u = -s * hx * 0.38; g.box(u - hx * 0.36, y + fh * 0.8, z0 - 0.7, u + hx * 0.36, y + fh * 0.8 + 0.12, z0, 3, { back: false, bottom: true }); }
+    }
     if (V === 1) for (let f = 1; f < floors; f++) { const y = gh + f * fh; ledge(y - 0.12, 1.25, 0.16, '#f2ece0'); ledge(y + 0.04, 1.22, 0.42, f % 2 ? trim : col); for (const k of [0.62, 0.80, 0.98]) ledge(y + k, 1.2, 0.045, '#f7f4ea'); }
-    if (V !== 0) for (let i = 0; i < 4; i++) { const q = hx * (0.62 - i * 0.14), y = H + 0.9 + i * 0.62; g.mat('plain', i % 2 ? trim : '#f3ecdc').box(-q, y, z0 - 0.12 + i * 0.1, q, y + 0.62, z0 + 1.4, 4); }
-    if (V !== 0) for (let i = -3; i <= 3; i++) g.mat('plain', i % 2 ? '#f7f2e4' : trim).box(i * 0.62 - 0.13, H - fh * 0.9, z0 - 0.34, i * 0.62 + 0.13, H + 3.4 - Math.abs(i) * 0.42, z0 + 0.1, 4, { back: false, bottom: true });
+    if (V === 1 || V === 2) for (let i = 0; i < 4; i++) { const q = hx * (0.62 - i * 0.14), y = H + 0.9 + i * 0.62; g.mat('plain', i % 2 ? trim : '#f3ecdc').box(-q, y, z0 - 0.12 + i * 0.1, q, y + 0.62, z0 + 1.4, 4); }
+    if (V === 1 || V === 2) for (let i = -3; i <= 3; i++) g.mat('plain', i % 2 ? '#f7f2e4' : trim).box(i * 0.62 - 0.13, H - fh * 0.9, z0 - 0.34, i * 0.62 + 0.13, H + 3.4 - Math.abs(i) * 0.42, z0 + 0.1, 4, { back: false, bottom: true });
     for (const s of [-1, 1]) if (V === 2) for (let f = 0; f < floors; f++) { const y = gh + f * fh + fh * 0.8; g.mat('plain', trim).box(s * hx * 0.5 - hx * 0.26, y, z0 - 0.62, s * hx * 0.5 + hx * 0.26, y + 0.12, z0, 3, { back: false, bottom: true }); } // eyebrows
     { const q = local(b, hx > 11 ? 0 : hx * 0.3, z0 - 0.95); out.signs.push({ x: q.x, y: 3.75, z: q.z, heading: b.heading, w: 3.4, h: 0.72, cell: R.pick(SIGN_KINDS.deco) }); }
     if (V !== 0) { band(g, -2.4, 2.4, z0, 3.1, 0.24, 1.8, '#f0e9da'); g.mat('door', col, { lit: 0.9, seed: b.seed }).wall(1.7, z0 - 0.06, -1.7, z0 - 0.06, 0, 3.1, 1, 1); roofClutter(g, R, hx - 1, hz, H, 1); return H; }
@@ -165,7 +183,8 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     g.mat('ashlar', col); g.wall(-hx, z0 + set, -hx, hz, 0, gh); g.wall(hx, hz, hx, z0 + set, 0, gh);
     // Pilasters, string courses, bracketed cornice, balustrade.
     g.mat('ashlar', trim); const step = bays > 7 ? 2 : 1;
-    for (let i = 0; i <= bays; i += step) { const x = -hx + i * bw; g.box(Math.max(-hx, x - 0.32), gh, z0 - 0.28, Math.min(hx, x + 0.32), H, z0 + 0.02, 4, { back: false, top: false }); }
+    if (b.bank) for (let i = 0; i <= bays; i += step) { const x = Math.max(-hx + 0.5, Math.min(hx - 0.5, -hx + i * bw)); g.cbox(x, gh, z0 - 0.35, 1.15, 0.5, 1.0, 3); g.lathe(x, z0 - 0.3, [[0.44, gh + 0.5], [0.36, H - 1.3], [0.52, H - 0.75]], 10, 2); g.cbox(x, H - 0.75, z0 - 0.35, 1.15, 0.3, 1.0, 3, { bottom: true }); }
+    else for (let i = 0; i <= bays; i += step) { const x = -hx + i * bw; g.box(Math.max(-hx, x - 0.32), gh, z0 - 0.28, Math.min(hx, x + 0.32), H, z0 + 0.02, 4, { back: false, top: false }); }
     for (let f = 0; f <= floors; f++) band(g, -hx, hx, z0, gh + f * fh - 0.22, f === floors ? 0.5 : 0.28, f === floors ? 0.95 : 0.46, trim);
     g.mat('plain', trim); for (let i = 0; i < bays * 2; i++) g.box(-hx + (i + 0.5) * bw / 2 - 0.13, H - 0.72, z0 - 0.7, -hx + (i + 0.5) * bw / 2 + 0.13, H - 0.22, z0, 3, { back: false, top: false, bottom: true });
     { const flat = layer === 'shutter' || layer === 'sash'; g.mat('plain', trim); for (let f = 0; f < floors; f++) for (let i = 0; i < bays; i++) { const x = -hx + (i + 0.5) * bw, y = gh + f * fh, q = bw * 0.33; g.box(x - q, y + fh * 0.09, z0 - 0.2, x + q, y + fh * 0.13, z0, 3, { back: false, bottom: true }); if (flat) { if (f === 0 && !b.gothic) g.gable(x - q - 0.08, z0 - 0.34, x + q + 0.08, z0, y + fh * 0.87, 0.42, 'z', 3, true, 0.05); g.box(x - q, y + fh * 0.84, z0 - 0.3, x + q, y + fh * 0.875, z0, 3, { back: false, bottom: true }); } } }
@@ -249,6 +268,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     g.mat('plain', col); g.wall(-hx, z0, -hx, hz, 0, gh); g.wall(hx, hz, hx, z0, 0, gh); g.wall(-hx, hz, hx, hz, 0, gh);
     if (layer === 'modern') for (let f = 0; f < floors; f++) for (const x of [-hx * 0.5, hx * 0.5]) { const y = gh + f * fh, w = Math.min(2, hx * 0.36); g.mat('plain', trim).box(x - w, y - 0.1, z0 - 1.4, x + w, y + 0.08, z0, 3, { back: false, bottom: true }); g.mat('plain', col).box(x - w, y + 0.08, z0 - 1.4, x + w, y + 0.95, z0 - 1.28, 3); }
     else if (layer === 'ribbon' || layer === 'grid') { g.mat('concrete', trim); const st = layer === 'grid' ? 2 : 1; for (let i = 0; i <= bx; i += st) { const x = -hx + (i * hx * 2) / bx; for (const [za, zb] of [[z0 - 0.5, z0], [hz, hz + 0.5]]) g.box(x - 0.2, gh, za, x + 0.2, H + 0.8, zb, 4); } }
+    if (layer === 'office' || layer === 'modern') { for (let f = 1; f <= floors; f++) band(g, -hx, hx, z0, gh + f * fh - 0.5, 0.12, layer === 'office' ? 0.8 : 0.45, trim); if (layer === 'office' && floors < 12) { g.mat('concrete', trim); for (let i = 0; i <= bx; i++) { const x = -hx + (i * hx * 2) / bx; g.box(x - 0.07, gh, z0 - 0.75, x + 0.07, H, z0, 4, { back: false }); } } }
     band(g, -hx, hx, z0, gh - 0.3, 0.45, 1.1, trim);
     g.mat('roof', '#9a958a').floor(-hx, z0, hx, hz, H); parapet(g, -hx, z0, hx, hz, H, 1.2, col);
     g.mat('concrete', trim).cbox(R.range(-hx * 0.4, hx * 0.4), H, R.range(-1, hz * 0.3), hx * 0.8, 3.6, hz * 0.7, 4); roofClutter(g, R, hx - 1.5, hz, H, 2);
@@ -269,17 +289,35 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     return H;
   }
 
+  // What forty years of tenants hang on a wall: air conditioners on brackets, drip trays, washing,
+  // cages, tarpaulins, dish aerials and bundles of cable.
+  const CLOTH = ['#c0392b', '#e8e2d2', '#2f6f8f', '#d9a52e', '#5b8a5a', '#8a3f6a', '#e8a0a8', '#33415c'];
+  function lived(g, R, b, H) {
+    const { hx, hz, floors, fh } = b, gh = b.gh ?? 4.3, z0 = -hz, w = hx - (b.kind === 'deco' ? 3.4 : 0.8), n = Math.max(2, Math.round(w / 1.9)), poor = b.kind === 'mixed' || b.kind === 'back', fmax = Math.min(floors, 9); if (w < 1.5) return;
+    for (let f = 0; f < fmax; f++) for (let i = 0; i < n; i++) {
+      const x = -w + (2 * w * (i + 0.5)) / n + R.range(-0.4, 0.4), y = gh + f * fh, u = R.next();
+      if (u < (b.kind === 'ballard' ? 0.1 : 0.27)) { g.mat('smooth', R.pick(['#d9d6cc', '#c6c2b4', '#e4e2da'])).box(x - 0.42, y + 0.42, z0 - 0.52, x + 0.42, y + 1.0, z0 - 0.06, 1, { back: false, bottom: true }); g.mat('plain', '#4b4d4c').box(x - 0.1, y + 0.47, z0 - 0.535, x + 0.36, y + 0.95, z0 - 0.52, 1, { back: false }); g.mat('plain', '#6f665a').wall(x + 0.1, z0 - 0.012, x - 0.1, z0 - 0.012, Math.max(gh, y - fh * 0.55), y + 0.42); }
+      else if (poor && u < 0.40) { const L = R.range(1.0, 1.7); g.mat('plain', '#3c3c3a').box(x - L / 2, y + 1.62, z0 - 0.72, x + L / 2, y + 1.65, z0 - 0.69, 2, { back: false }); for (let q = -L / 2 + 0.05; q < L / 2 - 0.25; q += R.range(0.28, 0.42)) { const d = R.range(0.35, 0.8); g.mat('plain', R.pick(CLOTH)).wall(x + q + 0.26, z0 - 0.72, x + q, z0 - 0.72, y + 1.62 - d, y + 1.62); g.wall(x + q, z0 - 0.70, x + q + 0.26, z0 - 0.70, y + 1.62 - d, y + 1.62); } }
+      else if (poor && u < 0.52) { g.mat('grille', b.col, { seed: b.seed + i, lit: b.lit }).box(x - 0.75, y + 0.5, z0 - 0.62, x + 0.75, y + 2.3, z0, 1.9, { back: false, bottom: true }); g.mat('metal', '#7d8a8c').quad([x + 0.9, y + 2.3, z0 - 0.95], [x - 0.9, y + 2.3, z0 - 0.95], [x - 0.9, y + 2.55, z0], [x + 0.9, y + 2.55, z0], 0, 0, 1, 0.4); }
+    }
+    g.mat('plain', '#1d1c1b'); for (let k = 0; k < 3; k++) { const y = gh - 0.25 + k * 0.09, d = R.range(0.2, 0.55); for (let i = 0; i < 4; i++) { const a = -hx + (i * hx) / 2, c = a + hx / 2, s = (t) => y - d * (1 - ((t / hx) ** 2)); g.quad([c, s(c) - 0.02, z0 - 0.3], [a, s(a) - 0.02, z0 - 0.3], [a, s(a) + 0.02, z0 - 0.3], [c, s(c) + 0.02, z0 - 0.3]); } }
+    if (poor && b.kind !== 'back' && !b.arcade && R.chance(0.5)) { const x = R.range(-w * 0.6, w * 0.6), q = R.range(1.6, 2.6), c = R.pick(['#2a62a0', '#2a62a0', '#3d6f52', '#c9a23a', '#8d8f8a']); g.mat('plain', c, { seed: 7 }).quad([x + q, gh - 1.55, z0 - 2.0], [x - q, gh - 1.4, z0 - 2.0], [x - q, gh - 0.6, z0 - 0.1], [x + q, gh - 0.6, z0 - 0.1], 0, 0, 1, 1); g.quad([x - q, gh - 1.42, z0 - 2.0], [x + q, gh - 1.57, z0 - 2.0], [x + q, gh - 0.62, z0 - 0.1], [x - q, gh - 0.62, z0 - 0.1], 0, 0, 1, 1); }
+    if (b.roof !== 'tile' && b.roof !== 'mansard' && b.roof !== 'sheet') { const x = R.range(-w, w), z = R.range(-hz * 0.5, hz * 0.5); g.mat('metal', '#c9cbc8').lathe(x, z, [[0.02, H + 0.9], [0.5, H + 1.15], [0.62, H + 1.4]], 9, 2); if (R.chance(0.35)) { const s = R.range(1.6, 2.8); g.mat('plain', '#2a62a0').quad([x + s, H + 1.5, z - s], [x - s, H + 1.5, z - s], [x - s, H + 2.1, z + s], [x + s, H + 2.1, z + s], 0, 0, 1, 1); } }
+  }
+
   const STYLES = { deco, fort, ballard, mixed, modern, back };
 
-  function design(R, dist, hx, tall) {
+  function design(R, dist, hx, tall, road = null) {
     const b = { seed: R.int(0, 255), arcade: false, archK: 0.5, gothic: false, turret: 0, gh: 4.6 };
     const lit = (a, c) => R.range(a, c);
-    if (dist === 'marine') { b.kind = 'deco'; b.floors = R.pick([5, 5, 5, 6, 6]); b.fh = 3.5; b.col = R.pick(PAL.deco); b.lit = lit(0.42, 0.62); b.layer = 'deco'; }
+    if (road?.arcade !== true && ((dist === 'marine' && R.chance(0.14)) || (dist === 'fort' && !road?.arcade && R.chance(0.24)) || (dist === 'colaba' && R.chance(0.14)))) { b.kind = 'modern'; b.layer = R.pick(['office', 'ribbon', 'grid', 'modern', 'office']); b.floors = dist === 'marine' ? R.int(6, 8) : R.int(4, 7); b.fh = R.range(3.3, 3.6); b.col = R.pick(PAL.modern); b.trim = R.pick(['#e8e1d2', '#b9b2a2', '#cfc4ac', '#9aa4a4']); b.lit = lit(0.3, 0.5); b.podium = dist === 'marine' ? 'lobby' : 'shops'; }
+    else if (dist === 'colaba' && R.chance(0.16)) { b.kind = 'fort'; b.floors = R.pick([2, 3, 3]); b.fh = R.range(3.8, 4.2); b.gh = R.range(4.7, 5.2); b.col = R.pick(PAL.fort); b.trim = R.pick(['#e2d7c0', '#bfae90']); b.layer = R.pick(['archwin', 'shutter', 'verandah']); b.lit = lit(0.25, 0.45); b.roof = R.chance(0.5) ? 'mansard' : 'flat'; }
+    else if (dist === 'marine') { b.kind = 'deco'; b.floors = R.pick([4, 5, 5, 6, 6, 7]); b.fh = 3.5; b.col = R.pick(PAL.deco); b.lit = lit(0.42, 0.62); b.layer = 'deco'; }
     else if (dist === 'ballard') { b.kind = 'ballard'; b.floors = R.pick([3, 3, 4]); b.fh = 4.5; b.col = R.pick(PAL.ballard); b.trim = '#cbc3b1'; b.lit = lit(0.16, 0.34); b.layer = 'sash'; }
     else if (dist === 'nariman') { b.kind = 'modern'; b.layer = R.pick(['ribbon', 'grid', 'curtain', 'grid', 'ribbon', 'office']); b.floors = R.int(11, 25); b.fh = 3.7; b.col = R.pick(PAL.nariman); b.trim = R.pick(PAL.nariman); b.lit = lit(0.32, 0.58); b.podium = R.chance(0.4) ? 'shops' : 'lobby'; }
     else if (dist === 'fort') {
       b.kind = 'fort'; b.floors = R.pick([3, 3, 4, 4, 4]); b.fh = R.range(3.9, 4.4); b.gh = R.range(4.9, 5.5); b.col = R.pick(PAL.fort); b.trim = R.pick(['#d9ccb0', '#e2d7c0', '#bfae90', '#c9bda6']); b.gothic = R.chance(0.35); b.archK = b.gothic ? 0.8 : 0.5;
-      b.layer = b.gothic ? R.pick(['gothic', 'verandah', 'archwin']) : R.pick(['archwin', 'shutter', 'archwin', 'sash', 'verandah']); b.lit = lit(0.22, 0.45); b.roof = R.chance(0.36) ? 'mansard' : 'flat'; b.turret = hx > 6 && R.chance(0.22) ? R.sign() : 0;
+      b.layer = b.gothic ? R.pick(['gothic', 'verandah', 'archwin']) : R.pick(['archwin', 'shutter', 'archwin', 'sash', 'verandah']); b.lit = lit(0.22, 0.45); b.roof = R.chance(0.36) ? 'mansard' : 'flat'; b.turret = hx > 6 && R.chance(0.22) ? R.sign() : 0; b.bank = !b.gothic && hx > 6 && R.chance(0.2);
     } else if (dist === 'churchgate') {
       if (R.chance(0.78)) { b.kind = 'deco'; b.floors = R.pick([4, 5, 5]); b.fh = 3.5; b.col = R.pick(PAL.deco); b.lit = lit(0.38, 0.58); b.layer = 'deco'; }
       else { b.kind = 'modern'; b.layer = R.pick(['modern', 'office', 'ribbon']); b.floors = R.int(4, 6); b.fh = 3.4; b.col = R.pick(PAL.modern); b.trim = '#e8e1d2'; b.lit = lit(0.34, 0.54); b.podium = 'shops'; }
@@ -292,11 +330,11 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
   }
 
   function erect(b) {
-    const R = G.rng.at('bld', b.x, b.z), { hx, hz } = b, g = chunkGeo(b.x, b.z);
     b.trim ??= '#d9ccb0';
-    g.at(b.x, KERB_Y, b.z, b.heading).flood(0);
-    const before = g.tris, H = STYLES[b.kind](g, R, b);
-    b.H = H; b.tris = g.tris - before;
+    const { hx, hz } = b, roof = b.roof, R = G.rng.at('bld', b.x, b.z), H = STYLES[b.kind](ghost, R, b);
+    later(b.x, b.z, (g) => { out = mute; colliders = { addBox() {} }; b.roof = roof; try { const h = STYLES[b.kind](g.at(b.x, KERB_Y, b.z, b.heading).flood(0), G.rng.at('bld', b.x, b.z), b); if (b.kind !== 'ballard' && !(b.kind === 'modern' && b.floors > 10)) lived(g, G.rng.at('lived', b.x, b.z), b, h); } finally { out = city; colliders = real; } });
+    b.H = H;
+    if (b.kind !== 'back' && b.kind !== 'ballard' && b.kind !== 'deco' && hx > 4 && b.podium !== 'lobby' && R.chance(0.55)) { const S = G.rng.at('blade', b.x, b.z), q = local(b, S.range(-hx * 0.8, hx * 0.8), -hz - 1.05); out.signs.push({ x: q.x, y: (b.gh ?? 4.4) + S.range(0.6, 1.5), z: q.z, heading: b.heading + Math.PI / 2, w: S.range(1.5, 1.9), h: S.range(0.5, 0.75), cell: S.pick([...SIGN_KINDS.shopb, ...SIGN_KINDS.shopc, ...SIGN_KINDS.shopf]) }); }
     // Massing for distance and for the sun.
     const f = farGeo(b.x, b.z), gh = b.gh ?? 4.4, fl = b.floors, set = b.arcade ? 3.2 : 0; f.at(b.x, KERB_Y, b.z, b.heading).flood(0);
     const sheet = b.kind === 'back' && b.roof === 'sheet', roofH = b.roof === 'mansard' || b.roof === 'tile' ? 2.4 : sheet ? 1.5 : 0, top = H - roofH, e = 0.06, bx = Math.max(2, Math.round((hx * 2) / 3.9)), bz = Math.max(2, Math.round((hz * 2) / 3.9));
@@ -312,18 +350,20 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     count++;
   }
 
-  const KERB_Y = 0.14;
+  const KERB_Y = 0.14, built = new Map(), nk = (x, z) => (Math.floor(x / 48) + 100) * 400 + Math.floor(z / 48) + 100;
+  const around = (x, z, r) => { const o = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = built.get(nk(x + i * 48, z + j * 48)); if (c) for (const n of c) if ((n.x - x) ** 2 + (n.z - z) ** 2 < (r * 0.6 + n.hx) ** 2) o.push(n); } return o; };
   function place(x, z, hx, hz, heading, road, opts = {}) {
     if (F.overlaps(x, z, hx, hz, heading, opts.gap ?? 0.7) || !F.freeForBuilding(x, z, hx, hz, heading, opts.clear ?? -0.3)) return false;
-    const R = G.rng.at('design', x, z), dist = districtOf(x, z, road), b = { ...design(R, dist, hx, opts.tall), x, z, hx, hz, heading, road };
+    const R = G.rng.at('design', x, z), dist = districtOf(x, z, road), near = around(x, z, hx + 34); let b;
+    for (let t = 0; t < 7; t++) { b = { ...design(R, dist, hx, opts.tall, road), x, z, hx, hz, heading, road, turn: t }; const v = b.kind === 'deco' ? (b.seed + t) % 5 : b.layer; b.sig = v; if (!near.some((n) => n.col === b.col || (n.kind === b.kind && n.sig === v && (t < 5 || n.floors === b.floors)))) break; }
     if (road?.arcade && !opts.back && (b.kind === 'fort' || b.kind === 'mixed') && hz > 5.5) { b.arcade = true; b.gh = 5.6; }
-    if (opts.like) for (const k of ['layer', 'col', 'trim', 'fh', 'floors', 'roof', 'kind']) b[k] = opts.like[k];
+    if (opts.like) { b.fh = opts.like.fh; b.floors = Math.max(2, opts.like.floors + R.int(-1, 1)); b.roof = R.chance(0.6) ? opts.like.roof : 'flat'; }
     if (opts.back) {
       b.arcade = false; b.turret = 0;
       if (opts.tower) { b.kind = 'modern'; b.layer = R.pick(['modern', 'grid', 'ribbon', 'modern']); b.floors = R.int(11, 21); b.fh = 3.3; b.podium = 'lobby'; b.col = R.pick(PAL.modern); b.trim = R.pick(PAL.nariman); b.roof = 'flat'; }
       else { b.kind = 'back'; b.gh = 3.8; if (!opts.like) { b.floors = R.pick(dist === 'nariman' ? [4, 6, 8] : dist === 'marine' || dist === 'churchgate' ? [3, 4, 4, 5] : [1, 2, 2, 3, 3, 4]); b.roof = R.pick(dist === 'nariman' || dist === 'marine' ? ['flat'] : ['flat', 'flat', 'tile', 'sheet']); } else if (b.roof === 'mansard') b.roof = 'tile'; }
     } else if (hx < 5.2 && b.floors > 2 && !F.overlaps(x, z, hx + 2.5, hz * 0.6, heading, 0)) return false; // no lone towers
-    F.claim(x, z, hx, hz, heading, 'building'); erect(b);
+    F.claim(x, z, hx, hz, heading, 'building'); { const k = nk(x, z), c = built.get(k); if (c) c.push(b); else built.set(k, [b]); } erect(b);
     return true;
   }
 
@@ -349,7 +389,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
         const p0 = roadnet.sample(r, s + 8), dist = districtOf(p0.x + Math.cos(p0.heading) * side * 25, p0.z + Math.sin(p0.heading) * side * 25, r);
         const wide0 = dist === 'marine' ? R.range(20, 28) : dist === 'nariman' ? R.range(24, 34) : dist === 'ballard' ? R.range(20, 30) : dist === 'fort' ? R.range(14, 26) : R.range(9, 18);
         const deep = dist === 'marine' ? R.range(14, 18) : dist === 'nariman' ? R.range(18, 24) : dist === 'ballard' ? R.range(14, 18) : R.range(11, 16);
-        const wide = wide0 > room - 8 ? Math.min(room, wide0 * 1.25) : wide0, setb = dist === 'marine' ? 2.2 : dist === 'nariman' ? 4 : 0.35;
+        const wide = wide0 > room - 8 ? Math.min(room, wide0 * 1.25) : wide0, setb = dist === 'marine' ? R.pick([1.6, 2.2, 3.0, 3.8]) : dist === 'nariman' ? 4 : 0.35;
         let ok = false;
         for (const [w, d, sb = setb] of [[wide, deep], [wide * 0.7, deep * 0.8], [Math.max(8, wide * 0.5), Math.max(7, deep * 0.6)], ...(dist === 'marine' ? [[wide * 0.8, 8, 0.4], [wide * 0.6, 6.4, 0.3], [11, 5.4, 0.2]] : [])]) {
           if (w > room + 0.01 || (dist === 'nariman' && w < 15)) continue;
@@ -366,8 +406,8 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
   // them, cross lanes that come out through gaps in the frontage, and each stretch between two
   // cross lanes built as one thing: party-walled rows, chawls round a court, flats in walled
   // compounds, or a tower on its podium.
-  const own = new Map();
-  const owner = (x, z) => { const i = Math.round(x / 5), j = Math.round(z / 5), k = i * 8192 + j; let o = own.get(k); if (o === undefined) own.set(k, (o = roadnet.nearest(i * 5, j * 5, 260))); return o; };
+  const own = [];
+  const owner = (x, z) => { const i = Math.round(x / 5), j = Math.round(z / 5), k = (i + 300) * 600 + j + 300; if (k < 0) return null; let o = own[k]; if (o === undefined) own[k] = o = F.roadAt(i * 5, j * 5, 260); return o; };
   const GROUND = { lane: ['#4d4a45', '#55514a', '#474642'], court: ['#6f624e', '#756b58'], green: ['#4a6330', '#54682f', '#435a2c'] };
   const patch = (x, z, hx, hz, heading, kind, R, y = 0.165) => out.edgeGeo(x, z).at(x, 0, z, heading).flood(0).mat('plain', R.pick(GROUND[kind]), { seed: 3 }).floor(-hx, -hz, hx, hz, y, 5);
   // Compound wall with a gate gap: rendered blockwork, each side dropped where something stands.
@@ -392,11 +432,11 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
       const q = at(r, r.length / 2, side * 40), dist = districtOf(q.x, q.z, r), d0 = dist === 'marine' ? 21 : dist === 'nariman' ? 30 : dist === 'ballard' ? 20 : 17.5;
       const lanes = []; for (let d = d0 + R.range(13, 15); d < 250; d += R.range(31, 36)) lanes.push(d);
       for (const d of lanes) for (let s = -150; s < r.length + 150; s += 6) {
-        const p = at(r, s + 3, side * (base + d)); if (!mine(r, s + 3, p.x, p.z) || !open(p.x, p.z) || F.overlaps(p.x, p.z, 2.6, 2.6, p.heading, 0.4)) continue;
+        const p = at(r, s + 3, side * (base + d)); if (!open(p.x, p.z) || !mine(r, s + 3, p.x, p.z) || F.overlaps(p.x, p.z, 2.6, 2.6, p.heading, 0.4)) continue;
         F.claim(p.x, p.z, 2.5, 3.4, p.heading, 'lane'); patch(p.x, p.z, 2.6, 3.6, p.heading, 'lane', R, 0.168); if ((s + 150) % 30 === 0) out.shopGlow.push({ x: p.x, z: p.z });
       }
       for (const s of m) for (let d = 0; d < 250; d += 4) {
-        const p = at(r, s, side * (base + d + 2)); if (!mine(r, s, p.x, p.z) || !open(p.x, p.z) || F.overlaps(p.x, p.z, 2, 1.9, p.heading, 1.4)) continue;
+        const p = at(r, s, side * (base + d + 2)); if (!open(p.x, p.z) || !mine(r, s, p.x, p.z) || F.overlaps(p.x, p.z, 2, 1.9, p.heading, 1.4)) continue;
         F.claim(p.x, p.z, 2, 1.9, p.heading, 'lane'); patch(p.x, p.z, 2.1, 2.0, p.heading, 'lane', R, 0.176);
       }
       paths.push({ r, side, base, m, lanes, dist, d0 });
@@ -441,8 +481,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
       f.at(x, 0.1, z, R.range(-0.3, 0.3)).flood(0).mat(layer, R.pick(PAL.modern), { seed: R.int(0, 255), lit: R.range(0.3, 0.6) });
       const pts = [[hx, -hz], [-hx, -hz], [-hx, hz], [hx, hz]]; f.ring(pts, 0, H, 4, 3.4); f.mat('roof', '#8c867b').floor(-hx, -hz, hx, hz, H);
     };
-    for (let z = -1490; z < -1105; z += 34) for (let x = -800; x < 540; x += 34) add(x + R.range(-6, 6), z + R.range(-6, 6));
-    for (let z = 915; z < 1240; z += 34) for (let x = -155; x < 165; x += 34) add(x + R.range(-5, 5), z + R.range(-5, 5));
+    for (const [z0, z1, dz] of [[-1138, -1960, -34], [915, 1480, 34]]) for (let z = z0; dz > 0 ? z < z1 : z > z1; z += dz) { const [a, b] = beyondEdge(z); for (let x = a + 24; x < b - 20; x += 34) add(x + R.range(-6, 6), z + R.range(-6, 6)); }
   }
 
   return { streets, blocks, beyond, get count() { return count; } };

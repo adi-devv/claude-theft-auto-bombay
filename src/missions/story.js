@@ -15,6 +15,51 @@ export function buildStory(kit) {
   // Shared pieces.
   const getRide = (goal = 'Get a vehicle') => ({ goal, step: (c) => c.riding() });
   const wreckedOrGone = (v) => v && (v.destroyed || v.health <= 0);
+  const home = lane('vn1', 0.7, 1); // in the lane outside the café, clear of the kerb and its tree
+
+  // Khemka's cars are on the player's tail: reach a place they will not follow to, or wreck them all.
+  const pursuit = ({ goal, to, label, gang, lines = [], timer, late, check, enter, near = 14 }) => ({
+    goal, lax: true, timer, late,
+    enter(c) {
+      const p = typeof to === 'function' ? to(c) : to;
+      c.data.refuge = p; enter?.(c); c.data.gang = c.gang(gang); c.mark(p, { radius: 5, label });
+      for (const [who, text] of lines) c.say(who, text);
+    },
+    step(c, dt) {
+      const bad = check?.(c, dt); if (bad) return { fail: bad };
+      const n = c.data.gang.live;
+      c.objectiveText(n ? `${goal} · ${n} on your tail` : goal);
+      if (c.at(c.data.refuge, near) || (n === 0 && c.t > 4)) { c.toast(n ? 'They will not follow you here' : 'Nobody left on your tail', 'good'); c.callOff(); return true; }
+    },
+  });
+  // Gunmen to be dealt with; `next` text for the counter.
+  const firefight = (goal, enter, o = {}) => ({
+    goal, ...o, enter,
+    step(c) {
+      const left = c.data.crew.alive;
+      c.objectiveText(`${goal} · ${left.length} left`);
+      c.unmark(); for (const q of left) c.mark(q, { kind: 'target', label: 'Crew', beam: false, radius: 0.8, route: false, glyph: 'person' });
+      const d = c.dist(c.data.field); if (d < 70) c.data.near = c.data.field;
+      if (d > 55) c.mark(c.data.field, { radius: 4, label: goal });
+      if (c.data.near === c.data.field && d > 260) return { fail: o.left || 'You walked away from the fight' };
+      if (c.t > 0.5 && left.length === 0) { c.callOff(); return true; }
+    },
+  });
+
+  // Steel in the doors: gunfire does a third of the harm to the car and less than half to whoever is in it.
+  const plate = (car) => {
+    const harm = car?.damage;
+    if (harm && !car.plated) { car.plated = true; car.damage = function (n, info) { return harm.call(this, info?.kind === 'bullet' ? n * 0.15 : n, info); }; }
+  };
+
+  // Every number that sets how hard a mission is. `drive` is metres a second the clock allows for.
+  const TUNE = {
+    m1: { slack: 60, drive: 8, carry: 0.25, gang: { cars: 2, type: 'suv', first: 6, rest: [3, 5], ram: 6, power: 0.4 } },
+    m2: { tire: 150, gang: { cars: 2, type: 'sedan2', first: 5, close: 3, ram: 3, rest: [3, 5], spread: 0.06, power: 0.45 } },
+    m3: { cruise: 9.5, guest: 1000, gang: { cars: 2, type: 'suv', first: 5, rest: [2.8, 4.5], ram: 6, power: 0.8 } },
+    m4: { stars: 2, guards: { skill: 0.04, power: 0.5 }, gang: { cars: 3, type: 'suv', first: 4, rest: [2.6, 4.2], ram: 7, power: 0.8 } },
+    m5: { armour: 40, first: { skill: 0.04, power: 0.85 }, second: { skill: 0.036, power: 0.95 }, vest: 70, jetty: { skill: 0.028, power: 0.45, health: 70 }, escort: { cars: 1, type: 'suv', back: 40, first: 5, rest: [2.6, 4.2], ram: 5, power: 0.5 }, stars: 2 },
+  };
 
   // ------------------------------------------------------------------ m1
   const drops = [
@@ -24,7 +69,7 @@ export function buildStory(kit) {
   ];
   const m1 = {
     id: 'm1_delivery', forgive: true, title: 'Hot Tiffin, Cold Rain', giver: F, reward: 3000, start: cafe,
-    blurb: 'Three dinners, one kaali-peeli, no excuses.',
+    blurb: 'Three dinners, one kaali-peeli, and somebody in the mirror.',
     brief: [
       [F, 'Kabby! The delivery boy has eloped. Three dinners, and the rain is coming.'],
       [K, 'I drive a taxi, Firoza aunty, not a kitchen.'],
@@ -42,8 +87,8 @@ export function buildStory(kit) {
       },
       ...drops.map((d, i) => ({
         goal: `Deliver to ${d.who}`,
-        // Enough for the lights and a queue: the clock is there to stop a detour, not a red signal.
-        timer: (c) => 50 + roadDist(i ? drops[i - 1].p : cafe, d.p) / 7 + (c.data.left || 0) * 0.4,
+        // Enough for a queue, not for every red light as well.
+        timer: (c) => TUNE.m1.slack + roadDist(i ? drops[i - 1].p : cafe, d.p) / TUNE.m1.drive + (c.data.left || 0) * TUNE.m1.carry,
         late: 'Dinner went cold',
         enter(c) { c.mark(d.p, { radius: 4, label: 'Delivery' }); c.data.wait = 0; },
         step(c, dt) {
@@ -57,15 +102,20 @@ export function buildStory(kit) {
           if (c.data.wait > 1) { c.say(...d.line); c.data.left = c.timer; return true; }
         },
       })),
+      pursuit({
+        goal: 'Lead them to the Azad Maidan police station', label: 'Police station', to: lane('mg4', 0.8, 1), gang: TUNE.m1.gang,
+        lines: [['Khemka’s man', 'Tell the old lady Mr. Khemka is hungry too. Leave the taxi and walk.'], [K, 'It is a taxi, uncle. Leaving is what it does.'], [F, 'Kabby? Drive to the constables at Azad Maidan. Those boys will not follow you there.']],
+        timer: 210, late: 'They have boxed you in. Dinner is over',
+        check: (c) => (wreckedOrGone(c.data.taxi) ? 'They wrecked the taxi' : c.riding('taxi') ? (c.bar('dal', 'Tiffin box intact', 1 - c.data.spill, c.data.spill > 0.6 ? 'hibiscus' : 'leaf'), c.data.spill >= 1 && 'They broke every plate she owns') : c.dist(c.data.taxi) > 60 && 'You left her tiffin box behind'),
+        enter: (c) => { c.data.spill *= 0.4; }, // the food is delivered; only the plates are left to break
+      }),
       {
-        goal: 'Take the empties back to Café Meherzad',
-        timer: (c) => 60 + roadDist(drops[2].p, cafe) / 7 + (c.data.left || 0) * 0.4,
-        late: 'Firoza locked up and went home',
-        enter(c) { c.mark(lane('vn1', 0.7, 1), { radius: 4, label: 'Café Meherzad' }); },
+        goal: 'Take the empties back to Café Meherzad', lax: true, // the night's trouble is over
+        enter(c) { c.mark(home, { radius: 4, label: 'Café Meherzad' }); },
         step(c) {
           if (wreckedOrGone(c.data.taxi)) return { fail: 'The taxi is a write-off' };
-          if (c.data.spill >= 1) return { fail: 'You broke every plate she owns' };
-          if (c.at(lane('vn1', 0.7, 1), 10) && c.slow) { c.data.bonus = Math.round((1 - c.data.spill) * 20) * 50; return true; }
+          c.bar('dal', 'Plates unbroken', 1 - c.data.spill, c.data.spill > 0.6 ? 'hibiscus' : 'leaf'); // only the bonus rides on these now
+          if (c.at(home, 10) && c.slow) { c.data.bonus = Math.round((1 - c.data.spill) * 20) * 50; return true; }
         },
       },
     ],
@@ -107,20 +157,20 @@ export function buildStory(kit) {
           const { car, drv } = c.data, d = c.dist(car);
           c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
           // Keeps ahead, but never so far that the chase is hopeless.
-          drv.cruise = Math.min(8 + c.t * 2, d > 170 ? 3 : d > 110 ? 5 : d > 60 ? 9.5 : d < 14 ? 18 : 16) * (c.t > 150 ? 0.8 : 1); // and he tires
+          drv.cruise = Math.min(8 + c.t * 2, d > 170 ? 3 : d > 110 ? 5 : d > 60 ? 9.5 : d < 14 ? 18 : 16) * (c.t > TUNE.m2.tire ? 0.8 : 1); // and he tires
           c.data.press = Math.min(1, Math.max(0, c.data.press + (d < 14 ? dt / 10 : d < 30 ? dt / 32 : -dt / 80)));
           const dmg = 1 - Math.max(0, car.health - 350) / 650;
           c.bar('nerve', 'Sparrow’s nerve', 1 - Math.max(c.data.press, dmg), 'hibiscus');
           c.data.lost = d > 250 ? c.data.lost + dt : 0;
           c.objectiveText(d > 180 ? 'Sparrow is getting away!' : 'Run Sparrow off the road');
-          if (c.data.lost > 14) return { fail: 'Sparrow flew' };
+          if (c.data.lost > 30) return { fail: 'Sparrow flew' };
           if (drv.done) return { fail: 'Sparrow reached Khemka’s people' };
           if (c.data.press >= 1 || dmg >= 1) { drv.stopped = true; return true; }
         },
       },
       {
         goal: 'Grab the lease from the sedan',
-        timer: 100, late: 'Sparrow caught his breath and ran',
+        timer: 150, late: 'Sparrow caught his breath and ran',
         enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'The lease' }); c.say('Sparrow', 'Okay, okay! Take it! I only do this for the travel allowance!'); },
         step(c) {
           const { car, drv } = c.data; drv.stopped = true;
@@ -128,10 +178,18 @@ export function buildStory(kit) {
           if (c.dist(car) < 5.5 && Math.abs(car.speed || 0) < 2) { c.toast('Got the lease', 'good'); c.data.drv.stopped = true; return true; }
         },
       },
+      pursuit({
+        goal: 'Get the lease to the police post', label: 'Police post', gang: TUNE.m2.gang,
+        // The nearest one that is still a proper drive away.
+        to: (c) => [lane('mg4', 0.8, 1), lane('sbs5', 0.5, 1), lane('md3', 0.75, 1), lane('cc2', 0.5, 1)].map((p) => [roadDist(c.player.pos, p), p]).sort((a, b) => Math.abs(a[0] - 900) - Math.abs(b[0] - 900))[0][1],
+        lines: [['Sparrow', 'Friend, a tip: those are not my friends behind you. They shoot.'], [B, 'Go where the constables drink their tea! Khemka does not like witnesses!']],
+        timer: 200, late: 'They got ahead of you and took the lease back',
+      }),
       {
-        goal: 'Bring the lease to Café Meherzad',
-        enter(c) { c.mark(cafe, { label: 'Café Meherzad' }); },
-        step: (c) => c.at(cafe, 7) && c.slow,
+        goal: 'Bring the lease to Café Meherzad', lax: true,
+        timer: (c) => 420 + roadDist(c.player.pos, home) / 7, late: 'The registrar came and went. No lease, no café',
+        enter(c) { c.mark(home, { radius: 4, label: 'Café Meherzad' }); },
+        step: (c) => c.at(home, 8) && c.slow,
       },
     ],
     outro: [[F, 'My grandfather’s signature. And a chutney stain. Yes, this is the real one.'], [F, 'Khemka will try again. I want to know who he pays.']],
@@ -141,6 +199,7 @@ export function buildStory(kit) {
   const m3start = kerb('dn3', 0.72, 1);
   const meet = lane('rk1', 0.55, 1);
   const gallery = lane('mg1', 0.84, 1);
+  const dutt = { ...kerb('sv1', 0.4, -1, 1), stop: lane('sv1', 0.4, -1) };
   const m3 = {
     id: 'm3_tail', forgive: true, title: 'Three Cars Back', giver: F, reward: 15000, start: m3start,
     blurb: 'Follow the bagman. Not too close. Not too far.',
@@ -162,11 +221,11 @@ export function buildStory(kit) {
       },
       {
         goal: 'Tail the bagman',
-        enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Bagman', beam: false }); c.data.sus = 0; c.data.lost = 0; c.data.drv.cruise = 9.5; },
+        enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Bagman', beam: false }); c.data.sus = 0; c.data.lost = 0; c.data.drv.cruise = TUNE.m3.cruise; },
         step(c, dt) {
           const { car, drv } = c.data, d = c.dist(car);
           c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
-          drv.cruise = d > 115 ? 2.5 : d > 80 ? 6 : 9.5; // he dawdles: the mangoes are heavy
+          drv.cruise = d > 115 ? 2.5 : d > 80 ? 6 : TUNE.m3.cruise; // he dawdles: the mangoes are heavy
           const close = d < 12 ? 1 : d < 20 ? 0.35 : 0;
           c.data.sus = Math.min(1, Math.max(0, c.data.sus + (close ? close * dt / 6 : -dt / 12)));
           c.data.lost = d > 140 ? Math.min(1, c.data.lost + dt / 15) : Math.max(0, c.data.lost - dt / 4);
@@ -194,8 +253,38 @@ export function buildStory(kit) {
         },
       },
       {
-        goal: 'Take the film to Nalini at Kala Ghoda',
-        enter(c) { c.mark(gallery, { radius: 4, label: 'Nalini' }); },
+        goal: 'Pick up Mr. Dutt, Khemka’s clerk', lax: true,
+        timer: 110, late: 'Khemka’s men found Mr. Dutt first',
+        enter(c) {
+          c.data.dutt = c.person('mission', { x: dutt.x, z: dutt.z, heading: dutt.heading }, {}); c.data.wait = 0;
+          c.mark(dutt.stop, { radius: 4, label: 'Mr. Dutt' });
+          c.say(N, 'Kabir, his clerk wants to talk. He is standing at the corner looking like a man who wants to talk.');
+        },
+        step(c, dt) {
+          const q = c.data.dutt;
+          if (q && !c.alive(q)) return { fail: 'Mr. Dutt will not be talking to anybody' };
+          c.objectiveText(c.player.vehicle ? 'Pick up Mr. Dutt, Khemka’s clerk' : 'Mr. Dutt will not walk. Bring a vehicle');
+          c.data.wait = c.riding() && c.at(dutt.stop, 9) && c.slow ? c.data.wait + dt : 0;
+          if (c.data.wait > 1.2) { const i = c.peds.indexOf(q); if (i >= 0) c.peds.splice(i, 1); q?.remove?.(); c.say('Mr. Dutt', 'Drive! I kept both sets of books. They know I kept both sets of books!'); return true; }
+        },
+      },
+      pursuit({
+        goal: 'Keep Mr. Dutt alive as far as the police post', label: 'Police post', to: lane('mg4', 0.8, 1), gang: TUNE.m3.gang,
+        lines: [[T, 'That is my clerk in that car. Bring me back my clerk. Or the car. Either.']],
+        timer: 210, late: 'They cut you off',
+        enter(c) { c.data.guest = 1; c.data.car0 = c.player.vehicle; c.data.hp0 = c.player.vehicle?.health ?? 1000; },
+        check(c) {
+          const v = c.player.vehicle;
+          if (v && v !== c.data.car0) { c.data.car0 = v; c.data.hp0 = v.health; }
+          if (v) { c.data.guest -= Math.max(0, c.data.hp0 - v.health) / TUNE.m3.guest; c.data.hp0 = v.health; }
+          c.bar('guest', 'Mr. Dutt', c.data.guest, c.data.guest < 0.4 ? 'hibiscus' : 'leaf');
+          if (c.data.guest <= 0) return 'They got Mr. Dutt';
+          if (!v && c.dist(c.data.car0) > 35) return 'You left Mr. Dutt behind';
+        },
+      }),
+      {
+        goal: 'Take the film to Nalini at Kala Ghoda', lax: true,
+        enter(c) { c.mark(gallery, { radius: 4, label: 'Nalini' }); c.say('Mr. Dutt', 'I will be safe with the constables. Safer than the constables will be with me.'); },
         step: (c) => c.at(gallery, 8) && c.slow,
       },
     ],
@@ -234,20 +323,19 @@ export function buildStory(kit) {
         goal: 'Get to Bosco’s car',
         timer: 110, late: 'Fort is sealed. You waited too long',
         enter(c) {
-          // Steel in the doors: gunfire does a third of the harm, so being boxed in is not the end.
-          const car = c.data.car, harm = car.damage;
-          if (harm && !car.plated) { car.plated = true; car.damage = function (n, info) { return harm.call(this, info?.kind === 'bullet' ? n * 0.35 : n, info); }; }
-          c.wanted(2); c.G.audio?.play?.('alarm', { x: house.x, z: house.z });
+          plate(c.data.car);
+          c.G.audio?.play?.('alarm', { x: house.x, z: house.z });
           c.data.guards = [[2.2, 5], [-3, 6]].map(([a, b]) => c.person('thug', { x: house.x + a, z: house.z + b, heading: 0 }, { hostile: true, armed: 'pistol' }));
+          for (const q of c.data.guards) if (q) { q.skill = TUNE.m4.guards.skill; q.power = TUNE.m4.guards.power; }
           if (c.real) c.mark(c.data.car, { kind: 'target', label: 'Getaway car' });
         },
         // The alarm brings the beat first; the vans are half a minute behind.
-        step(c) { if (c.player.wanted < 3 && (c.t > 25 || (c.riding() && c.t > 12))) c.wanted(3); if (wreckedOrGone(c.data.car) && !c.riding()) return { fail: 'The getaway car did not get away' }; return c.riding(); },
+        step(c) { if (c.player.wanted < 2 && c.t > 25) c.wanted(2); if (wreckedOrGone(c.data.car) && !c.riding()) return { fail: 'The getaway car did not get away' }; return c.riding(); },
       },
       {
         goal: 'Lose the police',
         enter(c) {
-          c.data.cool = 0; c.data.freeRespray = true; // Bosco has rung ahead
+          c.data.cool = 0; c.data.full = c.data.hot = false; c.data.freeRespray = true; // Bosco has rung ahead
           let best = null, bd = Infinity;
           for (const s of c.G.shops?.list || []) if (s.kind === 'garage') { const d = roadDist(c.player.pos, s); if (d < bd) { bd = d; best = s; } }
           if (best) c.mark(best, { kind: 'garage', label: best.name, radius: best.radius });
@@ -255,12 +343,19 @@ export function buildStory(kit) {
         },
         step(c, dt) {
           // The night watchmen guard a door; they do not run across the city after a car.
-          for (const q of c.data.guards || []) if (q && q.hostile && Math.hypot(q.pos.x - c.player.pos.x, q.pos.z - c.player.pos.z) > 55) { q.hostile = false; q.armed = false; q.state = 'return'; q.ret = null; q.persistent = q.persist = q.mission = false; }
+          for (const q of c.data.guards || []) if (q && q.hostile && Math.hypot(q.pos.x - c.player.pos.x, q.pos.z - c.player.pos.z) > 22) { q.hostile = false; q.armed = false; q.state = 'return'; q.ret = null; q.persistent = q.persist = q.mission = false; }
           // Without a police system the heat fades once the player is well clear of Fort.
           if (!c.G.wantedSys && c.dist(house) > 220) { c.data.cool += dt; if (c.data.cool > 6) { c.data.cool = 0; c.wanted(Math.max(0, c.player.wanted - 1)); } }
-          return c.player.wanted === 0 && c.t > 1;
+          if (!c.data.hot) { if (c.t < 10) return false; c.data.hot = true; if (c.player.wanted < 2) c.wanted(2); return false; } // ten seconds of a head start
+          if (!c.data.full && c.t > 35 && c.player.wanted) { c.data.full = true; if (c.player.wanted < TUNE.m4.stars) c.wanted(TUNE.m4.stars); }
+          if (c.player.wanted === 0 && c.t > 1) { c.callOff(); return true; }
         },
       },
+      pursuit({
+        goal: 'Shake Khemka’s men before the safe house', label: 'The Koli boats', to: lane('cc2', 0.75, 1), gang: TUNE.m4.gang, near: 16,
+        lines: [[T, 'The police could not find the car. My people can. Fresh paint does not fool a painter.'], [B, 'Take them past the Koli boats at Colaba! My cousins will drop a net across the road!']],
+        timer: 240, late: 'They were waiting at the safe house',
+      }),
       {
         goal: 'Bring the necklace to the seafront house', lax: true, // fresh paint: nobody is looking for this car
         enter(c) { c.mark(safe, { radius: 4, label: 'Safe house' }); },
@@ -275,6 +370,11 @@ export function buildStory(kit) {
 
   // ------------------------------------------------------------------ m5
   const m5start = kerb('cc1', 0.45, 1), shed = kerb('bp1', 0.62, 1), jetty = { x: 184, z: 520 };
+  // Khemka's car was left in the only lane out of the Gateway: his people fetch it.
+  const tow = (c) => {
+    const car = c.data.car;
+    if (!c.data.towed && car && c.player.vehicle !== car && (c.t > 15 || c.dist(car) > 40 || unseen(c.G, car))) { c.data.towed = true; c.vehicles.splice(c.vehicles.indexOf(car), 1); c.G.vehicleSys?.despawn?.(car); }
+  };
   const m5 = {
     id: 'm5_finale', forgive: true, title: 'High Tide at Apollo Bunder', giver: B, reward: 250000, start: m5start,
     blurb: 'Khemka has Firoza’s ledger and a launch waiting at the Gateway.',
@@ -287,32 +387,31 @@ export function buildStory(kit) {
       {
         goal: 'Reach Khemka’s shed at Ballard Pier',
         timer: () => 90 + roadDist(m5start, shed) / 7, late: 'The shed is empty. They have gone',
-        enter(c) { c.give('shotgun', 24); c.give('pistol', 84); c.player.armour = 100; const p = lane('cc1', 0.52, 1); c.keep('ride', 'sedan', p); c.mark(shed, { radius: 4, label: 'The shed' }); },
+        enter(c) { c.give('shotgun', 24); c.give('pistol', 120); c.player.armour = Math.max(c.player.armour, TUNE.m5.armour); const p = lane('cc1', 0.52, 1); plate(c.keep('ride', 'sedan', p) || c.data.ride); c.clear(shed, 85); c.mark(shed, { radius: 4, label: 'The shed' }); },
         step: (c) => c.at(shed, 42), // far enough out to pick your cover
       },
-      {
-        goal: 'Deal with Khemka’s crew', quiet: true,
-        enter(c) {
-          const at = [0.5, 0.58, 0.68, 0.8], arms = ['pistol', false, 'pistol', 'pistol']; // one of them only brought his fists
-          c.data.crew = at.map((f, i) => c.person('thug', kerb('bp1', f, i % 2 ? 1 : -1, 1.6), { hostile: true, armed: arms[i] }));
-          c.say(T, 'It is the taxi driver! Somebody refuse him a fare!');
-          c.say(B, 'Fireworks at the docks tonight, I told the constables. Make all the noise you like.');
-        },
-        step(c) {
-          const left = c.data.crew.filter((q) => c.alive(q));
-          c.objectiveText(`Deal with Khemka’s crew · ${left.length} left`);
-          c.unmark(); for (const q of left) c.mark(q, { kind: 'target', label: 'Crew', beam: false, radius: 0.8, route: false, glyph: 'person' });
-          if (c.dist(shed) > 260) return { fail: 'You left the ledger behind' };
-          return c.t > 0.5 && left.length === 0;
-        },
-      },
+      firefight('Deal with Khemka’s crew', (c) => {
+        const at = (f, dir, arm, car) => ({ ...lane('bp1', f, dir), arm, car });
+        c.data.field = shed;
+        c.data.crew = c.crew([at(0.5, 1, 'pistol', 'hatch'), { ...kerb('bp1', 0.57, -1, 1.6), arm: false }, at(0.62, -1, 'pistol', 'van'), at(0.7, 1, 'rifle', 'suv')], TUNE.m5.first);
+        c.say(T, 'It is the taxi driver! Somebody refuse him a fare!');
+        c.say(B, 'Fireworks at the docks tonight, I told the constables. Make all the noise you like. And get behind something!');
+      }, { quiet: true, left: 'You left the ledger behind' }),
+      firefight('Hold off the second shift', (c) => {
+        c.data.field = shed;
+        // A tiffin and a vest on the shed step for whoever is quick, and the back room comes out shooting.
+        c.G.combat?.spawnPickup?.('health', shed.x, shed.z, { amount: 45, ttl: 120 }); c.G.combat?.spawnPickup?.('armour', shed.x + 1.5, shed.z, { ttl: 120 });
+        c.data.crew = c.crew([{ ...kerb('bp1', 0.8, 1, 1.6), arm: 'pistol' }, { ...lane('bp1', 0.84, -1), arm: 'rifle', car: 'suv' }, { ...kerb('bp1', 0.9, -1, 1.6), arm: 'shotgun' }, { ...lane('bp1', 0.93, 1), arm: 'pistol', car: 'hatch' }], TUNE.m5.second);
+        c.say(T, 'Night shift! Up! He is only one taxi!'); c.say(B, 'There is a tiffin on the shed step. Eat, then shoot.');
+      }, { quiet: true, left: 'You left the ledger behind' }),
       {
         goal: 'Stop Khemka before he reaches the Gateway', lax: true,
         enter(c) {
           const pts = path([lane('bp1', 0.9, 1), node('be_se'), node('sbs_ballard'), node('horniman'), node('sbs_liongate'), node('regal'), node('apollo_n')], { lane: 0, vmax: 24 });
           c.data.car = c.vehicle('suv', pts[0], Math.atan2(pts[2].x - pts[0].x, -(pts[2].z - pts[0].z)), { driver: 'mission', color: 0xd8c27a });
           c.data.drv = c.drive(c.data.car, pts, { cruise: 0 }); c.data.press = 0;
-          c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Khemka' });
+          c.open(); c.clear(jetty, 40);
+          c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Khemka' }); c.data.gang = c.gang(TUNE.m5.escort);
           c.say(T, 'Drive! Not that way! The OTHER sea!');
         },
         step(c, dt) {
@@ -322,24 +421,48 @@ export function buildStory(kit) {
           c.data.press = Math.min(1, Math.max(0, c.data.press + (d < 14 ? dt / 11 : d < 30 ? dt / 34 : -dt / 80)));
           const dmg = 1 - Math.max(0, car.health - 350) / 650;
           c.bar('nerve', 'Khemka’s nerve', 1 - Math.max(c.data.press, dmg), 'hibiscus');
-          if (c.data.press >= 1 || dmg >= 1 || drv.done) { drv.stopped = true; c.data.caught = !drv.done; return true; }
+          if (c.data.press >= 1 || dmg >= 1 || drv.done) { drv.stopped = true; c.data.caught = !drv.done; c.callOff(); return true; }
         },
       },
+      firefight('Clear Khemka’s men off the jetty', (c) => {
+        c.data.drv.stopped = true; c.data.field = jetty;
+        c.player.armour = Math.max(c.player.armour, TUNE.m5.vest); c.player.health = Math.max(c.player.health, 70); c.toast('Bosco left a vest and a tiffin under the seat', 'good');
+        c.data.crew = c.crew([{ x: jetty.x - 5, z: jetty.z - 5, arm: 'pistol' }, { ...lane('pj1', 0.12, 1), arm: 'rifle', car: 'hatch' }], TUNE.m5.jetty);
+        c.G.combat?.spawnPickup?.('health', jetty.x - 14, jetty.z - 12, { amount: 45, ttl: 200 });
+        c.say(T, c.data.caught ? 'Keep the car! I still have the boat!' : 'Cast off! Cast off, you donkeys!');
+      }, { quiet: true, left: 'The launch sailed with the ledger', timer: (c) => 210 + roadDist(c.player.pos, jetty) / 7, late: 'The launch sailed with the ledger' }),
       {
-        goal: 'Reach the launch at the Gateway before it sails', lax: true,
-        timer: (c) => 90 + roadDist(c.player.pos, jetty) / 7, late: 'The launch sailed with the ledger',
-        enter(c) { c.data.drv.stopped = true; c.mark(jetty, { radius: 3.5, label: 'The launch' }); c.say(T, c.data.caught ? 'Keep the car! I still have the boat!' : 'Cast off! Cast off, you donkeys!'); },
+        goal: 'Reach the launch before it sails', lax: true,
+        timer: (c) => 60 + roadDist(c.player.pos, jetty) / 7, late: 'The launch sailed with the ledger',
+        enter(c) { c.mark(jetty, { radius: 3.5, label: 'The launch' }); },
         step: (c) => c.at(jetty, 6),
       },
       {
-        goal: 'Take the ledger home to Café Meherzad', lax: true,
-        enter(c) { c.data.towed = false; c.mark(cafe, { label: 'Café Meherzad' }); c.say(T, 'Take it! It is only recipes!'); c.say(K, 'You should have read the recipes, Tuli.'); },
-        step(c) {
-          // Khemka's car was left in the only lane out of the Gateway: his people fetch it.
-          const car = c.data.car;
-          if (!c.data.towed && car && c.player.vehicle !== car && (c.t > 15 || c.dist(car) > 40 || unseen(c.G, car))) { c.data.towed = true; c.vehicles.splice(c.vehicles.indexOf(car), 1); c.G.vehicleSys?.despawn?.(car); }
-          return c.at(cafe, 7) && c.slow;
+        goal: 'Lose the police', law: true, // these three beacons are the job, not an accident
+        enter(c) {
+          c.open(); c.data.towed = false; c.data.freeRespray = true; c.data.hot = false;
+          let best = null, bd = Infinity;
+          for (const g of c.G.shops?.list || []) if (g.kind === 'garage') { const d = roadDist(c.player.pos, g); if (d < bd) { bd = d; best = g; } }
+          // The street by the jetty is full of cars people ran from: Bosco's is up the road, past them.
+          const way = path([jetty, best || home], { lane: 1, vmax: 20 }), k = Math.max(1, way.findIndex((q) => q.s > 130)), p = way[k], b = way[Math.min(way.length - 1, k + 1)];
+          c.data.garage = best; c.data.way = way.slice(0, k);
+          plate(c.keep('out', 'sports', { x: p.x, z: p.z, heading: Math.atan2(b.x - p.x, -(b.z - p.z)) }, { color: 0x8c1d2f }));
+          c.mark(c.data.out, { kind: 'target', label: 'Bosco’s car' });
+          c.say(T, 'Inspector! That is him! What do I pay you for?'); c.say(B, 'The red car up the road, Kabby, then the garage! Fast! That inspector has three vans and a new roof to pay for!');
         },
+        step(c, dt) {
+          tow(c);
+          // The sirens are still on the causeway: time to get back to a car.
+          if (c.data.garage && c.player.vehicle) { const g = c.data.garage; c.data.garage = null; c.unmark(); c.mark(g, { kind: 'garage', label: g.name, radius: g.radius }); }
+          if (!c.data.hot) { c.objectiveText(c.player.vehicle ? 'Drive! Sirens on the way' : 'Get to Bosco’s car before the sirens do'); if (c.t < 40 && !(c.riding() && (c.data.away = (c.data.away || 0) + dt) > 10)) return false; c.data.hot = true; c.wanted(Math.max(c.player.wanted, TUNE.m5.stars)); c.objectiveText('Lose the police'); return false; }
+          if (!c.G.wantedSys) { c.data.cool = (c.data.cool || 0) + dt; if (c.data.cool > 6) c.wanted(0); }
+          return c.player.wanted === 0 && c.t > 1;
+        },
+      },
+      {
+        goal: 'Take the ledger home to Café Meherzad', lax: true,
+        enter(c) { c.mark(home, { radius: 4, label: 'Café Meherzad' }); c.say(T, 'Take it! It is only recipes!'); c.say(K, 'You should have read the recipes, Tuli.'); },
+        step(c) { tow(c); return c.at(home, 8) && c.slow && !c.player.wanted; },
       },
     ],
     outro: [[F, 'Page forty. His grandfather’s unpaid bill, 1938. With interest, we own his building.'], [K, 'So who is flattening whom?'], [F, 'Nobody. It is a good building. Sit. Bun maska for everybody.']],

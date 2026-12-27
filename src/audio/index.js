@@ -14,6 +14,7 @@ export default function create(G) {
   let station = -1; // index into STATIONS, −1 = off
   const rolls = []; // thunder on its way from a lightning flash
   let seenBolt = false, tick = 0, stepPhase = 0, crowT = 6, trainT = 25, thunderT = 8, birdT = 3, nightT = 9, bustleT = 4, coast = 999, crowd = 0, crashT = 0;
+  const heard = { crash: 0, bump: 0 };
   const ear = { x: 0, z: 0, rx: 1, rz: 0 };
   const rng = G.rng.stream('audio');
 
@@ -191,10 +192,12 @@ export default function create(G) {
       const ev = G.events;
       ev.on('lightning', (e) => { seenBolt = true; if (rolls.length < 4) strike(e); });
       ev.on('vehicle:horn', ({ vehicle: v }) => { if (v && v !== G.player.vehicle && !A?.voices.some((c) => c.vehicle === v)) play(hornFor(v.type), { x: v.pos.x, z: v.pos.z, gain: 0.45 + 0.4 * bustle() }); });
-      ev.on('vehicle:collision', ({ a, b, x, z }) => {
-        if (G.time.t - crashT < 0.12) return;
+      ev.on('vehicle:collision', ({ a, b, x, z, impulse, broke, dv }) => {
+        // Only a real impact is heard: a clear change of speed, near by, once per crash.
+        const jolt = dv ?? Math.max((impulse || 0) / (a?.spec?.mass || 1200), b ? (impulse || 0) / (b.spec?.mass || 1200) : 0), mine = a === G.player.vehicle || b === G.player.vehicle;
+        if (G.time.t - crashT < (mine ? 0.35 : 0.8) || (!broke && jolt < 3) || (!mine && Math.hypot((x ?? 0) - G.player.pos.x, (z ?? 0) - G.player.pos.z) > 70)) return;
         const sp = Math.max(Math.abs(a?.speed || 0), Math.abs(b?.speed || 0)); crashT = G.time.t;
-        play(sp > 7 ? 'crash' : 'bump', { x: x ?? a?.pos.x, z: z ?? a?.pos.z, gain: Math.min(1, 0.25 + sp * 0.05) });
+        (heard[jolt > 5 ? 'crash' : 'bump']++, play)(jolt > 5 ? 'crash' : 'bump', { x: x ?? a?.pos.x, z: z ?? a?.pos.z, gain: Math.min(1, 0.25 + sp * 0.05) });
       });
       ev.on('ped:runover', ({ ped }) => play('bump', { x: ped?.pos.x, z: ped?.pos.z, gain: 0.8, pitch: 0.8 }));
       ev.on('mission:passed', () => play('passed', {}));
@@ -221,7 +224,7 @@ export default function create(G) {
       if (tick % 3 === 0) vehicles();
       if (tick % 6 === 0) ambience(dt * 6);
     },
-    telemetry() { return { muted, context: A ? A.ctx.state : 'none', played: total, plays: { ...plays }, radio: radio.name, stations: STATIONS.length, bustle: +bustle().toFixed(2), voices: A ? A.voices.filter((v) => v.vehicle).length : 0, coast: Math.round(coast) }; },
+    telemetry() { return { muted, context: A ? A.ctx.state : 'none', played: total, plays: { ...plays }, impacts: { ...heard }, radio: radio.name, stations: STATIONS.length, bustle: +bustle().toFixed(2), voices: A ? A.voices.filter((v) => v.vehicle).length : 0, coast: Math.round(coast) }; },
     dispose() { A?.ctx.close(); A = null; },
   };
 }

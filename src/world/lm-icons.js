@@ -103,8 +103,8 @@ I.gateway = (g, k, l, box) => {
     g.push(s * (W + 0.4), 0, 0, Math.PI / 2); merlons(-Z + 0.6, Z - 0.6, 13.9, 0, 1.3); g.pop(); g.push(s * 9.1, 0, 0, Math.PI / 2); merlons(-Z + 1.4, Z - 1.4, B + 0.55, 0, 1.35); g.pop();
   }
   // The central dome on a pierced drum, clear of the parapet and higher than the turrets.
-  g.mat('jali', J).prism(0, 0, 6.3, 20.7, 23.9, 16, 1, 1, 0); g.mat('plain', T).lathe(0, 0, [[6.3, 23.7], [7.0, 23.9], [7.0, 24.3], [6.1, 24.5]], 32, 12);
-  g.mat('smooth', '#f3d5a6').dome(0, 0, 6.1, 24.4, { squash: 0.86, bulge: 0.05, seg: 28, ribs: 16, rows: 9, finial: 2.2 });
+  g.mat('jali', J).prism(0, 0, 4.7, 20.7, 23.0, 16, 1, 1, 0); g.mat('plain', T).lathe(0, 0, [[4.7, 22.8], [5.3, 23.0], [5.3, 23.3], [4.5, 23.5]], 32, 12);
+  g.mat('smooth', '#f3d5a6').dome(0, 0, 4.5, 23.4, { squash: 0.74, bulge: 0.04, seg: 28, ribs: 16, rows: 9, finial: 1.7 });
   // Four engaged turrets, banded and niched, each ending in a small open kiosk.
   for (const x of [-E, E]) for (const z of [-Z - 0.2, Z + 0.2]) {
     g.mat('plain', C).prism(x, z, 1.75, 0, 21.4, 8, 0.4, 5);

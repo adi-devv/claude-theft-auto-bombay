@@ -157,24 +157,25 @@ function head(b, o, low) {
 function arm(b, s, o, low) {
   const U = s > 0 ? B.armR : B.armL, Fo = s > 0 ? B.foreR : B.foreL, Ha = s > 0 ? B.handR : B.handL, f = o.female ? 1 : 0, bulk = f ? 0.82 : 1, x = (v) => s * (v - f * 0.013), sl = o.sleeve;
   const R = [ // y, x, rx (across), rz (front to back), weights
-    [1.462, 0.158, 0.02, 0.026, mix(B.chest, U, 0.4)], [1.446, 0.166, 0.038, 0.044, mix(B.chest, U, 0.55)], [1.41, 0.178, 0.047, 0.053, mix(B.chest, U, 0.85)], [1.36, 0.19, 0.0475, 0.0545, [[U, 1]]], [1.3, 0.199, 0.0445, 0.053, [[U, 1]]], [1.24, 0.207, 0.0415, 0.049, [[U, 1]]], [1.18, 0.212, 0.0385, 0.0425, mix(U, Fo, 0.2)], [1.14, 0.215, 0.039, 0.0405, mix(U, Fo, 0.5)], [1.1, 0.217, 0.0425, 0.042, mix(U, Fo, 0.8)], [1.05, 0.219, 0.0425, 0.0415, [[Fo, 1]]], [0.98, 0.222, 0.036, 0.034, [[Fo, 1]]], [0.92, 0.224, 0.028, 0.0255, [[Fo, 0.9], [Ha, 0.1]]], [0.88, 0.225, 0.0255, 0.0215, mix(Fo, Ha, 0.7)],
+    [1.447, 0.156, 0.02, 0.026, mix(B.chest, U, 0.4)], [1.433, 0.166, 0.036, 0.042, mix(B.chest, U, 0.55)], [1.4, 0.179, 0.045, 0.052, mix(B.chest, U, 0.85)], [1.36, 0.19, 0.0475, 0.0545, [[U, 1]]], [1.3, 0.199, 0.0445, 0.053, [[U, 1]]], [1.24, 0.207, 0.0415, 0.049, [[U, 1]]], [1.18, 0.212, 0.0385, 0.0425, mix(U, Fo, 0.2)], [1.14, 0.215, 0.039, 0.0405, mix(U, Fo, 0.5)], [1.1, 0.217, 0.0425, 0.042, mix(U, Fo, 0.8)], [1.05, 0.219, 0.0425, 0.0415, [[Fo, 1]]], [0.98, 0.222, 0.036, 0.034, [[Fo, 1]]], [0.92, 0.224, 0.028, 0.0255, [[Fo, 0.9], [Ha, 0.1]]], [0.88, 0.225, 0.0255, 0.0215, mix(Fo, Ha, 0.7)],
   ];
   const cut = { cap: 4, half: 6, three: 9, full: 12, none: 0 }[sl] ?? 6, Z = (y) => 0.012 - (y < 1.14 ? (1.14 - y) * 0.05 : 0), seg = low === 2 ? 8 : low ? 6 : 12;
   const ring = ([y, xx, rx, rz, w], add) => ({ x: x(xx), y, z: Z(y), rx: rx * bulk + add, rz: rz * bulk + add, w });
   if (cut < 12 && (low === true || cut)) b.use('skin').loft((low === true ? R.filter((_, i) => i % 2 === 0) : R.filter((_, i) => i >= max(0, cut - 1) && (!low || i % 2 === 0 || i > 10))).map((q) => ring(q, 0)), seg, { capA: false, capB: false });
   if (cut && low === true) {
-    const S = R.slice(0, cut + 1).map((q, i) => ring(q, sl === 'full' ? (i > 10 ? 0.009 : 0.008 + 0.003 * ss(3, 8, i)) : 0.006 + i * (f ? 0.0008 : 0.002)));
+    const S = R.slice(0, cut + 1).map((q, i) => ring(q, sl === 'full' ? (i > 10 ? 0.009 : 0.008 + 0.003 * ss(3, 8, i)) : 0.005 + i * (f ? 0.0006 : 0.0011)));
     b.use('top');
     if (sl === 'full') { S[12] = { ...S[12], y: 0.892 }; if (!low && o.cuff) { b.loft([{ ...S[12], y: 0.925, rx: 0.036 * bulk, rz: 0.034 * bulk }, { ...S[12], y: 0.888, rx: 0.036 * bulk, rz: 0.034 * bulk }], seg, { capA: false, capB: false }); } }
     if (!low) S.push({ ...S[S.length - 1], y: S[S.length - 1].y + 0.004, rx: S[S.length - 1].rx - 0.006, rz: S[S.length - 1].rz - 0.006 }); // turned-in hem
-    b.loft(low ? S.filter((_, i) => i % 2 === 0 || i === S.length - 1) : S, seg, { capB: false });
+    b.loft(low ? S.filter((_, i) => i < 2 || i % 2 === 0 || i === S.length - 1) : S, seg, { capB: false });
   }
   // Hand: palm with the heel of the thumb, four separate fingers on their own hinges, nails.
   const H = [[Ha, 1]], h = 1 - f * 0.12, P = (dx, y, z) => ({ x: x(0.226 - dx), y: 0.885 - (0.885 - y) * h, z: z * h });
   b.use('skin').loft([{ ...P(0, 0.9, 0), rx: 0.0245 * bulk, rz: 0.0235 * bulk, w: mix(Fo, Ha, 0.6) }, { ...P(0, 0.885, -0.002), rx: 0.0215 * bulk, rz: 0.0245 * bulk, w: mix(Fo, Ha, 0.85) }, { ...P(0.001, 0.865, -0.004), rx: 0.0185, rz: 0.031 * h, w: H, e: 2.3 }, { ...P(0.003, 0.838, -0.004), rx: 0.0165, rz: 0.0395 * h, w: H, e: 2.6 }, { ...P(0.004, 0.812, -0.003), rx: 0.0132, rz: 0.0415 * h, w: H, e: 2.8 }, { ...P(0.0045, 0.8, -0.003), rx: 0.0098, rz: 0.04 * h, w: H, e: 2.8 }, { ...P(0.005, 0.791, -0.003), rx: 0.0062, rz: 0.0375 * h, w: H, e: 2.8 }], low ? 7 : 14);
   if (low === true) { b.loft([{ ...P(0.006, 0.79, -0.004), rx: 0.011, rz: 0.034, w: H }, { ...P(0.026, 0.72, -0.004), rx: 0.009, rz: 0.028, w: H }], 5); return; }
-  const F1 = s > 0 ? B.fingR : B.fingL, F2 = s > 0 ? B.tipR : B.tipL;
+  const G1 = s > 0 ? B.fingR : B.fingL, G2 = s > 0 ? B.tipR : B.tipL;
   for (let i = 0; i < 4; i++) {
+    const F1 = i || s < 0 ? G1 : B.indR, F2 = i || s < 0 ? G2 : B.indTipR; // the trigger finger has its own hinges
     const z0 = -0.0345 + i * 0.0212, y0 = [0.8, 0.797, 0.799, 0.806][i], len = [0.07, 0.079, 0.073, 0.057][i], r = [0.008, 0.0083, 0.0079, 0.0069][i], c = 0.3 + i * 0.1, q = (t) => P(0.004 + c * len * 0.5 * t * t, y0 - len * t, z0 + (i - 1.35) * 0.004 * t);
     const rows = low ? [[-0.1, 1], [0.48, 1], [0.8, 0.9], [1, 0.55]] : [[-0.16, 0.9], [0.02, 1.06], [0.24, 0.94], [0.45, 1.03], [0.52, 1.02], [0.66, 0.89], [0.76, 0.93], [0.9, 0.86], [0.97, 0.66], [1, 0.32]];
     b.use('skin').loft(rows.map(([t, k]) => ({ ...q(t), rx: r * k * 0.97, rz: r * k, w: t < 0 ? H : t < 0.1 ? mix(Ha, F1, 0.6) : t < 0.4 ? [[F1, 1]] : t < 0.5 ? mix(F1, F2, 0.35) : t < 0.6 ? mix(F1, F2, 0.75) : [[F2, 1]] })), low ? 4 : 8);
@@ -198,9 +199,11 @@ function leg(b, s, o, low) {
   // Foot or shoe: slices from heel to toe over a separate sole.
   const F = [[Fo, 1]], N = low ? 6 : 12, k = o.female ? 0.9 : 1;
   const Zs = [[0.062, 0.02, 0.04], [0.052, 0.031, 0.075], [0.02, 0.035, 0.108], [-0.015, 0.035, 0.1], [-0.05, 0.039, 0.074], [-0.09, 0.0445, 0.054], [-0.125, 0.0435, 0.043], [-0.15, 0.034, 0.035], [-0.165, 0.014, 0.024]].filter((_, i) => !low || i % 2 === 0);
-  const slice = (sole) => Zs.map(([z, w, h]) => { const row = []; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, c = cos(a), q = sin(a), W = (w * (sandal ? 0.92 : 1) + (sole ? 0.0035 : 0)) * k, up = sole ? 0.016 + (z > 0.01 ? 0.006 : 0) : h * (sandal ? 0.86 : 1); row.push(b.vert(x(0.103 - z * 0.1) + sign(c) * abs(c) ** 0.8 * W, q > 0 ? 0.013 + (up - 0.013) * q ** 0.85 : sole ? 0 : 0.008, (z + (sole ? sign(z) * 0.003 : 0)) * k, !sole && h > 0.09 && q > 0.7 ? mix(Fo, S, 0.3) : F)); } return row; });
+  const slice = (sole) => Zs.map(([z, w, h]) => { const row = []; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, c = cos(a), q = sin(a), W = (w * (sandal ? 0.92 : 1) + (sole ? (sandal ? 0.0085 : 0.0045) : 0)) * k, up = sole ? (sandal ? 0.02 : 0.018) + (z > 0.01 ? 0.006 : 0) : h * (sandal ? 0.86 : 1); row.push(b.vert(x(0.103 - z * 0.1) + sign(c) * abs(c) ** 0.8 * W, q > 0 ? 0.013 + (up - 0.013) * q ** 0.85 : sole ? 0 : 0.008, (z + (sole ? sign(z) * 0.003 : 0)) * k, !sole && h > 0.09 && q > 0.7 ? mix(Fo, S, 0.3) : F)); } return row; });
   b.use(sandal ? 'skin' : 'shoe').sheet(slice(false)); b.use('sole').sheet(slice(true));
-  if (sandal && !low) b.use('shoe').loft([-0.075, -0.1].map((z, i) => ({ x: x(0.111), y: 0.02, z, rx: 0.045 * k, rz: 0.006, w: F })), 4, { capA: false, capB: false }).ribbon([-1, -0.7, -0.3, 0.3, 0.7, 1].map((u) => [x(0.111) + u * 0.046 * k, 0.014 + 0.05 * (1 - u * u) ** 0.5, -0.082, 0.014, F, 0, -0.45, 1]));
+  // Chappals: a broad band over the foot and a second one behind it.
+  if (sandal && low !== true) for (const [z0, h0, hw] of [[-0.088, 0.05, 0.026], [-0.032, 0.082, 0.011]]) b.use('shoe').ribbon([-1, -0.7, -0.3, 0.3, 0.7, 1].map((u) => [x(0.103 - z0 * 0.1) + u * (z0 < -0.05 ? 0.0475 : 0.042) * k, 0.012 + h0 * (1 - u * u) ** 0.5, z0 * k, hw, F, 0, -0.45, 1]));
+  if (sandal && !low) b.use('shoe').ribbon([-1, -0.7, -0.3, 0.3, 0.7, 1].map((u) => [x(0.111) + u * 0.046 * k, 0.014 + 0.05 * (1 - u * u) ** 0.5, -0.082, 0.014, F, 0, -0.45, 1]));
   else if (!low && o.foot !== 'plain') b.use('sole').ribbon([[x(0.105), 0.088, -0.034, 0.012, F], [x(0.107), 0.0735, -0.056, 0.012, F], [x(0.109), 0.0625, -0.078, 0.011, F]]);
 }
 
@@ -282,7 +285,7 @@ const OUT = {
   shirt: { sleeve: 'half', leg: 'trouser', hair: 'short', moustache: 1, collar: 1 }, shirtQuiff: { sleeve: 'half', leg: 'slim', hair: 'quiff', collar: 1 }, shirtOld: { sleeve: 'half', leg: 'trouser', hair: 'crop', recede: 1, moustache: 1, collar: 1, belly: 0.35, foot: 'sandal' },
   tee: { sleeve: 'cap', leg: 'slim', hair: 'quiff', beard: 1, foot: 'trainer' }, teeB: { sleeve: 'cap', leg: 'trouser', hair: 'wavy', foot: 'sandal' },
   office: { sleeve: 'full', cuff: 1, leg: 'trouser', hair: 'short', tuck: 1, collar: 1, tie: 1, foot: 'plain' }, officeB: { sleeve: 'full', cuff: 1, leg: 'trouser', hair: 'crop', recede: 0.7, tuck: 1, belly: 0.3, moustache: 1, collar: 1, foot: 'plain' },
-  kurta: { sleeve: 'full', leg: 'loose', hair: 'crop', kurta: 1, beard: 1.6, cap: 'topi', mandarin: 1, foot: 'sandal' }, kurtaB: { sleeve: 'full', leg: 'loose', hair: 'short', kurta: 1, moustache: 1, mandarin: 1, foot: 'sandal' },
+  kurta: { sleeve: 'full', leg: 'loose', hair: 'crop', kurta: 1, beard: 1.6, cap: 'topi', mandarin: 1, foot: 'plain' }, kurtaB: { sleeve: 'full', leg: 'loose', hair: 'short', kurta: 1, moustache: 1, mandarin: 1, foot: 'sandal' },
   sari: { female: 1, sleeve: 'cap', sari: 1, hair: 'bun' }, sariB: { female: 1, sleeve: 'half', sari: 1, hair: 'braid' }, salwar: { female: 1, sleeve: 'three', leg: 'loose', kurta: 1, hair: 'braid', dupatta: 1, foot: 'sandal' }, jeansW: { female: 1, sleeve: 'cap', leg: 'slim', hair: 'long', foot: 'trainer' }, officeW: { female: 1, sleeve: 'three', leg: 'slim', hair: 'long', tuck: 1, collar: 1, foot: 'plain' },
   police: { sleeve: 'half', leg: 'trouser', hair: 'crop', tuck: 1, moustache: 1, cap: 'police', police: 1, collar: 1, foot: 'plain', belly: 0.12 }, vendor: { sleeve: 'cap', leg: 'trouser', hair: 'crop', moustache: 1, cap: 'gamcha', belly: 0.25, foot: 'sandal' }, vendorB: { sleeve: 'none', lungi: 1, hair: 'crop', beard: 0.8, belly: 0.15 },
   cricket: { sleeve: 'half', leg: 'trouser', hair: 'crop', cap: 'cricket', collar: 1, foot: 'trainer' }, thug: { sleeve: 'cap', leg: 'slim', hair: 'crop', beard: 1.2, foot: 'trainer' }, hero: { sleeve: 'full', leg: 'slim', hair: 'quiff', beard: 0.45, jacket: 1, foot: 'trainer' },

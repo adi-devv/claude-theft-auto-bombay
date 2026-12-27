@@ -17,6 +17,9 @@ export const swatch = (hex) => back.get(hex) ?? hex;
 export function traits(topHex, bottomHex) {
   let h = Math.imul(topHex ^ 0x9e3779b9, 2654435761) ^ Math.imul(bottomHex + 77, 1597334677);
   h ^= h >>> 15; h = Math.imul(h, 2246822519); h = (h ^ (h >>> 13)) >>> 0;
-  return { skin: h % SKIN.length, hair: ((h >>> 8) % 11) % HAIR.length, kurta: ((h >>> 16) & 7) < 2 };
+  const hair = ((h >>> 8) % 11) % HAIR.length, gait = hair === 5 ? 3 : [0, 0, 0, 1, 1, 1, 1, 2, 2, 3][(h >>> 20) % 10];
+  return { skin: h % SKIN.length, hair, kurta: ((h >>> 16) & 7) < 2, gait };
 }
+// Ways of walking and the build that goes with each: 0 brisk, 1 stroll, 2 heavy, 3 elderly.
+export const BUILD = [{ w: 0.96, h: 1.01 }, { w: 1.0, h: 1.0 }, { w: 1.13, h: 0.99 }, { w: 0.97, h: 0.965 }];
 export const traitsOf = (look) => look._traits || (look._traits = traits(swatch(packed(look.top)), swatch(packed(look.bottom))));

@@ -88,7 +88,7 @@ export function dressOpenGround(G, F, out, api) {
   const FILL = { dock: 5.6, crowd: 5.6, other: 4.1 };
   // Dock aprons work through the night under twin sodium masts.
   for (let z = map.BOUNDS.minZ + 12; z < map.BOUNDS.maxZ; z += 30) for (let x = 300; x < 530; x += 30) for (const [dx, dz] of [[0, 0], [8, 0], [-8, 0], [0, 9], [0, -9], [13, 6], [-13, -6]]) {
-    const u = x + dx, v = z + dz; if (map.zoneAt(u, v)?.use !== 'restricted' || !F.isLand(u, v) || F.outerDist(u, v) < 2 || clash(u, v, 1.5) || colliders.blocked(u, v, 2)) continue;
+    const u = x + dx, v = z + dz; if (F.zoneAt(u, v)?.use !== 'restricted' || !F.isLand(u, v) || F.outerDist(u, v) < 2 || clash(u, v, 1.5) || colliders.blocked(u, v, 2)) continue;
     lampAt(u, v, 0, 'lamp2', [-2.5, 2.5], 9.76); break;
   }
   // Everything within reach of a building is out before any costlier question is asked.
@@ -99,12 +99,12 @@ export function dressOpenGround(G, F, out, api) {
   }
   // Two sweeps on offset grids: the second catches gaps the first one's steps straddled.
   for (const off of [0, S / 2]) for (let gz = B.minZ + off; gz < B.maxZ; gz += S) for (let gx = B.minX + off; gx < B.maxX + 40; gx += S) {
-    const n = F.cellAt(gx, gz); if (n < 0 || mask[n] || !F.land[n]) continue; const od = F.outerDist(gx, gz); if (od < 1.6 || clash(gx, gz, 2.9) || colliders.blocked(gx, gz, 1.6)) continue;
-    const zn = map.zoneAt(gx, gz), dock = zn?.use === 'restricted'; if (zn && zn.surface !== 'plaza' && !dock) continue;
+    const n = F.cellAt(gx, gz); if (n < 0 || mask[n] || !F.land[n]) continue; const od = F.outerDist(gx, gz); if (od < 1.6) continue;
+    const zn = F.zoneAt(gx, gz), dock = zn?.use === 'restricted'; if (zn && zn.surface !== 'plaza' && !dock) continue;
     if (zn && (zn.use === 'fountain' || zn.use === 'stadium')) continue; const crowd = zn?.use === 'crowd', room = dock ? FILL.dock : crowd ? FILL.crowd : FILL.other;
     if (dock && gx > 530) continue; // crane tracks stay clear
     const rl = F.railAt(gx, gz); if (rl && rl.d < rl.half + 2.4) continue; if (!F.isLand(gx + 4, gz) || !F.isLand(gx - 4, gz) || !F.isLand(gx, gz + 4)) continue;
-    if (out.jets.inside(gx, gz, 4) || colliders.blocked(gx, gz, room) || quiet.some((q) => Math.abs(q.x - gx) < 4.5 && Math.abs(q.z - gz) < 4.5) || (out.statue && Math.hypot(gx - out.statue[0], gz - out.statue[1]) < 9)) continue;
+    if (clash(gx, gz, 2.9) || out.jets.inside(gx, gz, 4) || colliders.blocked(gx, gz, room) || quiet.some((q) => Math.abs(q.x - gx) < 4.5 && Math.abs(q.z - gz) < 4.5) || (out.statue && Math.hypot(gx - out.statue[0], gz - out.statue[1]) < 9)) continue;
     const R = G.rng.at('dress', gx, gz), axis = F.inKeep(gx, gz, 0.6), keep = axis || F.inKeep(gx, gz), mix = MIX[dock ? 'dock' : crowd ? 'crowd' : axis ? 'axis' : keep ? 'plaza' : 'yard'], x = gx + R.range(-0.4, 0.4), z = gz + R.range(-0.4, 0.4);
     let k = R.pick(mix); if (k === 'lorry' && colliders.blocked(x, z, 4.6)) k = dock ? 'cargo' : 'bikes'; if (k === 'kiosk' && od > 14) k = 'bikes';
     PUT[k](x, z, (dock ? 0 : heading(gx, gz)) + (dock ? Math.PI * R.int(0, 1) : Math.round(R.range(0, 3)) * (Math.PI / 2)) + R.range(-0.06, 0.06), 0.13, R); stats.placed++;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { S, ssr, lampMap } from './shared.js';
 import { createSky } from './sky.js';
 import { createPost } from './post.js';
-import { createGlows, createParticles, createDecals, createRain } from './effects.js';
+import { createGlows, createParticles, createDecals, createRain, createContacts } from './effects.js';
 
 // Layer 1 holds the merged static shadow casters: the sun sees them, the camera never does.
 export const SHADOW_LAYER = 1;
@@ -30,7 +30,7 @@ class SizeFrustum extends THREE.Frustum {
 }
 
 export default function create(G) {
-  let renderer, sky, post, glows, particles, decals, rain, frameNo = 0;
+  let renderer, sky, post, glows, particles, decals, rain, contacts, frameNo = 0;
   const suns = [];
   const q = G.params.q;
   const dprCap = { low: 1, med: 1.25, high: 1.5 }[q];
@@ -41,7 +41,7 @@ export default function create(G) {
   const ambient = new THREE.Color();
   const v = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const fxLight = { sunV: new THREE.Vector3(), sunC: new THREE.Color(), fl: new THREE.Vector4(), w: 1, h: 1 };
-  let warmed = false;
+  let warmed = false, loadMs = 0;
   const lastDir = new THREE.Vector3(0, 1, 0);
   const bolt = { next: 3, t: 9, power: 0, az: 0, a: 0, lit: false };
   // The light that casts the shadows this frame: sun or moon, or a lightning strike.
@@ -146,7 +146,7 @@ export default function create(G) {
     G.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
     if (mats.size === seen) return;
     seen = mats.size;
-    compileAll();
+    const t0 = performance.now(); compileAll(); loadMs += performance.now() - t0;
   }
   function compileAll() {
     G.scene.environment = sky.envMap;
@@ -159,16 +159,18 @@ export default function create(G) {
   // First frame, behind the loading screen: compile everything the scene holds, shown or not, so
   // the first explosion or shower does not stall on a shader.
   function warmUp() {
-    warmed = true;
+    warmed = true; const t0 = performance.now();
     for (const l of G.world.landmarks ?? []) if (FLOODLIT[l.id] && l.w) spillLight(l.x, l.z, { hx: l.w / 2, hz: l.d / 2, heading: ((l.heading ?? 0) * Math.PI) / 180, reach: 26, color: 0xffb978, power: FLOODLIT[l.id] });
     // Tell the light patch which pixels of a person are skin (detail.js names its slot cSlot).
     G.scene.traverse((o) => {
       const m = o.material;
+      if (m) for (const n of [].concat(m)) sky.adopt(n);
       if (m?.name !== 'character' || m.userData.sbSkin || m.defines?.SB_SKIN) return;
       const own = m.onBeforeCompile; m.userData.sbSkin = true;
       m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); if (/\bcSlot\s*=/.test(sh.fragmentShader)) sh.fragmentShader = '#define SB_SKIN ( cSlot < 0.5 ? 1.0 : 0.0 )\n' + sh.fragmentShader; };
     });
     compileAll();
+    loadMs += performance.now() - t0;
   }
 
   // Headlights: a real spot for the player's vehicle; the road shader draws the nearest ten.
@@ -206,6 +208,7 @@ export default function create(G) {
   return {
     name: 'render',
     async init() {
+      const t0 = performance.now();
       renderer = new THREE.WebGLRenderer({ canvas: G.canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, stencil: false });
       renderer.toneMapping = THREE.NoToneMapping; // the composite pass does it, and the sRGB curve
       renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -218,6 +221,7 @@ export default function create(G) {
       glows = createGlows(G);
       particles = createParticles(G);
       decals = createDecals(G);
+      contacts = createContacts(G);
       rain = createRain(G, q);
       G.scene.fog = new THREE.FogExp2(0x888888, 0.001);
       G.scene.background = null;
@@ -261,8 +265,9 @@ export default function create(G) {
       window.addEventListener('resize', resize);
       resize();
       sky.refreshEnv(true);
+      loadMs += performance.now() - t0;
       const early = setInterval(() => { if (warmed) clearInterval(early); else try { precompile(); } catch (e) { clearInterval(early); console.warn('render: early compile', e); } }, 30);
-      G.events.on('explosion', (e) => { G.render.flash(e.x, (e.y ?? 0) + 2, e.z, 0xff8a3a, 2400, 0.6); });
+      G.events.on('explosion', (e) => { G.render.flash(e.x, (e.y ?? 0) + 2, e.z, 0xff8a3a, 2600, 1.1); });
     },
 
     update(dt) {
@@ -281,7 +286,7 @@ export default function create(G) {
       }
     },
 
-    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), glows: glows.count, particles: particles.count, exposure: +sky.exposure.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
+    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), glows: glows.count, particles: particles.count, contacts: contacts.count, loadMs: Math.round(loadMs), exposure: +sky.exposure.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
   };
 
   function render(frameDt) {
@@ -306,7 +311,8 @@ export default function create(G) {
       sky.bolt.set(s, c, bolt.az, zap);
     } else sky.bolt.w = 0;
     G.scene.fog.color.copy(sky.horizon); G.scene.fog.density = S.b[0];
-    hemi.color.copy(sky.hemiSky); hemi.groundColor.copy(sky.hemiGround); hemi.intensity = 0.9;
+    hemi.color.copy(sky.hemiSky); hemi.groundColor.copy(sky.hemiGround); { const k = sky.lightIntensity * Math.max(0, sky.sunDir.y) * 0.085; hemi.groundColor.r += sky.lightColor.r * k; hemi.groundColor.g += sky.lightColor.g * k * 0.92; hemi.groundColor.b += sky.lightColor.b * k * 0.78; } // sunlit streets light the walls in shade
+    hemi.intensity = 0.9;
     ambient.copy(sky.hemiSky).multiplyScalar(1.6).lerp(sky.horizon, 0.3);
     ambient.r += sky.lightColor.r * sky.lightIntensity * 0.12; ambient.g += sky.lightColor.g * sky.lightIntensity * 0.12; ambient.b += sky.lightColor.b * sky.lightIntensity * 0.12;
     const f = flashState;
@@ -323,11 +329,12 @@ export default function create(G) {
     fxLight.w = renderer.domElement.width; fxLight.h = renderer.domElement.height;
     particles.frame(paused ? 0 : Math.min(frameDt, 0.1), ambient, cam, fxLight);
     decals.frame();
+    contacts.frame(cam);
     rain.frame(ambient);
     updateHeadlights();
     updateShadows();
     cam.layers.disable(SHADOW_LAYER);
     if (G.scene.environment !== sky.envMap || frameNo % 30 === 0) sky.refreshEnv();
-    post.render(G.scene, cam, { exposure: sky.exposure, wet: W.wetness, night: G.time.night, time: G.time.t, ssrOn: q !== 'low' && (W.wetness > 0.05 || !!G.world.nearSea) });
+    post.render(G.scene, cam, { exposure: sky.exposure, wet: W.wetness, night: G.time.night, time: G.time.t, aoTaps: gov.scale < 1 ? 5 : 8, ssrOn: q !== 'low' && (W.wetness > 0.05 || !!G.world.nearSea) });
   }
 }
