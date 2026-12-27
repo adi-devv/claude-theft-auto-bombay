@@ -861,3 +861,150 @@ and LANDMARKS owned (`src/render/*`, `src/combat/fx.js`, `src/world/landmarks*.j
   words: fixed and seen working (name the screenshot), not done, API changes, requests.
 - A fix counts only when you have seen it in a screenshot or telemetry from the running game.
 - Never regress: rerun your own suite before reporting and say how many scenarios pass.
+
+## 15. Round 5 brief (every builder reads this and `captures/round-4/CRITIC.md`)
+
+Round 4 scored 4 / 4 / 4 / 5 / 6 / 6 / 6 (mean 5.0; round 3 was 5.1). The mean did not rise.
+Round 5 is driven only by the round 4 critic's list, worst first. Six builders, ownership as
+in 14. The critic judges 960×540 screenshots and telemetry against a shipped AAA open-world
+game: **work on what a screenshot or a telemetry figure will show.** Look at the critic's
+named screenshots in `captures/round-4/` before you start, and re-shoot the same scenario to
+prove each fix.
+
+### 15.1 Tasks by builder (numbers are the critic's defect numbers; do them in this order)
+
+**PEOPLE** (`src/player/*`, `src/camera/*`, `src/ai/crowd.js`, `people.json`)
+1. (1) Characters stop reading as mannequins. In order of visibility: walkers' arms hang at the
+   sides and swing from the shoulder (no arms held out; `people-crowd/crowd-long-lens.png`);
+   nobody barefoot unless meant (sandals, chappals, shoes with soles); hands with a thumb and
+   finger grooves that close round a grip or a handlebar (`closeups-odd/bike-side.png`); eyes
+   with lids, iris and a highlight rather than a painted dot; skin and cloth shaded with soft
+   form (normal variation, cloth folds at elbow, knee and waist, collar and hem geometry),
+   not one flat tone. Three or four gaits (brisk, stroll, heavy, elderly) and body builds.
+   Proof: `people-lineup/faces-close.png`, `people-closeup-night/one-metre.png`,
+   `people-crowd/crowd-long-lens.png`.
+2. (4) Chase camera never lets a prop hide the player's car: sweep the camera arm against
+   props and canopies as well as buildings and pull in or rise, or fade whatever still sits
+   between camera and car (do the test against what `W` already gives; if a prop type is not
+   collidable, list it in your report). Proof: re-shoot `wanted-chase/chase.png` framing with
+   the car in view (the scenario is LIFE's: add your own `people-*` scenario at the same spot).
+3. On-foot feel: sprint about 24–26 km/h; a visible recoil kick and flinch on hit (pose side;
+   PLAY owns the numbers).
+4. Leftovers: trigger finger, scooter hands on the bars, `adoptWeapons` removal, `setFill` not
+   too bright at night, the `f_cLine` shader warning in `detail.js`.
+
+**LOOK** (`src/render/*`, `src/combat/fx.js`, landmark files, `render.json`, `landmarks.json`)
+1. (2) Lighting that grounds things: screen-space ambient occlusion or an equally visible
+   contact-shadow term under cars, people, props and at wall bases (it must show in
+   `closeups-cars/taxi-front.png` and `lm-regal-day/regal.png`), within the frame budget (the
+   dynamic-resolution governor in `src/render/index.js` stays; rain must not get worse than
+   6% late frames). The sky environment map already exists (`G.scene.environment`): make sure
+   it is sharp enough for car paint and glass to show a horizon and sky gradient, and tell
+   VEHICLES and CITY in your report what `envMapIntensity` range works by day and night.
+2. (10) Effects: an explosion with a bright core, rolling dark smoke, flying debris, sparks, a
+   light flash on surroundings and a scorch mark (`r-explosion/boom-mid.png`,
+   `r-explosion-night/night-early.png`); a muzzle flash smaller than a hand, one or two
+   frames, with a brief light; rain as thin, semi-transparent, slightly slanted streaks with
+   splashes on the road, and forked, glowing lightning (`w-storm.png`).
+3. Landmarks the critic marked "no" or "partly", in this order: Ballard Estate (a uniform grey
+   canyon: give it Edwardian stone fronts, corner turrets and the war memorial), Colaba
+   Causeway (arcade, awnings, hawker stalls), Churchgate (the station front), High Court
+   (lighter stone, the two octagonal towers), BMC (body), Nariman Point (distinct towers),
+   Gateway (dome smaller). Cloned Malabar towers get varied heights and crowns.
+4. Shader warm-up must not add to load: measure your share of load and report it.
+
+**CITY** (`src/world/*` except landmarks/lm-*/mapdata/roadnet, `world.json`)
+1. **Load and triangles first:** your `blocks` stage went from 0.4 s to 1.8 s and total load
+   from 6.5 s to 8.5 s; get the world build back under 1 s (cache or merge geometry, avoid
+   per-building canvas work) and report stage times. `soak-regal` is at 1.63 M triangles and
+   `arrest-mission` 1.52 M: the Regal/Causeway area must peak under 1.35 M so the work
+   below fits in 1.5 M.
+2. (3) No copy-paste city: a varied building kit (at least a dozen distinct fronts across Art
+   Deco, Gothic revival, Edwardian stone, chawl, 1970s concrete office, bazaar shop-house),
+   never two identical neighbours, never a row of five clones on Marine Drive
+   (`lm-wankhede-day/wankhede.png`), varied heights and setbacks, no squared-off map edge in
+   `c4-overview.png` or `c4-colaba-shore.png`. Then street clutter that makes it Bombay:
+   hoardings and shop signs, overhead wires and poles, window AC units and grilles, water
+   stains and grime on walls, parked scooters and handcarts, bus stops, post boxes, tarpaulin
+   awnings. Instanced and LOD'd.
+3. (2) Stone and plaster that vary across a wall (several tints, courses, weathering), and
+   trees with a rounded, leafy silhouette and soft alpha edges that hold up at 5 m
+   (`lm-churchgate-day/churchgate.png`).
+4. Small: shopfronts dark after midnight except a few; Cross and Azad maidans readable at
+   street level (railings, goal posts, paths, trees).
+
+**VEHICLES** (`src/vehicles/*`, `drive.json`)
+1. (7) Handling with a breakaway: a tyre model where grip falls off past a slip angle, so a
+   car pushed hard understeers or steps out; lift-off and power oversteer on the rear-drive
+   sports car; a handbrake turn that rotates a sedan about 180° in 1.5 s from 60 km/h and a
+   sports car a little more, and can be caught with opposite lock; body roll to about 4° in a
+   family car at the limit, more in the bus and SUV. Lateral grip about 0.75 g for ordinary
+   cars, 0.9–1.0 g only for sports. Each model has its own character: `sports` and `sports2`
+   must differ in top speed, acceleration and balance; taxi soft and slow to turn in; auto
+   tippy. Scripted driven missions (`driven-*`, PLAY's) must still pass: keep the car easy at
+   moderate inputs and tell PLAY in your report what changed. Record in telemetry and print
+   per model: peak lateral g, drift angle, handbrake yaw in 1.5 s.
+2. (2) Paint and glass that reflect: clearcoat-like paint (low roughness, an environment
+   reflection that shows the sky), glass with a visible sky reflection and tint, chrome trim,
+   matt rubber. `G.scene.environment` exists already. Proof: `closeups-cars/taxi-front.png`,
+   `garage-day/front.png`.
+3. Collision events: one `crash` event per real impact (the crash sound fired 74–76 times in
+   a run with two collisions; if the event is not yours say whose it is).
+4. Leftovers: autorickshaw seat and paint line; wake blobs far astern; train coach closed
+   sides if the coach mesh is yours.
+
+**LIFE** (`src/ai/*` except crowd.js, `life.json`)
+1. (5) Police that are a threat: `rams` is zero in every scenario and `wanted-chase` fails, a
+   regression from round 3 (find the cause first; the 64-vehicle cap, keep-clear zones and the
+   arrest rule all landed last round). Patrol cars pursue, ram, box in and PIT from two stars
+   up, with more force each star; a one-star escape takes about 40 s, not 18. `wanted-chase`
+   passes and `rams` is above zero in `wanted-3` and `wanted-5`.
+2. (5) The world reacts to violence: within about 40 m of gunfire or an explosion, drivers
+   brake and stop, reverse away, or abandon the car and run; nobody cruises between a firing
+   officer and the player (`wanted-3/stars-3.png`). Pedestrians already flee: keep that.
+3. (8) Pedestrians keep personal space: no single file of evenly spaced walkers
+   (`wanted-5/stars-5.png`), no interpenetrating clump at a shelter
+   (`c2-causeway-shop.png`), no eight people at one coordinate (290,−408 in `soak-cst`). Spawn
+   staggered across the pavement width, in ones, pairs and small groups, with a separation
+   force; waiting people stand in a loose queue.
+4. (9) Junction deadlocks: zero force-clears and nothing stationary over 8 s in a ten-minute
+   soak at Regal, CST and Causeway; `soak-regal` passes, with the soak thresholds restored to
+   the stricter earlier form where you can (report both figures). `small-hours` passes (at
+   most 20 vehicles at 3 am).
+5. Train coach closed sides seen from inside if the coach mesh is yours.
+
+**PLAY** (`src/combat/*` except fx.js, `src/missions/*`, `src/ui/*`, `src/audio/*`, `play.json`)
+1. (6) Missions with stages and pressure. Each of the five gets at least three distinct
+   stages and a real way to fail: a timer, a tail that can spot you, pursuers that shoot and
+   ram, an escort that can die, a getaway at three or more stars. Opposition uses cover, aims
+   in bursts and takes the player to below half health on an average run. Mission 1 is no
+   longer a slow delivery. Target 4–8 minutes each. All fifteen `driven-*` runs must still
+   pass: extend the scripted drivers as needed and say what you changed. VEHICLES is changing
+   handling this round (cars will slide when pushed): keep the scripted driver's inputs
+   moderate and expect to retune at integration.
+2. Gunplay feedback: hit markers, a visible recoil kick (about 2–4° for the rifle,
+   recovering), blood or dust puffs at the hit point (guarded calls into LOOK's `fx`),
+   enemies stagger; a rifle kills in three or four hits at 12 m, and the first aimed shot
+   lands.
+3. Bugs: wanted level flickering 0→1 about ten times in 7 s in the finale; mission end
+   markers on the carriageway, not on the kerb by a tree; the red chevron floating over the
+   road in `play-drive-taxi-night`; speedometer clear of the minimap at 640×360; the doubled
+   job ticket in `responsive`; eight BiquadFilter clamp warnings; `standDown()` leaving
+   `mayShoot` set; the `crash` sound limited to real impacts (with VEHICLES).
+4. Capture faults: `wanted-5/stars-5.png` must be taken alive at five stars; driven runs
+   should use default traffic and pedestrian density where they still pass.
+
+### 15.2 Rules this round
+
+- Everything in 12.4, 13.2 and 14.2 holds: your own scratch folder
+  `<scratchpad>/R5/<BUILDER>/`, your own `--out captures/tmp-<builder>` capture folder, only
+  your own files and scenarios, guarded cross-area calls (`G.x?.y?.()`), never trust frame
+  rates from your runs (other builders load the machine), do not commit, do not spawn
+  subagents.
+- Budgets: ≤ 600 draw calls, ≤ 1.5 M triangles, ≤ 40 shader programs (35 used), load ≤ 8 s
+  (now 8.5 s: nobody may add load time; say what your change costs).
+- Token budget about 250k each; stop and report when you reach it. Report in at most 300
+  words: fixed and seen working (name the screenshot or figure), not done, API changes,
+  requests to other builders.
+- A fix counts only when you have seen it in a screenshot or telemetry from the running game.
+- Never regress: rerun your own suite before reporting and say how many scenarios pass.
