@@ -22,6 +22,9 @@
      "eval": "window.__row=(names,z0,back)=>{const G=__game.G,P=G.player.pos;(window.__ch||[]).forEach(c=>c.dispose());window.__ch=names.map((o,i)=>{const c=G.characters.create({seed:100+i*17,outfit:o});c.setPose(P.x+(i-(names.length-1)/2)*0.78,G.world.groundY(P.x,P.z-z0)||0.15,P.z-z0,back||Math.PI);c.play('idle',{fade:0});c.update(0.1,0);return c;});};window.__cam=(d,h,p,f)=>{const P=__game.G.player.pos;__game.debug.cam(P.x,(__game.G.world.groundY(P.x,P.z)||0.15)+h,P.z-9+d,0,p,f)};__game.G.player.character.root.visible=true;1"
     },
     {
+     "eval": "__game.G.scene.traverse(o=>{if(/pickup/.test(o.name)||(o.isInstancedMesh&&o.instanceMatrix.count===90))o.layers.set(7)}),1"
+    },
+    {
      "wait": 9000
     },
     {
@@ -108,6 +111,24 @@
     },
     {
      "shot": "faces-close"
+    },
+    {
+     "eval": "__row(['jeansW'],9,Math.PI*0.86);__cam(0.62,1.6,0,40);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "face-woman"
+    },
+    {
+     "eval": "__row(['tee'],9,Math.PI*0.62);__cam(0.62,1.6,0,40);1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "face-side"
     }
    ]
   },
@@ -683,7 +704,7 @@
   },
   {
    "name": "people-train",
-   "about": "Board a local at a platform with E, ride it, look round with C, get off with E.",
+   "about": "Board a local at a platform with E, ride in the doorway, sit by the window and look from outside with C, get off with E.",
    "params": {
     "pos": "churchgate",
     "time": 9,
@@ -718,7 +739,7 @@
      "wait": 700
     },
     {
-     "shot": "inside"
+     "shot": "seated"
     },
     {
      "key": "KeyC"
@@ -727,7 +748,7 @@
      "wait": 700
     },
     {
-     "shot": "over"
+     "shot": "outside"
     },
     {
      "key": "KeyC"
@@ -748,71 +769,6 @@
     },
     {
      "shot": "off"
-    }
-   ]
-  },
-  {
-   "name": "people-aim",
-   "about": "Both hands on the gun, from behind and from the side; a fist and a hit.",
-   "params": {
-    "pos": "promenade",
-    "time": 15,
-    "traffic": 0,
-    "peds": 0,
-    "hud": 0
-   },
-   "steps": [
-    {
-     "wait": 1200
-    },
-    {
-     "eval": "(()=>{const G=__game.G,P=G.player;Object.assign(P.weapons.rifle,{owned:true,ammo:90,clip:30});Object.assign(P.weapons.pistol,{owned:true,ammo:90,clip:12});P.weapon='rifle';})(),1"
-    },
-    {
-     "mouse": {
-      "down": "right"
-     }
-    },
-    {
-     "wait": 900
-    },
-    {
-     "shot": "rifle-behind"
-    },
-    {
-     "eval": "window.__sd=(a,d,h)=>{const P=__game.G.player,y=P.heading+a;__game.debug.cam(P.pos.x+Math.sin(y)*d,P.pos.y+h,P.pos.z-Math.cos(y)*d,(y+Math.PI)*180/Math.PI,-3,42)};__sd(-0.9,1.9,1.45);1"
-    },
-    {
-     "wait": 300
-    },
-    {
-     "shot": "rifle-side"
-    },
-    {
-     "eval": "__game.G.player.weapon='pistol',1"
-    },
-    {
-     "wait": 500
-    },
-    {
-     "shot": "pistol-side"
-    },
-    {
-     "mouse": {
-      "up": "right"
-     }
-    },
-    {
-     "wait": 700
-    },
-    {
-     "eval": "__sd(-1.2,2.2,1.4),1"
-    },
-    {
-     "wait": 300
-    },
-    {
-     "shot": "relaxed"
     }
    ]
   },
@@ -980,6 +936,254 @@
     },
     {
      "shot": "cst-3"
+    }
+   ]
+  },
+  {
+   "name": "people-aim",
+   "about": "Both hands on the pistol, shotgun and carbine, over the shoulder and from the side; then the relaxed carry.",
+   "params": {
+    "pos": "promenade",
+    "time": 15,
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player;for(const [k,c] of [['rifle',30],['shotgun',6],['pistol',12]])Object.assign(P.weapons[k],{owned:true,ammo:90,clip:c});P.weapon='rifle';})(),1"
+    },
+    {
+     "eval": "window.__sd=(a,d,h,f,p)=>{const P=__game.G.player,y=P.heading+a;__game.debug.cam(P.pos.x+Math.sin(y)*d,P.pos.y+h,P.pos.z-Math.cos(y)*d,(y+Math.PI)*180/Math.PI,p??-3,f??42)};1"
+    },
+    {
+     "eval": "window.__share=()=>{const G=__game.G,c=G.camera,ch=G.player.character;c.updateMatrixWorld(true);let x0=9,x1=-9,y0=9,y1=-9;const v=c.position.clone();for(let i=0;i<17;i++){v.setFromMatrixPosition(ch.rig.bones[i].matrixWorld).project(c);const q=0.1/(Math.tan(c.fov*0.00873)*c.position.distanceTo(ch.root.position));x0=Math.min(x0,v.x-q/c.aspect);x1=Math.max(x1,v.x+q/c.aspect);y0=Math.min(y0,v.y-q);y1=Math.max(y1,v.y+q)}const k=(a)=>Math.max(-1,Math.min(1,a));return +((k(x1)-k(x0))*(k(y1)-k(y0))/4).toFixed(3)};1"
+    },
+    {
+     "mouse": {
+      "down": "right"
+     }
+    },
+    {
+     "wait": 600
+    },
+    {
+     "eval": "__game.debug.cam&&(__game.G.debugCam=null,__game.G.player.weapon='rifle'),1"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "shot": "rifle-behind"
+    },
+    {
+     "eval": "__share()",
+     "as": "rifle-share"
+    },
+    {
+     "assert": "__share()<=0.167",
+     "msg": "rifle: the player's bounding box is at most a sixth of the frame"
+    },
+    {
+     "eval": "__sd(-0.95,1.7,1.5,40),1"
+    },
+    {
+     "wait": 250
+    },
+    {
+     "shot": "rifle-side"
+    },
+    {
+     "eval": "__game.debug.cam&&(__game.G.debugCam=null,__game.G.player.weapon='shotgun'),1"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "shot": "shotgun-behind"
+    },
+    {
+     "eval": "__share()",
+     "as": "shotgun-share"
+    },
+    {
+     "assert": "__share()<=0.167",
+     "msg": "shotgun: the player's bounding box is at most a sixth of the frame"
+    },
+    {
+     "eval": "__sd(-0.95,1.7,1.5,40),1"
+    },
+    {
+     "wait": 250
+    },
+    {
+     "shot": "shotgun-side"
+    },
+    {
+     "eval": "__game.debug.cam&&(__game.G.debugCam=null,__game.G.player.weapon='pistol'),1"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "shot": "pistol-behind"
+    },
+    {
+     "eval": "__share()",
+     "as": "pistol-share"
+    },
+    {
+     "assert": "__share()<=0.167",
+     "msg": "pistol: the player's bounding box is at most a sixth of the frame"
+    },
+    {
+     "eval": "__sd(-0.95,1.7,1.5,40),1"
+    },
+    {
+     "wait": 250
+    },
+    {
+     "shot": "pistol-side"
+    },
+    {
+     "eval": "__sd(-0.5,0.95,1.52,40),1"
+    },
+    {
+     "wait": 250
+    },
+    {
+     "shot": "grip"
+    },
+    {
+     "eval": "__sd(1.0,1.2,1.5,40),1"
+    },
+    {
+     "wait": 250
+    },
+    {
+     "shot": "grip-right"
+    },
+    {
+     "mouse": {
+      "up": "right"
+     }
+    },
+    {
+     "eval": "__game.G.player.weapon='rifle',1"
+    },
+    {
+     "wait": 800
+    },
+    {
+     "eval": "__sd(-0.6,2.2,1.4),1"
+    },
+    {
+     "wait": 250
+    },
+    {
+     "shot": "relaxed"
+    }
+   ]
+  },
+  {
+   "name": "people-aim-night",
+   "about": "Aiming at night: the player keeps a readable shape.",
+   "params": {
+    "pos": "ballard",
+    "time": 22,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(()=>{const G=__game.G,P=G.player;for(const [k,c] of [['rifle',30],['shotgun',6],['pistol',12]])Object.assign(P.weapons[k],{owned:true,ammo:90,clip:c});P.weapon='rifle';})(),1"
+    },
+    {
+     "mouse": {
+      "down": "right"
+     }
+    },
+    {
+     "wait": 900
+    },
+    {
+     "shot": "aim-night"
+    }
+   ]
+  },
+  {
+   "name": "people-helmet",
+   "about": "Riding a scooter: the helmet goes on with the riding pose.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "veh": "scooter",
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "window.__sd=(a,d,h,f,p)=>{const P=__game.G.player,y=P.heading+a;__game.debug.cam(P.pos.x+Math.sin(y)*d,P.pos.y+h,P.pos.z-Math.cos(y)*d,(y+Math.PI)*180/Math.PI,p??-3,f??42)};1"
+    },
+    {
+     "shot": "behind"
+    },
+    {
+     "eval": "__sd(-0.6,2.1,1.5),1"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "front"
+    },
+    {
+     "assert": "__game.G.player.character.lid&&__game.G.player.character.lid.visible",
+     "msg": "the rider wears a helmet"
+    }
+   ]
+  },
+  {
+   "name": "people-roadblock-camera",
+   "about": "Stopped with a car against the back bumper and one across the front: the chase camera rises over the roof.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "veh": "sedan",
+    "traffic": 0,
+    "peds": 0,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(()=>{const G=__game.G,v=G.player.vehicle,h=v.heading,f=(d,a)=>G.vehicleSys.spawn('sedan',v.pos.x+Math.sin(h)*d,v.pos.z-Math.cos(h)*d,h+a,{parked:true});f(-4.7,0);f(4,1.57)})(),1"
+    },
+    {
+     "wait": 1800
+    },
+    {
+     "shot": "blocked"
+    },
+    {
+     "eval": "__game.G.cameraSys.position.y-__game.G.player.vehicle.pos.y",
+     "as": "camera-height"
+    },
+    {
+     "assert": "(()=>{const G=__game.G,p=G.cameraSys.position;return !G.vehicles.some(v=>{const dx=p.x-v.pos.x,dz=p.z-v.pos.z,c=Math.cos(v.heading),s=Math.sin(v.heading);return Math.abs(dx*c+dz*s)<v.hx+0.1&&Math.abs(-dx*s+dz*c)<v.hz+0.1&&p.y<v.pos.y+v.spec.height+0.15})})()",
+     "msg": "the chase camera is not inside or against any car"
     }
    ]
   }

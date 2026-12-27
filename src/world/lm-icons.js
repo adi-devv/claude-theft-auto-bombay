@@ -71,7 +71,7 @@ I.gateway = (g, k, l, box) => {
     // Great arch in three stepped orders.
     g.mat('plain', C).archPanel(-8.6, 8.6, 0, B, 11.2, 9.3, 0.74, -Z, 0.9, 5, 12);
     g.mat('plain', T).archPanel(-7.0, 7.0, 0, 19.2, 10.2, 9.3, 0.74, -Z + 0.9, 0.7, 5, 12);
-    g.mat('plain', D).archPanel(-6.4, 6.4, 0, 19.0, 9.2, 9.3, 0.74, -Z + 1.6, 1.8, 5, 12);
+    g.mat('plain', D).archPanel(-6.4, 6.4, 0, 19.0, 9.2, 9.3, 0.74, -Z + 1.6, 1.8, 5, 12, true); g.mat('plain', D).archPanel(-8.6, 8.6, 0, 19, 9.2, 9.3, 0.74, -Z + 3.38, 0.02, 5, 12, true);
     // Label mould over the arch, the inscription tablet and the pierced frieze.
     g.mat('plain', T); band(-7.3, 7.3, 17.4, -Z); band(-7.3, 7.3, 19.4, -Z);
     g.mat('jali', J).wall(-3.4, -Z - 0.06, -7.2, -Z - 0.06, 17.9, 19.35, 4, 1).wall(7.2, -Z - 0.06, 3.4, -Z - 0.06, 17.9, 19.35, 4, 1);
@@ -80,7 +80,7 @@ I.gateway = (g, k, l, box) => {
     for (const s of [-1, 1]) {
       const m = s * A, x0 = m - 3.7, x1 = m + 3.7, z = -Z + 1.0;
       g.mat('plain', C).archPanel(x0, x1, 0, 13.4, 4.6, 5.4, 0.74, z, 1.0, 5, 9);
-      g.mat('plain', T).archPanel(x0 + 0.6, x1 - 0.6, 0, 12.8, 3.9, 5.4, 0.74, z + 1.0, 1.3, 5, 9);
+      g.mat('plain', T).archPanel(x0 + 0.6, x1 - 0.6, 0, 12.8, 3.9, 5.4, 0.74, z + 1.0, 1.3, 5, 9, true);
       g.mat('plain', T); band(x0, x1, 10.0, z); band(x0, x1, 12.5, z, 0.35); band(x0, m - 2.5, 2.0, z); band(m + 2.5, x1, 2.0, z);
       g.mat('jali', J).wall(x1 - 0.3, z - 0.06, x0 + 0.3, z - 0.06, 10.45, 12.45, 6, 1);
       g.mat('plain', D); for (const x of [m - 3.2, m + 3.2]) g.box(x - 0.3, 0, z - 0.28, x + 0.3, 10, z, 5, { back: false });
@@ -90,7 +90,7 @@ I.gateway = (g, k, l, box) => {
   }
   for (const s of [-1, 1]) { // end walls
     g.push(s * W, 0, 0, s < 0 ? -Math.PI / 2 : Math.PI / 2);
-    g.mat('plain', C).archPanel(-Z + 1, Z - 1, 0, 13.4, 6.6, 5.6, 0.74, 0, 2.0, 5, 9); g.mat('plain', T); band(-Z + 1, Z - 1, 10.4, 0); band(-Z + 1, Z - 1, 12.5, 0, 0.35); g.mat('jali', J).wall(6.6, -0.06, -6.6, -0.06, 10.85, 12.45, 8, 1);
+    g.mat('plain', C).archPanel(-Z + 1, Z - 1, 0, 13.4, 6.6, 5.6, 0.74, 0, 2.0, 5, 9, true); g.mat('plain', T); band(-Z + 1, Z - 1, 10.4, 0); band(-Z + 1, Z - 1, 12.5, 0, 0.35); g.mat('jali', J).wall(6.6, -0.06, -6.6, -0.06, 10.85, 12.45, 8, 1);
     g.pop();
     g.mat('plain', C).wall(s * 8.6, s < 0 ? -Z : Z, s * 8.6, s < 0 ? Z : -Z, 12.8, B, 5, 1.6); g.mat('plain', D).ceil(s < 0 ? -W : 8.6, -Z + 1, s < 0 ? -8.6 : W, Z - 1, 12.6);
   }
@@ -102,9 +102,9 @@ I.gateway = (g, k, l, box) => {
     merlons(-W - 0.4, -10.4, 13.9, s * (Z - 0.6), 1.3); merlons(10.4, W + 0.4, 13.9, s * (Z - 0.6), 1.3); merlons(-7.4, 7.4, B + 0.55, s * (Z + 0.5), 1.35);
     g.push(s * (W + 0.4), 0, 0, Math.PI / 2); merlons(-Z + 0.6, Z - 0.6, 13.9, 0, 1.3); g.pop(); g.push(s * 9.1, 0, 0, Math.PI / 2); merlons(-Z + 1.4, Z - 1.4, B + 0.55, 0, 1.35); g.pop();
   }
-  // Low central dome: just its cap clears the parapet.
-  g.mat('jali', J).prism(0, 0, 5.4, 20.7, 22.0, 16, 1, 1, 0); g.mat('plain', T).lathe(0, 0, [[5.4, 21.9], [5.8, 22], [5.8, 22.3], [5.1, 22.4]], 32, 12);
-  g.mat('smooth', '#f3d5a6').dome(0, 0, 5.1, 22.3, { squash: 0.52, seg: 28, ribs: 16, rows: 8, finial: 1.1 });
+  // The central dome on a pierced drum, clear of the parapet and higher than the turrets.
+  g.mat('jali', J).prism(0, 0, 6.3, 20.7, 23.9, 16, 1, 1, 0); g.mat('plain', T).lathe(0, 0, [[6.3, 23.7], [7.0, 23.9], [7.0, 24.3], [6.1, 24.5]], 32, 12);
+  g.mat('smooth', '#f3d5a6').dome(0, 0, 6.1, 24.4, { squash: 0.86, bulge: 0.05, seg: 28, ribs: 16, rows: 9, finial: 2.2 });
   // Four engaged turrets, banded and niched, each ending in a small open kiosk.
   for (const x of [-E, E]) for (const z of [-Z - 0.2, Z + 0.2]) {
     g.mat('plain', C).prism(x, z, 1.75, 0, 21.4, 8, 0.4, 5);
@@ -123,8 +123,8 @@ I.gateway = (g, k, l, box) => {
 
 // ---------- Flora Fountain and the Hutatma Chowk memorial ----------
 I.flora_fountain = (g, k, l, box) => {
-  const W = '#f7f0df', P = '#e2dac7', S = '#fffaf0';
-  g.flood(0.32, 1);
+  const W = '#d3c9b4', P = '#b3a995', S = '#e6dcc6';
+  g.flood(0.2, 1);
   g.mat('plain', P); g.prism(0, 0, 9.0, 0, 0.3, 16, 1, 0.1); g.prism(0, 0, 8.2, 0.3, 0.6, 16, 1, 0.1);
   g.mat('plain', W).lathe(0, 0, [[6.6, 0.6], [6.75, 0.9], [6.45, 1.3], [6.9, 1.5], [6.9, 1.7], [6.35, 1.7], [6.3, 1.2]], 40, 16);
   g.mat('smooth', '#4f8a92').lathe(0, 0, [[6.35, 1.4], [0, 1.42]], 32, 6);
@@ -273,7 +273,7 @@ export function blackHorse(g, colliders, x, z, heading, night) {
   g.mat('steps', '#d8d0c0').box(-2.7, 0, -3.6, 2.7, 0.22, 3.6, 3); g.mat('plain', '#e8dfca').box(-2.2, 0.22, -3.1, 2.2, 0.6, 3.1, 3).box(-1.35, 0.6, -2.3, 1.35, 4.3, 2.3, 4).box(-1.65, 4.3, -2.6, 1.65, 4.6, 2.6, 4, { bottom: true });
   g.mat('smooth', '#5b4a2c').box(-0.9, 1.7, -2.36, 0.9, 2.8, -2.3, 2);
   g.flood(0); g.mat('panel', '#ffd9a0', { lit: 1 }); for (const s of [-1, 1]) for (const e of [-1.6, 0, 1.6]) g.cbox(s * 2.45, 0.22, e, 0.3, 0.18, 0.5, 1);
-  g.flood(1, 1).push(0, 4.6, 0).mat('smooth', '#56525b'); horse(g, 2.05); g.pop(); g.flood(0);
+  g.flood(1, 1).push(0, 4.6, 0).mat('smooth', '#6e6974'); horse(g, 2.05); g.pop(); g.flood(0);
   for (const s of [-1, 1]) { const c = Math.cos(heading), q = Math.sin(heading); night?.glow(x + s * 2.5 * c, 0.6, z + s * 2.5 * q, 0xffd090, 1.2, 0.6); night?.lamp(x + s * 3.4 * c, z + s * 3.4 * q, 0.35); }
   colliders.addBox(x, z, 2.2, 3.1, heading, { y1: 4.6, tag: 'statue' });
 }

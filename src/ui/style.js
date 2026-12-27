@@ -26,6 +26,8 @@ export const CSS = `
 .bar i { display: block; height: .5em; margin-top: .15em; background: #ffffff26; width: 100%; max-width: 17em; position: relative; }
 .bar i b { position: absolute; inset: 0; transform-origin: 0 50%; background: ${C.lamp}; }
 .bar i::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1.5px), ${C.ink} calc(5% - 1.5px) 5%); }
+.toasts.top { position: fixed; left: 50%; top: 1.5em; transform: translateX(-50%); max-width: 26em; align-items: center; }
+.hud.hush > * { visibility: hidden; }
 .toast { align-self: flex-start; background: ${C.ink}e0; padding: .42em .95em .45em .8em; font-size: 1.12em; font-weight: 600; border-left: .22em solid ${C.sea}; animation: slideR .25s cubic-bezier(.2,.8,.2,1); transition: opacity .3s; }
 .toast.cash { border-color: ${C.leaf}; color: #c9f5c4; } .toast.bad { border-color: ${C.hibiscus}; } .toast.good { border-color: ${C.lamp}; } .toast.out { opacity: 0; }
 
@@ -93,7 +95,7 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 /* --- wasted / nabbed --- */
 .fade { position: absolute; inset: 0; background: #0a070e; opacity: 0; pointer-events: none; }
 .down { position: absolute; inset: 0; display: none; pointer-events: none; } .down.on { display: block; animation: fadeIn .5s; }
-.down .wash { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 35%, #0a070ed9 105%), linear-gradient(#0a070e00 55%, #0a070ecc); backdrop-filter: saturate(.12) contrast(1.15); animation: drain 1.6s ease-out both; }
+.down .wash { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 35%, #0a070ed9 105%), linear-gradient(#0a070e00 55%, #0a070ecc); backdrop-filter: saturate(.12) brightness(.62) contrast(1.05); animation: drain 1.6s ease-out both; }
 .down.wasted .wash { background-color: #5a0d1230; } .down.busted .wash { background-color: #10275c40; }
 .down .txt { position: absolute; left: 8%; bottom: 15%; } .down h1 { margin: 0; font-size: 8.4em; line-height: .86; letter-spacing: -.03em; font-weight: 700; animation: slideR .7s 1.1s cubic-bezier(.16,.9,.25,1) both; }
 .down p { font-size: 1.7em; margin: .7em 0 0; font-weight: 500; color: ${C.cream}; animation: fadeIn .6s 1.7s both; } .down.wasted h1 { color: #ff8274; } .down.busted h1 { color: #9cc0ff; }
@@ -135,7 +137,7 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 .title .foot { position: absolute; left: 0; right: 0; bottom: 4%; padding: 0 6%; text-align: center; font-size: 1.12em; color: ${C.dim}; }
 
 @keyframes slideR { from { transform: translateX(-2em); opacity: 0; } }
-@keyframes drain { 0% { background-color: #c0101099; backdrop-filter: saturate(1.4) contrast(1.3); } 25% { background-color: #5a0d1250; } }
+@keyframes drain { 0% { background-color: #c0101099; backdrop-filter: saturate(1.4) brightness(.8) contrast(1.05); } 25% { background-color: #5a0d1250; } }
 @keyframes fadeIn { from { opacity: 0; } }
 @keyframes rise { 0% { opacity: 0; transform: translateY(.5em); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-.3em); } }
 @keyframes beaconA { 0% { color: ${C.hibiscus}; } 50% { color: #4d8dff; } }

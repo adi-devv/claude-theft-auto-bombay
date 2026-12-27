@@ -1,7 +1,7 @@
 // Hero landmarks. Each is written into its own Geo (one mesh, one draw call) in local space:
 // +X right, front facade faces −Z, origin at the footprint centre, y = 0 at footpath level.
 import { Geo, rgb } from './geo.js';
-import { H, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
+import { H, arcadeBlock, giantWheel, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
 import { I, blackHorse, wellington, portMemorial, gatehouse, runFountains } from './lm-icons.js';
 
 // ---------- shared vocabulary ----------
@@ -220,35 +220,45 @@ B.police_hq = (g, k, l, box) => {
 };
 
 B.rajabai = (g, k, l, box) => {
-  const S = '#c8ae7e', T = '#e0cfa6'; g.flood(0.9, 6);
-  // Porch and square shaft.
-  for (let t = 0; t < 4; t++) { g.push(0, 0, 0, (t * Math.PI) / 2); g.mat('banded', S).archPanel(-7, 7, 0, 13, 6.6, 5.4, 0.9, -7.2, 1.6, 4, 7); g.mat('gothic', S, { lit: 0.25, seed: t }).wall(6, -6, -6, -6, 13, 46, 2, 5); g.mat('ashlar', T); for (const y of [13, 20, 27, 34, 41]) g.box(-6.4, y, -6.5, 6.4, y + 0.5, -5.8, 3, { bottom: true }); g.pop(); }
-  g.mat('ashlar', S).floor(-7.2, -7.2, 7.2, 7.2, 13); for (const x of [-7, 7]) for (const z of [-7, 7]) k.pinnacle(x, z, 13, 6.5, T, 1.2);
-  for (const x of [-6, 6]) for (const z of [-6, 6]) { g.mat('ashlar', S).prism(x, z, 1.35, 0, 52, 8, 0.4, 12); g.mat('ashlar', T).spire(x, z, 1.5, 52, 6, 8); }
-  // Belfry with the four dials.
-  k.mass(-5.7, -5.7, 5.7, 5.7, 46, 57, 'ashlar', S, { bw: 4, fh: 4 }); for (let t = 0; t < 4; t++) { const a = (t * Math.PI) / 2; k.clock(Math.sin(a) * 5.95, 51.6, -Math.cos(a) * 5.95, 3.1, a); g.push(0, 0, 0, a); g.mat('ashlar', T).gable(-4.4, -6.1, 4.4, -5, 57, 5, 'z', 4, true); g.pop(); }
-  k.cornice(-5.7, -5.7, 5.7, 5.7, 45.6, 0.7, 0.7, T, 'ashlar'); k.cornice(-5.7, -5.7, 5.7, 5.7, 56.6, 0.7, 0.8, T, 'ashlar');
-  // Octagonal lantern, ringed by figures, and the spire.
-  g.mat('gothic', S, { lit: 0.9, seed: 4 }).prism(0, 0, 4.7, 57, 68, 8, 1, 2); g.mat('ashlar', T).prism(0, 0, 5.3, 67.6, 68.5, 8, 1, 0.3); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; k.statue(Math.sin(a) * 5.4, 60, Math.cos(a) * 5.4, 2.6, T, false); k.pinnacle(Math.sin(a) * 5, Math.cos(a) * 5, 68.2, 4.4, T, 0.7); }
-  g.mat('gothic', S, { lit: 0.7 }).prism(0, 0, 3.2, 68.5, 72.5, 8, 0.7, 1); g.mat('ashlar', T).spire(0, 0, 3.6, 72.5, 12.5, 8); g.mat('metal', '#d8c078').cbox(0, 84.4, 0, 0.14, 2, 0.14, 2);
-  box(0, 0, 7.2, 7.2, 60);
+  const S = '#c8ae7e', T = '#e0cfa6', R = 4.2, q = (f) => { for (let t = 0; t < 4; t++) { g.push(0, 0, 0, (t * Math.PI) / 2); f(t); g.pop(); } }; g.flood(0.9, 6);
+  // Square carriage porch, wider than the shaft that rises out of it.
+  q(() => { g.mat('banded', S).archPanel(-6.6, 6.6, 0, 12, 6.2, 5.2, 0.9, -6.8, 1.6, 4, 7); g.mat('ashlar', T).gable(-4.2, -7.0, 4.2, -4, 12, 4.6, 'z', 4, true); });
+  g.mat('ashlar', S).floor(-6.8, -6.8, 6.8, 6.8, 12); for (const x of [-6.4, 6.4]) for (const z of [-6.4, 6.4]) k.pinnacle(x, z, 12, 8, T, 1.3);
+  // The shaft, much slimmer than the porch: pairs of tall lancets between string courses.
+  q((t) => {
+    g.mat('gothic', S, { lit: 0.25, seed: t }).wall(R, -R, -R, -R, 12, 51, 2, 5); g.mat('ashlar', T); for (const y of [20, 28, 36, 44]) g.box(-R - 0.3, y, -R - 0.4, R + 0.3, y + 0.5, -R + 0.2, 3, { bottom: true });
+    g.mat('ashlar', S).box(-0.35, 12, -R - 0.45, 0.35, 50, -R, 3, { back: false });
+  });
+  for (const x of [-R, R]) for (const z of [-R, R]) { g.mat('ashlar', S).prism(x, z, 0.95, 12, 64, 8, 0.4, 12); g.mat('ashlar', T).spire(x, z, 1.25, 64, 7.5, 8); }
+  // Belfry with the four dials, each under its own steep gable.
+  k.cornice(-R, -R, R, R, 50.6, 0.8, 0.9, T, 'ashlar'); k.mass(-R, -R, R, R, 51, 62, 'ashlar', S, { bw: 4, fh: 4 });
+  q(() => { g.mat('ashlar', T).gable(-3.5, -R - 0.5, 3.5, -R + 1, 62, 5.5, 'z', 4, true); k.pinnacle(0, -R - 0.2, 67, 2.6, T, 0.5); k.clock(0, 56.6, -R - 0.3, 3.0); });
+  k.cornice(-R, -R, R, R, 61.6, 0.7, 0.9, T, 'ashlar');
+  // Octagonal lantern in two stages, ringed by figures and pinnacles, then the needle.
+  g.mat('gothic', S, { lit: 0.9, seed: 4 }).prism(0, 0, 3.7, 62, 72, 8, 1, 2); g.mat('ashlar', T).prism(0, 0, 4.3, 71.7, 72.5, 8, 1, 0.3);
+  for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; k.statue(Math.sin(a) * 4.2, 65, Math.cos(a) * 4.2, 2.6, T, false); k.pinnacle(Math.sin(a) * 3.9, Math.cos(a) * 3.9, 72.2, 4.6, T, 0.6); }
+  g.mat('gothic', S, { lit: 0.7 }).prism(0, 0, 2.5, 72.5, 77, 8, 0.7, 1); g.mat('ashlar', T).prism(0, 0, 2.9, 76.8, 77.4, 8, 1, 0.3); g.spire(0, 0, 2.7, 77.4, 15, 8); g.mat('metal', '#d8c078').cbox(0, 91.8, 0, 0.14, 2.4, 0.14, 2);
+  box(0, 0, 6.8, 6.8, 60);
 };
 
 B.highcourt = (g, k, l, box) => {
-  const S = '#77716a', T = '#c9bb9b'; g.flood(0.62, 6);
+  const S = '#6b665f', T = '#d6c8a8', SL = '#4d5257'; g.flood(0.62, 6);
   k.mass(-55, -14, 55, 16, 0, 22, 'gothic', S, { bw: 4.2, fh: 5.5, lit: 0.36, seed: 6, front: false, roof: null });
   // Pale-trimmed galleries, floor on floor.
   for (const [a, b] of [[-46, -13], [13, 46]]) { k.arches(a, b, 0, 6.2, 8, -17, { col: S, layer: 'ashlar', depth: 0.9, back: 2 }); g.mat('verandah', S, { lit: 0.5, seed: 9 }).wall(b, -16, a, -16, 6.4, 22, 8, 3); g.mat('ashlar', T); for (const y of [6, 11.4, 16.6, 21.7]) g.box(a, y, -17.3, b, y + 0.45, -14, 3, { back: false, bottom: true }); g.mat('roof', '#8f877a').floor(a, -17, b, -14, 22); for (let x = a + 2; x < b; x += 4.1) k.pinnacle(x, -16.8, 22.1, 3, T, 0.5); }
-  g.flood(0.28, 6); g.mat('tiles', '#b98774').hip(-55, -14, 55, 16, 22.2, 11, 9.5, 3, 0.5); g.flood(0.62, 6);
+  g.flood(0.28, 6); g.mat('ribs', SL).hip(-55, -14, 55, 16, 22.2, 11, 9.5, 3, 0.5); g.flood(0.62, 6);
   for (const x of [-32, 32]) { g.mat('gothic', S, { lit: 0.4 }).box(x - 2.6, 21, -14.6, x + 2.6, 27, -8, 5, { top: false }); g.mat('ashlar', S).gable(x - 2.9, -14.9, x + 2.9, -5, 27, 5, 'z', 4, true); }
   for (const s of [-1, 1]) { // end pavilions
-    k.mass(s * 50.5 - 5, -19, s * 50.5 + 5, 16, 0, 25, 'gothic', S, { bw: 5, fh: 6.2, lit: 0.36, seed: 3 }); g.mat('tiles', '#b98774').hip(s * 50.5 - 5, -19, s * 50.5 + 5, 16, 25, 9, 4.6, 3, 0.4); for (const x of [-5, 5]) k.turret(s * 50.5 + x, -19, 1.4, 0, 28, { col: S, capH: 6, capCol: T, capLayer: 'ashlar' });
+    k.mass(s * 50.5 - 5, -19, s * 50.5 + 5, 16, 0, 25, 'gothic', S, { bw: 5, fh: 6.2, lit: 0.36, seed: 3 }); g.mat('ribs', SL).hip(s * 50.5 - 5, -19, s * 50.5 + 5, 16, 25, 9, 4.6, 3, 0.4); for (const x of [-5, 5]) k.turret(s * 50.5 + x, -19, 1.4, 0, 28, { col: S, capH: 6, capCol: T, capLayer: 'ashlar' });
   }
   // Two octagonal towers with conical caps beside the central tower.
-  for (const x of [-12.5, 12.5]) { g.mat('gothic', S, { lit: 0.4, seed: 4 }).prism(x, -16.4, 3.5, 0, 35, 8, 0.7, 6); for (const y of [11, 22, 34.6]) g.mat('ashlar', T).prism(x, -16.4, 3.95, y, y + 0.55, 8, 0.6, 0.2); g.mat('ribs', '#8c8378').spire(x, -16.4, 3.9, 35.2, 11, 8); g.mat('metal', '#cfc4a4').cbox(x, 46, -16.4, 0.12, 2, 0.12, 2); }
-  k.mass(-9, -18, 9, 4, 0, 40, 'gothic', S, { bw: 4.5, fh: 6.6, lit: 0.4, seed: 12, front: false, roof: null }); g.mat('gothic', S, { lit: 0.55, seed: 8 }).wall(9, -18, -9, -18, 10, 40, 4, 4.5); k.arches(-9, 9, 0, 10, 3, -18.8, { col: S, layer: 'ashlar', depth: 1, k: 0.9 });
-  for (const y of [10, 23, 39.4]) k.cornice(-9, -18, 9, 4, y, 0.6, 0.5, T, 'ashlar'); for (const x of [-9, 9]) for (const z of [-18, 4]) k.turret(x, z, 1.5, 24, 43, { col: S, capH: 6, capCol: T, capLayer: 'ashlar' }); k.parapet(-9, -18, 9, 4, 40, 1.4, T);
-  g.flood(0.4, 6); g.mat('tiles', '#b98774').hip(-8.2, -17.2, 8.2, 3.2, 40.4, 13, 7.4, 3); k.statue(0, 53.2, -7, 2.4, T);
+  for (const x of [-12.5, 12.5]) { g.mat('gothic', S, { lit: 0.4, seed: 4 }).prism(x, -16.4, 3.5, 0, 35, 8, 0.7, 6); for (const y of [11, 22, 34.6]) g.mat('ashlar', T).prism(x, -16.4, 3.95, y, y + 0.55, 8, 0.6, 0.2); g.mat('ashlar', T).spire(x, -16.4, 3.9, 35.2, 12, 8); k.statue(x, 46.4, -16.4, 2.8, T); }
+  k.mass(-9, -18, 9, 4, 0, 44, 'gothic', S, { bw: 4.5, fh: 6.6, lit: 0.4, seed: 12, front: false, roof: null }); g.mat('gothic', S, { lit: 0.55, seed: 8 }).wall(9, -18, -9, -18, 10, 44, 4, 5); k.arches(-9, 9, 0, 10, 3, -18.8, { col: S, layer: 'ashlar', depth: 1, k: 0.9 });
+  for (const y of [10, 23, 43.4]) k.cornice(-9, -18, 9, 4, y, 0.6, 0.5, T, 'ashlar'); for (const x of [-9, 9]) for (const z of [-18, 4]) k.turret(x, z, 1.5, 24, 47, { col: S, capH: 6, capCol: T, capLayer: 'ashlar' }); k.parapet(-9, -18, 9, 4, 44, 1.4, T);
+  // Steep slate spire roof with a gabled dormer on each face, pinnacles and a flag.
+  g.flood(0.4, 6); g.mat('ribs', SL).hip(-8.4, -17.4, 8.4, 3.4, 44, 19, 7.0, 3); k.cornice(-1.6, -10.4, 1.6, -3.6, 62.8, 0.5, 0.3, T, 'ashlar'); for (const z of [-10, -4]) k.pinnacle(0, z, 63.2, 4, T, 0.6);
+  for (let t = 0; t < 4; t++) { g.push(0, 0, -7, (t * Math.PI) / 2); g.mat('gothic', S, { lit: 0.5 }).box(-2.3, 43, -10.9, 2.3, 49, -4, 5, { top: false }); g.mat('ashlar', T).gable(-2.8, -11.2, 2.8, -4, 49, 5.2, 'z', 4, true); g.pop(); }
+  k.flag(0, -7, 63, 9);
   box(0, 0, 55, 16.5, 30); box(0, -8, 13, 11, 45); g.flood(0);
 };
 
@@ -382,7 +392,9 @@ export const kalaGhoda = (g, colliders, x, z, heading) => blackHorse(g, collider
 
 // Works that belong to a landmark's setting; they share its mesh, so they cost no draw call.
 const SETTING = {
-  regal_cinema(g, k, c) { g.at(32, 0.14, 410, 0); wellington(g); c.colliders.addCircle(32, 410, 6.6, { y1: 8, tag: 'landmark', ref: { id: 'regal_cinema' } }); c.lamp(32, 402); c.lamp(32, 418); },
+  regal_cinema(g, k, c) { const s = c.site(22, 574, 13, 8, 1.47, 'causeway_block', 26); if (s) arcadeBlock(g, k, s.box, 13, 8, { S: '#efdcae', T: '#fffaf0', D: '#a8432c', h: 15.8, bay: 4.2, onion: false, arch: 0.5, wall: 'verandah' }); g.at(32, 0.14, 410, 0); wellington(g); c.colliders.addCircle(32, 410, 6.6, { y1: 8, tag: 'landmark', ref: { id: 'regal_cinema' } }); c.lamp(32, 402); c.lamp(32, 418); },
+  // Two arcaded Gothic blocks facing each other across D. N. Road, below the Flora end.
+  flora_fountain(g, k, c) { for (const [x, z, hd, o] of [[60, -166, 2.06, { S: '#d9b27c', T: '#f4e4bd', D: '#b5503a' }], [104, -146, 5.2, { S: '#a99478', T: '#eadcb8', D: '#8d8f86' }]]) { const s = c.site(x, z, 17, 9, hd, 'dn_block', 26); if (s) arcadeBlock(g, k, s.box, 17, 9, o); } },
   townhall(g, k, c) { horniman(g, k, c.F, c.colliders, c.masses); c.lamp(205, 12); },
   airindia(g, k, c) { c.F.claim(-548, 368, 27, 27, 5.236, 'airindia'); c.F.keepOpen(-522, 296, -548, 368, 12, 0.1); }, // no ordinary block may stand against it
   trident(g, k, c) { const s = c.site(-536, 414, 11.5, 11.5, 5.236, 'express', 16); if (s) express(g, s.box); },
@@ -394,6 +406,9 @@ const SETTING = {
     let b = null;
     for (let x = -730; x <= -660; x += 3) for (let z = -930; z <= -850; z += 3) { if (c.map.zoneAt(x, z)?.id !== 'chowpatty' || c.F.outerDist(x, z) < 6) continue; const d = Math.hypot(x + 692, z + 880); if (!b || d < b[2]) b = [x, z, d]; }
     if (b) { tilak(g, c.colliders, b[0], b[1], 1.9); c.F.claim(b[0], b[1], 4.5, 4.5, 0, 'tilak'); c.lamp(b[0] + 5, b[1] + 2); }
+    let w = null;
+    for (let x = -740; x <= -620; x += 4) for (let z = -960; z <= -820; z += 4) { if (c.map.zoneAt(x, z)?.id !== 'chowpatty' || c.F.outerDist(x, z) < 9 || (b && Math.hypot(x - b[0], z - b[1]) < 17)) continue; const d = Math.hypot(x - (b ? b[0] : -692), z - (b ? b[1] : -880) - 14); if (!w || d < w[2]) w = [x, z, d]; }
+    if (w) { giantWheel(g, c.colliders, w[0], w[1], 1.9); c.F.claim(w[0], w[1], 6, 4, 1.9, 'giant_wheel'); c.lamp(w[0] + 3, w[1], 0.35); }
   },
 };
 

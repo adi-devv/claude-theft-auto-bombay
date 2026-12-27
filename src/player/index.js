@@ -2,6 +2,8 @@
 // for aiming, cover, melee, being hit, wasted and busted. Contract: sections 4.3 and 4.4.
 import * as THREE from 'three';
 import { createCharacters } from './characters.js';
+import { adoptWeapons } from './guns.js';
+import { mergeParts, WEAPON_PARTS } from '../combat/geo.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
@@ -12,7 +14,7 @@ const LONG = { shotgun: 1, rifle: 1 };
 
 export default function create(G) {
   const P = G.player, I = G.input;
-  let ch = null, seq = null, down = null;
+  let ch = null, seq = null, down = null, guns = 0;
   let vy = 0, airborne = false, holdT = 0, punchT = 0, fireT = 0, reloadT = 0, jumpCd = 0, waterT = 0, lightState = null, fallFrom = 0, coverShape = null, walkKey = false, seat = null, sitCd = 0;
   const lean = { f: 0, s: 0, pf: 0, ps: 0 }; // body lean into acceleration and turns, radians
   const safe = { x: P.pos.x, z: P.pos.z, h: P.heading, t: 0 };
@@ -98,7 +100,7 @@ export default function create(G) {
     cover();
     if (I.pressed('fire') && !gun() && punchT <= 0 && !airborne) { punchT = 0.42; if (!moving) faceTarget(); ch.play('punch', { fade: 0.06, restart: true }); }
     if (I.pressed('reload') && gun() && reloadT <= 0) { reloadT = 1.3; ch.play('reload', { fade: 0.12, restart: true }); }
-    ch.aimPitch = G.cameraSys?.pitch ?? 0;
+    ch.aimPitch = G.cameraSys?.pitch ?? 0; ch.carry = gun() && LONG[P.weapon] ? 'long' : null;
     // Clip selection; one-shots run to their end.
     const one = punchT > 0 || reloadT > 0 || airborne || (ch.clip === 'hit' && !ch.finished) || (ch.clip.startsWith('fire') && !ch.finished) || (ch.clip === 'eat' && !ch.finished && v < 1.2);
     if (!one) {
@@ -152,7 +154,7 @@ export default function create(G) {
   }
   function riding() {
     const T = G.trains, tr = P.train;
-    ch.play('hang', { fade: 0.3 }); P.speed = 0; P.aiming = P.inCover = P.sprinting = false;
+    ch.play(G.cameraSys?.trainView === 1 ? 'sit' : 'hang', { fade: 0.3 }); P.speed = 0; P.aiming = P.inCover = P.sprinting = false;
     const open = !!(tr && tr.doorsOpen);
     api.prompt = open ? { key: 'E', text: 'Get off' } : null;
     if (open && (I.pressed('interact') || I.pressed('enterExit')) && T?.alight?.()) { api.prompt = null; if (P.mode === 'train') P.mode = 'foot'; ch.play('idle', { fade: 0.25 }); syncPrev(); }
@@ -453,6 +455,7 @@ export default function create(G) {
     },
     update(dt) {
       if (P.mode !== 'driving' || !P.vehicle) { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; lean.pf = lean.f; lean.ps = lean.s; if (P.mode !== 'foot' || down) lean.f = lean.s = 0; }
+      if (!guns && G.time.step % 30 === 1 && G.scene) guns = adoptWeapons(G.scene, WEAPON_PARTS, mergeParts) || (G.time.step > 600 ? -1 : 0);
       if (P.mode !== 'foot' && P.mode !== 'train') api.prompt = null;
       switch (P.mode) {
         case 'foot': foot(dt); break;
@@ -475,7 +478,14 @@ export default function create(G) {
         ch.root.position.set(s[0], s[1] - 0.05, s[2]).applyMatrix4(v.mesh.matrix); ch.root.quaternion.copy(v.mesh.quaternion);
         return;
       }
-      if (P.mode === 'train') { ch.root.position.copy(P.pos); ch.root.rotation.set(0, -P.heading, 0); return; } // drawn with the coach, which does not interpolate
+      if (P.mode === 'train') {
+        ch.root.position.copy(P.pos); ch.root.rotation.set(0, -P.heading, 0);
+        if (ch.clip === 'sit') { // the window seat just past the doorway (coach frame: x across, z along)
+          const side = (G.trains?.aboard?.x ?? 1) < 0 ? -1 : 1, h = P.heading - side * Math.PI / 2, c = Math.cos(h), n = Math.sin(h), x = side * 0.36, z = 1.25;
+          ch.root.position.x += x * c - z * n; ch.root.position.z += x * n + z * c; ch.root.position.y += 0.46; ch.root.rotation.y = -(h + Math.PI);
+        }
+        return;
+      } // drawn with the coach, which does not interpolate
       const x = prev.x + (P.pos.x - prev.x) * alpha, y = prev.y + (P.pos.y - prev.y) * alpha, z = prev.z + (P.pos.z - prev.z) * alpha, h = prev.h + wrap(P.heading - prev.h) * alpha;
       const dv = Math.hypot(P.pos.x - prev.x, P.pos.z - prev.z) > 3;
       eul.set(-(lean.pf + (lean.f - lean.pf) * alpha), -h, -(lean.ps + (lean.s - lean.ps) * alpha)); q4.setFromEuler(eul);

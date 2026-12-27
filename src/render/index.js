@@ -49,9 +49,26 @@ export default function create(G) {
   const strike = (b) => (b < 0.62 ? Math.exp(-b * 15) + (b > 0.10 ? 0.75 * Math.exp(-(b - 0.10) * 18) : 0) + (b > 0.23 ? 0.5 * Math.exp(-(b - 0.23) * 11) : 0) : 0);
   const lastFar = { x: 1e9, z: 1e9, d: new THREE.Vector3(), f: new THREE.Vector3(), age: 0 };
 
+  // Dynamic resolution (orchestrator, round 4): when more than 4% of frames in two one-second windows running miss
+  // 60 fps the picture is drawn 10% smaller (floor 70%) and scaled up by the canvas; it creeps back
+  // after a calm spell, waiting twice as long each time a raise is followed by a drop. Off for
+  // frozen and hand-stepped captures, whose frame intervals say nothing about the GPU.
+  const gov = { scale: 1, late: 0, n: 0, calm: 0, need: 12, raised: false, bad: 0, grace: 180 };
+  function govern(dt) {
+    if (!warmed || !(dt > 0) || dt > 0.1 || G.params?.freeze || G.params?.manual || document.hidden) return;
+    if (gov.grace > 0) { gov.grace--; return; } // the first seconds after load hitch while the streets fill
+    gov.n++; if (dt > 0.0185) gov.late++;
+    if (gov.n < 60) return;
+    const share = gov.late / gov.n; gov.n = gov.late = 0;
+    let next = gov.scale;
+    if (share > 0.04) { gov.calm = 0; if (++gov.bad >= 2) { gov.bad = 0; next = Math.max(0.7, gov.scale - 0.1); if (gov.raised) gov.need = Math.min(80, gov.need * 2); gov.raised = false; } } // two windows running: one hitch is not a slow GPU
+    else { gov.bad = 0; if (share > 0) gov.calm = 0; else if (gov.scale < 1 && ++gov.calm >= gov.need) { next = Math.min(1, gov.scale + 0.1); gov.calm = 0; gov.raised = true; } }
+    if (next !== gov.scale) { gov.scale = next; resize(); }
+  }
+
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap) * gov.scale);
     renderer.setSize(w, h, false);
     G.camera.aspect = w / h;
     G.camera.updateProjectionMatrix();
@@ -119,7 +136,25 @@ export default function create(G) {
     }
     lampMap.needsUpdate = true;
   }
-  const FLOODLIT = { gateway: 0.5, taj: 0.42, cst: 0.46, bmc: 0.4, rajabai: 0.36, highcourt: 0.28, museum: 0.34, flora_fountain: 0.16, townhall: 0.3, crawford: 0.26, eros: 0.34, regal_cinema: 0.34, churchgate: 0.26 };
+  const FLOODLIT = { gateway: 0.5, taj: 0.42, cst: 0.46, bmc: 0.4, rajabai: 0.36, highcourt: 0.28, museum: 0.34, flora_fountain: 0.08, townhall: 0.3, crawford: 0.26, eros: 0.34, regal_cinema: 0.34, churchgate: 0.26 };
+
+  // While the other systems load, hand every new material to the driver as soon as it is in the
+  // scene: the browser compiles programs on its own threads and the first frame finds them ready.
+  let seen = 0;
+  function precompile() {
+    const mats = new Set();
+    G.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
+    if (mats.size === seen) return;
+    seen = mats.size;
+    compileAll();
+  }
+  function compileAll() {
+    G.scene.environment = sky.envMap;
+    const rt = renderer.getRenderTarget();
+    renderer.setRenderTarget(post.target);
+    renderer.compile(G.scene, G.camera);
+    renderer.setRenderTarget(rt);
+  }
 
   // First frame, behind the loading screen: compile everything the scene holds, shown or not, so
   // the first explosion or shower does not stall on a shader.
@@ -133,10 +168,7 @@ export default function create(G) {
       const own = m.onBeforeCompile; m.userData.sbSkin = true;
       m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); if (/\bcSlot\s*=/.test(sh.fragmentShader)) sh.fragmentShader = '#define SB_SKIN ( cSlot < 0.5 ? 1.0 : 0.0 )\n' + sh.fragmentShader; };
     });
-    const rt = renderer.getRenderTarget();
-    renderer.setRenderTarget(post.target);
-    renderer.compile(G.scene, G.camera);
-    renderer.setRenderTarget(rt);
+    compileAll();
   }
 
   // Headlights: a real spot for the player's vehicle; the road shader draws the nearest ten.
@@ -229,6 +261,7 @@ export default function create(G) {
       window.addEventListener('resize', resize);
       resize();
       sky.refreshEnv(true);
+      const early = setInterval(() => { if (warmed) clearInterval(early); else try { precompile(); } catch (e) { clearInterval(early); console.warn('render: early compile', e); } }, 30);
       G.events.on('explosion', (e) => { G.render.flash(e.x, (e.y ?? 0) + 2, e.z, 0xff8a3a, 2400, 0.6); });
     },
 
@@ -248,12 +281,13 @@ export default function create(G) {
       }
     },
 
-    telemetry: () => (renderer ? { quality: q, glows: glows.count, particles: particles.count, exposure: +sky.exposure.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
+    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), glows: glows.count, particles: particles.count, exposure: +sky.exposure.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
   };
 
   function render(frameDt) {
     const W = G.weather, cam = G.camera;
     frameNo++;
+    govern(frameDt);
     sky.update();
     S.a[0] = G.time.t % 3600; S.a[1] = G.time.night; S.a[2] = W.wetness; S.a[3] = W.rain;
     // Lightning is a distant shadow-casting light, not a rise in brightness everywhere. Levels

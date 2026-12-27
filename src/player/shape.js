@@ -71,10 +71,10 @@ const HEAD = [[B.head, 1]];
 const HC = [0, 1.63, -0.004], grids = new Map();
 function headGrid(f, low) {
   const key = f + (low === 2 ? 'm' : low ? 'l' : ''); if (grids.has(key)) return grids.get(key);
-  const cols = low === 2 ? 28 : low ? 9 : 72, th = [], span = (a, z, n) => { for (let i = 0; i < n; i++) th.push(a + ((z - a) * i) / n); };
+  const cols = low === 2 ? 28 : low ? 9 : 92, th = [], span = (a, z, n) => { for (let i = 0; i < n; i++) th.push(a + ((z - a) * i) / n); };
   if (low === 2) { span(0, 1.1, 6); span(1.1, 2.45, 13); span(2.45, PI, 2); th.push(PI); }
   else if (low) for (let i = 0; i <= 7; i++) th.push((i / 7) * PI);
-  else { span(0, 0.45, 4); span(0.45, 1.2, 10); span(1.2, 2.35, 34); span(2.35, 2.72, 6); span(2.72, PI, 2); th.push(PI); }
+  else { span(0, 0.45, 4); span(0.45, 1.2, 10); span(1.2, 2.35, 46); span(2.35, 2.72, 6); span(2.72, PI, 2); th.push(PI); }
   const g = { cols, dir: [], r: [], phi: [], n: [] }, sdf = (x, y, z) => headSDF(x, y, z, f), e = low === true ? 0.004 : 0.0016;
   for (let k = 0; k < cols; k++) { const a = (k / cols) * TAU - PI; g.phi.push(low === true ? a : a - 0.6 * sin(a)); }
   for (const t of th) {
@@ -99,12 +99,23 @@ function shell(b, G, thick, w = () => HEAD, keep = null, frac = null) {
 // the hair to the same line per pixel, so keep the two in step.
 export const RECEDE = (o) => Math.round((o.recede || 0) * 3) / 3;
 const hairline = (p, f, rec) => track(p, f ? [0, 1.7, 0.7, 1.69, 1.1, 1.65, 1.45, 1.612, 2.1, 1.59, PI, 1.555] : [0, 1.706 + rec * 0.03, 0.5, 1.708 + rec * 0.035, 0.95, 1.678 + rec * 0.02, 1.2, 1.655, 1.35, 1.628, 1.62, 1.655, 2.1, 1.6, PI, 1.565]);
+// An ear as a disc in rings from the middle of the bowl out over the rim and round the back:
+// bowl, inner ridge, groove, rolled rim, lobe and the flap in front of the ear hole.
+function ear(b, s, low) {
+  const n = low ? 10 : 30, prof = low ? [[0, -0.006], [0.5, -0.003], [0.88, 0.0042], [1, 0.0005], [0.7, -0.011]] : [[0, -0.0075], [0.2, -0.0072], [0.38, -0.005], [0.5, -0.0008], [0.6, 0.0014], [0.7, 0.0002], [0.79, -0.0008], [0.86, 0.0022], [0.92, 0.0042], [0.98, 0.0034], [1.02, 0.0006], [1, -0.0026], [0.88, -0.0052], [0.6, -0.013]];
+  const rows = prof.map(([u, h], i) => { const row = []; for (let k = 0; k < n; k++) {
+    const t = (-s * k * TAU) / n, c = cos(t), q = sin(t), low1 = ss(-0.45, -0.95, q), front = ss(-0.3, -0.9, c) * (1 - 0.6 * low1), back = i > prof.length - (low ? 2 : 4);
+    const ry = q > 0 ? 0.0305 : 0.0325, rz = (q > 0 ? 0.0185 : 0.0185 - 0.0065 * q * q) * (c < 0 ? 0.82 : 1);
+    const z = (1 - u) * -0.003 + u * rz * c, y = (1 - u) * -0.002 + u * ry * q, rim = back ? 1 : 1 - 0.75 * max(low1, front * 0.8);
+    const trag = back ? 0 : 0.0062 * Math.exp(-(((z + 0.0125) / 0.0045) ** 2) - ((y + 0.004) / 0.0075) ** 2), soft = back ? h : lerp(h, 0.0012, 0.8 * low1 * ss(0.45, 0.8, u));
+    row.push(b.vert(s * (0.0795 + 0.42 * (z + 0.004) + (h > 0 && !back ? h * rim : soft) + trag), 1.628 + y, 0.012 + z - 0.1 * y, HEAD));
+  } return row; });
+  b.sheet(rows);
+}
 function head(b, o, low) {
   const f = o.female ? 1 : 0, G = headGrid(f, low), st = o.hair, n = low ? 8 : 20, far = low === true;
   b.use('skin').loft([{ x: 0, y: 1.43, z: 0.02, rx: 0.07, rz: 0.062, w: mix(B.chest, B.neck, 0.3) }, { x: 0, y: 1.475, z: 0.016, rx: 0.056 - f * 0.007, rz: 0.055 - f * 0.006, w: mix(B.chest, B.neck, 0.7) }, { x: 0, y: 1.515, z: 0.01, rx: 0.053 - f * 0.008, rz: 0.054 - f * 0.007, w: [[B.neck, 1]] }, { x: 0, y: 1.555, z: 0.008, rx: 0.053 - f * 0.007, rz: 0.057 - f * 0.005, w: mix(B.neck, B.head, 0.6) }, { x: 0, y: 1.6, z: 0.012, rx: 0.054, rz: 0.062, w: HEAD }], n, { capA: false, capB: false });
-  if (!far) for (const s of [1, -1]) { // ears: rim, bowl and lobe
-    b.use('skin').ball(s * 0.0765, 1.628, 0.012, 0.0085, 0.03, 0.0185, HEAD, low ? 8 : 16, low ? 6 : 11, (x, y, z) => { const e = hypot(y / 0.03, z / 0.0185); return [x + s * (0.012 * max(0, z / 0.0185) + 0.004 * e) - s * 0.006 * max(0, 1 - e * 1.4), y, z * (y < 0 ? 1 + y * 14 : 1)]; });
-  }
+  if (!far) for (const s of [1, -1]) ear(b.use('skin'), s, low);
   if (!low) for (const s of [1, -1]) b.use('eye').ball(s * 0.031, 1.6395, -0.0765, 0.0152, 0.0128, 0.0126, HEAD, 18, 12); // seen through the lids (detail.js)
   const rec = RECEDE(o), line = (p) => hairline(p, f, rec);
   const cover = [], K = { short: [0.012, 0.005], quiff: [0.017, 0.0045], crop: [0.0065, 0.0035], wavy: [0.019, 0.011], bun: [0.009, 0.008], long: [0.013, 0.012], braid: [0.01, 0.009] }[st];
@@ -117,13 +128,13 @@ function head(b, o, low) {
     if (f) t += 0.007 * ss(0.9, 1.5, p) * ss(0, 0.03, h) - 0.006 * Math.exp(-x * x * 9000) * ss(0.05, -0.05, z); return t;
   });
   G.dir.forEach((D, i) => cover.push(D.map((d, k) => { const r = G.r[i][k]; return !!hairT && hairT(HC[0] + d[0] * r, HC[1] + d[1] * r, HC[2] + d[2] * r, abs(G.phi[k])) > 0.004; })));
+  const E = (x, y, z, p) => track(p, [0, 1.556, 0.22, 1.557, 0.34, 1.588, 0.8, 1.592, 1.2, 1.63, 1.4, 1.65, 1.5, 1.4]) - y, S2 = (x, y, z) => (z < -0.06 ? min(1, max(0, 1 - abs(y - (1.5855 - abs(x) * 0.1)) / 0.0075)) * ss(0.036, 0.028, abs(x)) : 0);
+  const amt = (x, y, z, p) => max(S2(x, y, z), p < 1.45 ? ss(-0.006, 0.022, E(x, y, z, p)) * ss(1.45, 1.3, p) : 0) * min(1, 0.62 + 0.38 * o.beard);
   // Skin frac: over a half on faces with eyeballs, the rest is how much scalp shadow there is.
-  b.use('skin'); shell(b, G, null, undefined, (i, k, q) => !(cover[i][k] && cover[i][q] && cover[i + 1][k] && cover[i + 1][q]), (x, y, z, p) => (low ? 0 : 0.58) + (K && !far ? 0.42 * ss(-0.013, 0.005, y - line(p)) : 0));
+  b.use('skin'); shell(b, G, null, undefined, (i, k, q) => !(cover[i][k] && cover[i][q] && cover[i + 1][k] && cover[i + 1][q]), (x, y, z, p) => (low ? 0 : 0.58) + (far ? 0 : 0.42 * max(K ? ss(-0.013, 0.005, y - line(p)) * (p < 2.2 ? ss(1.565, 1.6, y) : 1) : 0, o.beard ? amt(x, y, z, p) : 0)));
   if (K) b.use('hair'), shell(b, G, hairT);
   if (o.bigMoustache && !low) b.use('beard'), shell(b, G, (x, y, z) => { const a = abs(x), c = 1.5835 - a * 0.16; return z < -0.06 ? 0.0052 * (1 - ((y - c) / 0.0065) ** 2) * ss(0.033, 0.022, a) - 0.0003 : -1; }, undefined, null, () => 1);
   if (o.beard && !far) {
-    const E = (x, y, z, p) => track(p, [0, 1.556, 0.22, 1.557, 0.34, 1.588, 0.8, 1.592, 1.2, 1.63, 1.4, 1.65, 1.5, 1.4]) - y, S2 = (x, y, z) => (z < -0.06 ? min(1, max(0, 1 - abs(y - (1.5855 - abs(x) * 0.1)) / 0.0075)) * ss(0.036, 0.028, abs(x)) : 0);
-    const amt = (x, y, z, p) => max(S2(x, y, z), p < 1.45 ? ss(-0.006, 0.022, E(x, y, z, p)) * ss(1.45, 1.3, p) : 0) * min(1, 0.62 + 0.38 * o.beard);
     b.use('beard'); shell(b, G, (...q) => { const m = amt(...q); return m <= 0.01 ? -1 : 0.0006 + 0.0065 * o.beard * m; }, (y) => (y < 1.53 ? mix(B.neck, B.head, 0.7) : HEAD), null, amt);
   }
   b.use(far ? 'hair' : 'hair'); b.frac = 1; // frac 1: locks that hang free of the hairline
@@ -167,6 +178,7 @@ function arm(b, s, o, low) {
     const z0 = -0.0345 + i * 0.0212, y0 = [0.8, 0.797, 0.799, 0.806][i], len = [0.07, 0.079, 0.073, 0.057][i], r = [0.008, 0.0083, 0.0079, 0.0069][i], c = 0.3 + i * 0.1, q = (t) => P(0.004 + c * len * 0.5 * t * t, y0 - len * t, z0 + (i - 1.35) * 0.004 * t);
     const rows = low ? [[-0.1, 1], [0.48, 1], [0.8, 0.9], [1, 0.55]] : [[-0.16, 0.9], [0.02, 1.06], [0.24, 0.94], [0.45, 1.03], [0.52, 1.02], [0.66, 0.89], [0.76, 0.93], [0.9, 0.86], [0.97, 0.66], [1, 0.32]];
     b.use('skin').loft(rows.map(([t, k]) => ({ ...q(t), rx: r * k * 0.97, rz: r * k, w: t < 0 ? H : t < 0.1 ? mix(Ha, F1, 0.6) : t < 0.4 ? [[F1, 1]] : t < 0.5 ? mix(F1, F2, 0.35) : t < 0.6 ? mix(F1, F2, 0.75) : [[F2, 1]] })), low ? 4 : 8);
+    if (!low) { const j = q(0); b.use('skin').ball(j.x - s * 0.0012, j.y + 0.004, j.z, 0.0088, 0.017, r * 1.36, mix(Ha, F1, 0.5), 10, 7); } // knuckle: fills the bend of a closed hand
     if (!low) { const p = q(0.9); b.use('nail').ball(p.x + s * r * 0.66, p.y, p.z, 0.0024, 0.0058, r * 0.62, [[F2, 1]], 8, 5); }
   }
   const T = [[0.0, 0.874, -0.016, 0.012, 0.0135], [0.008, 0.85, -0.033, 0.0135, 0.0142], [0.015, 0.826, -0.047, 0.0112, 0.0112], [0.019, 0.81, -0.053, 0.0102, 0.0105], [0.0235, 0.79, -0.057, 0.0094, 0.0098], [0.0255, 0.78, -0.058, 0.0075, 0.0078], [0.0265, 0.775, -0.0585, 0.004, 0.0042]];
@@ -304,4 +316,16 @@ export function outfitData(name, low = false) {
   const g = b.build();
   g.female = !!o.female;
   return g;
+}
+
+// A rider's open-face helmet, on the head bone, as arrays like the bodies'.
+export function helmetData() {
+  const b = new SkinBuilder(), cut = 0.86, open = { capA: false, capB: false, a0: -PI / 2 + cut, a1: 1.5 * PI - cut }, R = (y, rx, rz, z = 0.012, tilt = 0) => ({ x: 0, y, z, rx, rz, w: HEAD, tilt });
+  b.use('cap').loft([R(1.575, 0.1, 0.105, 0.03), R(1.585, 0.112, 0.122, 0.024), R(1.64, 0.1175, 0.133, 0.016), R(1.7, 0.1165, 0.135)], 30, open);
+  b.loft([R(1.7, 0.1165, 0.135), R(1.74, 0.11, 0.129), R(1.775, 0.095, 0.113), R(1.802, 0.07, 0.085), R(1.818, 0.038, 0.047), R(1.823, 0.012, 0.015)], 30, { capA: false });
+  b.use('belt').loft([R(1.692, 0.119, 0.138), R(1.704, 0.1195, 0.1385), R(1.712, 0.1175, 0.1365)], 30, { capA: false, capB: false }); // edge band
+  b.loft([R(1.572, 0.101, 0.106, 0.03), R(1.583, 0.114, 0.124, 0.024), R(1.592, 0.1145, 0.1255, 0.023)], 30, open);
+  b.loft([R(1.703, 0.1, 0.092, -0.052, 0.3), R(1.709, 0.099, 0.091, -0.052, 0.3)], 24, { a0: PI + 0.25, a1: TAU - 0.25 }); // peak
+  b.loft([R(1.575, 0.092, 0.03, 0.005), R(1.53, 0.06, 0.028, -0.03), R(1.518, 0.03, 0.026, -0.045)].map((q) => ({ ...q })), 14, { capA: false, capB: false, a0: PI + 0.1, a1: TAU - 0.1 }); // strap
+  return b.build();
 }

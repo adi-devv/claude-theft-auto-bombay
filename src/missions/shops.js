@@ -82,6 +82,39 @@ export function createShops(G) {
     list.push({ id: `vada_${i}`, kind: 'food', name: 'Vada Pav', sub: 'Garam garam · extra chutney', items: VADA, quick: true, drawn: true, x: at.x, z: at.z, heading: h, stall: { x: s.x, z: s.z }, radius: 2 });
   });
 
+  // What is on the counter and the back shelf. Counter top at y 1.015, back board at z 0.48.
+  function dressCounter(kind, add) {
+    const T = 1.015, shelf = (y) => add({ s: [2.2, 0.04, 0.2], p: [0, y, 0.38], c: 0x6d4a2c });
+    if (kind === 'food') {
+      // Steel tray of vadas, a pyramid of pav, chai glasses, the kettle on its stove, snack jars.
+      add({ cyl: [0.27, 0.24, 0.05, 18], p: [-0.78, T + 0.025, -0.12], c: 0xc9ced2 });
+      for (let k = 0; k < 7; k++) add({ cyl: [0.05, 0.075, 0.07, 9], p: [-0.78 + (k ? Math.cos(k * 1.047) * 0.15 : 0), T + (k ? 0.085 : 0.13), -0.12 + (k ? Math.sin(k * 1.047) * 0.15 : 0)], c: k % 2 ? 0xc77a24 : 0xb5681c });
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - r; k++) { const x = -0.42 + r * 0.07 + k * 0.14, y = T + 0.04 + r * 0.08; add({ cyl: [0.055, 0.068, 0.05, 9], p: [x, y + 0.02, -0.1], c: 0xc98a45 }); add({ cyl: [0.068, 0.066, 0.035, 9], p: [x, y - 0.018, -0.1], c: 0xf0d9a8 }); }
+      for (let k = 0; k < 6; k++) { const x = 0.16 + (k % 3) * 0.1, z = -0.2 + (k > 2 ? 0.12 : 0); add({ cyl: [0.034, 0.026, 0.085, 8], p: [x, T + 0.045, z], c: 0xa9602c }); add({ cyl: [0.036, 0.034, 0.025, 8], p: [x, T + 0.098, z], c: 0xe9dcc4 }); }
+      add({ cyl: [0.17, 0.19, 0.08, 14], p: [0.76, T + 0.04, 0], c: 0x26262b }); add({ cyl: [0.09, 0.155, 0.2, 14], p: [0.76, T + 0.18, 0], c: 0xb9bfc4 }); add({ cyl: [0.025, 0.09, 0.05, 12], p: [0.76, T + 0.3, 0], c: 0xd4d9dc });
+      add({ cyl: [0.014, 0.024, 0.2, 7], p: [0.59, T + 0.22, 0], r: [0, 0, 0.8], c: 0xb9bfc4 }); add({ s: [0.03, 0.02, 0.2], p: [0.76, T + 0.37, 0], c: 0x26262b });
+      for (const y of [1.42, 1.76]) shelf(y);
+      const fill = [0xe8b04a, 0xd96a3c, 0x8a5a2b, 0xf0e2b8, 0x7ba05b, 0xb5402f, 0xe3c35a];
+      for (let k = 0; k < 7; k++) { const x = -0.93 + k * 0.31; add({ cyl: [0.085, 0.085, 0.17, 10], p: [x, 1.525, 0.37], c: fill[k] }); add({ cyl: [0.07, 0.07, 0.03, 10], p: [x, 1.625, 0.37], c: 0xc23a2e }); }
+      for (let k = 0; k < 10; k++) { const x = -0.96 + k * 0.213, col = [0xd8542a, 0x2d8a4e, 0xf2c230, 0x3565b0, 0xc0306a][k % 5]; add({ s: [0.16, 0.21, 0.07], p: [x, 1.885, 0.36], r: [-0.08, 0, 0], c: col }); add({ s: [0.1, 0.07, 0.075], p: [x, 1.9, 0.355], r: [-0.08, 0, 0], c: 0xf7ecd6 }); }
+    } else if (kind === 'arms') {
+      // Rolled umbrellas on a rail behind, crooks up; two open ones on the counter ends; a till.
+      const cloth = [0x8e3b46, 0x2f4b7c, 0x1b1b22, 0x6b7a3a, 0xb8862e, 0x4c2d63, 0x1b1b22, 0x9c2f2f, 0x1f5d63];
+      add({ cyl: [0.014, 0.014, 2.2, 6], p: [0, 2.02, 0.36], r: [0, 0, Math.PI / 2], c: 0xb08d57 });
+      cloth.forEach((cc, k) => { const x = -0.96 + k * 0.24; add({ cyl: [0.018, 0.055, 0.5, 8], p: [x, 1.52, 0.36], r: [Math.PI, 0, 0], c: cc }); add({ cyl: [0.056, 0.03, 0.05, 8], p: [x, 1.79, 0.36], c: cc }); add({ cyl: [0.01, 0.01, 0.16, 6], p: [x, 1.88, 0.36], c: 0xb9bfc4 }); add({ cyl: [0.017, 0.017, 0.1, 6], p: [x, 1.99, 0.36], c: 0x7a4a26 }); add({ cyl: [0.017, 0.017, 0.08, 6], p: [x, 2.04, 0.325], r: [Math.PI / 2, 0, 0], c: 0x7a4a26 }); add({ cyl: [0.017, 0.017, 0.06, 6], p: [x, 2.015, 0.29], c: 0x7a4a26 }); add({ cyl: [0.004, 0.012, 0.07, 6], p: [x, 1.24, 0.36], r: [Math.PI, 0, 0], c: 0xb9bfc4 }); });
+      for (const [x, a, b] of [[-0.74, 0xb5402f, 0xf4e3bd], [0.78, 0x2f4b7c, 0xd9b45a]]) { add({ cyl: [0.02, 0.3, 0.15, 8], p: [x, T + 0.27, -0.12], r: [-0.5, 0, 0], c: a }); add({ cyl: [0.3, 0.31, 0.02, 8], p: [x, T + 0.205, -0.078], r: [-0.5, 0, 0], c: b }); add({ cyl: [0.01, 0.01, 0.36, 6], p: [x, T + 0.15, -0.05], r: [-0.5, 0, 0], c: 0x7a4a26 }); }
+      add({ s: [0.34, 0.14, 0.26], p: [0.02, T + 0.07, -0.05], c: 0x5a3a22 }); add({ s: [0.3, 0.12, 0.06], p: [0.02, T + 0.2, 0.03], r: [0.3, 0, 0], c: 0xb08d57 }); add({ s: [0.24, 0.05, 0.02], p: [0.02, T + 0.21, -0.005], r: [0.3, 0, 0], c: 0xf4e3bd });
+    } else {
+      // Paint tins with coloured lids, a stack of tyres, spanners on the board, a jerry can.
+      [0xc23a2e, 0xe0a83a, 0x2f7d5b, 0x3565b0, 0xf0e6cc].forEach((cc, k) => { const x = -0.95 + (k % 3) * 0.23 + (k > 2 ? 0.115 : 0), y = T + (k > 2 ? 0.31 : 0.09); add({ cyl: [0.1, 0.1, 0.18, 14], p: [x, y, 0], c: 0xaeb4b8 }); add({ cyl: [0.102, 0.102, 0.09, 14], p: [x, y, 0], c: cc }); add({ cyl: [0.104, 0.104, 0.015, 14], p: [x, y + 0.095, 0], c: cc }); });
+      for (let k = 0; k < 3; k++) { const y = T + 0.07 + k * 0.14; add({ cyl: [0.24, 0.27, 0.05, 18], p: [0.72, y + 0.04, 0], c: 0x1a1a1e }); add({ cyl: [0.27, 0.24, 0.05, 18], p: [0.72, y - 0.02, 0], c: 0x222228 }); }
+      add({ cyl: [0.13, 0.13, 0.02, 14], p: [0.72, T + 0.43, 0], c: 0x8f969c }); add({ cyl: [0.05, 0.05, 0.03, 10], p: [0.72, T + 0.435, 0], c: 0x26262b });
+      add({ s: [0.24, 0.3, 0.12], p: [0.2, T + 0.15, 0.05], c: 0x7a2420 }); add({ s: [0.18, 0.025, 0.03], p: [0.2, T + 0.335, 0.05], c: 0x7a2420 }); add({ cyl: [0.028, 0.028, 0.06, 8], p: [0.28, T + 0.33, 0.05], r: [0, 0, -0.5], c: 0xe0a83a });
+      add({ s: [1.9, 0.62, 0.02], p: [0, 1.86, 0.47], c: 0x8a6a42 });
+      for (let k = 0; k < 7; k++) { const x = -0.78 + k * 0.26, L = 0.24 + k * 0.03; add({ s: [0.028, L, 0.015], p: [x, 1.86, 0.45], c: 0xb9bfc4 }); add({ cyl: [0.034, 0.034, 0.018, 10], p: [x, 1.86 + L / 2, 0.45], r: [Math.PI / 2, 0, 0], c: 0xb9bfc4 }); add({ s: [0.06, 0.04, 0.018], p: [x, 1.86 - L / 2, 0.45], c: 0xb9bfc4 }); }
+    }
+  }
+
   // ---------- kiosks: one mesh for all bodies, one for all sign faces ----------
   function build() {
     const parts = [], signPos = [], signUv = [], signIdx = [];
@@ -101,10 +134,7 @@ export function createShops(G) {
       for (let k = 0; k < 8; k++) add({ s: [0.31, 0.05, 1.35], p: [-1.085 + k * 0.31, 2.36, -0.22], r: [-0.2, 0, 0], c: p.awn[k % 2] });
       for (let k = 0; k < 8; k++) add({ s: [0.3, 0.16, 0.03], p: [-1.085 + k * 0.31, 2.16, -0.89], c: p.awn[k % 2] });
       add({ s: [2.5, 0.6, 0.1], p: [0, 2.8, 0.14], c: 0x15111c });
-      const goods = s.kind === 'food' ? [0xe8b04a, 0xc8d8dc, 0xd96a3c, 0x7ba05b] : s.kind === 'arms' ? [0x8e3b46, 0x2f4b7c, 0x1b1b22, 0x6b7a3a] : [0x2b2b30, 0xc23a2e, 0x8f969c, 0xe0a83a];
-      goods.forEach((cc, k) => add(s.kind === 'arms'
-        ? { cyl: [0.03, 0.06, 0.8, 7], p: [-0.8 + k * 0.52, 1.5, 0.4], r: [0, 0, 0.12], c: cc }
-        : { cyl: [0.12, 0.13, 0.26, 10], p: [-0.8 + k * 0.52, 1.14, 0.12], c: cc }));
+      dressCounter(s.kind, add);
       // Move the local parts into the world.
       F.compose(v.set(s.stall.x, g, s.stall.z), q.setFromEuler(E.set(0, -s.heading, 0)), one);
       for (let k = start; k < parts.length; k++) parts[k].world = F.clone();

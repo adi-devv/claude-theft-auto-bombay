@@ -33,8 +33,12 @@ export function buildStory(kit) {
     stages: [
       {
         goal: 'Get in the kaali-peeli',
-        enter(c) { const p = lane('vn1', 0.76, 1); c.data.taxi = c.vehicle('taxi', p, p.heading); c.data.spill = 0; if (c.real) c.mark(c.data.taxi, { kind: 'target', label: 'Taxi' }); },
-        step(c) { if (wreckedOrGone(c.data.taxi)) return { fail: 'The taxi is a write-off' }; return c.riding('taxi'); },
+        enter(c) { const p = lane('vn1', 0.76, 1); c.keep('taxi', 'taxi', p); c.data.spill = 0; if (c.real) c.mark(c.data.taxi, { kind: 'target', label: 'Taxi' }); },
+        step(c) {
+          if (wreckedOrGone(c.data.taxi)) return { fail: 'The taxi is a write-off' };
+          c.objectiveText(c.player.vehicle && !c.riding('taxi') ? 'Wrong wheels. Get out and take the kaali-peeli' : 'Get in the kaali-peeli');
+          return c.riding('taxi');
+        },
       },
       ...drops.map((d, i) => ({
         goal: `Deliver to ${d.who}`,
@@ -89,7 +93,7 @@ export function buildStory(kit) {
         goal: 'Get on Bosco’s bike, or any wheels',
         enter(c) {
           const p = lane('mc1', 0.42, -1), pts = m2path();
-          c.vehicle('bike', p, p.heading);
+          c.keep('bike', 'bike', p);
           c.data.car = c.vehicle('sedan', pts[0], Math.atan2(pts[2].x - pts[0].x, -(pts[2].z - pts[0].z)), { driver: 'mission', color: 0xf2f0ea });
           c.data.drv = c.drive(c.data.car, pts, { cruise: 0 });
           c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Sparrow' });
@@ -149,7 +153,7 @@ export function buildStory(kit) {
       {
         ...getRide('Get a vehicle and stay out of sight'),
         enter(c) {
-          const p = lane('dn3', 0.62, -1); c.vehicle('hatch', p, p.heading);
+          const p = lane('dn3', 0.62, -1); c.keep('hatch', 'hatch', p);
           const pts = path([lane('dn3', 0.5, -1), node('cst'), node('dn_hs'), node('dn_pm'), node('sbs_pm'), node('sbs_ballard'), node('be_s'), meet], { lane: 0, vmax: 15 });
           c.data.car = c.vehicle('suv', pts[0], Math.atan2(pts[2].x - pts[0].x, -(pts[2].z - pts[0].z)), { driver: 'mission', color: 0x1b1d24 });
           c.data.drv = c.drive(c.data.car, pts, { cruise: 0 });
@@ -206,12 +210,12 @@ export function buildStory(kit) {
     brief: [
       [N, 'Dubash Auction Rooms, side door. The lock takes eleven seconds if your hands are steady.'],
       [K, 'And after eleven seconds?'],
-      [N, 'After that it takes every constable in Fort. Bosco has left a fast car round the corner. Wear my raincoat. It is lined.'],
+      [N, 'After that it takes every constable in Fort. Bosco has left a fast car round the corner, with steel in the doors. Wear my raincoat. It is lined.'],
     ],
     stages: [
       {
         goal: 'Go to the side door of the Dubash Auction Rooms',
-        enter(c) { c.mark(house, { radius: 2, label: 'Side door' }); const p = lane('kd1', 0.72, 1); c.data.car = c.vehicle('sports', p, p.heading, { color: 0x8c1d2f }); c.give('pistol', 36); c.player.armour = 100; },
+        enter(c) { c.mark(house, { radius: 2, label: 'Side door' }); const p = lane('kd1', 0.72, 1); c.keep('car', 'sports', p, { color: 0x8c1d2f }); c.give('pistol', 36); c.player.armour = 100; },
         step: (c) => c.at(house, 3) && c.player.mode !== 'driving',
       },
       {
@@ -230,12 +234,15 @@ export function buildStory(kit) {
         goal: 'Get to Bosco’s car',
         timer: 110, late: 'Fort is sealed. You waited too long',
         enter(c) {
+          // Steel in the doors: gunfire does a third of the harm, so being boxed in is not the end.
+          const car = c.data.car, harm = car.damage;
+          if (harm && !car.plated) { car.plated = true; car.damage = function (n, info) { return harm.call(this, info?.kind === 'bullet' ? n * 0.35 : n, info); }; }
           c.wanted(2); c.G.audio?.play?.('alarm', { x: house.x, z: house.z });
           c.data.guards = [[2.2, 5], [-3, 6]].map(([a, b]) => c.person('thug', { x: house.x + a, z: house.z + b, heading: 0 }, { hostile: true, armed: 'pistol' }));
           if (c.real) c.mark(c.data.car, { kind: 'target', label: 'Getaway car' });
         },
         // The alarm brings the beat first; the vans are half a minute behind.
-        step(c) { if (c.player.wanted < 3 && (c.t > 25 || c.riding())) c.wanted(3); if (wreckedOrGone(c.data.car) && !c.riding()) return { fail: 'The getaway car did not get away' }; return c.riding(); },
+        step(c) { if (c.player.wanted < 3 && (c.t > 25 || (c.riding() && c.t > 12))) c.wanted(3); if (wreckedOrGone(c.data.car) && !c.riding()) return { fail: 'The getaway car did not get away' }; return c.riding(); },
       },
       {
         goal: 'Lose the police',
@@ -247,13 +254,15 @@ export function buildStory(kit) {
           c.say(B, 'Lose them in the small lanes! Or drive into the garage on your map. The respray is on me!');
         },
         step(c, dt) {
+          // The night watchmen guard a door; they do not run across the city after a car.
+          for (const q of c.data.guards || []) if (q && q.hostile && Math.hypot(q.pos.x - c.player.pos.x, q.pos.z - c.player.pos.z) > 55) { q.hostile = false; q.armed = false; q.state = 'return'; q.ret = null; q.persistent = q.persist = q.mission = false; }
           // Without a police system the heat fades once the player is well clear of Fort.
           if (!c.G.wantedSys && c.dist(house) > 220) { c.data.cool += dt; if (c.data.cool > 6) { c.data.cool = 0; c.wanted(Math.max(0, c.player.wanted - 1)); } }
           return c.player.wanted === 0 && c.t > 1;
         },
       },
       {
-        goal: 'Bring the necklace to the seafront house',
+        goal: 'Bring the necklace to the seafront house', lax: true, // fresh paint: nobody is looking for this car
         enter(c) { c.mark(safe, { radius: 4, label: 'Safe house' }); },
         step(c) {
           c.objectiveText(c.player.wanted ? 'Lose the police first' : 'Bring the necklace to the seafront house');
@@ -278,7 +287,7 @@ export function buildStory(kit) {
       {
         goal: 'Reach Khemka’s shed at Ballard Pier',
         timer: () => 90 + roadDist(m5start, shed) / 7, late: 'The shed is empty. They have gone',
-        enter(c) { c.give('shotgun', 24); c.give('pistol', 84); c.player.armour = 100; const p = lane('cc1', 0.52, 1); c.vehicle('sedan', p, p.heading); c.mark(shed, { radius: 4, label: 'The shed' }); },
+        enter(c) { c.give('shotgun', 24); c.give('pistol', 84); c.player.armour = 100; const p = lane('cc1', 0.52, 1); c.keep('ride', 'sedan', p); c.mark(shed, { radius: 4, label: 'The shed' }); },
         step: (c) => c.at(shed, 42), // far enough out to pick your cover
       },
       {
@@ -298,7 +307,7 @@ export function buildStory(kit) {
         },
       },
       {
-        goal: 'Stop Khemka before he reaches the Gateway',
+        goal: 'Stop Khemka before he reaches the Gateway', lax: true,
         enter(c) {
           const pts = path([lane('bp1', 0.9, 1), node('be_se'), node('sbs_ballard'), node('horniman'), node('sbs_liongate'), node('regal'), node('apollo_n')], { lane: 0, vmax: 24 });
           c.data.car = c.vehicle('suv', pts[0], Math.atan2(pts[2].x - pts[0].x, -(pts[2].z - pts[0].z)), { driver: 'mission', color: 0xd8c27a });
@@ -317,13 +326,13 @@ export function buildStory(kit) {
         },
       },
       {
-        goal: 'Reach the launch at the Gateway before it sails',
+        goal: 'Reach the launch at the Gateway before it sails', lax: true,
         timer: (c) => 90 + roadDist(c.player.pos, jetty) / 7, late: 'The launch sailed with the ledger',
         enter(c) { c.data.drv.stopped = true; c.mark(jetty, { radius: 3.5, label: 'The launch' }); c.say(T, c.data.caught ? 'Keep the car! I still have the boat!' : 'Cast off! Cast off, you donkeys!'); },
         step: (c) => c.at(jetty, 6),
       },
       {
-        goal: 'Take the ledger home to Café Meherzad',
+        goal: 'Take the ledger home to Café Meherzad', lax: true,
         enter(c) { c.data.towed = false; c.mark(cafe, { label: 'Café Meherzad' }); c.say(T, 'Take it! It is only recipes!'); c.say(K, 'You should have read the recipes, Tuli.'); },
         step(c) {
           // Khemka's car was left in the only lane out of the Gateway: his people fetch it.

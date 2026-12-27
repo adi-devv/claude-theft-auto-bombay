@@ -181,9 +181,8 @@ export function createTrains(G, traffic, peds, mat) {
   }
   function onTrack(tr, s, out) {
     const S = tr.s;
-    let i = Math.min(S.length - 1, Math.max(1, Math.floor(s / 12)));
-    while (i < S.length - 1 && S[i] < s) i++;
-    while (i > 1 && S[i - 1] > s) i--;
+    let i = 1, hi = S.length - 1; // first point at or beyond s, however closely the track is sampled
+    while (i < hi) { const m = (i + hi) >> 1; if (S[m] < s) i = m + 1; else hi = m; }
     const a = tr.pts[i - 1], b = tr.pts[i], l = S[i] - S[i - 1] || 1, k = clamp((s - S[i - 1]) / l, 0, 1);
     out.x = a.x + (b.x - a.x) * k; out.y = a.y + (b.y - a.y) * k; out.z = a.z + (b.z - a.z) * k;
     return out;
@@ -261,11 +260,36 @@ export function createTrains(G, traffic, peds, mat) {
     P.vel.set(Math.sin(C.h) * tr.speed, 0, -Math.cos(C.h) * tr.speed);
   }
 
+  // The horn: once before pulling out, once running in, and long and hard at anyone on the track ahead.
+  let horns = 0;
+  function horn(tr, long = false) {
+    if (G.time.t < (tr.hornT || 0)) return;
+    tr.hornT = G.time.t + (long ? 2.5 : 8);
+    const lead = tr.speed >= 0 ? tr.cars - 1 : 0;
+    coachAt(tr, lead);
+    if (Math.hypot(C.x - P.pos.x, C.z - P.pos.z) > 420) return;
+    horns++;
+    G.events.emit('train:horn', { train: tr, line: tr.line, x: C.x, y: C.y + 3, z: C.z, long });
+    G.audio?.play?.('train', { x: C.x, y: C.y + 3, z: C.z, gain: long ? 1 : 0.7 });
+  }
+  function onTheLine(tr) { // the player in front of a moving train, within its stopping distance or so
+    if (P.mode !== 'foot' || Math.abs(tr.speed) < 1.5 || Math.abs(tr.x - P.pos.x) + Math.abs(tr.z - P.pos.z) > 420) return false;
+    const dir = Math.sign(tr.speed), lead = dir > 0 ? tr.cars - 1 : 0;
+    for (let q = 1; q <= 5; q++) { // a coach length at a time beyond the cab
+      const s = HEAD + tr.d + (lead + 0.5) * CAR_L + dir * q * 17;
+      if (s < 0 || s > tr.len) break;
+      onTrack(tr, s, A);
+      if (Math.abs(A.y - P.pos.y) < 2.2 && Math.hypot(A.x - P.pos.x, A.z - P.pos.z) < 9) { onTrack(tr, s + 3, B); const hx = B.x - A.x, hz = B.z - A.z, l2 = Math.hypot(hx, hz) || 1; if (Math.abs((P.pos.x - A.x) * hz - (P.pos.z - A.z) * hx) / l2 < 2.4) return true; }
+    }
+    return false;
+  }
+
   function update() {
     const t = G.time.t;
     for (const tr of list) {
       const was = tr.state;
       setState(tr, t);
+      if (G.time.step > 2) { if (tr.state === 'platform' && tr.dwell < 2.5 && tr.dwell > 0.5) horn(tr); else if (tr.state === 'in' && tr.eta < 14 && tr.eta > 11) horn(tr); else if ((G.time.step + tr.track) % 15 === 0 && onTheLine(tr)) horn(tr, true); }
       coachAt(tr, tr.cars >> 1); tr.x = C.x; tr.y = C.y; tr.z = C.z; tr.heading = C.h;
       if (was !== tr.state && G.time.step > 2) {
         if (tr.state === 'platform') { coachAt(tr, 0); G.events.emit('train:arrived', { line: tr.line, x: C.x, z: C.z, train: tr, station: tr.station }); }
@@ -340,6 +364,6 @@ export function createTrains(G, traffic, peds, mat) {
   G.trains = api;
   return {
     update, draw, api,
-    telemetry: () => ({ trains: list.length, trainsAtPlatform: list.filter((q) => q.doorsOpen).length, coaches: coachesDrawn, aboard: aboard ? { train: aboard.train.id, state: aboard.train.state, coach: aboard.coach } : null }),
+    telemetry: () => ({ trains: list.length, trainHorns: horns, trainsAtPlatform: list.filter((q) => q.doorsOpen).length, coaches: coachesDrawn, aboard: aboard ? { train: aboard.train.id, state: aboard.train.state, coach: aboard.coach } : null }),
   };
 }

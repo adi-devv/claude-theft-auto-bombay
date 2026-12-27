@@ -49,19 +49,21 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
   // Ground floor: open-fronted shops with a real recess behind the opening, plate-glass fronts,
   // rolled-down shutters and a street door. Every board names the trade behind it.
   const TRADES = ['shop', 'shop', 'shopb', 'shopb', 'shopc', 'shopc', 'shopd', 'shope', 'shopf'];
-  const GOODS = { shop: ['#b98a4a', '#8c6a3a', '#a8442c', '#d0b070'], shopb: ['#8c1f36', '#c07a24', '#1f5560', '#d8c49a', '#5c1f52'], shopc: ['#c9c4b8', '#b5702a', '#d8d2c4'], shopd: ['#d8d4c8', '#b08a3a', '#c8ccce'], shope: ['#6a2a20', '#d8cfb4', '#2c4658', '#b08a3a'], shopf: ['#a8782c', '#c09a50', '#5a3a24', '#7a2e24'] };
+  const GOODS = { shop: ['#b98a4a', '#8c6a3a', '#a8442c', '#d0b070'], shopb: ['#8c1f36', '#c07a24', '#1f5560', '#d8c49a', '#5c1f52'], shopc: ['#3f6f8a', '#b5702a', '#a63a30', '#d8c06a'], shopd: ['#c9982c', '#b08a3a', '#8a2f3a', '#3f7a6a'], shope: ['#6a2a20', '#c25a2a', '#2c4658', '#b08a3a'], shopf: ['#a8782c', '#c09a50', '#5a3a24', '#7a2e24'] };
+  const FRONTS = ['#7a1f24', '#1d4f63', '#c9952a', '#2e5b3a', '#d9d0bc', '#5a2f5e', '#b5502a', '#28324e', '#3d3a36', '#8fae9a', '#c98f9a'];
   function shops(g, R, b, x0, x1, z, h, busy) {
     const w = x1 - x0, n = Math.max(1, Math.round(w / 3.8)), bw = w / n, door = R.int(0, n - 1), top = Math.min(3.15, h * 0.7), p = 0.2, wall = b.kind === 'fort' ? 'ashlar' : 'plain';
     const paint = R.pick(['#5a3a22', '#2f4a3e', '#3a3a3c', '#6b4a2c', '#7a2e22', '#2c4258']);
     g.mat(wall, b.col, { seed: b.seed }).wall(x1, z, x0, z, top, h);
+    let last = '', last2 = '';
     for (let i = 0; i < n; i++) {
-      const a = x0 + i * bw, c = a + bw, l = a + p, r = c - p, cx = (a + c) / 2, isDoor = i === door && n > 1, open = !isDoor && R.chance(busy), kind = isDoor ? 'door' : R.pick(TRADES), sd = R.int(0, 255);
+      const a = x0 + i * bw, c = a + bw, l = a + p, r = c - p, cx = (a + c) / 2, isDoor = i === door && n > 1, open = !isDoor && R.chance(busy), kind = isDoor ? 'door' : R.pick(TRADES.filter((t) => t !== last && t !== last2)), flip = R.sign(), sd = R.int(0, 255);
       g.mat(wall, b.col); g.box(a, 0, z - 0.05, l, top, z + 0.22, 4, { back: false, top: false }); g.box(r, 0, z - 0.05, c, top, z + 0.22, 4, { back: false, top: false });
       if (isDoor) { g.mat('door', b.col, { seed: sd, lit: 0.7 }).wall(r, z + 0.18, l, z + 0.18, 0, top, 1, 1); g.mat('ashlar', '#a89c88').box(l, 0, z - 0.3, r, 0.14, z + 0.2, 2, { back: false }); }
       else if (!open) g.mat('roller', '#cfc8ba', { seed: sd }).wall(r, z + 0.12, l, z + 0.12, 0, top, 1, 1);
       else {
         const D = 1.5, zi = z + D, G0 = GOODS[kind], o = { seed: sd, lit: 1 };
-        g.mat(kind, '#ffffff', o).wall(r, zi, l, zi, 0, top, 1, 1); g.wall(l, zi, l, z + 0.2, 0, top, 0.42, 1); g.wall(r, z + 0.2, r, zi, 0, top, 0.42, 1);
+        last2 = last; last = kind; if (R.chance(0.62)) { const tone = R.pick(FRONTS); g.mat('smooth', tone).wall(c, z - 0.055, a, z - 0.055, top, Math.min(h, top + 1.45)); g.box(a, 0, z - 0.09, l, top, z - 0.04, 3, { back: false, top: false }); g.box(r, 0, z - 0.09, c, top, z - 0.04, 3, { back: false, top: false }); } g.mat(kind, '#ffffff', o).wall(r, zi, l, zi, 0, top, flip, 1); g.wall(l, zi, l, z + 0.2, 0, top, 0.42, 1); g.wall(r, z + 0.2, r, zi, 0, top, 0.42, 1);
         g.mat('concrete', '#7d7262').floor(l, z, r, zi, 0.05, 2); g.mat('plain', '#b9b0a0').ceil(l, z, r, zi, top - 0.01);
         g.mat('panel', '#ffe9c4', { lit: 1 }).box(cx - 0.6, top - 0.10, z + 0.62, cx + 0.6, top - 0.05, z + 0.70, 1, { top: false, bottom: true });
         const glazed = (kind === 'shopd' || kind === 'shopb' || kind === 'shopc') && R.chance(0.55), m = glazed ? l + (r - l) * 0.62 : r;
@@ -69,7 +71,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
         else {
           const cl = l + R.range(0, 0.5), cr = r - R.range(0.5, 1.0), ch = kind === 'shopb' ? 0.72 : 0.95; // counter piled with goods
           g.mat(kind === 'shopd' ? 'smooth' : 'plain', paint).box(cl, 0, z + 0.32, cr, ch, z + 0.8, 1.5, { back: false }); g.mat('smooth', '#cfc4ae').box(cl - 0.03, ch, z + 0.28, cr + 0.03, ch + 0.04, z + 0.82, 2, { back: false });
-          for (let x = cl + 0.05; x < cr - 0.25;) { const q = R.range(0.16, 0.34); g.mat('plain', R.pick(G0), { seed: sd }).box(x, ch + 0.04, z + 0.36, x + q, ch + 0.04 + R.range(0.08, 0.34), z + 0.7, 1, { back: false }); x += q + R.range(0.02, 0.14); }
+          for (let x = cl + 0.05; x < cr - 0.25;) { const q = R.range(0.16, 0.34); const u = R.next(), hh = R.range(0.1, 0.34); g.mat('plain', R.pick(G0), { seed: sd }); if (u < 0.4) g.box(x, ch + 0.04, z + 0.36, x + q, ch + 0.04 + hh, z + 0.7, 1, { back: false }); else if (u < 0.75) for (const w of [0.44, 0.62]) g.cyl(x + q / 2, z + w, Math.min(0.085, q / 2.2), ch + 0.04, ch + 0.08 + hh * 0.8, 6, 1); else g.spire(x + q / 2, z + 0.52, q * 0.62, ch + 0.04, 0.2, 7); x += q + R.range(0.02, 0.14); }
           if (kind !== 'shopd') for (let k = R.int(0, 2); k > 0; k--) { const x = R.range(l + 0.1, r - 0.5); g.mat('plain', R.pick(G0)).box(x, 0, z - 0.32, x + 0.4, R.range(0.3, 0.62), z + 0.02, 1, { back: false }); }
         }
         if (kind === 'shop' || kind === 'shopb' || kind === 'shopf') for (let x = l + R.range(0.1, 0.4); x < r - 0.3; x += R.range(0.32, 0.7)) { const L = kind === 'shopb' ? R.range(0.7, 1.15) : R.range(0.25, 0.5); g.mat('smooth', R.pick(G0)).box(x, top - L, z + 0.02, x + (kind === 'shopb' ? 0.26 : 0.18), top, z + 0.09, 1, { back: false, top: false }); }
@@ -261,7 +263,9 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     g.mat(b.layer, col, o).wall(hx, z0, -hx, z0, 0, H, bx, n); g.mat('grille', col, o); g.wall(-hx, hz, hx, hz, 0, H, bx, n); g.mat('shutter', col, o); g.wall(-hx, z0, -hx, hz, 0, H, bz, n); g.wall(hx, hz, hx, z0, 0, H, bz, n);
     band(g, -hx, hx, z0, H - 0.2, 0.22, 0.4, b.trim);
     if (b.roof === 'tile' || b.roof === 'mansard') { b.roof = 'tile'; g.mat('tiles', '#ffffff').hip(-hx, z0, hx, hz, H, Math.min(3.4, hz * 0.55), null, 3, 0.6); return H + 2; }
-    g.mat('roof', '#948b7c').floor(-hx, z0, hx, hz, H); parapet(g, -hx, z0, hx, hz, H, 0.9, col); roofClutter(g, R, hx - 1, hz, H, 0);
+    if (b.roof === 'sheet') { b.top = R.pick(['#54748a', '#8a8f90', '#7f5a48', '#5f7a68']); g.mat('container', b.top).gable(-hx, z0, hx, hz, H, 1.5, 'x', 2.4, false, 0.5); g.mat('plain', col).gableEnds(-hx, z0, hx, hz, H, 1.5, 'x'); return H + 1.5; }
+    b.top = R.pick(['#948b7c', '#a7785c', '#b9b2a2', '#7d8580', '#9b9488', '#a98468']);
+    g.mat('roof', b.top).floor(-hx, z0, hx, hz, H); parapet(g, -hx, z0, hx, hz, H, 0.9, col); roofClutter(g, R, hx - 1, hz, H, 0);
     return H;
   }
 
@@ -295,12 +299,13 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     b.H = H; b.tris = g.tris - before;
     // Massing for distance and for the sun.
     const f = farGeo(b.x, b.z), gh = b.gh ?? 4.4, fl = b.floors, set = b.arcade ? 3.2 : 0; f.at(b.x, KERB_Y, b.z, b.heading).flood(0);
-    const roofH = b.roof === 'mansard' || b.roof === 'tile' ? 2.4 : 0, top = H - roofH, e = 0.06, bx = Math.max(2, Math.round((hx * 2) / 3.9)), bz = Math.max(2, Math.round((hz * 2) / 3.9));
+    const sheet = b.kind === 'back' && b.roof === 'sheet', roofH = b.roof === 'mansard' || b.roof === 'tile' ? 2.4 : sheet ? 1.5 : 0, top = H - roofH, e = 0.06, bx = Math.max(2, Math.round((hx * 2) / 3.9)), bz = Math.max(2, Math.round((hz * 2) / 3.9));
     f.mat(b.layer, b.col, { seed: b.seed, lit: b.lit });
-    f.wall(hx - e, -hz + e, -hx + e, -hz + e, gh, top, bx, fl); f.wall(-hx + e, -hz + e, -hx + e, hz - e, gh, top, bz, fl); f.wall(-hx + e, hz - e, hx - e, hz - e, 0, top, bx, fl + 1); f.wall(hx - e, hz - e, hx - e, -hz + e, gh, top, bz, fl);
-    f.mat(b.kind === 'ballard' ? 'rustic' : 'shop', b.col, { seed: b.seed, lit: 0.6 }).wall(hx - e, -hz + e + set, -hx + e, -hz + e + set, 0, gh, bx, 1); f.mat('plain', b.col); f.wall(-hx + e, -hz + set, -hx + e, hz - e, 0, gh); f.wall(hx - e, hz - e, hx - e, -hz + set, 0, gh);
+    if (b.kind === 'back') f.ring([[hx - e, -hz + e], [-hx + e, -hz + e], [-hx + e, hz - e], [hx - e, hz - e]], 0, top, 3.9, top / (fl + 1));
+    else { f.wall(hx - e, -hz + e, -hx + e, -hz + e, gh, top, bx, fl); f.wall(-hx + e, -hz + e, -hx + e, hz - e, gh, top, bz, fl); f.wall(-hx + e, hz - e, hx - e, hz - e, 0, top, bx, fl + 1); f.wall(hx - e, hz - e, hx - e, -hz + e, gh, top, bz, fl);
+    f.mat(b.kind === 'ballard' ? 'rustic' : 'shop', b.col, { seed: b.seed, lit: 0.6 }).wall(hx - e, -hz + e + set, -hx + e, -hz + e + set, 0, gh, bx, 1); f.mat('plain', b.col); f.wall(-hx + e, -hz + set, -hx + e, hz - e, 0, gh); f.wall(hx - e, hz - e, hx - e, -hz + set, 0, gh); }
     if (set) f.ceil(-hx + e, -hz + e, hx - e, -hz + set, gh);
-    if (roofH) f.mat('tiles', '#ffffff').hip(-hx + e, -hz + e, hx - e, hz - e, top, roofH + 1, Math.min(hx, hz) * 0.7, 3); else f.mat('roof', '#9a9284').floor(-hx + e, -hz + e, hx - e, hz - e, top);
+    if (sheet) f.mat('container', b.top).gable(-hx + e, -hz + e, hx - e, hz - e, top, 1.5, 'x', 2.4, true, 0.2); else if (roofH) f.mat('tiles', '#ffffff').hip(-hx + e, -hz + e, hx - e, hz - e, top, roofH + 1, Math.min(hx, hz) * 0.7, 3); else { f.mat('roof', b.top || R.pick(['#9a9284', '#a08a74', '#b0a898', '#8b8c86'])).floor(-hx + e, -hz + e, hx - e, hz - e, top); if (hx > 5 && b.seed % 3) f.mat('concrete', '#a59d8d').cbox((b.seed % 7 - 3) * hx * 0.16, top, hz * 0.3, 3.2, 2.4, 3, 4); }
     const c = local(b, 0, set / 2);
     colliders.addBox(c.x, c.z, hx, hz - set / 2, b.heading, { y1: H, tag: 'building' });
     out.masses.push({ x: b.x, z: b.z, hx, hz, heading: b.heading, h: H });
@@ -309,13 +314,26 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
 
   const KERB_Y = 0.14;
   function place(x, z, hx, hz, heading, road, opts = {}) {
-    if (F.overlaps(x, z, hx, hz, heading, 0.7) || !F.freeForBuilding(x, z, hx, hz, heading, opts.clear ?? -0.3)) return false;
-    F.claim(x, z, hx, hz, heading, 'building');
+    if (F.overlaps(x, z, hx, hz, heading, opts.gap ?? 0.7) || !F.freeForBuilding(x, z, hx, hz, heading, opts.clear ?? -0.3)) return false;
     const R = G.rng.at('design', x, z), dist = districtOf(x, z, road), b = { ...design(R, dist, hx, opts.tall), x, z, hx, hz, heading, road };
     if (road?.arcade && !opts.back && (b.kind === 'fort' || b.kind === 'mixed') && hz > 5.5) { b.arcade = true; b.gh = 5.6; }
-    if (opts.back) { b.arcade = false; b.turret = 0; if (dist !== 'nariman') { b.kind = 'back'; b.floors = Math.min(b.floors, dist === 'marine' ? 4 : 3); b.gh = 4; } }
-    erect(b);
+    if (opts.like) for (const k of ['layer', 'col', 'trim', 'fh', 'floors', 'roof', 'kind']) b[k] = opts.like[k];
+    if (opts.back) {
+      b.arcade = false; b.turret = 0;
+      if (opts.tower) { b.kind = 'modern'; b.layer = R.pick(['modern', 'grid', 'ribbon', 'modern']); b.floors = R.int(11, 21); b.fh = 3.3; b.podium = 'lobby'; b.col = R.pick(PAL.modern); b.trim = R.pick(PAL.nariman); b.roof = 'flat'; }
+      else { b.kind = 'back'; b.gh = 3.8; if (!opts.like) { b.floors = R.pick(dist === 'nariman' ? [4, 6, 8] : dist === 'marine' || dist === 'churchgate' ? [3, 4, 4, 5] : [1, 2, 2, 3, 3, 4]); b.roof = R.pick(dist === 'nariman' || dist === 'marine' ? ['flat'] : ['flat', 'flat', 'tile', 'sheet']); } else if (b.roof === 'mansard') b.roof = 'tile'; }
+    } else if (hx < 5.2 && b.floors > 2 && !F.overlaps(x, z, hx + 2.5, hz * 0.6, heading, 0)) return false; // no lone towers
+    F.claim(x, z, hx, hz, heading, 'building'); erect(b);
     return true;
+  }
+
+  // Where the cross lanes leave the street: the frontage opens for each, on both passes alike.
+  const gapOf = new Map();
+  function gaps(r, side) {
+    const k = r.id + side; let g = gapOf.get(k); if (g) return g; gapOf.set(k, (g = []));
+    const R = G.rng.stream(`gaps:${k}`), p = roadnet.sample(r, r.length / 2), dist = districtOf(p.x + Math.cos(p.heading) * side * 25, p.z + Math.sin(p.heading) * side * 25, r), [a, b] = dist === 'marine' || dist === 'nariman' ? [84, 104] : dist === 'fort' || dist === 'ballard' ? [58, 78] : [46, 66];
+    for (let s = r.length < a * 1.3 ? r.length / 2 : R.range(0.55, 0.9) * a; s < r.length - 24; s += R.range(a, b)) g.push([s, 2.3]);
+    if (!g.length) g.push([r.length / 2, 2.3]); return g;
   }
 
   // ---------- lots along the streets ----------
@@ -324,16 +342,17 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
     const order = [...roadnet.roads].sort((a, b) => (b.seaSide ? 9 : 0) + b.lanes - (a.seaSide ? 9 : 0) - a.lanes);
     for (const r of order) for (const side of [-1, 1]) {
       if (r.seaSide === (side < 0 ? 'left' : 'right')) continue;
-      const foot = side < 0 ? r.footL : r.footR, R = G.rng.stream(`lots:${r.id}:${side}`);
+      const foot = side < 0 ? r.footL : r.footR, R = G.rng.stream(`lots:${r.id}:${side}`), cuts = gaps(r, side);
       let s = 0;
       while (s < r.length - 8) {
+        const cut = cuts.find((c) => c[0] + c[1] > s), room = cut ? cut[0] - cut[1] - s : 1e9; if (room < 7.5) { s = cut[0] + cut[1] + 0.05; continue; }
         const p0 = roadnet.sample(r, s + 8), dist = districtOf(p0.x + Math.cos(p0.heading) * side * 25, p0.z + Math.sin(p0.heading) * side * 25, r);
-        const wide = dist === 'marine' ? R.range(20, 28) : dist === 'nariman' ? R.range(24, 34) : dist === 'ballard' ? R.range(20, 30) : dist === 'fort' ? R.range(14, 26) : R.range(9, 18);
+        const wide0 = dist === 'marine' ? R.range(20, 28) : dist === 'nariman' ? R.range(24, 34) : dist === 'ballard' ? R.range(20, 30) : dist === 'fort' ? R.range(14, 26) : R.range(9, 18);
         const deep = dist === 'marine' ? R.range(14, 18) : dist === 'nariman' ? R.range(18, 24) : dist === 'ballard' ? R.range(14, 18) : R.range(11, 16);
-        const setb = dist === 'marine' ? 2.2 : dist === 'nariman' ? 4 : 0.35;
+        const wide = wide0 > room - 8 ? Math.min(room, wide0 * 1.25) : wide0, setb = dist === 'marine' ? 2.2 : dist === 'nariman' ? 4 : 0.35;
         let ok = false;
         for (const [w, d, sb = setb] of [[wide, deep], [wide * 0.7, deep * 0.8], [Math.max(8, wide * 0.5), Math.max(7, deep * 0.6)], ...(dist === 'marine' ? [[wide * 0.8, 8, 0.4], [wide * 0.6, 6.4, 0.3], [11, 5.4, 0.2]] : [])]) {
-          if (dist === 'nariman' && w < 15) continue;
+          if (w > room + 0.01 || (dist === 'nariman' && w < 15)) continue;
           const c = roadnet.sample(r, s + w / 2), off = side * (r.half + foot + sb + d / 2), x = c.x + Math.cos(c.heading) * off, z = c.z + Math.sin(c.heading) * off;
           if (place(x, z, w / 2, d / 2, c.heading - (side * Math.PI) / 2, r)) { s += w + (dist === 'marine' ? R.range(2.5, 4.5) : dist === 'nariman' ? R.range(7, 14) : R.chance(0.08) ? 2.6 : 0.02); ok = true; break; }
         }
@@ -343,19 +362,74 @@ export function createBuildings(G, F, chunkGeo, farGeo, out) {
   }
 
   // ---------- behind them ----------
-  const nearRoad = (x, z) => { // the field already knows the nearest segment for most of the map
-    const k = F.seg[F.cellAt(x, z)]; if (!(k >= 0)) return roadnet.nearest(x, z, 160);
-    const r = roadnet.roads[k >> 10], p = r.pts[k & 1023], q = r.pts[(k & 1023) + 1], dx = q.x - p.x, dz = q.z - p.z;
-    return { road: r, heading: Math.atan2(dx, -dz), side: Math.sign(-(x - p.x) * dz + (z - p.z) * dx) || 1 };
-  };
+  // Every block grows from its own street: rows parallel to the kerb, back lanes between
+  // them, cross lanes that come out through gaps in the frontage, and each stretch between two
+  // cross lanes built as one thing: party-walled rows, chawls round a court, flats in walled
+  // compounds, or a tower on its podium.
+  const own = new Map();
+  const owner = (x, z) => { const i = Math.round(x / 5), j = Math.round(z / 5), k = i * 8192 + j; let o = own.get(k); if (o === undefined) own.set(k, (o = roadnet.nearest(i * 5, j * 5, 260))); return o; };
+  const GROUND = { lane: ['#4d4a45', '#55514a', '#474642'], court: ['#6f624e', '#756b58'], green: ['#4a6330', '#54682f', '#435a2c'] };
+  const patch = (x, z, hx, hz, heading, kind, R, y = 0.165) => out.edgeGeo(x, z).at(x, 0, z, heading).flood(0).mat('plain', R.pick(GROUND[kind]), { seed: 3 }).floor(-hx, -hz, hx, hz, y, 5);
+  // Compound wall with a gate gap: rendered blockwork, each side dropped where something stands.
+  function compound(p, h, hx, hz, R) {
+    const C = Math.cos(h), S = Math.sin(h), col = R.pick(['#b5a88f', '#c9bfa6', '#9f968a', '#c2a98c']);
+    for (const [x0, z0, x1, z1] of [[-hx, -hz, -2, -hz], [2, -hz, hx, -hz], [-hx, -hz, -hx, hz], [hx, -hz, hx, hz]]) {
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, L = Math.hypot(x1 - x0, z1 - z0) / 2, X = p.x + mx * C - mz * S, Z = p.z + mx * S + mz * C, a = x0 !== x1 ? L : 0.12, b = x0 !== x1 ? 0.12 : L;
+      if (L < 1 || F.overlaps(X, Z, Math.max(0.1, a - 0.6), Math.max(0.1, b - 0.6), h, 0.05) || !F.freeForBuilding(X, Z, a, b, h, 0.6)) continue;
+      chunkGeo(X, Z).at(X, 0.1, Z, h).flood(0).mat('plain', col, { seed: 5 }).box(-a, 0, -b, a, 1.7, b, 3); colliders.addBox(X, Z, a, b, h, { y1: 1.8, tag: 'wall' });
+    }
+  }
   function blocks() {
-    const R = G.rng.stream('blocks');
-    for (let z = map.BOUNDS.minZ - 60; z < map.BOUNDS.maxZ + 60; z += 10) for (let x = map.BOUNDS.minX; x < map.BOUNDS.maxX; x += 10) {
-      const px = x + R.range(-2, 2), pz = z + R.range(-2, 2);
-      const od = F.outerDist(px, pz); if (od < 7 || !F.buildable[F.cellAt(px, pz)]) continue;
-      const n = nearRoad(px, pz), h = n ? n.heading + (n.side < 0 ? Math.PI / 2 : -Math.PI / 2) : 0;
-      if (px < -600 && pz < -905) continue;
-      for (const [w, d] of [[17, 15], [13, 11], [9, 9]]) if (place(px, pz, w / 2, d / 2, h, n?.road || null, { back: true, tall: R.chance(0.34), clear: 1.2 })) break;
+    const at = (r, s, off) => { const p = roadnet.sample(r, s), c = Math.cos(p.heading), n = Math.sin(p.heading), e = s < 0 ? s : s > r.length ? s - r.length : 0; return { x: p.x + c * off + n * e, z: p.z + n * off - c * e, heading: p.heading }; };
+    const mine = (r, s, x, z) => { const o = owner(x, z); return o && o.road === r && Math.abs(o.s - Math.min(r.length, Math.max(0, s))) < 14; };
+    const open = (x, z) => { const n = F.cellAt(x, z); return n >= 0 && F.buildable[n] && F.outerDist(x, z) > 0.4 && !F.inKeep(x, z) && !(x < -600 && z < -905); };
+    const order = [...roadnet.roads].sort((a, b) => b.length - a.length), paths = [];
+    // Lanes first, so no row is ever built across one.
+    for (const r of order) for (const side of [-1, 1]) {
+      if (r.seaSide === (side < 0 ? 'left' : 'right')) continue;
+      const R = G.rng.stream(`rows:${r.id}:${side}`), base = r.half + (side < 0 ? r.footL : r.footR), m = gaps(r, side).map((c) => c[0]);
+      while (m[0] > -150) m.unshift(m[0] - R.range(46, 72)); while (m[m.length - 1] < r.length + 150) m.push(m[m.length - 1] + R.range(46, 72));
+      const q = at(r, r.length / 2, side * 40), dist = districtOf(q.x, q.z, r), d0 = dist === 'marine' ? 21 : dist === 'nariman' ? 30 : dist === 'ballard' ? 20 : 17.5;
+      const lanes = []; for (let d = d0 + R.range(13, 15); d < 250; d += R.range(31, 36)) lanes.push(d);
+      for (const d of lanes) for (let s = -150; s < r.length + 150; s += 6) {
+        const p = at(r, s + 3, side * (base + d)); if (!mine(r, s + 3, p.x, p.z) || !open(p.x, p.z) || F.overlaps(p.x, p.z, 2.6, 2.6, p.heading, 0.4)) continue;
+        F.claim(p.x, p.z, 2.5, 3.4, p.heading, 'lane'); patch(p.x, p.z, 2.6, 3.6, p.heading, 'lane', R, 0.168); if ((s + 150) % 30 === 0) out.shopGlow.push({ x: p.x, z: p.z });
+      }
+      for (const s of m) for (let d = 0; d < 250; d += 4) {
+        const p = at(r, s, side * (base + d + 2)); if (!mine(r, s, p.x, p.z) || !open(p.x, p.z) || F.overlaps(p.x, p.z, 2, 1.9, p.heading, 1.4)) continue;
+        F.claim(p.x, p.z, 2, 1.9, p.heading, 'lane'); patch(p.x, p.z, 2.1, 2.0, p.heading, 'lane', R, 0.176);
+      }
+      paths.push({ r, side, base, m, lanes, dist, d0 });
+    }
+    const KINDS = { marine: ['flats', 'flats', 'row', 'green'], churchgate: ['flats', 'flats', 'row', 'green'], nariman: ['tower', 'flats', 'tower', 'green'], girgaon: ['row', 'chawl', 'chawl', 'flats', 'tower', 'row'], fort: ['row', 'row', 'chawl', 'row', 'flats'], ballard: ['row', 'row', 'chawl', 'row', 'flats'] };
+    for (const { r, side, base, m, lanes, dist, d0 } of paths) {
+      const R = G.rng.stream(`plots:${r.id}:${side}`);
+      for (let k = 0; k < lanes.length; k++) for (let j = 0; j + 1 < m.length; j++) {
+        const L = lanes[k], a = m[j] + 2.6, b = m[j + 1] - 2.6, len = b - a, mid = (a + b) / 2; if (len < 10) continue;
+        const kind = R.pick(KINDS[dist] || ['row', 'row', 'chawl', 'flats', 'row', 'green']);
+        const like = design(R, dist, 7, false); like.floors = kind === 'flats' ? R.int(4, 7) : kind === 'chawl' ? R.int(3, 4) : R.int(2, 4);
+        const face = (p, f) => p.heading + ((f > 0 ? -side : side) * Math.PI) / 2; // f > 0: front towards the street
+        const lot = (s, off, w, d, f, o = {}) => { const p = at(r, s, side * (base + off)); return mine(r, s, p.x, p.z) && place(p.x, p.z, w / 2, d / 2, face(p, f), r, { back: true, clear: 1.0, ...o }); };
+        const near = L - 3.1, far = L + 3.1, dn = Math.min(12, Math.max(7, near - (k ? lanes[k - 1] + 15.6 : d0) - 2.4)), nOff = near - dn / 2;
+        if (kind === 'row') { for (const [off, d, f] of [[nOff, dn, -1], [far + 5.6, 11.2, 1]]) for (let s = a; s < b - 6;) { const w = Math.min(b - s, R.range(8, 15)); lot(s + w / 2, off, w, d * R.range(0.86, 1), f, { like: R.chance(0.35) ? like : null }) || lot(s + w * 0.3, off, w * 0.6, d * 0.7, f); s += w + (R.chance(0.18) ? 2.2 : 0.05); } }
+        else if (kind === 'chawl') { // long galleried blocks round a swept court
+          const C = at(r, mid, side * (base + far + 4)), h = C.heading + Math.PI / 2; if (!lot(mid, far + 9.4, len, 6, 1, { like })) for (const t of [0.25, 0.75]) lot(a + len * t, far + 9.4, len * 0.48, 6, 1, { like });
+          for (const s of [a + 3.2, b - 3.2]) lot(s, far + 3.2, 6.4, 6.2, 1, { like });
+          if (!lot(mid, nOff, len * 0.62, dn, -1, { like })) lot(mid, nOff, len * 0.3, dn * 0.7, -1, { like }); for (const t of [0.09, 0.91]) lot(a + len * t, nOff, len * 0.17, dn, -1);
+          if (open(C.x, C.z) && mine(r, mid, C.x, C.z) && !F.overlaps(C.x, C.z, len / 2 - 8, 2, h, 0.3)) { patch(C.x, C.z, len / 2 - 7, 3, h, 'court', R); out.yardTrees.push([C.x, C.z, R.range(0.7, 0.95), 'neem']); }
+        } else if (kind === 'flats') { const n = Math.max(1, Math.round(len / 21)), w = len / n; for (const [off, d, f] of [[nOff, dn, -1], [far + 6, 11, 1]]) for (let i = 0; i < n; i++) { const s = a + (i + 0.5) * w, p = at(r, s, side * (base + off)); if (!lot(s, off, w - 5.2, d - 1.6, f, { like })) continue; compound(p, face(p, f), w / 2 - 0.4, d / 2 + 0.3, R); if (R.chance(0.7)) { const q = at(r, s + w / 2 - 1.6, side * (base + off)); out.yardTrees.push([q.x, q.z, R.range(0.6, 0.85), 'neem']); } } }
+        else if (kind === 'tower') { const p = at(r, mid, side * (base + far + 6.4)); if (lot(mid, far + 6.4, Math.min(len - 4, 24), 12, 1, { tower: true })) compound(p, face(p, 1), len / 2 - 0.4, 6.6, R); else for (const t of [0.25, 0.75]) lot(a + len * t, far + 5.6, len * 0.4, 10, 1); for (const t of [0.2, 0.5, 0.8]) lot(a + len * t, nOff, len * 0.28, dn, -1, { like }); }
+        else { // a playground or garden across the lane from its houses
+          const p = at(r, mid, side * (base + far + 6)), h = p.heading + Math.PI / 2, c = Math.cos(h), n = Math.sin(h); let ok = mine(r, mid, p.x, p.z) && !F.overlaps(p.x, p.z, len / 2 - 1, 5.4, h, 0.4); for (const t of [-0.46, 0, 0.46]) for (const v of [-5, 5]) ok &&= open(p.x + c * t * len - n * v, p.z + n * t * len + c * v);
+          if (ok) { compound(p, h, len / 2 - 0.6, 6, R); F.claim(p.x, p.z, len / 2 - 0.6, 5.8, h, 'green'); patch(p.x, p.z, len / 2 - 0.8, 5.8, h, 'green', R); for (let t = -0.42; t < 0.45; t += 0.17) out.yardTrees.push([p.x + c * t * len + n * 4, p.z + n * t * len - c * 4, R.range(0.7, 1), R.chance(0.3) ? 'rain' : 'neem']); }
+          for (let s = a; s < b - 7;) { const w = Math.min(b - s, R.range(9, 14)); lot(s + w / 2, nOff, w, dn, -1); s += w + 0.05; }
+        }
+      }
+    }
+    // Wedges the rows could not reach take a small house, square to the nearest street.
+    for (let z = map.BOUNDS.minZ - 60; z < map.BOUNDS.maxZ + 60; z += 9) for (let x = map.BOUNDS.minX; x < map.BOUNDS.maxX; x += 9) {
+      if (F.outerDist(x, z) < 7 || !open(x, z)) continue; const n = owner(x, z), h = n ? roadnet.sample(n.road, n.s).heading + (n.side < 0 ? Math.PI / 2 : -Math.PI / 2) : 0;
+      for (const [w, d] of [[15, 11], [10, 9]]) if (place(x, z, w / 2, d / 2, h, n?.road || null, { back: true, clear: 1.2, gap: -1.6 })) break;
     }
   }
 

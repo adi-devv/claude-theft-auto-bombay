@@ -64,7 +64,7 @@ export function createTelemetry(G) {
       return {
         ready: api.ready,
         fps: p50 ? +(1000 / p50).toFixed(1) : 0,
-        frameMs: { p50: +p50.toFixed(2), p95: +pct(frameMs, count, 0.95).toFixed(2), max: +pct(frameMs, count, 1).toFixed(2) },
+        frameMs: { p50: +p50.toFixed(2), p95: +pct(frameMs, count, 0.95).toFixed(2), max: +pct(frameMs, count, 1).toFixed(2), late: +(() => { let k = 0; for (let i = 0; i < count; i++) if (frameMs[i] > 18.5) k++; return count ? (100 * k) / count : 0; })().toFixed(1) },
         cpuMs: { p50: +pct(cpuMs, count, 0.5).toFixed(2), p95: +pct(cpuMs, count, 0.95).toFixed(2) },
         stepMs: +stepMsEma.toFixed(3),
         draw: { ...draw },

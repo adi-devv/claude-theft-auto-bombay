@@ -42,7 +42,7 @@ export default function create(G) {
     if (m?.key && m.action) return m;
     if (own?.text) return { key: own.key || 'E', text: G.missions?.trains?.label(own.text) || own.text };
     if (m?.key) return m;
-    if (p.mode === 'foot' && G.vehicleSys?.nearest) {
+    if (p.mode === 'foot' && !p.inCover && !p.aiming && G.vehicleSys?.nearest) {
       let v = null;
       try { v = G.vehicleSys.nearest(p.pos.x, p.pos.z, 14, (q) => !q.destroyed && Math.abs(q.speed || 0) < 6 && reach(q) < (q.spec?.water ? 5 : 1.9)); } catch { v = null; }
       if (v) return { key: 'F', text: `${v.driver ? 'Take' : 'Enter'} ${vehicleName(v).toLowerCase()}` };
@@ -76,7 +76,6 @@ export default function create(G) {
       const ev = G.events;
       ev.on('cash:changed', ({ delta }) => hud.cashChanged(delta));
       ev.on('weapon:fired', ({ by }) => { if (by === 'player') hud.firedAt = G.time.t; });
-      ev.on('mission:started', ({ title }) => { if (title) hud.toast(title, 'good'); });
       ev.on('mission:passed', (e) => banner({ ok: true, head: e.side ? 'Paid out' : 'Job done', title: e.title, stamp: 'PAID', rows: [...(e.note ? [['Result', e.note]] : []), [e.side ? 'Prize' : 'Fee', `₹${rupees(e.reward)}`], ...(e.bonus ? [['Bonus', `₹${rupees(e.bonus)}`]] : [])] }));
       ev.on('mission:failed', (e) => banner({ ok: false, head: 'Job blown', title: e.title, text: e.reason, stamp: 'VOID' }));
 
@@ -102,7 +101,7 @@ export default function create(G) {
       const D = G.combat?.down;
       const kind = D?.kind && !D.respawned ? D.kind : null;
       if (down.dataset.k !== String(kind)) {
-        down.dataset.k = String(kind); down.className = `down ${kind ? `on ${kind}` : ''}`;
+        down.dataset.k = String(kind); down.className = `down ${kind ? `on ${kind}` : ''}`; hud.el.classList.toggle('hush', !!kind);
         if (kind) down.innerHTML = `<div class="wash"></div><div class="txt sh"><h1>${kind === 'busted' ? 'Nabbed' : 'Out cold'}</h1><p>${kind === 'busted' ? 'The constable has your name, your weapons and your snacks.' : 'Somebody has called an ambulance. It is stuck in traffic.'}</p></div>`;
       }
       const f = (D?.kind ? D.fade : 0).toFixed(2);
@@ -114,7 +113,7 @@ export default function create(G) {
     },
     telemetry() {
       return {
-        visible, menu: menus?.open || null, tab: menus?.tab, draws, objective: G.mission.objective, subtitle: hud?.subtitle ? `${hud.subtitle.who}: ${hud.subtitle.line}` : null, toasts: hud?.toasts.map((t) => t.msg), district: hud?.callout.district, road: hud?.callout.road,
+        visible, menu: menus?.open || null, tab: menus?.tab, draws, objective: G.mission.objective, subtitle: hud?.subtitle ? `${hud.subtitle.who}: ${hud.subtitle.line}` : null, toasts: hud?.toasts.filter((t) => t.up).map((t) => t.msg), district: hud?.callout.district, road: hud?.callout.road,
         gps: map?.gps.target ? { x: Math.round(map.gps.target.x), z: Math.round(map.gps.target.z), dist: Math.round(map.gps.dist), points: map.gps.pts?.length || 0 } : null, banner: lastBanner ? { head: lastBanner.head, title: lastBanner.title } : null, prompt: hud ? prompt()?.text || null : null,
       };
     },

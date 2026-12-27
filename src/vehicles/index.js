@@ -6,6 +6,7 @@ import { SPECS } from './specs.js';
 import { stepVehicle, initState, wrap, SEA_Y } from './physics.js';
 import { createVehicleRenderer } from './render.js';
 
+const LIVE_CAP = 64; // vehicles simulated at once, boats at their moorings not counted
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const PAINTS = {
   auto: [0xffffff], taxi: [0x08080a], bus: [0xb3121a], police: [0xeef0f2],
@@ -376,7 +377,7 @@ export default function create(G) {
   }
 
   function telemetry() {
-    const v = G.player.vehicle, o = { live: G.vehicles.length, awake: 0, drawCalls: R?.stats.calls ?? 0, drawn: R?.stats.drawn ?? 0, near: R?.stats.near ?? 0, tris: R?.stats.tris ?? 0, ...counters };
+    const v = G.player.vehicle, o = { live: G.vehicles.length, awake: 0, drawCalls: R?.stats.calls ?? 0, drawn: R?.stats.drawn ?? 0, near: R?.stats.near ?? 0, mid: R?.stats.mid ?? 0, cap: G.vehicleCap, tris: R?.stats.tris ?? 0, ...counters };
     for (const q of G.vehicles) if (!q.asleep) o.awake++;
     if (v) o.player = { type: v.type, speedKmh: +(v.speed * 3.6).toFixed(1), rpm: +v.rpm.toFixed(2), gear: v.gear, slip: +v.slip.toFixed(2), rollDeg: +(v.roll * 57.3).toFixed(1), pitchDeg: +(v.pitch * 57.3).toFixed(1), yawRateDeg: +(v.yawRate * 57.3).toFixed(1), driftDeg: +(Math.atan2(v.vel.x * Math.cos(v.heading) + v.vel.z * Math.sin(v.heading), Math.max(0.5, Math.abs(v.speed))) * 57.3).toFixed(1), health: Math.round(v.health), tipped: v.tipped, surf: v.surf, dent: v.dent.map((q) => +q.toFixed(2)) };
     return o;
@@ -389,6 +390,8 @@ export default function create(G) {
       for (const [id, s] of Object.entries(SPECS)) types[id] = s;
       R = createVehicleRenderer(G);
       for (const id of Object.keys(SPECS)) { R.buildType(id); await new Promise((r) => setTimeout(r, 0)); }
+      // Hard cap for `G.vehicles.length`. Moored boats are allowed for here, so callers compare directly.
+      Object.defineProperty(G, 'vehicleCap', { configurable: true, enumerable: true, get: () => { let n = LIVE_CAP; for (const v of G.vehicles) if (v.moor) n++; return n; } });
       G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats };
     },
     update(dt) {

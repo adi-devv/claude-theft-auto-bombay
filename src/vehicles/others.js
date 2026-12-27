@@ -35,6 +35,15 @@ export function buildAuto(lod = 0) {
   const back = [[0.42, 1.735, 0.63, 0.86], [0.8, 1.72, 0.635, 0.86], [1.08, 1.66, 0.63, 0.86], [1.21, 1.52, 0.6, 0.86], [1.27, 1.3, 0.56, 0.86]];
   b.use(CANVAS).grid(back.map((q) => canopyRow(...q)));
   { const r = canopyRow(1.27, 1.3, 0.56, 0.86); b.grid([r, r.map(([x]) => [x, 0.86, 1.28])]); }
+  if (!lod) { // canvas welts, a pressed moulding round the tub, lips on the rear arches
+    b.use(mat(0xb98a08, 0.8)); for (const q of [cz[4], back[2]]) b.tube(canopyRow(q[0] - 0.01, q[1] + 0.006, q[2] + 0.006, q[3]), 0.008, 5, false);
+    for (const s of [1, -1]) {
+      b.use(M.black).tube([[s * 0.607, 0.75, 0.1], [s * 0.645, 0.75, 0.45], [s * 0.655, 0.75, 1.02], [s * 0.565, 0.75, 1.31]], 0.012, 6);
+      b.use(BLK).tube(range(-0.12, Math.PI + 0.12, 12).map((a) => [s * 0.652, 0.2 + Math.sin(a) * 0.262, 0.86 + Math.cos(a) * 0.262]), 0.013, 6, false);
+      b.use(M.rubber).box(s * 0.56, 0.2, 1.17, 0.17, 0.22, 0.01).use(M.steel).tube([[s * 0.52, 0.33, 1.36], [s * 0.52, 0.45, 1.4], [s * 0.3, 0.45, 1.4]], 0.012, 6);
+    }
+    b.use(M.chrome).tube(halfPlan(0.578, 0.578, -0.56, 0.855).map(([x, y, z]) => [x * 1.005, y, z - 0.004]), 0.008, 5, false);
+  }
   // Rear window and hoops.
   g.quad([-0.26, 1.24, 1.293], [0.26, 1.24, 1.293], [0.24, 1.42, 1.262], [-0.24, 1.42, 1.262]);
   b.use(M.black).quad([-0.29, 1.22, 1.289], [0.29, 1.22, 1.289], [0.27, 1.44, 1.252], [-0.27, 1.44, 1.252]);
@@ -182,27 +191,36 @@ export function buildBus(lod = 0) {
 }
 
 export function buildScooter(lod = 0) {
-  const b = new Builder(lod), g = new Builder(lod), P = M.paint;
-  // Leg shield: slices from floorboard to bars.
-  const arc = (w, d, zc, y) => range(-1, 1, 10).map((u) => [w * u, y, zc + d * u * u]);
-  b.use(P).grid([arc(0.1, 0.02, -0.5, 0.24), arc(0.17, 0.07, -0.44, 0.34), arc(0.19, 0.08, -0.42, 0.55), arc(0.2, 0.09, -0.4, 0.74), arc(0.16, 0.09, -0.4, 0.86)]);
-  b.use(M.trim).grid([arc(0.09, 0.02, -0.46, 0.25), arc(0.16, 0.06, -0.4, 0.36), arc(0.18, 0.07, -0.385, 0.55), arc(0.19, 0.08, -0.365, 0.74), arc(0.15, 0.08, -0.365, 0.86)]);
-  // Nose/head cowl, floorboard.
-  b.use(P).loft([{ x: 0, y: 0.93, z: -0.6, w: 0.055, h: 0.06 }, { x: 0, y: 0.95, z: -0.55, w: 0.12, h: 0.09 }, { x: 0, y: 0.97, z: -0.44, w: 0.14, h: 0.085 }, { x: 0, y: 0.99, z: -0.36, w: 0.1, h: 0.06 }], { seg: 12 });
-  b.use(M.head).loft([{ x: 0, y: 0.935, z: -0.615, w: 0.045, h: 0.045 }, { x: 0, y: 0.94, z: -0.6, w: 0.085, h: 0.06 }, { x: 0, y: 0.945, z: -0.56, w: 0.1, h: 0.066 }], { seg: 12 });
-  b.use(M.trim).box(0, 0.27, -0.22, 0.32, 0.05, 0.42, { nz: 2 });
-  // Rear body: lofted teardrop, seat on top.
-  b.use(P).loft([{ x: 0, y: 0.44, z: -0.06, w: 0.12, h: 0.2, e: 3 }, { x: 0, y: 0.5, z: 0.12, w: 0.17, h: 0.21, e: 2.6 }, { x: 0, y: 0.55, z: 0.42, w: 0.185, h: 0.18, e: 2.4 }, { x: 0, y: 0.61, z: 0.68, w: 0.15, h: 0.13 }, { x: 0, y: 0.67, z: 0.88, w: 0.07, h: 0.06 }], { seg: 16 });
-  b.use(mat(0x181512, 0.6)).loft([{ x: 0, y: 0.73, z: -0.1, w: 0.09, h: 0.03, e: 2.6 }, { x: 0, y: 0.745, z: 0.02, w: 0.14, h: 0.05, e: 3 }, { x: 0, y: 0.75, z: 0.3, w: 0.15, h: 0.055, e: 3 }, { x: 0, y: 0.785, z: 0.5, w: 0.145, h: 0.055, e: 3 }, { x: 0, y: 0.8, z: 0.74, w: 0.09, h: 0.04, e: 2.6 }], { seg: 14 });
-  b.use(M.chrome).tube([[0.13, 0.76, 0.58], [0.14, 0.86, 0.82], [0, 0.88, 0.9], [-0.14, 0.86, 0.82], [-0.13, 0.76, 0.58]], 0.012, 6);
-  b.use(M.tail).box(0, 0.67, 0.93, 0.13, 0.07, 0.04); for (const s of [1, -1]) b.use(s > 0 ? M.indR : M.indL).sphere(s * 0.12, 0.67, 0.9, 0.028, 0.03, 0.03, 8, 5).sphere(s * 0.15, 0.78, -0.47, 0.03, 0.024, 0.03, 8, 5);
-  guard(b, P, -0.68, 0.235, 0.285, 0.075); guard(b, M.trim, 0.62, 0.235, 0.29, 0.08, 0.1, 2.0);
-  // Forks, engine, exhaust, stand, bars.
-  for (const s of [1, -1]) b.use(M.steel).tube([[s * 0.065, 0.235, -0.68], [s * 0.05, 0.55, -0.53]], 0.017, 6);
-  b.use(M.engine).loft([{ x: -0.1, y: 0.25, z: 0.12, w: 0.05, h: 0.08 }, { x: -0.11, y: 0.25, z: 0.3, w: 0.055, h: 0.1 }, { x: -0.1, y: 0.24, z: 0.66, w: 0.045, h: 0.07 }], { seg: 10 });
-  b.use(M.steel).tube([[0.1, 0.22, 0.2], [0.14, 0.24, 0.45], [0.15, 0.29, 0.86]], [0.03, 0.05, 0.045], 9);
+  const b = new Builder(lod), g = new Builder(lod), P = M.paint, n = lod ? 6 : 14;
+  // Apron: a curved shield that wraps the rider's shins, painted outside, black trim inside.
+  const arc = (w, d, zc, y, o = 0) => range(-1, 1, n).map((u) => [(w - o) * Math.sin(u * 1.45) / Math.sin(1.45), y, zc + o + d * (1 - Math.cos(u * 1.45)) / (1 - Math.cos(1.45))]);
+  const AP = [[0.1, 0.03, -0.4, 0.25], [0.15, 0.09, -0.45, 0.34], [0.185, 0.13, -0.475, 0.48], [0.2, 0.14, -0.475, 0.62], [0.195, 0.13, -0.46, 0.76], [0.16, 0.1, -0.44, 0.87], [0.09, 0.06, -0.42, 0.93]];
+  b.use(P).grid(AP.map((q) => arc(...q))); b.use(M.trim).grid(AP.map((q) => arc(...q, 0.022)));
+  if (!lod) { b.use(M.trim).grid([arc(...AP[2]).map(([x, y, z]) => [x, y, z - 0.004]).slice(4, 11), arc(0.17, 0.12, -0.482, 0.56).slice(4, 11)]); b.use(M.trim).box(0, 0.66, -0.335, 0.2, 0.13, 0.03).use(M.chrome).box(0, 0.7, -0.318, 0.03, 0.03, 0.01); }
+  // Handlebar cowl with the head lamp in it, speedometer on top.
+  b.use(P).loft([{ x: 0, y: 0.965, z: -0.565, w: 0.075, h: 0.05, e: 2.6 }, { x: 0, y: 0.975, z: -0.54, w: 0.115, h: 0.075, e: 2.6 }, { x: 0, y: 0.985, z: -0.46, w: 0.15, h: 0.08, e: 2.8 }, { x: 0, y: 1.0, z: -0.39, w: 0.15, h: 0.06, e: 3 }, { x: 0, y: 1.0, z: -0.35, w: 0.11, h: 0.035, e: 3 }], { seg: 18 });
+  b.use(M.black).loft([{ x: 0, y: 0.967, z: -0.572, w: 0.082, h: 0.054, e: 2.6 }, { x: 0, y: 0.97, z: -0.55, w: 0.095, h: 0.062, e: 2.6 }], { seg: 18 });
+  b.use(M.head).loft([{ x: 0, y: 0.967, z: -0.586, w: 0.04, h: 0.026, e: 2.4 }, { x: 0, y: 0.967, z: -0.58, w: 0.068, h: 0.043, e: 2.5 }, { x: 0, y: 0.967, z: -0.571, w: 0.077, h: 0.05, e: 2.6 }], { seg: 18 });
+  b.use(M.black).box(0, 1.05, -0.4, 0.15, 0.012, 0.09, { rx: -0.35 }); if (!lod) b.use(mat(0xe5e2d6, 0.4, 0, 0, PART.INTERIOR)).box(0, 1.058, -0.4, 0.09, 0.004, 0.06, { rx: -0.35 });
+  // Floorboard with rubber ribs, on a tunnel frame.
+  b.use(P).loft([{ x: 0, y: 0.25, z: -0.44, w: 0.13, h: 0.035, e: 4 }, { x: 0, y: 0.25, z: -0.2, w: 0.165, h: 0.04, e: 4 }, { x: 0, y: 0.26, z: 0.06, w: 0.16, h: 0.045, e: 4 }], { seg: 14 });
+  if (!lod) for (let i = -2; i <= 2; i++) b.use(M.rubber).box(i * 0.055, 0.294, -0.2, 0.022, 0.01, 0.38);
+  // Rear body: side panels swelling out over the engine and tapering up to the tail lamp.
+  b.use(P).loft([{ x: 0, y: 0.47, z: -0.03, w: 0.1, h: 0.19, e: 3.6 }, { x: 0, y: 0.49, z: 0.02, w: 0.14, h: 0.215, e: 3.4 }, { x: 0, y: 0.53, z: 0.18, w: 0.178, h: 0.185, e: 3 }, { x: 0, y: 0.575, z: 0.42, w: 0.195, h: 0.15, e: 2.7 }, { x: 0, y: 0.62, z: 0.66, w: 0.17, h: 0.12, e: 2.6 }, { x: 0, y: 0.66, z: 0.84, w: 0.12, h: 0.085, e: 2.5 }, { x: 0, y: 0.68, z: 0.93, w: 0.07, h: 0.05, e: 2.4 }], { seg: 22 });
+  if (!lod) for (const s of [1, -1]) b.use(M.chrome).tube([[s * 0.15, 0.61, 0.06], [s * 0.196, 0.59, 0.3], [s * 0.196, 0.61, 0.5], [s * 0.15, 0.66, 0.76]], 0.007, 5).use(M.black).tube([[s * 0.178, 0.5, 0.16], [s * 0.188, 0.49, 0.42], [s * 0.15, 0.54, 0.72]], 0.004, 4);
+  // Seat: a stepped dual saddle with piping.
+  b.use(mat(0x1a1613, 0.62)).loft([{ x: 0, y: 0.725, z: -0.08, w: 0.07, h: 0.02, e: 2.8 }, { x: 0, y: 0.738, z: -0.03, w: 0.115, h: 0.042, e: 3 }, { x: 0, y: 0.748, z: 0.12, w: 0.148, h: 0.05, e: 3.2 }, { x: 0, y: 0.757, z: 0.32, w: 0.155, h: 0.052, e: 3.2 }, { x: 0, y: 0.785, z: 0.44, w: 0.152, h: 0.058, e: 3.2 }, { x: 0, y: 0.79, z: 0.64, w: 0.135, h: 0.052, e: 3 }, { x: 0, y: 0.785, z: 0.76, w: 0.08, h: 0.03, e: 2.8 }], { seg: 18 });
+  b.use(M.chrome).tube([[0.13, 0.73, 0.56], [0.155, 0.8, 0.72], [0.13, 0.85, 0.88], [0, 0.862, 0.94], [-0.13, 0.85, 0.88], [-0.155, 0.8, 0.72], [-0.13, 0.73, 0.56]], 0.011, 7);
+  b.use(M.black).loft([{ x: 0, y: 0.685, z: 0.915, w: 0.085, h: 0.045, e: 3 }, { x: 0, y: 0.685, z: 0.945, w: 0.08, h: 0.04, e: 3 }], { seg: 14 }).use(M.tail).loft([{ x: 0, y: 0.687, z: 0.94, w: 0.072, h: 0.034, e: 3 }, { x: 0, y: 0.687, z: 0.962, w: 0.055, h: 0.024, e: 3 }], { seg: 14 });
+  for (const s of [1, -1]) b.use(s > 0 ? M.indR : M.indL).sphere(s * 0.115, 0.665, 0.885, 0.03, 0.022, 0.035, 10, 6).sphere(s * 0.135, 0.975, -0.5, 0.03, 0.02, 0.035, 10, 6);
+  guard(b, P, -0.68, 0.235, 0.275, 0.085, 0.25, 2.75); guard(b, M.trim, 0.62, 0.235, 0.29, 0.08, 0.1, 1.7);
+  // Fork, engine and transmission case on the left, exhaust on the right, stand, brake.
+  b.use(M.black); for (const s of [1, -1]) b.tube([[s * 0.075, 0.235, -0.68], [s * 0.075, 0.36, -0.63], [s * 0.045, 0.5, -0.56]], 0.018, 7);
+  b.use(M.engine).loft([{ x: -0.115, y: 0.25, z: 0.14, w: 0.03, h: 0.07, e: 3 }, { x: -0.125, y: 0.255, z: 0.22, w: 0.045, h: 0.1, e: 3 }, { x: -0.125, y: 0.245, z: 0.6, w: 0.04, h: 0.085, e: 3 }, { x: -0.12, y: 0.24, z: 0.7, w: 0.025, h: 0.05, e: 3 }], { seg: 14 });
+  b.use(M.black).loft([{ x: 0.13, y: 0.25, z: 0.3, w: 0.03, h: 0.035 }, { x: 0.15, y: 0.27, z: 0.42, w: 0.05, h: 0.062 }, { x: 0.155, y: 0.31, z: 0.86, w: 0.045, h: 0.055 }, { x: 0.155, y: 0.315, z: 0.9, w: 0.025, h: 0.03 }], { seg: 12 }).use(M.chrome).loft([{ x: 0.19, y: 0.285, z: 0.5, w: 0.018, h: 0.05, e: 3 }, { x: 0.192, y: 0.31, z: 0.78, w: 0.016, h: 0.045, e: 3 }], { seg: 10 });
+  if (!lod) b.use(M.steel).tube([[-0.12, 0.2, 0.2], [-0.16, 0.06, 0.32]], 0.009, 5).tube([[0.1, 0.36, 0.5], [0.1, 0.55, 0.42]], 0.02, 7);
   bars(b, 0.31, 1.0, -0.36, 0.06); mirrors(b, 0.24, 1.02, -0.38);
-  b.use(M.trim).box(0, 0.6, 0.98, 0.15, 0.02, 0.1);
+  b.use(M.trim).box(0, 0.575, 0.98, 0.17, 0.09, 0.012, { rx: -0.25 });
   rider(b, 0, 0.8, 0.12, { shirt: 0x7f8fa3, trousers: 0x2c2f38, helmet: 0xb32020, footY: 0.31, footZ: -0.26, barZ: -0.32, barY: 1.0, barX: 0.28, upright: true, knee: 0.17 });
   return { body: b, glass: g };
 }
@@ -252,7 +270,8 @@ function rider(b, x, y, z, o) {
   b.use(sh).loft([{ x, y: y - 0.02, z, w: 0.16, h: 0.13 }, { x, y: y + 0.18, z: z + lean * 0.4, w: 0.16, h: 0.11 }, { x, y: y + 0.4, z: z + lean, w: 0.21, h: 0.12 }, { x, y: y + 0.5, z: z + lean * 1.1, w: 0.18, h: 0.09 }, { x, y: y + 0.55, z: z + lean * 1.1, w: 0.06, h: 0.05 }], { axis: 'y', seg: 12 });
   const hz = z + lean * 1.2 - 0.02, hy = y + 0.71;
   b.use(skin).tube([[x, y + 0.52, z + lean], [x, y + 0.64, hz]], 0.05, 7);
-  b.use(hel).sphere(x, hy + 0.02, hz + 0.01, 0.125, 0.14, 0.145, 14, 9); b.use(vis).sphere(x, hy + 0.01, hz - 0.035, 0.108, 0.07, 0.115, 12, 6);
+  b.use(hel).loft([{ x, y: hy - 0.12, z: hz + 0.005, w: 0.085, h: 0.1, e: 2.3 }, { x, y: hy - 0.09, z: hz - 0.004, w: 0.108, h: 0.132, e: 2.3 }, { x, y: hy, z: hz + 0.005, w: 0.124, h: 0.143, e: 2.2 }, { x, y: hy + 0.075, z: hz + 0.012, w: 0.117, h: 0.133, e: 2.1 }, { x, y: hy + 0.13, z: hz + 0.016, w: 0.08, h: 0.09 }, { x, y: hy + 0.152, z: hz + 0.018, w: 0.03, h: 0.035 }], { axis: 'y', seg: 16 });
+  if (!b.lod) { const R = (y, k) => range(-1.12, 1.12, 9).map((a) => [x + Math.sin(a) * 0.129 * k, y, hz + 0.004 - Math.cos(a) * 0.15 * k]); b.use(vis).grid([R(hy - 0.045, 0.985), R(hy - 0.035, 1.01), R(hy + 0.045, 1.0), R(hy + 0.055, 0.965)]); b.use(mat(0xe8e6df, 0.4, 0, 0, P)).grid([range(-1, 1, 6).map((a) => [x + a * 0.012, hy + 0.153 - Math.abs(a) * 0.001, hz - 0.01 + 0.0 * a]), range(-1, 1, 6).map((a) => [x + a * 0.014, hy + 0.081, hz - 0.121])]); } else b.use(vis).box(x, hy, hz - 0.1, 0.17, 0.08, 0.1);
   for (const s of [1, -1]) {
     const S = [x + s * 0.19, y + 0.45, z + lean], E = [x + s * (o.barX + 0.03), y + 0.24, z - 0.16], H = [x + s * o.barX, o.barY + 0.02, o.barZ];
     b.use(sh).sphere(S[0] - s * 0.015, S[1] + 0.005, S[2], 0.068, 0.066, 0.075, 9, 6).tube([S, E], [0.062, 0.047], 8).tube([E, H], [0.044, 0.034], 7); b.use(skin).sphere(H[0], H[1], H[2], 0.042, 0.035, 0.05, 7, 5);
@@ -262,37 +281,54 @@ function rider(b, x, y, z, o) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Four wheel geometries. Unit radius 1, unit half-width 0.5, axis X: 0 steel+hubcap, 1 alloy, 2 heavy, 3 spoked.
+// Wheel geometries. Unit radius 1, unit half-width 0.5, axis X, outer face towards +X (the renderer
+// turns the left-hand ones round): 0 steel with chrome cap, 1 alloy, 2 heavy, 3 spoked, 4 scooter alloy.
 export function buildWheel() {
-  const parts = [];
-  for (let v = 0; v < 4; v++) {
-    const b = new Builder();
-    const ring = (r, x, n = 22) => range(0, n - 1, n - 1).map((i) => { const a = (i / n) * Math.PI * 2; return [x, Math.cos(a) * r, Math.sin(a) * r]; });
-    const rimR = v === 0 ? 0.64 : v === 1 ? 0.72 : v === 2 ? 0.6 : 0.8;
-    b.use(M.rubber).grid([ring(rimR, -0.42), ring(0.93, -0.5), ring(1, -0.36), ring(1, 0.36), ring(0.93, 0.5), ring(rimR, 0.42)], { wrap: true });
+  const parts = [], TAU = Math.PI * 2, SM = mat(0x111112, 0.92), SW = mat(0x191919, 0.72);
+  for (let v = 0; v < 5; v++) {
+    const b = new Builder(), N = v === 3 ? 24 : 26;
+    const ring = (r, x, n = N, off = 0) => range(0, n - 1, n - 1).map((i) => { const a = (i / n) * TAU + off; return [x, Math.cos(a) * r, Math.sin(a) * r]; });
+    const lathe = (mt, P, n = N) => b.use(mt).grid(P.map(([r, x]) => ring(r, x, n)), { wrap: true });
+    const rimR = [0.66, 0.7, 0.6, 0.8, 0.6][v];
+    // Tyre: bulging sidewalls, rounded shoulders, a tread with two grooves cut into it.
+    lathe(SW, [[rimR, 0.4], [rimR + 0.04, 0.46], [0.86, 0.5], [0.95, 0.44], [0.985, 0.37]]); lathe(SW, [[rimR, -0.4], [0.88, -0.49], [0.985, -0.37]]);
+    if (v === 3 || v === 4) lathe(SM, [[0.985, -0.37], [1.0, -0.2], [1.005, 0], [1.0, 0.2], [0.985, 0.37]]);
+    else lathe(SM, [[0.985, -0.37], [1, -0.15], [0.96, -0.13], [1, -0.11], [1, 0.11], [0.96, 0.13], [1, 0.15], [0.985, 0.37]]);
     if (v === 3) {
-      b.use(M.chrome).grid([ring(0.8, -0.4), ring(0.76, -0.2), ring(0.76, 0.2), ring(0.8, 0.4)], { wrap: true });
-      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, s = i % 2 ? 1 : -1; b.use(M.steel).tube([[s * 0.7, Math.cos(a) * 0.1, Math.sin(a) * 0.1], [0, Math.cos(a + 0.25) * 0.78, Math.sin(a + 0.25) * 0.78]], 0.018, 3, false); }
-      b.use(M.steel).grid([ring(0.02, -0.9, 10), ring(0.13, -0.8, 10), ring(0.13, 0.8, 10), ring(0.02, 0.9, 10)], { wrap: true });
-      b.grid([ring(0.2, 0.62, 16), ring(0.42, 0.62, 16)], { wrap: true });
+      lathe(M.chrome, [[0.8, -0.4], [0.76, -0.2], [0.76, 0.2], [0.8, 0.4]]);
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, s = i % 2 ? 1 : -1; b.use(M.steel).tube([[s * 0.7, Math.cos(a) * 0.1, Math.sin(a) * 0.1], [0, Math.cos(a + 0.25) * 0.78, Math.sin(a + 0.25) * 0.78]], 0.018, 3, false); }
+      lathe(M.steel, [[0.02, -0.9], [0.13, -0.8], [0.13, 0.8], [0.02, 0.9]], 10); lathe(M.steel, [[0.2, 0.62], [0.42, 0.62]], 16);
+    } else if (v === 4) {
+      const AL = mat(0x8f9298, 0.35, 0.8);
+      lathe(AL, [[0.6, -0.4], [0.55, -0.3], [0.55, 0.3], [0.6, 0.4]], 20);
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, c = Math.cos(a), q = Math.sin(a), pt = (r, t, x) => [x, c * r - q * t, q * r + c * t]; b.use(AL).grid([[0.12, 0.09], [0.56, 0.06]].map(([r, w]) => [pt(r, -w, -0.16), pt(r, -w, 0.16), pt(r, w, 0.16), pt(r, w, -0.16)]), { wrap: true }); }
+      lathe(M.black, [[0.02, -0.6], [0.2, -0.55], [0.2, 0.55], [0.02, 0.6]], 14);
     } else {
-      for (const s of [1, -1]) {
-        const face = s * (v === 2 ? 0.12 : 0.36);
-        b.use(M.black).grid([ring(0.02, s * 0.1), ring(rimR, s * 0.12)], { wrap: true });
-        if (v === 0) {
-          b.use(mat(0x9a9da2, 0.35, 0.8)).grid([ring(rimR, s * 0.42), ring(rimR * 0.9, s * 0.3), ring(rimR * 0.6, s * 0.24), ring(rimR * 0.55, s * 0.36)], { wrap: true });
-          b.use(M.chrome).grid([ring(rimR * 0.56, s * 0.36), ring(rimR * 0.4, s * 0.5), ring(0.02, s * 0.54)], { wrap: true });
-        } else if (v === 1) {
-          b.use(mat(0xb9bcc2, 0.28, 0.9)).grid([ring(rimR, s * 0.42), ring(rimR * 0.9, s * 0.38), ring(rimR * 0.88, s * 0.2)], { wrap: true });
-          for (let i = 0; i < 5; i++) for (const o of [-0.13, 0.13]) { const a = (i / 5) * Math.PI * 2 + o, c = Math.cos(a), q = Math.sin(a), w = 0.055, p = (r, t, x) => [x, c * r - q * t, q * r + c * t]; b.quad(p(0.1, -w, face), p(0.1, w, face), p(rimR * 0.92, w, face + s * 0.03), p(rimR * 0.92, -w, face + s * 0.03)); b.quad(p(0.1, w, face), p(0.1, w, face - s * 0.14), p(rimR * 0.92, w, face - s * 0.1), p(rimR * 0.92, w, face + s * 0.03)); b.quad(p(0.1, -w, face - s * 0.14), p(0.1, -w, face), p(rimR * 0.92, -w, face + s * 0.03), p(rimR * 0.92, -w, face - s * 0.1)); }
-          b.grid([ring(0.17, face - s * 0.02, 12), ring(0.15, face + s * 0.05, 12), ring(0.01, face + s * 0.06, 12)], { wrap: true });
-        } else {
-          b.use(mat(0xb9b2a4, 0.5, 0.4)).grid([ring(rimR, s * 0.42), ring(rimR * 0.86, s * 0.1), ring(0.34, s * 0.06), ring(0.3, s * 0.3), ring(0.02, s * 0.34)], { wrap: true });
-          for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; b.use(M.steel).box(s * 0.12, Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0.12, 0.07, 0.07); }
+      if (v === 0) lathe(mat(0x9a9da2, 0.34, 0.75), [[rimR, -0.4], [rimR * 0.8, -0.26], [0.01, -0.3]]);
+      const s = 1;
+      if (v !== 0) lathe(M.black, [[rimR, -0.38], [0.02, -0.3]]);
+      if (v === 0) { // pressed steel, slotted, with a domed chrome cap
+        const ST = mat(0x9a9da2, 0.34, 0.75);
+        lathe(ST, [[rimR, s * 0.4], [rimR - 0.015, s * 0.44], [rimR * 0.93, s * 0.42], [rimR * 0.88, s * 0.3], [rimR * 0.82, s * 0.24], [rimR * 0.62, s * 0.3], [rimR * 0.55, s * 0.36]]);
+        if (s > 0) for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, c = Math.cos(a), q = Math.sin(a), pt = (r, t) => [0.29, c * r - q * t, q * r + c * t]; b.use(M.black).quad(pt(rimR * 0.68, -0.05), pt(rimR * 0.68, 0.05), pt(rimR * 0.78, 0.045), pt(rimR * 0.78, -0.045)); }
+        lathe(M.chrome, [[rimR * 0.57, s * 0.35], [rimR * 0.55, s * 0.4], [rimR * 0.44, s * 0.5], [rimR * 0.2, s * 0.56], [0.01, s * 0.57]], s > 0 ? N : 14);
+      } else if (v === 1) { // five twin spokes over a ventilated disc and caliper
+        const AL = mat(0xb9bcc2, 0.26, 0.9), DK = mat(0x55585d, 0.4, 0.85);
+        lathe(AL, [[rimR, 0.41], [rimR + 0.01, 0.45], [rimR * 0.965, 0.45], [rimR * 0.93, 0.4]]); lathe(DK, [[rimR * 0.93, 0.4], [rimR * 0.9, 0.1], [rimR * 0.9, -0.3]]);
+        lathe(M.steel, [[0.2, 0.1], [0.55, 0.1], [0.55, 0.02]], 22);
+        for (let i = 0; i < 5; i++) for (const o of [-0.17, 0.17]) {
+          const a0 = (i / 5) * TAU, pt = (r, t, x, a) => [x, Math.cos(a) * r - Math.sin(a) * t, Math.sin(a) * r + Math.cos(a) * t], S = [[0.13, 0.062, 0.33, 0.35], [0.38, 0.045, 0.37, 0.75], [rimR * 0.94, 0.05, 0.41, 1]];
+          const col = S.map(([r, w, x, k]) => { const a = a0 + o * k; return [pt(r, -w, x - 0.13, a), pt(r, -w * 0.8, x, a), pt(r, w * 0.8, x, a), pt(r, w, x - 0.13, a)]; });
+          b.use(AL).grid(col);
         }
+        lathe(AL, [[0.19, 0.26], [0.175, 0.37], [0.09, 0.39], [0.01, 0.405]], 14);
+        for (let i = 0; i < 5; i++) { const a = ((i + 0.5) / 5) * TAU; const y = Math.cos(a) * 0.135, z = Math.sin(a) * 0.135; b.use(M.black).quad([0.386, y - 0.02, z], [0.386, y, z - 0.02], [0.386, y + 0.02, z], [0.386, y, z + 0.02]); }
+      } else {
+        lathe(mat(0xb9b2a4, 0.5, 0.4), [[rimR, 0.42], [rimR * 0.94, 0.44], [rimR * 0.86, 0.1], [0.36, 0.06], [0.32, 0.3], [0.2, 0.34], [0.02, 0.36]]);
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; b.use(M.steel).box(0.12, Math.cos(a) * 0.43, Math.sin(a) * 0.43, 0.12, 0.06, 0.06); }
       }
     }
-    parts.push(b.build(40));
+    parts.push(b.build(38));
   }
   return parts;
 }

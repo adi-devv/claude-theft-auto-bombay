@@ -965,9 +965,9 @@
    },
    "look": {
     "landmark": "gateway",
-    "bearing": 290,
-    "dist": 46,
-    "height": 3,
+    "bearing": 248,
+    "dist": 58,
+    "height": 4.6,
     "fov": 62
    },
    "steps": [
@@ -976,6 +976,138 @@
     },
     {
      "shot": "gateway-plaza"
+    }
+   ]
+  },
+  {
+   "name": "lm-dnroad-day",
+   "about": "Two arcaded Gothic blocks facing each other across D. N. Road.",
+   "params": {
+    "pos": "dn-road",
+    "time": 12,
+    "weather": "clear",
+    "cam": "54,3.2,-124,28,8,70"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "({tris:__game.G.render.renderer.info.render.triangles,programs:__game.G.render.renderer.info.programs.length,world:__game.telemetry().systems.world, lm:__game.G.world.landmarks.length})",
+     "as": "cost"
+    },
+    {
+     "shot": "dnroad"
+    }
+   ]
+  },
+  {
+   "name": "lm-dnroad-night",
+   "about": "Two arcaded Gothic blocks facing each other across D. N. Road.",
+   "params": {
+    "pos": "dn-road",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "54,3.2,-124,28,8,70"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "({tris:__game.G.render.renderer.info.render.triangles,programs:__game.G.render.renderer.info.programs.length,world:__game.telemetry().systems.world, lm:__game.G.world.landmarks.length})",
+     "as": "cost"
+    },
+    {
+     "shot": "dnroad"
+    }
+   ]
+  },
+  {
+   "name": "lm-causeway-day",
+   "about": "The arcaded corner block on Colaba Causeway.",
+   "params": {
+    "pos": "causeway",
+    "time": 12,
+    "weather": "clear",
+    "cam": "44,3.4,546,204,10,70"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "({tris:__game.G.render.renderer.info.render.triangles,programs:__game.G.render.renderer.info.programs.length,world:__game.telemetry().systems.world, lm:__game.G.world.landmarks.length})",
+     "as": "cost"
+    },
+    {
+     "shot": "causeway"
+    }
+   ]
+  },
+  {
+   "name": "lm-causeway-night",
+   "about": "The arcaded corner block on Colaba Causeway.",
+   "params": {
+    "pos": "causeway",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "44,3.4,546,204,10,70"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "({tris:__game.G.render.renderer.info.render.triangles,programs:__game.G.render.renderer.info.programs.length,world:__game.telemetry().systems.world, lm:__game.G.world.landmarks.length})",
+     "as": "cost"
+    },
+    {
+     "shot": "causeway"
+    }
+   ]
+  },
+  {
+   "name": "lm-chowpatty-day",
+   "about": "The beach: statue, giant wheel and the hill behind.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-640,5,-868,262,4,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "({tris:__game.G.render.renderer.info.render.triangles,programs:__game.G.render.renderer.info.programs.length,world:__game.telemetry().systems.world, lm:__game.G.world.landmarks.length})",
+     "as": "cost"
+    },
+    {
+     "shot": "chowpatty"
+    }
+   ]
+  },
+  {
+   "name": "lm-chowpatty-night",
+   "about": "The beach: statue, giant wheel and the hill behind.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "-640,5,-868,262,4,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "({tris:__game.G.render.renderer.info.render.triangles,programs:__game.G.render.renderer.info.programs.length,world:__game.telemetry().systems.world, lm:__game.G.world.landmarks.length})",
+     "as": "cost"
+    },
+    {
+     "shot": "chowpatty"
     }
    ]
   }

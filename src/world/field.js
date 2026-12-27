@@ -4,6 +4,9 @@ export const RECT = { x0: -900, z0: -1140, x1: 600, z1: 960 };
 export const CELL = 1.5;
 export const NX = Math.round((RECT.x1 - RECT.x0) / CELL) + 1, NZ = Math.round((RECT.z1 - RECT.z0) / CELL) + 1;
 
+// The rail cutting has planted banks, not walls: how far they lean back for a track at height y.
+export const bank = (y) => (y > -0.02 ? 0 : Math.min(8, -y * 1.5));
+
 export function createField(G) {
   const { roadnet, map } = G.world;
   const road = new Float32Array(NX * NZ).fill(50); // < 0 on carriageway
@@ -20,7 +23,7 @@ export function createField(G) {
     let d = x.getImageData(0, 0, NX, NZ).data; for (let i = 0; i < land.length; i++) land[i] = d[i * 4] > 127 ? 1 : 0;
     x.fillStyle = x.strokeStyle = '#000';
     for (const z of map.ZONES) { if (z.poly) { P(z.poly); x.closePath(); } else { x.beginPath(); x.arc((z.circle.x - RECT.x0) / CELL + 0.5, (z.circle.z - RECT.z0) / CELL + 0.5, z.circle.r / CELL, 0, 7); } x.fill(); }
-    x.lineJoin = 'round'; for (const r of map.RAIL) { P(r.pts); x.lineWidth = (r.tracks * r.gauge + 6) / CELL; x.stroke(); }
+    x.lineJoin = 'round'; for (const r of map.RAIL) { P(r.pts); x.lineWidth = (r.tracks * r.gauge + 6) / CELL; x.stroke(); for (let k = 0; k + 1 < r.pts.length; k++) { const y = Math.min(r.pts[k][2], r.pts[k + 1][2]); if (y > -0.02) continue; P([r.pts[k], r.pts[k + 1]]); x.lineWidth = (r.tracks * r.gauge + 6 + 2 * bank(y)) / CELL; x.stroke(); } }
     d = x.getImageData(0, 0, NX, NZ).data; for (let i = 0; i < land.length; i++) buildable[i] = d[i * 4] > 127 ? 1 : 0;
   }
   const cellAt = (x, z) => { const i = Math.round((x - RECT.x0) / CELL), j = Math.round((z - RECT.z0) / CELL); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i; };
@@ -99,7 +102,7 @@ export function createField(G) {
     for (const r of rails) for (let k = 0; k < r.pts.length - 1; k++) {
       const [ax, az, ay] = r.pts[k], [bx, bz, by] = r.pts[k + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
       const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
-      if (d < bd) { bd = d; best = { rail: r, d, y: ay + (by - ay) * t, half: r.half }; }
+      if (d < bd) { bd = d; const y = ay + (by - ay) * t; best = { rail: r, d, y, half: r.half + bank(y) }; }
     }
     return best;
   }

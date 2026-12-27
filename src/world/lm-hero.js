@@ -92,12 +92,13 @@ H.trident = (g, k, l, box) => {
   const C = '#f3e3c4', B = '#c9a878'; g.flood(0.2, 1);
   k.mass(-20, -15, 20, 15, 0, 11, 'bronze', '#ffffff', { bw: 4, fh: 3.6, lit: 0.8 }); k.cornice(-20, -15, 20, 15, 10.8, 1, 1, C);
   // The lower bronze-glass slab, banded.
-  k.mass(-19, -4, 2, 13, 11, 62, 'bronze', '#ffffff', { bw: 3.4, fh: 3.4, lit: 0.42, seed: 3 }); for (let y = 14; y < 63; y += 6.8) k.cornice(-19, -4, 2, 13, y, 0.7, 0.5, B); k.cornice(-19, -4, 2, 13, 62, 2.2, 0.7, B);
+  k.mass(-2, -4, 19, 13, 11, 62, 'bronze', '#ffffff', { bw: 3.4, fh: 3.4, lit: 0.42, seed: 3 }); for (let y = 14; y < 63; y += 6.8) k.cornice(-2, -4, 19, 13, y, 0.7, 0.5, B); k.cornice(-2, -4, 19, 13, 62, 2.2, 0.7, B);
   // The tall cream tower: close vertical fins, stepped crown.
-  g.flood(0.3, 1); k.mass(4, -13, 19, 7, 11, 118, 'bronze', '#ffffff', { bw: 3, fh: 3.4, lit: 0.46, seed: 5 }); g.mat('plain', C);
-  for (let i = 0; i <= 10; i++) { const x = 4 + i * 1.5, z = -13 + i * 2; g.box(x - 0.3, 11, -14, x + 0.3, 122, -13, 6); g.box(x - 0.3, 11, 7, x + 0.3, 122, 8, 6); g.box(3, 11, z - 0.35, 4, 122, z + 0.35, 6); g.box(19, 11, z - 0.35, 20, 122, z + 0.35, 6); }
-  g.box(3, 118, -14, 20, 123, 8, 5, { bottom: true }).box(6, 123, -10, 17, 129, 4, 5).box(8.5, 129, -6, 14.5, 134, 0, 5); g.mat('panel', '#ffd9a0', { lit: 1 }).box(6, 123.1, -10.1, 17, 123.5, -10, 1).box(3, 117.4, -14.1, 20, 117.8, -14, 1);
-  l.beacons.push([11.5, 134.6, -3]); g.flood(0); box(0, 0, 20, 15, 116);
+  g.flood(0.3, 1); g.push(-23, 0, 0, 0); k.mass(4, -13, 19, 7, 11, 118, 'bronze', '#ffffff', { bw: 3, fh: 3.4, lit: 0.46, seed: 5 }); g.mat('plain', C);
+  for (let i = 0; i <= 10; i++) { const x = 4 + i * 1.5, z = -13 + i * 2; g.box(x - 0.42, 11, -14, x + 0.42, 122, -13, 6); g.box(x - 0.42, 11, 7, x + 0.42, 122, 8, 6); g.box(3, 11, z - 0.55, 4, 122, z + 0.55, 6); g.box(19, 11, z - 0.55, 20, 122, z + 0.55, 6); }
+  for (const y of [40, 66, 92]) g.box(2.8, y, -14.2, 20.2, y + 2.2, 8.2, 5, { bottom: true });
+  g.box(3, 118, -14, 20, 123, 8, 5, { bottom: true }).box(6, 123, -10, 17, 129, 4, 5).box(8.5, 129, -6, 14.5, 134, 0, 5); g.mat('panel', '#ffd9a0', { lit: 1 }).box(6, 123.1, -10.1, 17, 123.5, -10, 1).box(3, 117.4, -14.1, 20, 117.8, -14, 1); g.pop();
+  l.beacons.push([-11.5, 134.6, -3]); g.flood(0); box(0, 0, 20, 15, 116);
 };
 // Express Towers: a concrete shaft of deep sunshades between four corner piers.
 export function express(g, box) {
@@ -229,4 +230,30 @@ export function malabar(g, l) {
 export function tilak(g, colliders, x, z, heading) {
   g.at(x, 0.1, z, heading).flood(0.35, 1); g.mat('steps', '#e0d6c0'); g.prism(0, 0, 4.6, 0, 0.35, 8, 1, 0.1); g.prism(0, 0, 3.8, 0.35, 0.7, 8, 1, 0.1); g.mat('plain', '#c9574a').box(-1.3, 0.7, -1.3, 1.3, 4.4, 1.3, 4); g.mat('plain', '#fff0d0').box(-1.55, 4.4, -1.55, 1.55, 4.75, 1.55, 4, { bottom: true });
   figure(g, 0, 4.75, 0, 4.2, 0, { col: '#3b2f24' }); g.mat('smooth', '#3b2f24').lathe(0, 0, [[0.3, 8.75], [0.34, 8.95], [0.24, 9.15], [0, 9.2]], 10, 2); g.flood(0); colliders.addBox(x, z, 2.6, 2.6, heading, { y1: 6, tag: 'statue' });
+}
+
+// ---------- Arcaded street blocks: D. N. Road and the Causeway ----------
+// The footpath runs under a tall stone arcade; galleries above, a gabled centre and domed corners.
+export function arcadeBlock(g, k, box, hw, hd, { S, T, D, h = 20.2, bay = 4.6, onion = true, arch = 0.85, wall = 'verandah' }) {
+  const n = Math.max(3, Math.round((2 * hw) / bay) | 1), w = (2 * hw) / n; g.flood(0.34, 6);
+  k.arches(-hw, hw, 0, 7, n, -hd, { layer: 'banded', col: S, depth: 1.0, k: arch, w: 0.74, spring: 0.52, back: 2.3 }); g.mat('plain', T).ceil(-hw, -hd + 0.9, hw, -hd + 3.4, 6.9);
+  for (const s of [-1, 1]) { g.push(s * hw, 0, -hd + 1.7, s < 0 ? -Math.PI / 2 : Math.PI / 2); g.mat('banded', S).archPanel(-1.7, 1.7, 0, 7, 2.4, 3.6, arch, 0, 0.6, 4, 6, true); g.pop(); }
+  k.mass(-hw, -hd + 3.3, hw, hd, 0, 7, 'gothic', S, { bw: w, fh: 7, front: false, roof: null }); k.mass(-hw, -hd, hw, hd, 7, h, wall, S, { bw: w, fh: 4.4, lit: 0.5, seed: 13, back: true, sides: 'gothic' });
+  for (let y = 6.8; y < h; y += 4.4) k.cornice(-hw, -hd, hw, hd, y, 0.4, 0.45, T); k.cornice(-hw, -hd, hw, hd, h - 0.2, 0.6, 0.8, T); k.parapet(-hw, -hd, hw, hd, h + 0.4, 1.1, T);
+  for (let i = 0; i <= n; i++) { const x = -hw + i * w; g.mat('plain', T).box(x - 0.28, 0, -hd - 0.35, x + 0.28, h, -hd, 4, { back: false }); if (i && i < n) k.pinnacle(x, -hd + 0.1, h + 0.4, 2.8, T, 0.5); }
+  // Projecting centre with a steep gable and a rose, and a round corner tower at either end.
+  g.mat('gothic', S, { lit: 0.6, seed: 5 }).box(-w * 0.75, 7, -hd - 1.3, w * 0.75, h + 3, -hd + 1, 4.4, { bottom: true, top: false }); g.mat('plain', T).gable(-w * 0.85, -hd - 1.5, w * 0.85, -hd + 5, h + 3, w * 1.1, 'z', 4, true); k.pinnacle(0, -hd - 1.2, h + 3 + w * 1.05, 2.6, T, 0.5);
+  for (const s of [-1, 1]) { k.turret(s * hw, -hd + 0.6, 2.5, 7, h + 4.6, { cap: onion ? 'onion' : 'dome', capH: 4.2, layer: wall, col: S, capCol: D, lit: 0.6, finial: 2.2 }); g.mat('plain', T).spire(s * hw, -hd + 0.6, 2.6, 7, -2.6, 8); }
+  g.flood(0); box(0, 1.7, hw, hd - 1.7, h);
+}
+
+// The hand-turned giant wheel on Chowpatty beach. Faces −Z; about 15 m high.
+export function giantWheel(g, colliders, x, z, heading) {
+  const R = 6.2, Y = 7.9, col = ['#d8342c', '#f2b01e', '#1f7fb8', '#2f9e58']; g.at(x, 0.05, z, heading).flood(0.7, 1);
+  const bar = (a, b, r) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (d > 0.01) tube(g, [[...a, r], [...b, r]], 5); };
+  g.mat('smooth', '#e9e4d6'); for (const e of [-1.5, 1.5]) { for (const s of [-1, 1]) bar([s * 3.4, 0, e * 1.35], [0, Y, e], 0.14); bar([-2.2, 2.8, e * 1.2], [2.2, 2.8, e * 1.2], 0.09); } bar([0, Y, -1.8], [0, Y, 1.8], 0.2);
+  const P = (i, r, e) => { const a = (i / 12) * TAU; return [Math.sin(a) * r, Y + Math.cos(a) * r, e]; };
+  for (const e of [-1.05, 1.05]) for (let i = 0; i < 12; i++) { g.mat('smooth', '#d8342c'); bar(P(i, R, e), P(i + 1, R, e), 0.1); bar(P(i, R * 0.55, e), P(i + 1, R * 0.55, e), 0.06); g.mat('smooth', '#f2b01e'); bar([0, Y, e], P(i, R, e), 0.06); }
+  for (let i = 0; i < 12; i += 1) { const [cx, cy] = P(i, R, 0); g.mat('plain', col[i % 4]).cbox(cx, cy - 1.75, 0, 1.3, 0.75, 1.7, 2, { bottom: true }); g.cbox(cx, cy - 0.15, 0, 1.5, 0.14, 1.9, 2, { bottom: true }); g.mat('smooth', '#e9e4d6'); for (const s of [-0.6, 0.6]) bar([cx + s, cy - 1.1, 0], [cx + s, cy, 0], 0.05); g.mat('panel', i % 2 ? '#ffd070' : '#ff7a50', { lit: 1 }).cbox(...P(i, R + 0.25, -1.1), 0.3, 0.3, 0.2, 1); }
+  g.flood(0); colliders.addBox(x, z, 3.6, 1.9, heading, { y1: 14, tag: 'statue' });
 }

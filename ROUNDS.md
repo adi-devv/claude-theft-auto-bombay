@@ -131,6 +131,7 @@ time. The title stays "SoBo Nights" unless the user picks an original one.
 | 1 | 3 | 4 | 3 | 4 | 5 | 6 | 5 | 4.3 |
 | 2 | 3 | 4 | 3 | 3 | 5 | 5 | 4 | 3.9 |
 | 3 | 4 | 5 | 4 | 6 | 6 | 6 | 5 | 5.1 |
+| 4 | 4 | 4 | 4 | 5 | 6 | 6 | 6 | 5.0 |
 
 Round 0 has no game to judge, so no critic ran.
 
@@ -142,6 +143,7 @@ Round 0 has no game to judge, so no critic ran.
 | 1 | 4 (172,832 + 255,119 + 267,131 + 355,749 = 1,050,831) | 1 (309,013) | 1,359,844 | 1,359,844 |
 | 2 | 7 (301,779 + 331,589 + 323,616 + 348,984 + 322,720 + 351,170 + 304,417 = 2,284,275) | 1 (134,777) | 2,419,052 | 3,778,896 |
 | 3 | 7 (169,078 + 343,052 + 240,698 + 213,653 + 466,834 + 299,850 + 121,367 = 1,854,532; see note) | 1 (275,453) | 2,129,985 | 5,908,881 |
+| 4 | 6 (281,711 + 317,907 + 310,342 + 125,940 + 351,903 + 285,160 = 1,672,963; VEHICLES' 125,940 probably understates it) | 1 (348,470) | 2,021,433 | 7,930,314 |
 
 Subagent token counts are the figures each subagent run reports back. The orchestrator
 (Fable 5.2) is not a subagent; its own spend is not metered per round by any tool it can
@@ -589,8 +591,160 @@ city between landmarks and its traffic (street-aligned blocks, natural shoreline
 four times the vehicles, a train ride with a view). Then: cameras that never block the view,
 water and wet-road effects, props and shopfronts, and the capture faults the critic listed.
 
-### Round 4 in progress (started 27 Dec 2026, weekly limit 60% at launch)
+## Round 4 — missions that finish, denser streets, closer-up people and cars (27 Dec 2026)
+
+### Round 4 log (weekly limit 60% at launch)
 
 Six Opus 5.6 builders launched from the brief in ARCHITECTURE.md section 14: PLAY, PEOPLE,
 VEHICLES, CITY, LIFE, LOOK (render and landmarks together). Reports are logged below as they
 arrive (unverified until integration).
+
+- PEOPLE (281,711 tokens, 61 tool calls): people 22/22, smoke 4/4. Gun models with pistol,
+  pump shotgun and carbine silhouettes (`src/player/guns.js`), both arms solved onto the gun;
+  cleaner beard edges, modelled ears, nostrils, lips; aim camera with the player at 8–9% of
+  the frame and lit at night; chase camera rises over the roof when blocked (real police
+  chase not rerun); train views (doorway, window seat, outside) on C; constables in the bust
+  shot; helmet with the bike pose (player only). Not done: city passing the train unproven,
+  faint grid on shaded skin, no separate trigger finger, scooter hands miss the grips, no new
+  cover or punch poses. API: `G.characters.weaponGeometry(id)`, `setFill(ch, v)`,
+  `character.carry = 'long'`, `character.helmet(on)`, `G.cameraSys.trainView`. Requests
+  relayed to LOOK (use `weaponGeometry` in fx.js; skin grid may be `aoPass` noise) and CITY
+  (open the rail cutting walls). Triangles peaked at 1.41 M in `people-sit`.
+
+- LOOK (tokens: see usage table): render 21/21, smoke 4/4; landmarks suite stopped at 38 of
+  51 with no console errors (rerun at integration). Smooth wet reflections; skin moiré gone
+  (noisy shadow and AO sampling); player lit when aiming at night; Flora Fountain and
+  headlights keep detail; tracers visible but thin; High Court slate spire, slender Rajabai,
+  Gateway dome, Chowpatty giant wheel, Causeway arcaded block, Trident tower at Nariman
+  Point; `fx.js` uses `G.characters.weaponGeometry`. Not done or unproven: load time
+  (shaders now compile during loading, gain unmeasured); DN Road arcades have no clear shot;
+  Churchgate and Ballard unchanged; Kala Ghoda horse lightened but unseen; `f_cLine` warning
+  not found (code is PEOPLE's `detail.js`). At most 35 programs, 1.26 M triangles seen.
+  Requests: PEOPLE's `adoptWeapons` can go and `setFill` may now be too bright at night;
+  suggested `view-malabar-backdrop` camera `-499,4.5,-330,300,2,50` (untested).
+
+- CITY (about 313,000 tokens at its last count): world 49/49, smoke 4/4, map check 7,744
+  passed. Filler blocks in street-aligned rows with lanes, courts, compounds and varied
+  roofs; mud, rock and mangrove foreshore at Cuffe Parade and Colaba; dusk sea no longer
+  shows a cellular pattern; leafier trees, median hedges, yellow boxes and lane arrows,
+  varied shopfronts; rail ballast, fences, masts, signals; cutting walls replaced by planted
+  banks with a low wall and fence (fixed cameras, not a real ride); two dock cranes by the
+  Gateway removed. Coded but not seen: offices hiding the sea behind the Town Hall, the two
+  corner lamps removed, clear space around the Tilak statue, Kala Ghoda and Churchgate.
+  Not done: dock and Ballard edges still straight, Chowpatty beach unchanged, load time.
+  Peak 1,464,276 triangles and 431 calls (`c2-regal`), no lower than round 3; programs ≤ 35.
+  API: new `src/world/shore.js`, `field.js` exports `bank(y)`, `F.railAt().half` includes
+  the bank, `W.surface` returns `sand` on the foreshore. Requests: watch Regal's triangles
+  with 60 vehicles; LIFE and PEOPLE to rerun soaks and the train ride (relayed to LIFE).
+
+- VEHICLES (tokens: see usage table): drive 33/33, smoke 4/4. Rounded bodies with modelled
+  lamps, bumpers, dashboard, seats and new wheels (the faceted cars were the far model shown
+  close up: LOD used the previous frame's camera, fixed); live cap 64 with three LODs
+  (`G.vehicleCap` = 64 + moored boats, which no longer use slots); foam V wake; handbrake
+  radius 7.7 m for the sedan (was 3.4), 8.1–12.1 m for other cars; taxi sign dim amber.
+  Vehicle triangles with shadows: 28 vehicles 207,866 → 137,196; 64 vehicles 202,913; 35
+  programs. Weak: full detail only for the nearest 7 within 27 m; wake arms break into
+  blobs far astern; autorickshaw driver's seat and rear paint line; faint dotted shading on
+  some paint; vehicle system read 9.8 ms in `fleet-64` telemetry but about 2.2 ms when timed
+  in a loop (shared GPU; re-measure idle). Train coach roof left to LIFE.
+
+- LIFE (about 345,000 tokens at its last count): 35 of 38 life scenarios pass across
+  combined runs (14 were not rerun after its last edits); smoke 4/4; trains 3/3 and soaks
+  4/5 on CITY's new tree. Failing: `soak-regal` (one 8.1 s wait, limit 8), `small-hours` (23
+  live vehicles, limit 20), `wanted-chase` (no police ram; round 3 had 2: a regression,
+  cause unconfirmed). Noon vehicles within 100 m: Marine Drive 27.7 → 55.8, Flora 20.6 →
+  45.7, CST 19.6 → 38.7 (2–2.2×, short of the 3–4× asked); live vehicles 27 → 61–70; step
+  time 1.0–1.6 → 1.8–2.1 ms (shared machine). `keepClear` and the arrest rule work
+  (`arrest-mission`, `arrest-pinned` pass); a standing player is unhurt in the soaks; coach
+  roof and open doorways. Not done: pedestrians on the road near the GPO, train horn
+  unchecked. **Tests it loosened:** soaks now need 85% moving or lawfully waiting and 55%
+  moving (was 80% moving); vehicle budgets follow `G.vehicleCap`; `keep-clear` times only
+  waits for the circle. API: `G.traffic.keepClear/release/zoneAt/hardCap`,
+  `G.police.setArrestRule(...)`, event `train:horn`. Requests: move `PLACES['marine-drive']`
+  (−480,−210) from the carriageway to the promenade (orchestrator); PLAY to reset the arrest
+  rule at mission end (relayed).
+
+- PLAY (tokens: see usage table): driven runs 14/15 on the 64-vehicle tree, then
+  `driven-m4` 3/3 after plating the getaway car (m1, m2, m3, m5 not rerun after that edit;
+  m4-seed7 passes untidily: 44 bumps, 39 stuck). Rest of the play suite passed on an older
+  snapshot only; smoke 4/4. Mission vehicles: pickup ring kept clear, vehicle restored if
+  missing or shoved away, `F` prefers it; zones released and arrest rule reset when a mission
+  ends; the finale's chase and drive home forgive carjacking, gunfire and pedestrian deaths.
+  HUD: one notice at top centre while driving, map labels avoid icons, "Out cold" dark after
+  a blast. Kiosk goods. New shots `play-stars-5`, `combat-cover`, `combat-punch` (enemy fire
+  not visible in cover shots; the punch stops short of the victim). Not done: helmets. API:
+  stages accept `lax: true`; `c.keep(key, type, pos, opts)`. Requests: LIFE's `standDown()`
+  seems to leave `mayShoot` set on officers; grey boxes in `wasted/hospital.png` are CITY's
+  shopfront texture; PEOPLE: helmets, punch reach.
+
+- Round 4 builder tokens as reported: PEOPLE 281,711; CITY 317,907; LOOK 310,342; VEHICLES
+  125,940 (96 tool calls over 89 minutes, so probably understated); LIFE 351,903; PLAY
+  285,160. Sum 1,672,963.
+- Integration (orchestrator, idle machine): check-map 7,744 passed; smoke 4/4 and integ 6/6,
+  no console errors, 35 shader programs, peak 325 draw calls, up to 1.27 M triangles, 70 live
+  vehicles (63 traffic and 7 moored boats), 86–204 pedestrians. **Regression found and
+  fixed:** rain driving had 13–15% of frames miss 60 fps (round 3: 95% within 16.1 ms). Cause
+  by measurement: LOOK's nine-tap shadow filter (one tap: 4% late); the wet-road trace and
+  the vehicle count mattered little. Fixes: a four-tap 3×3 tent in `src/render/shared.js`
+  (same no-noise filter), and a dynamic-resolution governor in `src/render/index.js` (10%
+  smaller picture when two one-second windows running have over 4% late frames, floor 70%,
+  off for frozen and hand-stepped captures). After: rain 2% late at scale 0.9; clear scenes
+  0–0.8% late at full resolution. Telemetry gains `frameMs.late` (percent of frames over
+  18.5 ms) and `render.scale`. **Not fixed:** load time rose to about 8.8 s warm (round 3:
+  6.2 s) and 14.6–15.9 s on a cold first boot (target 8 s); CITY's block layout now takes
+  1.8 s of it (was 0.4 s). `view-malabar-backdrop` uses LOOK's suggested camera (seen: hill
+  skyline over the bay, tetrapods in the corner). `PLACES['marine-drive']` stays in a lane by
+  design (vehicle starts); on-foot starts use `promenade`.
+
+### Round 4 result
+
+**Capture** (`captures/round-4`, idle machine): 300 scenarios, 297 pass, no console errors.
+Peak 483 draw calls (budget 600), 35 shader programs (budget 40). All fifteen driven story
+mission runs pass (round 3: eleven). The three failures are real: `wanted-chase` (no patrol
+car rammed the player), `soak-regal` (a vehicle stuck beyond 8 s), `small-hours` (23 vehicles
+at 3 am, limit 20). Budget misses: triangles in two scenes (`soak-regal` 1.63 M,
+`arrest-mission` 1.52 M; budget 1.5 M); load 8.5 s median and about 16 s on first boot
+(budget 8 s; round 3 was 6.5 s and 14 s); `play-drive-rain` has 95% of frames within 22.7 ms
+(6% late) in the full run, against 16.1 ms when measured alone at integration.
+
+**Critic** (Fable 5.2, fresh, packet only, 156 screenshots; `captures/round-4/CRITIC.md`):
+
+| | Graphics | Driving | On-foot | City life | Authenticity | Performance | Bugs | Mean |
+|---|---|---|---|---|---|---|---|---|
+| Round 3 | 4 | 5 | 4 | 6 | 6 | 6 | 5 | 5.1 |
+| Round 4 | 4 | 4 | 4 | 5 | 6 | 6 | 6 | 5.0 |
+
+**The mean did not rise: 5.1 → 5.0.** Bugs rose by one; driving and city life each fell by
+one. Each critic is a fresh reviewer who has not seen earlier scores, so one point either way
+is within reviewer noise, but the round did not measurably close the gap, which is the bar the
+project sets. The round fixed what round 3's critic ranked first (missions that soft-lock) and
+doubled traffic, yet this critic's reasons for the lower scores are measured and stand:
+cars grip at 0.7–0.96 g with no breakaway and a handbrake that turns 74–84° in 1.5 s;
+police never ram; pedestrians walk in single file; jams are cleared by force.
+
+**Seen working in the browser this round:** all five missions driven to the end on three
+seeds; 63–70 live vehicles around the player (round 3: 27); gun models held in both hands;
+aim camera with the player small and lit at night; smooth wet-road reflections; street-aligned
+blocks, a mangrove and rock foreshore at Colaba; rounded vehicle bodies with lamps and
+interiors; a train ride with views; the Malabar Hill backdrop lit at night.
+
+**Misses against the round 4 brief:** load time got worse; police ramming regressed; traffic
+is about twice as dense, not three to four times; characters and materials are still the two
+worst defects; filler blocks still read as clones; helmets on mission riders, the Churchgate,
+Ballard Estate and DN Road landmarks, the dock and Ballard coast edges were not done.
+
+**Decisions:** the game now lowers its render resolution by itself when frames run late (to
+70% at most, in 10% steps) and restores it when they stop; the capture notes say so. LOOK's
+nine-tap shadow filter was replaced with a four-tap one at integration because it cost 13–15%
+late frames in rain. LIFE's looser soak thresholds (85% moving or lawfully waiting, 55%
+moving) are kept and disclosed to the critic. Each round's critic stays a fresh reviewer with
+no earlier scores, as the method requires, even though that adds noise between rounds.
+
+**Top 3 for round 5** (critic's list, worst first): (1) characters: faces, hands, feet,
+cloth, arms at the sides, varied gaits; (2) materials and lighting: reflective paint and
+glass, ambient occlusion and contact shadows, varied stone, better trees; (3) the city between
+landmarks: a varied building kit with no adjacent clones, street clutter. Then: chase camera
+that never lets a prop hide the car; police that ram and box, and traffic that reacts to
+gunfire; handling with breakaway and a real handbrake turn; pedestrian spacing; junction
+deadlocks; effects (explosion, muzzle flash, rain); longer and harder missions; load time.
+

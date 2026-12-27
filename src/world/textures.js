@@ -112,10 +112,12 @@ export function createFoliageTexture(rng) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const x = c.getContext('2d');
   x.clearRect(0, 0, 512, 256);
-  for (let i = 0; i < 330; i++) {
-    const a = rng.next() * 6.283, r = Math.sqrt(rng.next()) * 108, px = 128 + Math.cos(a) * r, py = 128 + Math.sin(a) * r, s = 7 + rng.next() * 9;
-    const v = 70 + rng.next() * 90; x.fillStyle = `rgb(${v * 0.62 | 0},${v | 0},${v * 0.34 | 0})`;
-    x.save(); x.translate(px, py); x.rotate(rng.next() * 6.283); x.beginPath(); x.ellipse(0, 0, s, s * 0.42, 0, 0, 7); x.fill(); x.restore();
+  // Sprigs thrown out from a dark heart: the outline breaks into twigs with sky between them.
+  const leafAt = (px, py, a, s, v) => { x.fillStyle = `rgb(${v * 0.66 | 0},${v | 0},${v * 0.32 | 0})`; x.save(); x.translate(px, py); x.rotate(a); x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(s * 0.5, -s * 0.36, s, 0); x.quadraticCurveTo(s * 0.5, s * 0.36, 0, 0); x.fill(); x.restore(); };
+  for (let i = 0; i < 90; i++) { const a = rng.next() * 6.283, r = Math.sqrt(rng.next()) * 58; leafAt(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, rng.next() * 6.283, 17 + rng.next() * 10, 48 + rng.next() * 34); }
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * 6.283 + rng.next() * 0.3, r0 = 14 + rng.next() * 34, len = 44 + rng.next() * 32, bend = (rng.next() - 0.5) * 1.1; let px = 128 + Math.cos(a) * r0, py = 128 + Math.sin(a) * r0, h = a;
+    for (let k = 0; k < 8; k++) { const st = len / 8, v = 66 + k * 8 + rng.next() * 34, s = 21 - k * 1.1; px += Math.cos(h) * st; py += Math.sin(h) * st; h += bend / 8; if (Math.hypot(px - 128, py - 128) > 108) break; leafAt(px, py, h + 0.85, s, v); leafAt(px, py, h - 0.85, s, v - 8); if (k === 7) leafAt(px, py, h, s, v + 10); }
   }
   x.save(); x.translate(256, 0); // frond: midrib along x at y = 128
   for (let i = 0; i < 64; i++) {

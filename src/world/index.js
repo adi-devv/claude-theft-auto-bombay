@@ -14,6 +14,7 @@ import { createProps } from './props.js';
 import { bakeLight } from './bake.js';
 import { planJetties, buildJetties } from './waterfront.js';
 import { buildDocks } from './docks.js';
+import { createShore } from './shore.js';
 
 const CH = 128;
 const NEAR = 225; // metres from the camera to a chunk's edge where full detail switches on
@@ -63,8 +64,8 @@ export default function create(G) {
     }
   }
 
-  let F;
-  const out = { signs: [], shopGlow: [], beacons: [], masses: [], tetrapods: [], treeAt: [], shrubs: [], landmarkSigns: [], landmarkSigns0: [], jettyLamps: [], platforms: [], jets: null };
+  let F, shore;
+  const out = { signs: [], shopGlow: [], beacons: [], masses: [], tetrapods: [], treeAt: [], yardTrees: [], shrubs: [], landmarkSigns: [], landmarkSigns0: [], jettyLamps: [], platforms: [], jets: null };
 
   return {
     name: 'world',
@@ -79,8 +80,8 @@ export default function create(G) {
       for (const [id, b, dist, r = 9, sp = 0.32] of [['cst', 228, 150], ['flora_fountain', 215, 72, 10, 0.3], ['eros', 75, 108], ['crawford', 150, 112], ['townhall', 268, 130, 7, 0.2], ['bmc', 128, 120], ['museum', 262, 80], ['highcourt', 266, 130, 30, 0.12]]) { const l = map.LANDMARKS.find((q) => q.id === id), a = (b * Math.PI) / 180; F.keepOpen(l.x + Math.sin(a) * dist, l.z - Math.cos(a) * dist, l.x, l.z, r, sp, dist); }
       const P = pitches(); W.spawnPoints.cricket = P;
       buildRoads(G, group); buildFootpaths(G, group, F); lap('roads'); await pause();
-      buildLand(G, group, F, buildSplat(G, P)); buildSea(G, group); lap('land'); await pause();
-      out.jets = planJetties(G); buildEdges(G, edgeGeo, F, out); buildJetties(G, edgeGeo, out.jets, out); buildRail(G, edgeGeo, nearGeo, F, out); medians(); lap('edges');
+      shore = createShore(map); buildLand(G, group, F, buildSplat(G, P), shore); buildSea(G, group, shore); lap('land'); await pause();
+      out.jets = planJetties(G); out.edgeGeo = edgeGeo; buildEdges(G, edgeGeo, F, out); buildJetties(G, edgeGeo, out.jets, out); stats.shore = shore.dress(G, edgeGeo); buildRail(G, edgeGeo, nearGeo, F, out); medians(); lap('edges');
 
       const L = buildLandmarks(G, F, (def, g) => {
         if (def.id === 'cst') { cstShed(g, colliders); }
@@ -105,7 +106,7 @@ export default function create(G) {
       const surf = W.surface, gy = W.groundY;
       const slope = (x, z) => x < -545 && z < -735 && z > -1012;
       const platform = (x, z) => { for (const f of out.platforms) { const y = f(x, z); if (y !== null) return y; } return null; };
-      W.surface = (x, z) => { const s = surf(x, z); if (s !== 'road' && s !== 'footpath' && (out.jets.inside(x, z) || platform(x, z) !== null)) return 'plaza'; return s === 'water' && slope(x, z) && beachY(G, x, z) > -0.7 ? 'sand' : s; };
+      W.surface = (x, z) => { const s = surf(x, z); if (s !== 'road' && s !== 'footpath' && (out.jets.inside(x, z) || platform(x, z) !== null)) return 'plaza'; return s === 'water' && ((slope(x, z) && beachY(G, x, z) > -0.7) || (shore.inside(x, z) && shore.height(x, z) > -1.2 && shore.height(x, z) !== null)) ? 'sand' : s; };
       W.groundY = (x, z) => out.jets.inside(x, z) ? out.jets.top : platform(x, z) ?? (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z));
       W.landmark = (id) => W.landmarks.find((l) => l.id === id) || null;
       for (const [x, z] of [[252, 510], [262, 560], [250, 600], [274, 535], [286, 590], [246, 640], [268, 660], [300, 560]]) W.spawnPoints.boats.push({ x, z, heading: G.rng.at('boat', x, z).range(-0.6, 0.6) + 0.3 });

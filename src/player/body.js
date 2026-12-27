@@ -2,7 +2,7 @@
 // 24k triangles each) are made in a worker after boot so that they cost neither loading time
 // nor a frame, and people use the middle build until theirs arrives.
 import * as THREE from 'three';
-import { outfitData, OUTFITS } from './shape.js';
+import { outfitData, helmetData, OUTFITS } from './shape.js';
 export { OUTFITS, outfitInfo } from './shape.js';
 export { BONES, PARENT, JOINT, B, SLOT, THIGH, SHIN, HIP_Y, HIP_DROP, ANKLE } from './field.js';
 
@@ -38,3 +38,5 @@ export function buildInBackground(done) {
     w.postMessage(todo);
   } catch { slow(); }
 }
+
+export const helmetGeometry = () => toGeometry(helmetData());

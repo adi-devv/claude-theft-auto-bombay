@@ -75,6 +75,16 @@ function tree(R, h, spread, cards, dark, big = 1) {
   }
   return g.build();
 }
+// Hedge plant: leaf cards from the ground up, no trunk; a third of them carry bougainvillea.
+function bush(R, cards = 15) {
+  const g = new PG(true);
+  for (let i = 0; i < cards; i++) {
+    const a = (i / cards) * 6.283 * 2.4, r = 0.12 + 0.42 * Math.sqrt(R.next()), low = i < cards * 0.5, x = Math.sin(a) * r, y = low ? 0.32 : R.range(0.55, 0.88), z = Math.cos(a) * r, s = R.range(0.36, 0.5) * (!low && i % 3 === 0 ? 0.62 : 1), t = a + R.range(-0.5, 0.5), tl = low ? R.range(-0.25, 0.1) : R.range(-1.1, -0.3), sh = low ? 0.5 : 0.85 + 0.3 * R.next(), fl = !low && i % 3 === 0;
+    const ux = [Math.cos(t), 0, -Math.sin(t)], uy = [Math.sin(t) * Math.sin(tl), Math.cos(tl), Math.cos(t) * Math.sin(tl)]; g.s = { c: fl ? [1.5, 0.26, 2.3] : [0.52 * sh, 0.72 * sh, 0.36 * sh], m: [0.12, 1, 0, 0] };
+    const P = (p, q) => [x + (ux[0] * p + uy[0] * q) * s, y + uy[1] * q * s, z + (ux[2] * p + uy[2] * q) * s]; g.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), [0.01, 0.02, 0.49, 0.98], [x * 0.8, 0.7, z * 0.8]);
+  }
+  return g.build();
+}
 function palm(R, h, fronds = 17, n = 7, seg = 7, parts = 4) {
   const g = new PG(true); let p = [0, 0, 0]; const lean = R.range(0.5, 1.3);
   for (let i = 0; i < n; i++) { const t = (i + 1) / n, q = [lean * t * t, h * t, 0.2 * Math.sin(t * 3)]; g.s = { c: i % 2 ? [0.17, 0.14, 0.10] : [0.21, 0.175, 0.13], m: [0, 0, 0, 0] }; g.tube(p, q, 0.2 - 0.07 * (i / n), 0.2 - 0.07 * t, seg); p = q; }
@@ -131,15 +141,15 @@ const LOD = { lodR: 95 };
 
 export function createProps(G, F, group, out) {
   const { roadnet, map, colliders, spawnPoints } = G.world, prop = propMaterial(), leafTex = createFoliageTexture(G.rng.stream('leaf')), leaf = foliageMaterial(leafTex), R0 = G.rng.stream('trees');
-  const pools = {}, mk = (k, geo, mat, max, o) => (pools[k] = new Pool(group, k, geo, mat, max, o));
+  const pools = {}, mk = (k, geo, mat, max, o) => (pools[k] = new Pool(group, k, geo, mat, max, mat === prop ? { ...o, color: true } : o)); // tint on every prop: one shader program for them all
   mk('lamp', M.lamp(), prop, 420); mk('lamp2', M.lamp2(), prop, 900); mk('heritage', M.heritage(), prop, 220); mk('signal', M.signal(), prop, 220); mk('gantry', M.gantry(), prop, 320); mk('disc', M.disc(), prop, 260, { shadow: false, color: true });
   mk('bench', M.bench(), prop, 130); mk('bollard', M.bollard(), prop, 110); mk('stall', M.stall(), prop, 160); mk('vada', M.vada(), prop, 160); mk('rack', M.rack(), prop, 130); mk('bags', M.bags(), prop, 130); mk('curio', M.curio(), prop, 130); mk('shelter', M.shelter(), prop, 220); mk('plate', M.plate(), prop, 120); mk('hoarding', M.hoarding(), prop, 320); mk('bin', M.bin(), prop, 90); mk('tetra', M.tetra(), prop, 115, { shadow: false }); mk('umbrella', M.umbrella(), prop, 170);
   const RL = G.rng.stream('trees-far');
-  mk('rain', tree(R0, 11, 5.6, 84, [0.62, 0.82, 0.42]), leaf, 330, { far: tree(RL, 11, 5.6, 22, [0.62, 0.82, 0.42], 1.75), ...LOD }); mk('neem', tree(R0, 8, 3.4, 56, [0.72, 0.92, 0.46]), leaf, 280, { far: tree(RL, 8, 3.4, 16, [0.72, 0.92, 0.46], 1.75), ...LOD }); mk('palm', palm(R0, 10.5), leaf, 520, { far: palm(RL, 10.5, 9, 3, 4, 2), ...LOD });
+  mk('rain', tree(R0, 11, 5.6, 84, [0.50, 0.68, 0.36]), leaf, 330, { far: tree(RL, 11, 5.6, 22, [0.50, 0.68, 0.36], 1.75), ...LOD }); mk('neem', tree(R0, 8, 3.4, 56, [0.66, 0.80, 0.42]), leaf, 280, { far: tree(RL, 8, 3.4, 16, [0.66, 0.80, 0.42], 1.75), ...LOD }); mk('palm', palm(R0, 10.5), leaf, 520, { far: palm(RL, 10.5, 9, 3, 4, 2), ...LOD });
   mk('bikes', DRESS.bikes(), prop, 120, { color: true }); mk('handcart', DRESS.handcart(), prop, 120); mk('kiosk', DRESS.kiosk(), prop, 170, { color: true }); mk('katta', DRESS.katta(), prop, 150, { shadow: false }); mk('feeder', DRESS.feeder(), prop, 130); mk('barricade', DRESS.barricade(), prop, 140);
   mk('cargo', DRESS.cargo(), prop, 140, { color: true }); mk('lorry', DRESS.lorry(), prop, 260, { color: true }); mk('railing', DRESS.railing(), prop, 130, { shadow: false }); mk('span', DRESS.span(), prop, 170, { shadow: false });
   mk('planter', M.planter(), prop, 140, { shadow: false });
-  mk('shrub', tree(R0, 1.0, 1.0, 16, [0.55, 0.72, 0.34]), leaf, 150, { shadow: false });
+  mk('shrub', bush(R0), leaf, 150, { shadow: false });
   const signTex = createSignAtlas(), names = [...new Set(roadnet.roads.map((r) => r.name))].slice(0, 48), plates = createPlateAtlas(names);
   mk('sign', signGeo(), signMaterial(signTex, 'sb-sign'), 170, { shadow: false, attr: 'aCell' }); mk('board', signGeo(0.1), signMaterial(plates.tex, 'sb-sign'), 1200, { shadow: false, attr: 'aCell' });
   for (const k of ['rain', 'palm', 'lamp2']) pools[k].high = true;
@@ -148,7 +158,7 @@ export function createProps(G, F, group, out) {
   const loose = (...ids) => ({ onBreak(v) { const h = v?.heading ?? 0, s = (v?.speed ?? 1) < 0 ? -1 : 1; for (const [k, id] of ids) pools[k].knock(id, Math.sin(h) * s, -Math.cos(h) * s); } });
   const lamps = [], heads = [];
   // Street furniture keeps clear of the statue and the fountains so their outlines read (LANDMARKS request, round 3).
-  const CLEAR = [[0, 0]];
+  const CLEAR = [[0, 0], [221, -21], [52, 418]]; for (const list of F.footprints.values()) for (const o of list) if (o.ref === 'tilak' && !CLEAR.some((c) => c[0] === o.x)) CLEAR.push([o.x, o.z]);
   const nearStatue = (x, z, r = 13) => (out.statue && Math.hypot(x - out.statue[0], z - out.statue[1]) < r) || CLEAR.some((c) => Math.hypot(x - c[0], z - c[1]) < r);
   // Claimed spots in a 6 m hash: no radius here is large enough to reach past the next cell.
   const spots = new Map(), sk = (a, b) => (a + 2000) * 8192 + b + 2000;
@@ -161,6 +171,8 @@ export function createProps(G, F, group, out) {
   const WARM = 0xffa552, WHITE = 0xffe2b8;
 
   function build() {
+    // The fountain, the horse, the Tilak statue and the station front keep their foreground.
+    for (const [x, z, r] of [[32, 410, 4], [-302, -106, 9], [-316, -106, 9], [-288, -106, 9], ...(out.statue ? [[out.statue[0], out.statue[1], 9]] : []), ...CLEAR.slice(3).map((c) => [c[0], c[1], 7])]) for (let a = -r; a <= r; a += 4) for (let b = -r; b <= r; b += 4) take(x + a, z + b, 3);
     // ---- signals first: they own their corners ----
     for (const nd of roadnet.nodes.values()) {
       if (nd.kind !== 'signal' || nd.phases.length < 2) continue;
@@ -174,7 +186,7 @@ export function createProps(G, F, group, out) {
       }
     }
     // ---- lamps ----
-    const lampAt = (x, z, h, kind, heads1, y, color = WARM, pw = 1) => { pools[kind].add(x, 0.15, z, h); post(x, z, 0.15, 8, 'lamp'); take(x, z, 0.7); const c = Math.cos(h), s = Math.sin(h); for (const lz of heads1) { const gx = x - lz * s, gz = z + lz * c; lamps.push({ x: gx, z: gz, c: color, p: pw, y }); glow(gx, y, gz, color, kind === 'heritage' ? 0.9 : 1.5, kind === 'heritage' ? 0.6 : 1); } };
+    const lampAt = (x, z, h, kind, heads1, y, color = WARM, pw = 1) => { if (CLEAR.slice(1, 3).some((q) => Math.hypot(x - q[0], z - q[1]) < 5)) return; pools[kind].add(x, 0.15, z, h); post(x, z, 0.15, 8, 'lamp'); take(x, z, 0.7); const c = Math.cos(h), s = Math.sin(h); for (const lz of heads1) { const gx = x - lz * s, gz = z + lz * c; lamps.push({ x: gx, z: gz, c: color, p: pw, y }); glow(gx, y, gz, color, kind === 'heritage' ? 0.9 : 1.5, kind === 'heritage' ? 0.6 : 1); } };
     for (const r of roadnet.roads) {
       const big = r.median > 0, bay = r.id.startsWith('md'), step = big ? 27 : r.kind === 'lane' ? 34 : 30; let k = 0;
       if (big) for (let s = r.sA + 9; s < r.sB - 8; s += step) { const p = roadnet.sample(r, s); lampAt(p.x, p.z, p.heading + Math.PI / 2, 'lamp2', [-2.5, 2.5], 9.76); }
@@ -190,7 +202,7 @@ export function createProps(G, F, group, out) {
       for (const dir of [1, -1]) { const len = r.sB - r.sA, u = len * (r.length > 260 ? 0.36 : 0.45), s = dir > 0 ? r.sA + u : r.sB - u, foot = dir > 0 ? r.footL : r.footR, p = roadnet.offsetPoint(r, s, -dir * (r.half + Math.min(foot - 0.9, 2.6))), h = p.heading + (dir > 0 ? Math.PI / 2 : -Math.PI / 2); if (F.roadDist(p.x, p.z) < 0.9 || clash(p.x, p.z, 1.9)) continue; pools.shelter.add(p.x, 0.15, p.z, h); take(p.x, p.z, 2.6); const c = Math.cos(h), sn = Math.sin(h); for (const lx of [-2, 2]) post(p.x + lx * c - 0.55 * sn, p.z + lx * sn + 0.55 * c, 0.08, 2.6, 'shelter'); lamps.push({ x: p.x, z: p.z, c: 0xdfe9ff, p: 0.35, y: 2.6 }); }
     }
     // ---- trees along footpaths, promenade palms ----
-    const plant = (kind, x, z, s = 1, y = 0.14, always = false) => { if (nearStatue(x, z) || (!always && kind !== 'palm' && F.inKeep(x, z, 0.75))) return; pools[kind].add(x, y, z, G.rng.at('turn', x, z).range(0, 6.28), s); post(x, z, kind === 'palm' ? 0.24 : 0.36 * s, 6, 'tree'); take(x, z, 1); out.treeAt.push([x, z, kind === 'palm' ? 1.6 : kind === 'rain' ? 5.5 * s : 3.2 * s]); };
+    const plant = (kind, x, z, s = 1, y = 0.14, always = false) => { if (nearStatue(x, z) || clash(x, z, 0.3) || (!always && kind !== 'palm' && F.inKeep(x, z, 0.75))) return; pools[kind].add(x, y, z, G.rng.at('turn', x, z).range(0, 6.28), s); post(x, z, kind === 'palm' ? 0.24 : 0.36 * s, 6, 'tree'); take(x, z, 1); out.treeAt.push([x, z, kind === 'palm' ? 1.6 : kind === 'rain' ? 5.5 * s : 3.2 * s]); };
     for (const r of roadnet.roads) {
       const R = G.rng.stream(`tree:${r.id}`), bay = r.id.startsWith('md');
       if (r.arcade && r.id.startsWith('dn')) continue;
@@ -270,6 +282,7 @@ export function createProps(G, F, group, out) {
 
     // Railings keep the crowd on the footpath at the corners of the busiest junctions.
     for (const id of ['cst', 'mk_churchgate', 'crawford', 'metro', 'regal', 'flora']) { const nd = roadnet.nodes.get(id); for (const l of nd.links) { const r = l.road, d = l.end === 'b' ? -1 : 1, s0 = d > 0 ? r.sA + 10.5 : r.sB - 10.5; for (const side of [-1, 1]) for (let i = 0; i < 6; i++) { const p = roadnet.offsetPoint(r, s0 + d * i * 3, side * (r.half + 0.46)); if (F.roadDist(p.x, p.z) < 0.25 || clash(p.x, p.z, 0.2) || colliders.blocked?.(p.x, p.z, 0.25)) continue; const h = p.heading + Math.PI / 2, gid = pools.railing.add(p.x, 0.15, p.z, h); colliders.addBox(p.x, p.z, 1.5, 0.06, h, { y1: 1.1, tag: 'railing', low: true, breakable: true, ref: loose(['railing', gid]) }); } } }
+    for (const [x, z, s, kind] of out.yardTrees) if (!colliders.blocked?.(x, z, 0.5)) plant(kind, x, z, s, 0.12, true);
     // Last of all, whatever is still bare.
     out.dressed = dressOpenGround(G, F, out, { pools, clash, take, loose, lampAt, vendor, plant, cellOf, SIGN: [...SIGN_KINDS.shopf, ...SIGN_KINDS.door, ...SIGN_KINDS.shopc] });
 

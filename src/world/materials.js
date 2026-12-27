@@ -1,6 +1,6 @@
 // City materials: MeshStandardMaterial with procedural world-space shading injected.
 import * as THREE from 'three';
-import { noiseTex, ssr, REFLECT_GLSL, SEA_GLSL } from '../render/shared.js';
+import { noiseTex, ssr, REFLECT_GLSL } from '../render/shared.js';
 import { LAYERS } from './textures.js';
 
 const noise = { uNoise: { value: noiseTex } };
@@ -119,8 +119,21 @@ export function roadMaterial() {
       if ( vRb.z > 0.4 ) paint = max( paint, sbLine( sA - ( vRb.z > 0.6 ? 5.6 : 1.3 ), vRb.z > 0.9 ? 0.45 : 0.28, fs ) * step( 0.0, lat ) * nearHw * ( vRb.z > 0.9 ? 1.0 : dash ) );
       if ( vRb.w > 0.6 ) paint = max( paint, zeb * nearHw * step( 1.0, sB ) * step( sB, 4.2 ) );
       if ( vRb.w > 0.4 ) paint = max( paint, sbLine( sB - ( vRb.w > 0.6 ? 5.6 : 1.3 ), vRb.w > 0.9 ? 0.45 : 0.28, fs ) * step( lat, 0.0 ) * nearHw * ( vRb.w > 0.9 ? 1.0 : dash ) );
+      // Straight arrows in each arriving lane, and a yellow box across the middle of a signal junction.
+      {
+        float u = lx * 3.3, va = sA - 9.0, vb = sB - 9.0;
+        float ar = max( step( abs( u ), 0.09 ) * step( 1.2, va ) * step( va, 4.2 ), step( 0.0, va ) * step( abs( u ), min( va, 1.4 ) * 0.36 ) * step( va, 1.4 ) ) * step( 0.9, vRb.z ) * step( 0.0, lat );
+        float br = max( step( abs( u ), 0.09 ) * step( 1.2, vb ) * step( vb, 4.2 ), step( 0.0, vb ) * step( abs( u ), min( vb, 1.4 ) * 0.36 ) * step( vb, 1.4 ) ) * step( 0.9, vRb.w ) * step( lat, 0.0 );
+        paint = max( paint, max( ar, br ) * nearHw * step( 0.0, laneP ) * zfw );
+      }
+      float ybox = 0.0;
+      if ( vRb.z > 1.5 && vRb.x > 2.5 ) {
+        vec2 q = vRa.xy; float hb = min( vRa.w * 0.62, 11.0 ), e = max( abs( q.x ), abs( q.y ) ), f2 = max( length( fwidth( q ) ), 0.004 );
+        float di = min( abs( fract( ( q.x + q.y ) / 2.9 ) - 0.5 ), abs( fract( ( q.x - q.y ) / 2.9 ) - 0.5 ) ) * 2.05;
+        ybox = max( sbLine( e - hb, 0.2, f2 ), ( 1.0 - smoothstep( 0.075, 0.075 + f2, di ) ) * step( e, hb ) ) * ( 1.0 - smoothstep( 60.0, 130.0, sbD ) );
+      }
       float wear = smoothstep( 0.18, 0.62, n1.g * 0.6 + n2.g * 0.5 ) * 0.9;
-      col = mix( col, vec3( 0.60, 0.59, 0.56 ), paint * on * wear );
+      col = mix( col, vec3( 0.60, 0.59, 0.56 ), paint * on * wear ); col = mix( col, vec3( 0.62, 0.42, 0.05 ), ybox * wear * 0.9 );
       sbRough = mix( sbRough, 0.65, paint * on );
       // Grit collects at the kerb.
       float gut = on * smoothstep( 1.1, 0.0, hw - al );
@@ -255,7 +268,9 @@ export function groundMaterial(splat, rect) {
       sand *= mix( 1.0, 0.42, wetSand );
       col = mix( col, sand, sm ); sbRough = mix( sbRough, mix( 0.98, 0.25, wetSand ), sm );
       // Track ballast.
-      float peb = texture2D( uNoise, p * 1.9 ).a; vec3 bal = mix( vec3( 0.070, 0.058, 0.047 ), vec3( 0.150, 0.136, 0.120 ), smoothstep( 0.3, 0.75, mix( 0.5, peb, det ) ) ) * ( 0.75 + 0.5 * n1.r );
+      float peb = texture2D( uNoise, p * 1.9 ).a; float pb2 = texture2D( uNoise, q1 * 3.7 ).g; vec3 bal = mix( vec3( 0.050, 0.040, 0.032 ), vec3( 0.235, 0.205, 0.172 ), smoothstep( 0.32, 0.70, mix( 0.5, peb * 0.5 + pb2 * 0.5, max( det, 0.35 ) ) ) ) * ( 0.75 + 0.5 * n1.r );
+      bal = mix( bal, vec3( 0.150, 0.088, 0.050 ), smoothstep( 0.45, 0.75, m1.g ) * 0.45 ); // rust and brake dust
+      bal = mix( bal, vec3( 0.060, 0.105, 0.026 ) * ( 0.6 + 0.8 * n2.g ), smoothstep( 0.60, 0.72, m1.r * 0.6 + n1.g * 0.42 ) * 0.85 ); // weeds between the sidings
       col = mix( col, bal, 1.0 - S.a );
       float soft = max( max( gm, sm ), 1.0 - S.a );
       float pud = smoothstep( 0.56, 0.72, n0.r * 0.8 + n1.r * 0.28 ) * uWet * ( 1.0 - soft * 0.55 );
@@ -275,12 +290,29 @@ export function seaMaterial(coast, rect) {
   return std('sb-sea', {
     uniforms: { ...ssr, uCoast: { value: coast }, uCoastRect: { value: rect } }, defines: SSR_DEF,
     pars: `uniform sampler2D uCoast; uniform vec4 uCoastRect; ${REFLECT_GLSL}
-      ${SEA_GLSL}`,
+      // Wind sea: a handful of swells whose crests are bent and broken into groups by noise, and
+      // chop read from the noise at turned, unrelated scales, so no cell ever repeats.
+      vec2 sbSea( vec2 p, float t, float d ) {
+        vec2 wp = p + ( texture2D( uNoise, p * 0.0043 + t * 0.0006 ).rg - 0.5 ) * 34.0 + ( texture2D( uNoise, p.yx * 0.0171 - t * 0.0011 ).rg - 0.5 ) * 9.0;
+        vec4 grp = texture2D( uNoise, mat2( 0.62, 0.78, -0.78, 0.62 ) * p * 0.0067 - t * 0.0016 );
+        vec2 s = vec2( 0.0 ); float a = 0.35, L = 23.0;
+        for ( int i = 0; i < 5; i ++ ) {
+          float k = 6.2832 / L, g = i == 0 || i == 3 ? grp.r : i == 1 || i == 4 ? grp.g : 1.0 - grp.r; vec2 dir = vec2( cos( a ), sin( a ) );
+          s += dir * cos( dot( dir, wp ) * k + t * sqrt( 9.8 * k ) + float( i ) * 2.3 ) * 0.062 * smoothstep( 0.30, 0.68, g ) * smoothstep( 1.0, 0.15, d * 0.004 / L );
+          a += i == 1 ? 1.1 : -0.47; L *= 0.57;
+        }
+        vec2 q1 = mat2( 0.829, 0.559, -0.559, 0.829 ) * p, q2 = mat2( 0.358, -0.934, 0.934, 0.358 ) * p;
+        s += ( texture2D( uNoise, q1 * 0.047 + vec2( t * 0.011, t * 0.004 ) ).rg - 0.5 ) * 0.20 * smoothstep( 420.0, 60.0, d );
+        s += ( texture2D( uNoise, q2 * 0.131 - vec2( t * 0.019, - t * 0.008 ) ).gr - 0.5 ) * 0.22 * smoothstep( 160.0, 20.0, d );
+        s += ( texture2D( uNoise, q1.yx * 0.39 + vec2( - t * 0.03, t * 0.041 ) ).rg - 0.5 ) * 0.20 * smoothstep( 60.0, 6.0, d );
+        return s;
+      }`,
     color: /* glsl */`
       vec2 p = vWp.xz;
       vec2 coastRG = texture2D( uCoast, ( p - uCoastRect.xy ) * uCoastRect.zw ).rg;
       if ( coastRG.g > 0.75 ) discard; // well inland: nothing of the sea shows in the rail cutting
-      float shore = coastRG.r * 60.0; // metres from land
+      vec2 cr = abs( ( p - uCoastRect.xy ) * uCoastRect.zw - 0.5 );
+      float shore = mix( coastRG.r * 60.0, 60.0, smoothstep( 0.44, 0.50, max( cr.x, cr.y ) ) ); // metres from land; open sea beyond the raster
       float far = smoothstep( 40.0, 900.0, sbD );
       // From above, swells a few pixels wide print a corduroy: let them sink into the roughness
       // with height, and let broad gusts, sampled at turned and unrelated scales, take over.
@@ -288,7 +320,7 @@ export function seaMaterial(coast, rect) {
       vec2 g1 = mat2( 0.788, 0.616, -0.616, 0.788 ) * p, g2 = mat2( 0.391, -0.920, 0.920, 0.391 ) * p;
       float gust = texture2D( uNoise, g1 * 0.00061 + uTime * 0.0004 ).r * 0.55 + texture2D( uNoise, g2 * 0.00173 - uTime * 0.0007 ).r * 0.45;
       float calm = mix( 1.0, 0.6, far ) * ( 0.8 + uRain * 0.7 * ( 1.0 - up ) ) * mix( 0.72, 1.25, smoothstep( 0.35, 0.65, gust ) ) * ( 1.0 - 0.985 * up );
-      vec2 w = sbSeaSlope( p, uTime, sbD ) * calm;
+      vec2 w = sbSea( p, uTime, sbD ) * calm;
       sbN = normalize( vec3( w.x, 1.0, w.y ) );
       vec3 deep = vec3( 0.010, 0.024, 0.026 ), shallow = vec3( 0.060, 0.074, 0.056 );
       vec3 col = mix( shallow, deep, smoothstep( 0.0, 45.0, shore ) ) * mix( 1.0, 0.70 + 0.60 * gust, max( up, 0.5 ) );

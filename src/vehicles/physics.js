@@ -129,6 +129,14 @@ export function stepVehicle(v, dt, env, full) {
   v.yawRate += (T / I) * dt;
   v.yawRate *= Math.max(0, 1 - s.yawDamp * dt * (Math.abs(want) < 0.05 ? 1.8 : 1));
   v.yawRate = clamp(v.yawRate, -3.6, 3.6);
+  // Handbrake turns slide wide: the tail steps out to 40 degrees or so and hangs there while the car
+  // carries its speed round the arc. Only as it slows to a crawl may it swing right round.
+  v.hbT = hb && speed > 3 ? 0.5 : Math.max(0, (v.hbT || 0) - dt);
+  if (v.hbT && speed + Math.abs(w) > 4) {
+    const V = Math.hypot(u, w), out = v.yawRate * beta < 0 ? Math.abs(beta) : 0, k = clamp((out - 0.3) / 0.4, 0, 1);
+    const lim = (1.25 * (1 - k) + Math.min(0.75, (0.55 * mu * G9) / V) * k) * (1 + clamp((8 - V) / 5, 0, 0.6));
+    if (Math.abs(v.yawRate) > lim) v.yawRate += (Math.sign(v.yawRate) * lim - v.yawRate) * Math.min(1, 12 * dt);
+  }
   // Settle completely when nothing is asked of the car.
   if (speed < 0.35 && thr === 0) { const k = Math.max(0, 1 - 9 * dt); v.vel.x *= k; v.vel.z *= k; v.yawRate *= k; }
   v.heading = wrap(v.heading + v.yawRate * dt);

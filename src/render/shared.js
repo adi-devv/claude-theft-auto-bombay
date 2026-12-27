@@ -51,11 +51,24 @@ const C = THREE.ShaderChunk;
 C.shadowmap_pars_fragment += /* glsl */`
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 bool sbInside( vec4 c ) { return c.x > 0.01 && c.x < 0.99 && c.y > 0.01 && c.y < 0.99 && c.z > 0.0 && c.z < 1.0; }
+// Fixed tent filter (four bilinear taps, weights of a 3 x 3 tent; nine taps cost rain its 60 fps). The stock filter turns its taps
+// by a per-pixel noise, which shows as dotted hatching on skin and cloth.
+float sbTent( sampler2DShadow m, vec2 size, float bias, vec4 c ) {
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+  float z = c.z - bias;
+  #else
+  float z = c.z + bias;
+  #endif
+  vec2 uv = c.xy * size, b = floor( uv + 0.5 ), st = uv + 0.5 - b, px = 1.0 / size; b = ( b - 0.5 ) * px;
+  vec2 w0 = 3.0 - 2.0 * st, w1 = 1.0 + 2.0 * st, o0 = ( ( 2.0 - st ) / w0 - 1.0 ) * px, o1 = ( st / w1 + 1.0 ) * px;
+  return ( w0.x * w0.y * texture( m, vec3( b + o0, z ) ) + w1.x * w0.y * texture( m, vec3( b + vec2( o1.x, o0.y ), z ) )
+    + w0.x * w1.y * texture( m, vec3( b + vec2( o0.x, o1.y ), z ) ) + w1.x * w1.y * texture( m, vec3( b + o1, z ) ) ) / 16.0;
+}
 float sbSunShadow() {
   float s = 1.0;
-  if ( sbInside( vDirectionalShadowCoord[ 0 ] ) ) s = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, 1.0, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
-  else if ( sbInside( vDirectionalShadowCoord[ 1 ] ) ) s = getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, 1.0, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] );
-  else if ( sbInside( vDirectionalShadowCoord[ 2 ] ) ) s = getShadow( directionalShadowMap[ 2 ], directionalLightShadows[ 2 ].shadowMapSize, 1.0, directionalLightShadows[ 2 ].shadowBias, directionalLightShadows[ 2 ].shadowRadius, vDirectionalShadowCoord[ 2 ] );
+  if ( sbInside( vDirectionalShadowCoord[ 0 ] ) ) s = sbTent( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowBias, vDirectionalShadowCoord[ 0 ] );
+  else if ( sbInside( vDirectionalShadowCoord[ 1 ] ) ) s = sbTent( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowBias, vDirectionalShadowCoord[ 1 ] );
+  else if ( sbInside( vDirectionalShadowCoord[ 2 ] ) ) s = sbTent( directionalShadowMap[ 2 ], directionalLightShadows[ 2 ].shadowMapSize, directionalLightShadows[ 2 ].shadowBias, vDirectionalShadowCoord[ 2 ] );
   return s;
 }
 #endif
@@ -78,6 +91,10 @@ float sbSunShadow() {
   RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 #endif
 ` + src.slice(i1);
+  const spot = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
+  if (!C.lights_fragment_begin.includes(spot)) throw new Error('three.js lights chunk changed: headlight knee does not apply');
+  // A wall a few metres from the bonnet keeps its relief: the beam saturates instead of clipping.
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(spot, spot + '\n directLight.color /= 1.0 + 0.16 * max( directLight.color.r, directLight.color.g );');
 }
 
 // ---------- globals for every MeshStandard/Physical material ----------
@@ -147,6 +164,10 @@ C.lights_fragment_maps += /* glsl */`
       reflectedLight.directDiffuse += sbSkn * material.diffuseContribution * sbSunC * RECIPROCAL_PI * vec3( 0.42, 0.10, 0.035 ) * smoothstep( 0.0, 0.10, sbNl ) * smoothstep( 0.62, 0.10, sbNl );
       reflectedLight.indirectSpecular += sbSkn * irradiance * 0.035 * sbFz * sbFz * sbFz;
       sbFz *= 1.0 - sbSkn;
+      // People are read against dark ground: a soft key from beside the camera and a cool rim.
+      float sbNv = max( dot( geometryNormal, normalize( geometryViewDir + vec3( -0.55, 0.65, 0.0 ) ) ), 0.0 ), sbRm = 1.0 - max( dot( geometryNormal, geometryViewDir ), 0.0 );
+      irradiance += uLamp * ( vec3( 0.62, 0.50, 0.40 ) * sbNv );
+      reflectedLight.indirectSpecular += uLamp * vec3( 0.050, 0.062, 0.085 ) * sbRm * sbRm * sbRm * ( 0.6 + 0.4 * sbN.y );
     }
     #endif
     // Cloth and other rough dielectrics catch a soft fringe of light at the silhouette.
@@ -249,10 +270,10 @@ float sbIGN( vec2 p ) { return 0.5; }
 // Soft screen-space reflection: walk the ray through blurred copies of last frame and gather
 // what it passes with smooth weights. No dither, no holes; where nothing is found a falls to 0
 // and the environment map shows. rgb = colour, a = confidence.
-// Ten widening steps, two taps of the half-resolution depth's first mip each (= four texels a
-// tap): at most 30 fetches. SSR_STEPS stays the switch that says "this material reflects".
+// Eight widening steps, four texels of the half-resolution depth's second mip each: at most 40
+// fetches, 32 of them unfiltered. SSR_STEPS stays the switch that says "this material reflects".
 #if SSR_STEPS > 10
-#define SB_TRACE 10
+#define SB_TRACE 8
 #else
 #define SB_TRACE SSR_STEPS
 #endif
@@ -263,6 +284,7 @@ vec4 sbTrace( vec3 P, vec3 R, float rough ) {
   R = normalize( mix( R, vec3( fv.x, max( - fv.y, 0.015 ), fv.z ), mix( 0.72, 0.96, smoothstep( 3.0, 22.0, fd ) ) ) );
   vec4 acc = vec4( 0.0 );
   float t = 0.7, prevT = 0.0;
+  vec2 lodSize = vec2( textureSize( uPrev, 2 ) );
   for ( int i = 0; i < SB_TRACE; i ++ ) {
     vec4 c = uPrevVP * vec4( P + R * t, 1.0 );
     if ( c.w < 0.3 ) break;
@@ -271,16 +293,20 @@ vec4 sbTrace( vec3 P, vec3 R, float rough ) {
     float edge = e.x * e.y;
     if ( edge <= 0.0 ) break;
     float st = t - prevT;
-    // Two depth taps, each tested on its own: silhouettes come out soft instead of stepped.
-    vec2 o = ( ( i & 1 ) == 0 ? vec2( 0.0040, 0.0070 ) : vec2( 0.0040, - 0.0070 ) );
-    vec2 dz = c.w - vec2( textureLod( uPrev, uv + o, 1.0 ).a, textureLod( uPrev, uv - o, 1.0 ).a );
-    float w = dot( smoothstep( vec2( 0.0 ), vec2( st * 0.5 + 0.15 ), dz ) * smoothstep( vec2( st * 3.5 + 3.0 ), vec2( st * 1.5 + 1.0 ), dz ), vec2( 0.5 ) ) * edge;
+    // Four depth texels, each tested on its own and the answers blended (as a shadow map is
+    // filtered): testing a blended depth draws every silhouette along the texel grid.
+    vec2 q = uv * lodSize - 0.5, fq = fract( q ); ivec2 iq = ivec2( floor( q ) ), mq = ivec2( lodSize ) - 1;
+    fq = fq * fq * ( 3.0 - 2.0 * fq );
+    vec4 dz = c.w - vec4( texelFetch( uPrev, clamp( iq, ivec2( 0 ), mq ), 2 ).a, texelFetch( uPrev, clamp( iq + ivec2( 1, 0 ), ivec2( 0 ), mq ), 2 ).a,
+      texelFetch( uPrev, clamp( iq + ivec2( 0, 1 ), ivec2( 0 ), mq ), 2 ).a, texelFetch( uPrev, clamp( iq + ivec2( 1 ), ivec2( 0 ), mq ), 2 ).a );
+    vec4 wq = smoothstep( vec4( 0.0 ), vec4( st * 0.5 + 0.15 ), dz ) * smoothstep( vec4( st * 3.5 + 3.0 ), vec4( st * 1.5 + 1.0 ), dz );
+    float w = mix( mix( wq.x, wq.y, fq.x ), mix( wq.z, wq.w, fq.x ), fq.y ) * edge;
     if ( w > 0.0 ) {
       vec3 col = min( textureLod( uPrev, uv, clamp( 2.6 + rough * 3.0 + log2( 1.0 + t * 0.12 ), 2.6, 4.6 ) ).rgb, vec3( 5.0 ) );
       acc += vec4( col, 1.0 ) * w * ( 1.0 - acc.a );
       if ( acc.a > 0.97 ) break;
     }
-    prevT = t; t = t * 1.62 + 0.35;
+    prevT = t; t = t * 1.78 + 0.35;
   }
   return vec4( acc.rgb / max( acc.a, 1e-3 ), acc.a * 0.85 );
 }

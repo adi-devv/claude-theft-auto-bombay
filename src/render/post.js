@@ -40,7 +40,9 @@ const fs = (reversed) => /* glsl */`
     vec3 d = p - P( vUv - vec2( 0.0, uTexel.y ) ), u = P( vUv + vec2( 0.0, uTexel.y ) ) - p;
     vec3 dx = abs( l.z ) < abs( r.z ) ? l : r, dy = abs( d.z ) < abs( u.z ) ? d : u;
     vec3 n = normalize( cross( dy, dx ) );
-    float ang = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832;
+    // Sixteen rotations in a 4 x 4 tile: the composite averages exactly one tile, so no grid is left.
+    ivec2 b = ivec2( gl_FragCoord.xy ) & 3; int bx = b.x ^ b.y;
+    float ang = float( ( ( bx & 1 ) << 3 ) | ( ( b.y & 1 ) << 2 ) | ( bx & 2 ) | ( b.y >> 1 ) ) / 16.0 * 6.2832;
     float R = 0.75 + p.z * 0.012, occ = 0.0;
     vec2 rad = R / ( p.z * uProj );
     rad = min( rad, vec2( 0.12 ) );
@@ -76,12 +78,14 @@ const fs = (reversed) => /* glsl */`
     vec3 c = textureLod( tCol, vUv, 0.0 ).rgb;
     if ( ! finite3( c ) ) c = textureLod( tHalf, vUv, 0.0 ).rgb;
     if ( uAO > 0.5 ) {
-      // Depth-aware 4-tap upsample of the half-resolution occlusion.
+      // Depth-aware 4 x 4 box over the half-resolution occlusion: four bilinear taps, each set on a
+      // corner between texels so that it averages four of them.
+      vec2 mid = floor( vUv / uTexel + 0.5 ) * uTexel;
       float ao = 0.0, ws = 0.0, z0 = textureLod( tHalf, vUv, 0.0 ).a;
       for ( int i = 0; i < 4; i ++ ) {
         vec2 o = vec2( i == 0 || i == 3 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0 ) * uTexel;
-        float z = textureLod( tHalf, vUv + o, 0.0 ).a, w = 1.0 / ( 0.02 + abs( z - z0 ) / z0 );
-        ao += textureLod( tAO, vUv + o, 0.0 ).r * w; ws += w;
+        float z = textureLod( tHalf, mid + o, 0.0 ).a, w = 1.0 / ( 0.02 + abs( z - z0 ) / z0 );
+        ao += textureLod( tAO, mid + o, 0.0 ).r * w; ws += w;
       }
       ao /= ws;
       c *= mix( ao, 1.0, smoothstep( 0.6, 3.0, max( c.r, c.g ) * uExposure ) );

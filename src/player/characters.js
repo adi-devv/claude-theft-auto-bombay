@@ -2,35 +2,48 @@
 // geometry buffers, with its own colour attribute. Disposed characters are pooled.
 import * as THREE from 'three';
 import { makeStream } from '../core/rng.js';
-import { outfitGeometry, readyGeometry, buildInBackground, outfitInfo, OUTFITS, BONES, PARENT, JOINT, B, SLOT } from './body.js';
+import { helmetGeometry, outfitGeometry, readyGeometry, buildInBackground, outfitInfo, OUTFITS, BONES, PARENT, JOINT, B, SLOT } from './body.js';
 import { SKIN, HAIR, TOPS, BOTTOMS, swatch, traits } from './looks.js';
 import { characterDetail, PRINT } from './detail.js';
+import { weaponGeometry } from './guns.js';
 import { CLIPS, POSE_LEN, evalClip, strideLength } from './clips.js';
 
 const PANTS = BOTTOMS;
 const SARIS = [[0xb3202f, 0xe0a63a], [0x0f6b5c, 0xe7c65a], [0x6a2478, 0xd9a441], [0xd9691e, 0x7a1f2a], [0x1f4e8c, 0xd7c9a0], [0xc93d6e, 0xf0d9a0], [0x3c7a35, 0xd6402f], [0xe0b02e, 0x8c2147]];
 const BRIGHT = [0xc2335a, 0x2f8f86, 0xd98a2b, 0x6a5fb0, 0xe3dcc8, 0x3f7fbe, 0xb84a32, 0x7aa35a, 0xe8c9cf];
 const KURTAS = [0xe9e4d6, 0xd9cdb0, 0xa9bcc8, 0xc7b0a0, 0x8a9a7c, 0xf0ede6, 0x7b6a82];
+const LIDS = [0xb8241f, 0x1b3f7a, 0xe4e1d8, 0x24272c, 0xd9912b, 0x2c6b4a];
 const c0 = new THREE.Color(), AUX = B.aux;
 // How far the fingers close, [knuckles, middle joints] for the right hand then the left.
 const REST = [0.2, 0.28, 0.24, 0.34], CURL = {
   walk: [0.35, 0.5, 0.35, 0.5], run: [0.95, 1.1, 0.95, 1.1], sprint: [0.6, 0.8, 0.6, 0.8], flee: [0.1, 0.2, 0.1, 0.2], punch: [1.45, 1.6, 1.45, 1.6], cover: [0.6, 0.8, 0.6, 0.8],
-  aimPistol: [1.2, 1.35, 1.0, 1.1], firePistol: [1.2, 1.35, 1.0, 1.1], aimLong: [1.2, 1.35, 0.8, 0.95], fireLong: [1.2, 1.35, 0.8, 0.95], reload: [1.2, 1.35, 0.8, 0.9], sitCar: [1.1, 1.3, 1.1, 1.3], sitBike: [1.2, 1.4, 1.2, 1.4], bat: [1.25, 1.5, 1.25, 1.5], bowl: [0.7, 0.8, 0.3, 0.4],
+  aimPistol: [1.2, 1.35, 1.0, 1.1], firePistol: [1.2, 1.35, 1.0, 1.1], aimLong: [1.2, 1.35, 1.0, 1.2], fireLong: [1.2, 1.35, 1.0, 1.2], reload: [1.2, 1.35, 0.8, 0.9], sitCar: [1.1, 1.3, 1.1, 1.3], sitBike: [1.2, 1.4, 1.2, 1.4], bat: [1.25, 1.5, 1.25, 1.5], bowl: [0.7, 0.8, 0.3, 0.4],
   handsUp: [0.02, 0.05, 0.02, 0.05], cower: [0.3, 0.4, 0.3, 0.4], phone: [0.9, 1.1, 0.3, 0.4], eat: [0.95, 0.9, 0.3, 0.4], talk: [0.12, 0.25, 0.2, 0.35], vend: [0.6, 0.7, 0.5, 0.6], pullOut: [1.0, 1.2, 1.0, 1.2], openDoor: [0.9, 1.1, 0.3, 0.4], hang: [1.35, 1.5, 0.25, 0.35], dead: [0.45, 0.6, 0.45, 0.6], fall: [0.1, 0.2, 0.1, 0.2],
 };
-const TWO_HANDED = { aimLong: 0.3, fireLong: 0.3, aimPistol: 0.02, firePistol: 0.02 }; // left hand: metres along the barrel from the right
+// Holds, in the person's own frame (metres, facing −Z): where the gun's grip is, which way the
+// barrel points (yaw, pitch, on top of the aim), and the left hand in the gun's frame: palm
+// centre, finger direction and palm normal. Both arms are then solved to reach it.
+const HOLDS = {
+  pistol: { at: [0.025, 1.485, -0.47], yaw: 0, pitch: 0, l: [-0.02, -0.052, -0.012], f: [0.42, -0.3, -0.86], n: [0.86, 0.12, 0.4], poleR: [0.75, -1, 0.1], poleL: [-0.75, -1, 0.1] },
+  long: { at: [0.105, 1.43, -0.30], yaw: 0, pitch: 0, l: [0, 0.024, -0.265], f: [0.72, 0.12, -0.68], n: [0.12, 0.97, 0.2], poleR: [0.9, -1, 0.2], poleL: [-0.35, -1, 0.1] },
+  carry: { at: [0.17, 1.06, -0.19], yaw: 0.85, pitch: -0.42, l: [0, 0.024, -0.255], f: [0.72, 0.12, -0.68], n: [0.12, 0.97, 0.2], poleR: [0.8, -0.6, 0.9], poleL: [-0.8, -0.8, 0.3] },
+};
+const HOLD_OF = { aimLong: 'long', fireLong: 'long', aimPistol: 'pistol', firePistol: 'pistol' }, CARRY = { idle: 1, walk: 1, run: 1, sprint: 1 };
+const GRIP_AT = new THREE.Vector3(-0.027, -0.076, -0.036), PIVOT_Y = 1.4; // the weapon's origin in the right hand; the aim turns about shoulder height
 const dV = (a, b) => new THREE.Vector3(JOINT[b][0] - JOINT[a][0], JOINT[b][1] - JOINT[a][1], JOINT[b][2] - JOINT[a][2]);
-const UPPER = dV(B.armL, B.foreL), FORE = dV(B.foreL, B.handL), L1 = UPPER.length(), L2 = FORE.length() + 0.05; UPPER.normalize(); FORE.normalize();
+const UPPER = dV(B.armL, B.foreL), FORE = dV(B.foreL, B.handL), L1 = UPPER.length(), L2 = FORE.length(); UPPER.normalize(); FORE.normalize();
+const mir = (v) => new THREE.Vector3(-v.x, v.y, v.z), UPPER_ = { [B.armL]: UPPER, [B.armR]: mir(UPPER) }, FORE_ = { [B.armL]: FORE, [B.armR]: mir(FORE) }, ARM_R = [B.armR, B.foreR, B.handR], ARM_L = [B.armL, B.foreL, B.handL];
+const TURN_R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), PALM_L = new THREE.Vector3(0.013, -0.075, -0.004), hG = new THREE.Vector3(), hT = new THREE.Vector3(), hQ = new THREE.Quaternion(), hR = new THREE.Quaternion(), hM = new THREE.Matrix4(), qd = new THREE.Quaternion();
 
 export function createCharacters(G) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   material.defines = { ...material.defines, SB_SKIN: '( cSlot < 0.5 ? 0.3 : 0.0 )' }; // how far light bleeds red into skin (render/shared.js)
   material.name = 'character'; material.onBeforeCompile = characterDetail; material.customProgramCacheKey = () => 'character';
-  // Pushing the shadow-map depth back a little stops cloth shadowing itself.
+  material.shadowSide = THREE.BackSide; // only the far side casts: a lit face can never speckle itself with its own shadow
   const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6 });
   const pool = new Map();
   const stats = { live: 0, created: 0 };
-  let auto = 1;
+  let auto = 1, helmetGeo = null;
 
   function lookFor(role, r) {
     const female = r.chance(0.42);
@@ -91,7 +104,7 @@ export function createCharacters(G) {
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.5);
     mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1.2, -0.3, -1.2), new THREE.Vector3(1.2, 2.2, 1.2));
     const grips = {};
-    for (const [side, bn] of [['right', B.handR], ['left', B.handL]]) { const o = new THREE.Object3D(); o.name = `grip-${side}`; o.position.set(side === 'right' ? 0.0 : -0.0, -0.085, -0.03); o.rotation.x = -Math.PI / 2; bones[bn].add(o); grips[side] = o; }
+    for (const [side, bn] of [['right', B.handR], ['left', B.handL]]) { const o = new THREE.Object3D(); o.name = `grip-${side}`; if (side === 'right') o.position.copy(GRIP_AT); else o.position.set(0, -0.085, -0.03); o.rotation.x = -Math.PI / 2; bones[bn].add(o); grips[side] = o; }
     return { mesh, bones, grips, outfit, full: near ? own(near) : null, mid, own, lut: null };
   }
 
@@ -110,7 +123,7 @@ export function createCharacters(G) {
       this.seedInfo = { o: r.next() * 6.28, sg: r.sign(), female: this.female, v: o.still ? 0 : Math.floor(r.next() * 6) };
       this.clip = 'idle'; this.t = r.next() * 10; this.speedMul = 1; this.fadeT = 1; this.fadeD = 0.001; this.finished = false;
       this.ctx = { speed: 0, phase: r.next(), aimPitch: 0, steer: 0, bike: false, count: 0 };
-      this.curl = Float32Array.from(REST); this.eyeT = r.next() * 4; this.fade = 0; this.grab = 0;
+      this.curl = Float32Array.from(REST); this.eyeT = r.next() * 4; this.fade = 0; this.grab = 0; this.carry = null; this.lastHold = null; this.holdAt = Float32Array.from([...HOLDS.carry.at, 0, 0]);
       this.from = new Float32Array(POSE_LEN); this.cur = new Float32Array(POSE_LEN); this.tgt = new Float32Array(POSE_LEN);
       const h = o.build?.height ?? (this.female ? r.range(0.9, 0.97) : r.range(0.95, 1.05)), w = o.build?.width ?? r.range(0.95, 1.1);
       this.scale = h; this.root.scale.set(h * w, h, h * w);
@@ -132,9 +145,9 @@ export function createCharacters(G) {
       return this;
     }
     update(dt, speed = 0) {
-      if (!this.near && G.camera) { // full detail within about 6 m at the normal lens
+      if (!this.near && G.camera) { // full detail within about 5 m at the normal lens
         const d = this.root.position.distanceTo(G.camera.position) * Math.tan((G.camera.fov || 55) * 0.00873) * 1.92, g = this.root.geometry, full = this.rig.full;
-        if (d < 6 ? full && g !== full : d > 7 && g !== this.rig.mid) this.root.geometry = d < 6 ? full : this.rig.mid;
+        if (d < 4.8 ? full && g !== full : d > 5.6 && g !== this.rig.mid) this.root.geometry = d < 4.8 ? full : this.rig.mid;
       }
       const x = this.ctx, c = CLIPS[this.clip];
       x.speed += (speed - x.speed) * Math.min(1, dt * 12 + (dt === 0 ? 1 : 0));
@@ -150,31 +163,63 @@ export function createCharacters(G) {
       const bones = this.rig.bones;
       for (let i = 0; i < 17; i++) { eul.set(cur[i * 3], cur[i * 3 + 1], cur[i * 3 + 2]); bones[i].quaternion.setFromEuler(eul, false); }
       const H = JOINT[0]; bones[0].position.set(H[0] + cur[51], H[1] + cur[52], H[2] + cur[53]);
-      const to = CURL[this.clip] || REST, cu = this.curl, kc = Math.min(1, dt * 11 + (dt === 0 ? 1 : 0));
+      const to = CURL[HOLD_OF[this.clip] || this.carry !== 'long' || !CARRY[this.clip] ? this.clip : 'aimLong'] || REST, cu = this.curl, kc = Math.min(1, dt * 11 + (dt === 0 ? 1 : 0));
       for (let i = 0; i < 4; i++) cu[i] += (to[i] - cu[i]) * kc;
       bones[B.fingR].rotation.z = -cu[0]; bones[B.tipR].rotation.z = -cu[1]; bones[B.fingL].rotation.z = cu[2]; bones[B.tipL].rotation.z = cu[3];
-      const hold = TWO_HANDED[this.clip]; this.grab += ((hold === undefined ? 0 : 1) - this.grab) * Math.min(1, dt * 12);
-      if (hold !== undefined && this.grab > 0.02) this.support(hold);
+      // `carry: 'long'` keeps a long gun across the body in both hands while standing and moving.
+      if ((this.clip === 'sitBike') !== !!this.lid?.visible) this.helmet(this.clip === 'sitBike');
+      const hold = HOLD_OF[this.clip] || (this.carry === 'long' && CARRY[this.clip] ? 'carry' : null); this.grab += ((hold ? 1 : 0) - this.grab) * Math.min(1, dt * (hold ? 13 : 9) + (dt === 0 ? 1 : 0));
+      if (hold) this.lastHold = hold;
+      if (this.lastHold && this.grab > 0.02) this.holdGun(HOLDS[this.lastHold], dt);
       // Eyes: a blink every few seconds, slow glances, shut when dead.
       this.eyeT += dt; const cyc = 2.4 + (this.seedInfo.o % 1) * 2.6, bl = this.eyeT % cyc, e = aux(this);
       e[13] = this.clip === 'dead' ? 0.9 : bl < 0.16 ? Math.sin((bl / 0.16) * Math.PI) : 0; e[14] = 0.9 * Math.sin(this.eyeT * 0.43 + this.seedInfo.o) * Math.sin(this.eyeT * 0.19);
     }
-    // Two-bone reach: puts the left hand on the gun, `along` metres in front of the right one.
-    support(along) {
-      const b = this.rig.bones, root = this.root; root.updateMatrixWorld(true);
-      const p = Math.max(-0.9, Math.min(0.9, this.ctx.aimPitch || 0)), fwd = v1.set(0, Math.sin(p), -Math.cos(p)).applyQuaternion(root.quaternion), k = this.scale;
-      const T = v2.setFromMatrixPosition(this.rig.grips.right.matrixWorld).addScaledVector(fwd, along * k); T.y -= (along > 0.1 ? 0.035 : 0.05) * k; T.addScaledVector(v3.set(-1, 0, 0).applyQuaternion(root.quaternion), (along > 0.1 ? 0.015 : 0.03) * k);
-      const A = v3.setFromMatrixPosition(b[B.armL].matrixWorld), a = L1 * k, c = L2 * k, D = v4.subVectors(T, A), d = Math.max(0.1, Math.min(a + c - 0.004, D.length())); D.normalize();
-      const x = (a * a - c * c + d * d) / (2 * d), y = Math.sqrt(Math.max(0, a * a - x * x)), pole = v5.set(-0.55, -1, 0.1).applyQuaternion(root.quaternion); pole.addScaledVector(D, -pole.dot(D)).normalize();
-      const E = pole.multiplyScalar(y).addScaledVector(D, x).add(A), w = this.grab * this.grab * (3 - 2 * this.grab);
-      const turn = (bone, parentQ, rest, dir) => { qb.setFromUnitVectors(fwd.copy(rest).applyQuaternion(parentQ), dir).multiply(parentQ); qc.copy(parentQ).invert().multiply(qb); bone.quaternion.slerp(qc, w); return parentQ.multiply(bone.quaternion); };
-      b[B.chest].getWorldQuaternion(qa); turn(b[B.armL], qa, UPPER, D.subVectors(E, A).normalize()); turn(b[B.foreL], qa, FORE, D.subVectors(T, E).normalize());
+    // Puts the gun where the hold wants it and both hands on it: two-bone reach for the arms, the
+    // hands turned to the grip and the fore-end, over half the twist taken by the forearm.
+    holdGun(H, dt) {
+      const b = this.rig.bones, root = this.root, x = this.ctx, k = this.scale, at = this.holdAt, u = Math.min(1, dt * 14 + (dt === 0 || this.grab < 0.1 ? 1 : 0)), aimed = H !== HOLDS.carry;
+      for (let i = 0; i < 3; i++) at[i] += (H.at[i] - at[i]) * u;
+      at[3] += (H.yaw - at[3]) * u; at[4] += (H.pitch - at[4]) * u;
+      const p = aimed ? Math.max(-0.9, Math.min(0.9, x.aimPitch || 0)) : 0, firing = this.clip.startsWith('fire') ? Math.max(0, 1 - this.t / 0.2) : 0, kick = firing * firing, w = this.grab * this.grab * (3 - 2 * this.grab);
+      root.updateMatrixWorld(true);
+      const y = at[1] - PIVOT_Y, z = at[2] + 0.035 * kick, bob = aimed ? 0 : 0.012 * Math.sin(x.phase * 12.566) * Math.min(1, x.speed / 2), W = root.localToWorld(hG.set(at[0], PIVOT_Y + bob + y * Math.cos(p) - z * Math.sin(p), y * Math.sin(p) + z * Math.cos(p)));
+      hQ.copy(root.quaternion).multiply(qa.setFromEuler(eul.set(p + at[4] + 0.07 * kick, at[3], 0, 'YXZ'))); eul.order = 'XYZ';
+      const turn = (rest, dir) => { qb.setFromUnitVectors(v1.copy(rest).applyQuaternion(qa), dir).multiply(qa); return qc.copy(qa).invert().multiply(qb); };
+      const reach = (arm, T, qHand, pole) => {
+        const [bA, bF, bH] = arm, A = v3.setFromMatrixPosition(b[bA].matrixWorld), a = L1 * k, c = L2 * k, D = v4.subVectors(T, A), d = Math.max(0.12, Math.min(a + c - 0.004, D.length())); D.normalize();
+        const q = (a * a - c * c + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - q * q)), E = v5.set(...pole).applyQuaternion(root.quaternion); E.addScaledVector(D, -E.dot(D)).normalize();
+        T.copy(A).addScaledVector(D, d); E.multiplyScalar(h).addScaledVector(D, q).add(A);
+        b[B.chest].getWorldQuaternion(qa); b[bA].quaternion.slerp(turn(UPPER_[bA], D.subVectors(E, A).normalize()), w); qa.multiply(b[bA].quaternion);
+        turn(FORE_[bA], D.subVectors(T, E).normalize()); // qc: the forearm without twist
+        const ax = FORE_[bA]; qd.copy(qa).multiply(qc).invert().multiply(qHand); let tw = 2 * Math.atan2(qd.x * ax.x + qd.y * ax.y + qd.z * ax.z, qd.w); if (tw > Math.PI) tw -= 2 * Math.PI; else if (tw < -Math.PI) tw += 2 * Math.PI;
+        qc.multiply(qd.setFromAxisAngle(ax, tw * 0.6)); b[bF].quaternion.slerp(qc, w); qa.multiply(b[bF].quaternion);
+        b[bH].quaternion.slerp(qd.copy(qa).invert().multiply(qHand), w);
+      };
+      // Right: fingers along the barrel, thumb up.
+      hR.copy(hQ).multiply(TURN_R); hT.copy(GRIP_AT).multiplyScalar(-k).applyQuaternion(hR).add(W); reach(ARM_R, hT, hR, H.poleR);
+      // Left: a frame from the finger direction and the palm normal (at rest −Y and +X).
+      const F = v1.set(...H.f).normalize(), N = v2.set(...H.n); N.addScaledVector(F, -N.dot(F)).normalize(); v3.crossVectors(F, N);
+      hR.setFromRotationMatrix(hM.makeBasis(N, F.negate(), v3)).premultiply(hQ); hT.set(...H.l).multiplyScalar(k).applyQuaternion(hQ).add(W).add(v4.copy(PALM_L).multiplyScalar(-k).applyQuaternion(hR)); reach(ARM_L, hT, hR, H.poleL);
+    }
+    // Anyone riding a scooter or motorbike wears one: put on with the riding pose.
+    helmet(on) {
+      if (!this.lid) {
+        if (!on) return; helmetGeo ||= helmetGeometry();
+        const g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(n, helmetGeo.attributes[n]); g.setIndex(helmetGeo.index);
+        const { slots } = helmetGeo.userData, a = new Uint16Array(slots.length * 4), C = [c0.set(LIDS[Math.floor(this.seedInfo.o * 7) % LIDS.length]).clone(), c0.set(0x15161a).clone()];
+        for (let i = 0; i < slots.length; i++) { const q = C[slots[i] === SLOT.belt ? 1 : 0]; a.set([q.r * 65535, q.g * 65535, q.b * 65535, SLOT.belt * 16 * 256 + 26], i * 4); }
+        g.setAttribute('color', new THREE.BufferAttribute(a, 4, true));
+        const m = this.lid = new THREE.SkinnedMesh(g, material); m.bind(this.root.skeleton, this.root.bindMatrix); m.customDepthMaterial = depthMat; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'helmet'; this.root.add(m);
+      }
+      this.lid.visible = on;
     }
     hand(side = 'right') { return this.rig.grips[side === 'left' ? 'left' : 'right']; }
     setPose(px, py, pz, heading = 0) { this.root.position.set(px, py, pz); this.root.rotation.set(0, -heading, 0); }
     dispose() {
       if (this.disposed) return;
       this.disposed = true; stats.live--; people.delete(this);
+      if (this.lid) { this.lid.removeFromParent(); this.lid.geometry.dispose(); this.lid = null; }
       this.root.removeFromParent();
       for (const s of ['left', 'right']) this.rig.grips[s].clear();
       let p = pool.get(this.outfit); if (!p) pool.set(this.outfit, (p = [])); p.push(this.rig);
@@ -199,7 +244,7 @@ export function createCharacters(G) {
     rig.mesh.visible = true; rig.mesh.position.set(0, 0, 0); rig.mesh.quaternion.identity(); rig.mesh.name = `person-${name}`;
     stats.live++; stats.created++;
     const ch = new Character(rig, { build, still: role === 'player', near: role === 'player' }, r);
-    G.scene.add(ch.root); people.add(ch); aux(ch)[12] = 0;
+    G.scene.add(ch.root); people.add(ch); aux(ch)[12] = aux(ch)[8] = 0;
     return ch;
   }
   // Fades people who stand between the eye and the player (dithered in the shader).
@@ -224,7 +269,8 @@ export function createCharacters(G) {
     const rigs = [...people].filter((ch) => ch.outfit === name).map((ch) => ch.rig).concat(pool.get(name) || []);
     for (const rig of rigs) if (!rig.full) { rig.full = rig.own(readyGeometry(name)); if (rig.lut) paint(rig, rig.full); }
   });
+  const setFill = (ch, v) => { if (ch?.rig) aux(ch)[8] = v; }; // a little light of their own, for the player at night
   const setFade = (ch, v) => { if (ch?.rig) { ch.fade = Math.max(0, Math.min(0.94, v)); aux(ch)[12] = ch.fade; } };
-  return { create, stats, clearView, setFade, clips: Object.keys(CLIPS) };
+  return { create, stats, clearView, setFade, setFill, weaponGeometry, clips: Object.keys(CLIPS) };
 }
 const aux = (ch) => ch.rig.bones[AUX].matrixWorld.elements;

@@ -97,13 +97,13 @@ export class FarVehicles {
     this.G = G;
     const m = bodyMaterial();
     this.sets = {};
-    for (const [k, cap] of [['car', 130], ['taxi', 90], ['suv', 60], ['auto', 90], ['bus', 24], ['bike', 80]]) {
+    for (const [k, cap] of [['car', 220], ['taxi', 160], ['suv', 100], ['auto', 140], ['bus', 40], ['bike', 140]]) {
       this.sets[k] = new Instances(G.scene, buildKind(k), m, cap, { colors: true });
     }
     // Lamps: two crossed vertical cards per lamp, additive, white in front and red behind.
     const b = new GeoBuilder();
     b.box(1, 1, 0.02, 0, 0, 0, 0xffffff);
-    this.lamps = new Instances(G.scene, b.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 460, { colors: true });
+    this.lamps = new Instances(G.scene, b.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 1000, { colors: true });
   }
   begin() { for (const k in this.sets) this.sets[k].begin(); this.lamps.begin(); }
   add(type, x, y, z, heading, r, g, b, braking, lamps = true) {

@@ -43,8 +43,8 @@ const FX_VS = GLOBAL_GLSL + /* glsl */`
       vec2 q;
       if ( shape == 1.0 || shape == 3.0 ) {
         vec2 d = ( viewMatrix * vec4( aVel, 0.0 ) ).xy; float sp = length( d ); d = sp > 0.01 ? d / sp : vec2( 1.0, 0.0 );
-        float wid = max( aPos.w, - mv.z * 0.0009 ), v3 = max( length( aVel ), 0.01 );
-        q = d * position.x * ( wid + min( v3 * ( shape == 1.0 ? 0.018 : 0.010 ), 1.25 ) * sp / v3 ) + vec2( -d.y, d.x ) * position.y * wid;
+        float fast = step( 150.0, length( aVel ) ), wid = max( aPos.w, - mv.z * mix( 0.0009, 0.0016, fast ) ), v3 = max( length( aVel ), 0.01 );
+        q = d * position.x * ( wid + min( v3 * ( shape == 1.0 ? 0.018 : 0.010 ), mix( 1.25, 2.6, fast ) ) * sp / v3 ) + vec2( -d.y, d.x ) * position.y * wid;
       } else {
         vec2 e = position.xy;
         if ( shape == 2.0 ) e.y *= 0.25 + 0.75 * abs( cos( aMisc.x * 1.7 + seed * 6.0 ) );
@@ -283,8 +283,8 @@ const KINDS = {
   blood: { n: 7, life: [0.35, 0.8], size: [0.008, 0.024], grow: 0, speed: [1.0, 3.4], up: 1.3, grav: -9.8, drag: 0.5, color: [0.17, 0.006, 0.006], alpha: 0.95, add: 0, shape: 3 },
   mist: { n: 2, life: [0.22, 0.45], size: [0.07, 0.14], grow: 0.5, speed: [0.3, 1.0], up: 0.3, grav: -1.5, drag: 2.5, color: [0.20, 0.010, 0.010], alpha: 0.5, add: 0, shape: 0 },
   'rain-splash': { n: 4, life: [0.12, 0.28], size: [0.006, 0.013], grow: 0, speed: [0.6, 1.6], up: 1.3, grav: -9.8, drag: 0.2, color: [0.6, 0.66, 0.72], alpha: 0.5, add: 0, shape: 3 },
-  // Used by combat/fx.js: exact velocities, no scatter. Streaks are never longer than 2.5 m.
-  tracer: { n: 1, life: [1, 1], size: [0.006, 0.006], grow: 0, speed: [1, 1], up: 0, grav: 0, drag: 0, color: [15.0, 9.6, 4.0], alpha: 0.95, add: 1, shape: 1 },
+  // Used by combat/fx.js: exact velocities, no scatter. Tracer streaks are 5 m long, others 2.5 m at most.
+  tracer: { n: 1, life: [1, 1], size: [0.011, 0.011], grow: 0, speed: [1, 1], up: 0, grav: 0, drag: 0, color: [15.0, 9.6, 4.0], alpha: 0.95, add: 1, shape: 1 },
   muzzle: { n: 1, life: [0.05, 0.05], size: [1, 1], grow: 0, speed: [0, 0], up: 0, grav: 0, drag: 0, color: [14.0, 7.5, 2.6], alpha: 1, add: 1, shape: 4 },
   flashball: { n: 1, life: [0.12, 0.12], size: [1, 1], grow: 0, speed: [0, 0], up: 0, grav: 0, drag: 0, color: [9.0, 5.0, 2.0], alpha: 1, add: 1, shape: 5 },
 };

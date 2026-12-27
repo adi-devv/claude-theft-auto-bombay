@@ -61,22 +61,40 @@ export default function create(G) {
   // In a driving job (`forgive`) an accident is an accident: running somebody over costs one
   // beacon at most, and it goes out again after a few seconds. Guns, theft and fighting the
   // police are meant, and from then on the law is on its own.
+  // In a `lax` stage the noise is part of the job: Bosco has squared the constables.
+  let stoodDown = 0;
+  const LAX = new Set(['carjack', 'theft', 'gunfire', 'explosion', 'hitPed', 'killPed', 'ramCop']);
   const ACCIDENT = new Set(['hitPed', 'killPed', 'hitCop']); // only together with a run-over, see below
   function forgive() {
     const run = engine.run;
     if (!run) return;
     // A `quiet` stage is out of the law's hearing altogether.
     if (run.def.stages[run.i].quiet) { heat.type = ''; if (P.wanted) G.wantedSys?.clear?.(); return; }
-    if (!run.def.forgive) return;
+    const lax = run.def.stages[run.i].lax;
+    // The search is called off: nobody who was sent out keeps shooting.
+    if (!P.wanted) for (const u of G.police?.units || []) if (u.ped?.mayShoot) { u.ped.mayShoot = false; stoodDown++; }
+    if (!run.def.forgive && !lax) { heat.type = ''; return; }
     if (heat.type) {
       // F beside the job's own car, but a rider had pulled up closer: the wrong door, not a robbery.
       const wrongDoor = heat.type === 'carjack' && run.c.vehicles.some((v) => v !== P.vehicle && Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 6);
-      if (!wrongDoor && (!ACCIDENT.has(heat.type) || Math.abs(heat.t - heat.runT) > 0.25)) heat.meant = true;
+      if (!wrongDoor && !(lax && LAX.has(heat.type)) && (!ACCIDENT.has(heat.type) || Math.abs(heat.t - heat.runT) > 0.25)) heat.meant = true;
       heat.type = '';
     }
     if (heat.meant || !P.wanted || G.combat?.down?.kind) return;
     if (P.wanted > 1) G.wantedSys?.set?.(1);
-    if (G.time.t - Math.max(heat.t, heat.runT) > 2.5) { G.wantedSys?.clear?.(); G.ui?.toast?.('An accident. The constable waves you on', 'info'); }
+    if (G.time.t - Math.max(heat.t, heat.runT) > 2.5) { G.wantedSys?.clear?.(); G.ui?.toast?.(lax ? 'Bosco knows the constable. He looks the other way' : 'An accident. The constable waves you on', 'info'); }
+  }
+
+  // F beside the job's own vehicle takes that one, even if a rider has pulled up closer.
+  let modeWas = 'foot', arrestRule = '';
+
+  function preferOurs() {
+    const was = modeWas; modeWas = P.mode;
+    const run = engine.run;
+    if (!run || was !== 'foot' || !G.input.pressed('enterExit') || (P.mode !== 'foot' && P.mode !== 'entering')) return;
+    const mine = new Set(run.c.kept.filter((k) => !k.driven).map((k) => k.v));
+    const v = mine.size ? G.vehicleSys?.nearest?.(P.pos.x, P.pos.z, 4.2, (q) => mine.has(q) && !q.destroyed && !q.tipped) : null;
+    if (v) { P.mode = 'foot'; G.playerSys?.enterVehicle?.(v); modeWas = P.mode; }
   }
 
   // What the player could do right here. The UI draws it; E and T act on it.
@@ -162,6 +180,10 @@ export default function create(G) {
       if (retry && (retry.t -= dt) <= 0) retry = null;
       const wasBusy = side.busy;
       const act = engine.active;
+      preferOurs();
+      // No arrest at a stand-still in a mission firefight or while traffic has the car pinned.
+      const stage = engine.run?.def.stages[engine.run.i], rule = !stage ? '' : stage.quiet || stage.lax ? 'combat' : 'job';
+      if (rule !== arrestRule && G.police?.setArrestRule) { arrestRule = rule; G.police.setArrestRule(rule ? { pinnedGraceS: rule === 'combat' ? 20 : 10, missionCombat: rule === 'combat' } : null); }
       engine.update(dt);
       forgive();
       side.update(dt);
@@ -182,7 +204,7 @@ export default function create(G) {
     telemetry() {
       const r = engine.run;
       return {
-        active: G.missions.active, stage: r?.i ?? null, stages: r?.def.stages.length ?? null, timer: r?.c.timer ?? null, bars: G.mission.state.bars?.map((b) => [b.id, +b.value.toFixed(2)]) || [],
+        stoodDown, active: G.missions.active, stage: r?.i ?? null, stages: r?.def.stages.length ?? null, timer: r?.c.timer ?? null, bars: G.mission.state.bars?.map((b) => [b.id, +b.value.toFixed(2)]) || [],
         done: [...done], next: next()?.id || null, prompt: prompt.text, shops: shops.list.length, races: side.routes.map((q) => ({ id: q.id, length: Math.round(q.length), checkpoints: q.cps.length })),
         fare: side.fare?.stage || null, train: trains.ride.on ? { station: trains.ride.station?.id || null, speed: +trains.ride.speed.toFixed(1), paid: trains.ride.paid } : null, race: side.race ? { cp: side.race.cp, place: side.race.place } : null, save: save.enabled,
       };

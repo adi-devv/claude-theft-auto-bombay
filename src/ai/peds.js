@@ -203,6 +203,25 @@ export function createPeds(G, nav, traffic) {
   }
   const polyLen = (pts) => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); return l; };
 
+  // The way round a corner, kept off the carriageway: where the drawn line cuts across it (junctions
+  // that are not square) the line is pushed back from the middle until it is on the footpath.
+  function cornerWay(c) {
+    if (c.way) return c.way;
+    const out = [], n = c.node || c.pts[0], road = (x, z) => G.world.surface(x, z) === 'road' || net.surface(x, z) === 'road';
+    for (let i = 0; i < c.pts.length; i++) {
+      const a = c.pts[Math.max(0, i - 1)], b = c.pts[i], k = i ? Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 1.5)) : 1;
+      for (let j = i ? 1 : k; j <= k; j++) {
+        const x = a.x + ((b.x - a.x) * j) / k, z = a.z + ((b.z - a.z) * j) / k, dx = x - n.x, dz = z - n.z, l = Math.hypot(dx, dz) || 1;
+        let q = { x, z };
+        if (road(x, z)) find: for (let m = 0.6; m <= 9; m += 0.6) for (let t = 0; t < 16; t++) { // the nearest footpath, outwards first
+          const an = Math.atan2(dz / l, dx / l) + (t % 2 ? -1 : 1) * Math.ceil(t / 2) * (Math.PI / 8), X = x + Math.cos(an) * m, Z = z + Math.sin(an) * m;
+          if (!road(X, Z) && !col.blocked(X, Z, 0.4)) { q = { x: X + Math.cos(an) * 0.4, z: Z + Math.sin(an) * 0.4 }; break find; }
+        }
+        out.push(q);
+      }
+    }
+    return (c.way = out);
+  }
   // At a corner: keep going round it, cross the road, or turn back.
   function nextEdge(p) {
     const e = p.edge;
@@ -210,7 +229,8 @@ export function createPeds(G, nav, traffic) {
       const end = e.dir > 0 ? 'b' : 'a', c = fp.cornerAt(e.road, e.side, end), r = rng.next();
       if (r < 0.3 || !c) return startCross(p, e.road, e.side, end);
       if (r > 0.95) { e.dir = -e.dir; return; }
-      p.edge = { type: 1, pts: c.pts, u: 0, len: polyLen(c.pts), to: c.to, road: null, side: 0, s: 0, dir: 1, off: 0, node: c.node };
+      const way = cornerWay(c);
+      p.edge = { type: 1, pts: way, u: 0, len: polyLen(way), to: c.to, road: null, side: 0, s: 0, dir: 1, off: 0, node: c.node };
       return;
     }
     if (e.type === 2) p.onRoad = false;
@@ -230,7 +250,7 @@ export function createPeds(G, nav, traffic) {
     const signalled = e.node.kind === 'signal';
     if (!signalled) { // people gather and cross in a bunch, then the traffic gets its turn
       const k = e.road.index * 2 + (e.end === 'b' ? 1 : 0), g = gates.get(k) ?? -99, t = G.time.t - g;
-      const rest = e.node.kind === 'roundabout' ? 26 : 15;
+      const rest = e.node.kind === 'roundabout' ? 36 : 15;
       if (t > 2.2 && t < rest) return false;
       if (!gapFor(p, e, false)) return false;
       if (t >= rest) gates.set(k, G.time.t);
@@ -699,7 +719,7 @@ export function createPeds(G, nav, traffic) {
     for (let i = 0, made = 0; i < n * 8 && made < n; i++) {
       const x = r.range(x0, x1), z = r.range(z0, z1);
       if (poly ? !pointInPoly(x, z, poly) : Math.hypot(x - zone.circle.x, z - zone.circle.z) > zone.circle.r - 2) continue;
-      if (net.surface(x, z) === 'road' || G.world.surface(x, z) === 'water' || col.blocked(x, z, 1)) continue;
+      if (net.surface(x, z) === 'road' || G.world.surface(x, z) === 'water' || col.blocked(x, z, 1.8)) continue;
       const m = r.int(1, 4), a0 = r.range(0, TAU);
       made++;
       if (m === 1) { addSlot(x, z, a0, r.pick(kinds)); continue; }
@@ -730,6 +750,7 @@ export function createPeds(G, nav, traffic) {
       if (slotted > cap * 0.7) for (const p of [...peds]) if (p.slot && !traffic.inView(p.pos.x, p.pos.z, 170)) { remove(p); slotted--; }
     }
     for (const s of list) {
+      if (traffic.zones.size && traffic.zoneAt(s.x, s.z, 0.6)) { if (s.ped) { remove(s.ped); slotted--; } continue; } // a mission wants this spot
       const d = (s.x - focus.x) ** 2 + (s.z - focus.z) ** 2;
       if (s.ped) { if (d > (R_SLOT + 15) ** 2 || (slotted > cap && d > R2)) { if (d > 60 * 60 || !traffic.visible(s.x, s.z)) { remove(s.ped); slotted--; } } continue; }
       if (d > R2 || slotted >= cap || G.time.t < s.cool) continue;
@@ -816,10 +837,10 @@ export function createPeds(G, nav, traffic) {
   class Area {
     constructor(id, x, z, r, n, poly) { this.id = id; this.x = x; this.z = z; this.r = r; this.want = n; this.poly = poly; this.pts = []; this.ready = false; this.tries = 0; this.link = 0; this.rng = G.rng.at('area', x, z); }
     gap() { return Math.max(0, Math.hypot(this.x - focus.x, this.z - focus.z) - this.r * 0.8); }
-    good(x, z) {
+    good(x, z, room = 0.7) {
       if (this.poly && !pointInPoly(x, z, this.poly)) return false;
       const s = G.world.surface(x, z);
-      return s !== 'road' && s !== 'water' && s !== 'rail' && !col.blocked(x, z, 0.42);
+      return s !== 'road' && s !== 'water' && s !== 'rail' && !col.blocked(x, z, room);
     }
     clear(a, b) {
       const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz) / 1.1);
@@ -832,7 +853,7 @@ export function createPeds(G, nav, traffic) {
         if (this.pts.length < N && this.tries < N * 9) {
           this.tries++;
           const a = this.rng.range(0, TAU), d = Math.sqrt(this.rng.next()) * this.r, x = this.x + Math.sin(a) * d, z = this.z + Math.cos(a) * d;
-          if (this.good(x, z) && !this.pts.some((p) => d2At(p.x, p.z, x, z) < 12)) this.pts.push({ x, z, to: [] });
+          if (this.good(x, z, this.tries < N * 7 ? 2.2 : 1.2) && !this.pts.some((p) => d2At(p.x, p.z, x, z) < 12)) this.pts.push({ x, z, to: [] });
         } else if (this.link < this.pts.length) {
           const p = this.pts[this.link], near = [];
           for (let i = this.link + 1; i < this.pts.length; i++) { const D = d2At(p.x, p.z, this.pts[i].x, this.pts[i].z); if (D < 34 * 34) near.push([D, i]); }
@@ -1174,7 +1195,7 @@ export function createPeds(G, nav, traffic) {
       const view = { people: 0, clear: 0 }; // in the camera's frame, and not behind a building
       let nearest = 99;
       for (const p of peds) { if (traffic.inView(p.pos.x, p.pos.z, 170)) { view.people++; if (traffic.seen(p.pos.x, p.pos.z, 170)) view.clear++; } if (!p.dead) nearest = Math.min(nearest, Math.sqrt(d2(p, P.pos.x, P.pos.z))); }
-      return { view, nearest: +nearest.toFixed(2), total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };
+      return { view, nearest: +nearest.toFixed(2), total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, atWall: peds.filter((q) => (q.state === 'stroll' || q.state === 'idle') && !q.slot && Math.hypot(q.vel.x, q.vel.z) < 0.2 && col.blocked(q.pos.x, q.pos.z, 0.9)).length, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };
     },
   };
   return S;

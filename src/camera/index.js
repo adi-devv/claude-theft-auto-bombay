@@ -20,11 +20,13 @@ export default function create(G) {
 
   const forward = (y, p, out) => out.set(Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
   const solid = (s) => !(s.type === 'circle' && s.r < 0.6) && s.y1 > 0.9 && !s.breakable; // posts and kerb rails do not push the camera
+  // Traffic going the other way does not jerk the camera about; what keeps pace with the car does.
+  const passing = (v) => { const p = P.vehicle; return !!p && Math.hypot(v.vel.x - p.vel.x, v.vel.z - p.vel.z) > 7; };
   // Is a point within r of the inside of a solid shape?
   const near = [];
   function inside(x, y, z, r = 0.22) {
     if (avoid) for (const v of G.vehicles) {
-      if (v === P.vehicle || v.spec.twoWheeler) continue; const dx = x - v.pos.x, dz = z - v.pos.z; if (dx * dx + dz * dz > 60 || y > v.pos.y + v.spec.height + r || y < v.pos.y - 0.3) continue;
+      if (v === P.vehicle || v.spec.twoWheeler || passing(v)) continue; const dx = x - v.pos.x, dz = z - v.pos.z; if (dx * dx + dz * dz > 60 || y > v.pos.y + v.spec.height + r || y < v.pos.y - 0.3) continue;
       const c = Math.cos(v.heading), s = Math.sin(v.heading); if (Math.abs(dx * c + dz * s) < v.hx + r && Math.abs(-dx * s + dz * c) < v.hz + r) return true;
     }
     const C = G.world.colliders; if (!C) return false;
@@ -39,7 +41,7 @@ export default function create(G) {
   function carHit(o, d, len) {
     let best = len;
     for (const v of G.vehicles) {
-      if (v === P.vehicle || v.spec.twoWheeler) continue;
+      if (v === P.vehicle || v.spec.twoWheeler || passing(v)) continue;
       const ox = o.x - v.pos.x, oz = o.z - v.pos.z, far = v.radius + len; if (ox * ox + oz * oz > far * far) continue;
       const c = Math.cos(v.heading), s = Math.sin(v.heading), px = ox * c + oz * s, pz = -ox * s + oz * c, py = o.y - v.pos.y, qx = -(d.x * c + d.z * s), qz = -(-d.x * s + d.z * c), qy = -d.y;
       let t0 = 0, t1 = best, ok = true;
@@ -67,7 +69,7 @@ export default function create(G) {
   const groundClamp = (p) => { const g = (G.world.groundY(p.x, p.z) ?? 0) + 0.32; if (p.y < g) p.y = g; };
 
   function chase(dt, v) {
-    avoid = snapNext || Math.abs(v.speed) < 3; // passing traffic does not jerk the camera about
+    avoid = true;
     const s = v.spec, sp = Math.abs(v.speed), look = I.look, big = s.length;
     if (look.dx || look.dy) { offYaw = wrap(offYaw + look.dx * SENS); offPitch = clamp(offPitch - look.dy * SENS, -0.5, 0.55); lookT = 0; } else lookT += dt;
     if (lookT > 1.3) { const k = 1.2 + Math.min(3, sp * 0.14); offYaw = damp(offYaw, 0, k, dt); offPitch = damp(offPitch, 0, k, dt); }
@@ -86,10 +88,14 @@ export default function create(G) {
     if (snapNext) piv.copy(want); else { piv.x = v.pos.x + (piv.x + v.vel.x * dt - v.pos.x) * Math.exp(-14 * dt); piv.z = v.pos.z + (piv.z + v.vel.z * dt - v.pos.z) * Math.exp(-14 * dt); piv.y = damp(piv.y, want.y, 9, dt); }
     const cy = yaw + offYaw + (back ? Math.PI : 0), cp = clamp(-0.155 - (big > 7 ? 0.05 : 0) + offPitch - Math.min(0.02, sp * 0.0006), -1.2, 0.35);
     forward(cy, cp, dir);
-    const free = clear(piv, dir, len);
+    let free = clear(piv, dir, len);
+    // Blocked close behind (a wall, a roadblock): rise and look down over the roof, never sit in the bodywork.
+    const least = Math.min(len - 0.3, big * 0.5 + 2.2); let up = 0;
+    if (free < least) for (const e of [0.2, 0.4, 0.6, 0.8]) { forward(cy, cp - e, want); const f = clear(piv, want, len); if (f > free + 0.25) { free = f; up = e; } if (f >= least) break; }
+    rise = snapNext ? up : damp(rise, up, up > rise ? 7 : 2.5, dt); if (rise > 0.01) { forward(cy, cp - rise, dir); free = Math.max(clear(piv, dir, len), Math.min(1.6, len)); }
     arm = snapNext ? free : free < arm ? damp(arm, free, 22, dt) : damp(arm, free, 3.2, dt);
     now.p.copy(piv).addScaledVector(dir, -arm); groundClamp(now.p);
-    now.yaw = cy; now.pitch = cp + 0.045; now.roll = clamp(slowAy * 0.0016, -0.02, 0.02);
+    now.yaw = cy; now.pitch = cp + 0.045 - rise; now.roll = clamp(slowAy * 0.0016, -0.02, 0.02);
     const f = 57 + 19 * Math.pow(clamp(sp / 48, 0, 1), 0.8);
     now.fov = snapNext ? f : damp(was.fov, f, 3, dt);
   }
@@ -106,19 +112,21 @@ export default function create(G) {
 
   // After a teleport: look the way the player faces if there is room behind, else turn to the
   // nearest heading with a full arm.
+  // The nearest constable to an arrested player.
+  function constable() { let best = null, bd = 9; for (const p of G.peds) { if (!p?.pos || p.vehicle || !(p.role === 'cop' || p.kind === 'cop' || p.type === 'cop' || p.isCop)) continue; const d = Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z); if (d < bd) { bd = d; best = p; } } return best; }
   function openYaw(len, from = P.heading) {
     let best = from, bs = -9; avoid = true;
     rayO.set(P.pos.x, P.pos.y + 1.5, P.pos.z);
     for (let k = 0; k <= 12; k++) for (const sg of k ? [1, -1] : [1]) { const a = from + sg * k * 0.262; forward(a, -0.12, dir); const f = clear(rayO, dir, len) - k * 0.12 - crowdOn(dir, len) * 0.9; if (f > bs + 0.05) { bs = f; best = a; } if (!k && f >= len - 0.05) return a; }
     return wrap(best);
   }
-  let lift = 0, sideShift = 0;
+  let rise = 0, lift = 0, sideShift = 0;
   function orbitCam(dt, aim) {
     avoid = true;
     if (fresh) { fresh = false; yaw = openYaw(3.6, P.heading + (offTrain ? Math.PI / 2 : 0)); offTrain = false; frameTo = null; }
     // Down or arrested: swing round to the nearest side with an open view of the player.
     if (P.mode === 'dead' || P.mode === 'busted') {
-      if (frameTo === null || (frameT -= dt) <= 0) { frameTo = openYaw(3.4, frameTo ?? yaw); frameT = 0.7; }
+      if (frameTo === null || (frameT -= dt) <= 0) { const c = P.mode === 'busted' ? constable() : null; frameTo = openYaw(3.4, c ? Math.atan2(c.pos.x - P.pos.x, -(c.pos.z - P.pos.z)) - 0.5 : frameTo ?? yaw); frameT = c ? 1.6 : 0.7; }
       if (!I.look.dx && !I.look.dy) { yaw = wrap(yaw + wrap(frameTo - yaw) * (1 - Math.exp(-3.4 * dt))); pitch = damp(pitch, P.mode === 'dead' ? -0.42 : -0.2, 2.5, dt); }
     } else frameTo = null;
     const look = I.look;
@@ -126,8 +134,8 @@ export default function create(G) {
     if (aim && !I.locked) { yaw = wrap(yaw + I.axis('moveX') * 0.0); }
     // With no pointer lock (or an idle mouse) drift round behind the player as they move.
     if (!aim && !P.sitting && P.speed > 0.7 && lookT > (I.locked ? 2.5 : 0.7)) { const d = wrap(P.heading - yaw); if (Math.abs(d) < 2.5) yaw = wrap(yaw + d * (1 - Math.exp(-(P.speed > 5 ? 1.5 : 1.0) * dt))); pitch = damp(pitch, -0.14, 1, dt); }
-    const crouch = P.inCover && !aim ? 0.45 : 0, y = P.pos.y + (aim ? 1.58 : 1.5) - crouch, sit = !!P.sitting, low = P.mode === 'dead' ? 0.6 : sit ? 0.72 : 0;
-    side = damp(side, aim ? 0.52 : 0.28, 9, dt);
+    const crouch = P.inCover && !aim ? 0.45 : 0, y = P.pos.y + (aim ? 1.66 : 1.5) - crouch, sit = !!P.sitting, low = P.mode === 'dead' ? 0.6 : sit ? 0.72 : 0;
+    side = damp(side, aim ? 0.66 : 0.28, 9, dt);
     const cy = yaw + (back && !aim ? Math.PI : 0), rx = Math.cos(cy), rz = Math.sin(cy);
     want.set(P.pos.x, y - low, P.pos.z);
     if (snapNext) piv.copy(want); else { const k = aim ? 24 : 11; piv.x = damp(piv.x, want.x, k, dt); piv.z = damp(piv.z, want.z, k, dt); piv.y = damp(piv.y, want.y, 10, dt); }
@@ -137,7 +145,7 @@ export default function create(G) {
     let shift = 0, so = side; const C = G.world.colliders, h = C?.raycast(piv.x, piv.y, piv.z, rx, 0, rz, side + 0.3, solid); if (h) so = Math.max(0, h.dist - 0.3);
     while (so > 0 && inside(piv.x + rx * so, piv.y, piv.z + rz * so)) so = Math.max(0, so - 0.1);
     rayO.set(piv.x + rx * so, piv.y, piv.z + rz * so);
-    const len = aim ? 1.55 : (sit ? 4.6 : cycle === 1 ? 5.0 : cycle === 2 ? 2.5 : 3.3) + run * 0.9;
+    const len = aim ? 2.35 : (sit ? 4.6 : cycle === 1 ? 5.0 : cycle === 2 ? 2.5 : 3.3) + run * 0.9;
     let free = clear(rayO, dir, len);
     // Tight on this side: look from straight behind, then over the other shoulder.
     if (!aim && free < len - 0.6) for (const alt of [0, -side]) { rayD.set(piv.x + rx * alt, piv.y, piv.z + rz * alt); if (inside(rayD.x, rayD.y, rayD.z)) continue; const f = clear(rayD, dir, len); if (f > free + 0.6) { free = f; shift = alt - so; } }
@@ -149,23 +157,32 @@ export default function create(G) {
     now.p.copy(rayO).addScaledVector(dir, -arm); groundClamp(now.p);
     now.yaw = cy; now.pitch = pitch - lift; now.roll = 0;
     if (!aim && run > 0.05) { const w = (P.character?.ctx?.phase ?? 0) * Math.PI * 2, b = run * run; now.p.y += Math.sin(w * 2) * 0.022 * b; now.roll = Math.sin(w) * 0.0045 * b; }
-    const f = aim ? (P.weapon === 'rifle' ? 36 : 44) : sit ? 62 : 55 + 11 * run * run;
+    const f = aim ? (P.weapon === 'rifle' ? 44 : 50) : sit ? 62 : 55 + 11 * run * run;
     now.fov = snapNext ? f : damp(was.fov, f, aim ? 14 : 4, dt);
   }
 
-  // Riding a local: from outside, looking back at the doorway; C goes inside, then over the roof.
+  // Riding a local: in the coach behind the player, looking out of the doorway; C sits them down
+  // by the window, then shows the doorway from outside. The view leans to whichever side of
+  // straight out is open, so that it is the city going by and not a cutting wall.
+  let lookOut = 0.45, lookGo = 0.45, backGo = 0.62, scanT = 0;
+  function scan(H) {
+    const C = G.world.colliders; if (!C) return; let bs = -1;
+    for (const a of [0.45, -0.45, 0.75, -0.75, 0.15]) { forward(H + a, 0, rayD); const h = C.raycast(P.pos.x + rayD.x * 1.2, P.pos.y + 1.7, P.pos.z + rayD.z * 1.2, rayD.x, 0, rayD.z, 60, (q) => q.y1 > P.pos.y + 1.2); const f = (h ? h.dist : 60) + (Math.sign(a) === Math.sign(lookGo) ? 8 : 0) + (Math.abs(a) === 0.45 ? 3 : 0); if (f > bs) { bs = f; lookGo = a; } }
+    avoid = false; bs = -1; rayO.set(P.pos.x, P.pos.y + 1.3, P.pos.z);
+    for (const a of [0.62, -0.62, 1.1, -1.1]) { forward(H + Math.PI + a, -0.05, rayD); const f = clear(rayO, rayD, 4.4) + (a === backGo ? 0.8 : 0) - Math.abs(a) * 0.5; if (f > bs) { bs = f; backGo = a; } }
+  }
   function trainCam(dt) {
-    const look = I.look, H = P.heading;
+    const look = I.look, H = P.heading, view = cycle, side = (G.trains?.aboard?.x ?? 1) < 0 ? -1 : 1, first = snapNext || !wasTrain;
     if (!wasTrain) { offYaw = offPitch = 0; }
     if (look.dx || look.dy) { offYaw = wrap(offYaw + look.dx * SENS); offPitch = clamp(offPitch - look.dy * SENS, -0.7, 0.5); }
-    const view = cycle, len = view === 0 ? 4.4 : view === 1 ? 1.05 : 11, base = view === 0 ? H + Math.PI + 0.62 : view === 1 ? H + 0.3 : H + Math.PI + 0.9;
-    const cy = base + offYaw, cp = clamp((view === 0 ? -0.05 : view === 1 ? -0.08 : -0.42) + offPitch, -1.2, 0.5);
-    piv.set(P.pos.x, P.pos.y + (view === 2 ? 1.9 : view === 1 ? 1.62 : 1.3), P.pos.z); forward(cy, cp, dir);
-    if (view === 1) { const rx = Math.cos(cy), rz = Math.sin(cy); piv.x += rx * 0.36; piv.z += rz * 0.36; }
-    avoid = false; const free = view === 1 ? len : clear(piv, dir, len);
-    arm = snapNext || !wasTrain || free < arm ? free : damp(arm, free, 2.5, dt);
-    now.p.copy(piv).addScaledVector(dir, -arm); if (view !== 1) groundClamp(now.p);
-    now.yaw = cy; now.pitch = cp; now.roll = Math.sin(t * 2.1) * 0.0025 * Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 8); now.fov = view === 1 ? 66 : 54; yaw = wrap(cy);
+    if (first || (scanT -= dt) <= 0) { scan(H); scanT = 0.8; } lookOut = first ? lookGo : damp(lookOut, lookGo, 1.4, dt);
+    const cy = (view === 0 ? H + lookOut : view === 1 ? H + side * 0.62 : H + Math.PI + backGo) + offYaw, cp = clamp((view === 0 ? 0.02 : view === 1 ? -0.04 : -0.05) + offPitch, -1.2, 0.5);
+    forward(cy, cp, dir);
+    if (view === 1) { const q = P.character.root.position; piv.set(q.x, q.y + 0.72, q.z); arm = 1.35; } // seated: from the gangway, across the player to the window
+    else if (view === 0) { const o = -0.42 * Math.sign(lookOut || 1); piv.set(P.pos.x + Math.cos(H) * o, P.pos.y + 1.62, P.pos.z + Math.sin(H) * o); arm = 1.4; }
+    else { piv.set(P.pos.x, P.pos.y + 1.3, P.pos.z); avoid = false; const free = clear(piv, dir, 4.4); arm = first || free < arm ? free : damp(arm, free, 2.5, dt); }
+    now.p.copy(piv).addScaledVector(dir, -arm); now.p.y = Math.max(now.p.y, P.pos.y - 0.2);
+    now.yaw = cy; now.pitch = cp; now.roll = Math.sin(t * 2.1) * 0.0025 * Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 8); now.fov = view === 2 ? 54 : 68; yaw = wrap(cy);
   }
 
   function cinematic(dt) {
@@ -183,7 +200,7 @@ export default function create(G) {
       return out;
     },
     snap() { snapNext = fresh = true; yaw = P.heading; offYaw = offPitch = 0; pitch = -0.12; },
-    get mode() { return mode; }, get yaw() { return yaw; }, get pitch() { return mode === 'aim' ? pitch : 0; }, get fov() { return now.fov; }, get position() { return now.p; },
+    get mode() { return mode; }, get yaw() { return yaw; }, get trainView() { return cycle; }, get pitch() { return mode === 'aim' ? pitch : 0; }, get fov() { return now.fov; }, get position() { return now.p; },
   };
 
   return {
@@ -225,6 +242,7 @@ export default function create(G) {
       const v = P.vehicle; if (v && v.speed > 25) { const j = (v.speed - 25) * 0.00006; p += j * Math.sin(T * 71); y += j * Math.sin(T * 59 + 2); }
       cam.rotation.set(p, -y, -r, 'YXZ');
       const f = was.fov + (now.fov - was.fov) * a;
+      const night = G.time?.night ?? G.telemetry?.time?.night ?? 0; G.characters?.setFill?.(P.character, G.debugCam ? 0 : (mode === 'aim' ? 0.055 : 0.03) * night);
       if (Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); }
       want.set(P.pos.x, P.pos.y + (P.mode === 'dead' ? 0.4 : 1.2), P.pos.z); G.characters?.clearView?.(G.debugCam || cam.position, want, Math.min(0.1, frameDt || 1 / 60), !G.debugCam);
     },

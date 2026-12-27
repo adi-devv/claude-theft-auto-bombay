@@ -1,6 +1,6 @@
 // Carriageways, footpaths with kerbs, land, sea, sea wall, quays and the railway.
 import * as THREE from 'three';
-import { RECT, CELL, NX, NZ } from './field.js';
+import { RECT, CELL, NX, NZ, bank } from './field.js';
 import { roadMaterial, footpathMaterial, groundMaterial, seaMaterial } from './materials.js';
 
 const KERB = 0.15;
@@ -32,7 +32,7 @@ class Chunks {
 
 export function buildRoads(G, group) {
   const { roadnet } = G.world, C = new Chunks({ aRa: 4, aRb: 4 });
-  const push = (c, x, z, a, b) => { c.pos.push(x, 0, z); c.nor.push(0, 127, 0, 0); c.aRa.push(...a); c.aRb.push(...b); return c.n++; };
+  const push = (c, x, z, a, b, y = 0) => { c.pos.push(x, y, z); c.nor.push(0, 127, 0, 0); c.aRa.push(...a); c.aRb.push(...b); return c.n++; };
   for (const r of roadnet.roads) {
     const na = roadnet.nodes.get(r.a), nb = roadnet.nodes.get(r.b), E = 0.5;
     const mark = (nd) => (nd.kind === 'signal' ? 1 : nd.kind === 'roundabout' ? 0.7 : nd.links.length > 2 ? 0.5 : 0), b = [r.lanes, r.median, mark(na), mark(nb)];
@@ -49,8 +49,8 @@ export function buildRoads(G, group) {
     }
   }
   for (const nd of roadnet.nodes.values()) {
-    const c = C.get(nd.x, nd.z), R = nd.radius + 0.5, A = [0, -100, -100, 99], B = [0, 0, 2, 2], o = push(c, nd.x, nd.z, A, B), N = 36;
-    for (let i = 0; i <= N; i++) { const t = (i / N) * Math.PI * 2; push(c, nd.x + Math.sin(t) * R, nd.z + Math.cos(t) * R, A, B); }
+    const c = C.get(nd.x, nd.z), R = nd.radius + 0.5, l0 = nd.links[0], r0 = l0.road, hd = roadnet.sample(r0, l0.end === 'b' ? r0.length : 0).heading, ch = Math.cos(hd), sh = Math.sin(hd), B = [nd.kind === 'signal' ? 3 : 0, 0, 2, 2], A = (x, z) => [x * ch + z * sh, -x * sh + z * ch, -100, nd.radius], o = push(c, nd.x, nd.z, A(0, 0), B, 0.012), N = 36;
+    for (let i = 0; i <= N; i++) { const t = (i / N) * Math.PI * 2; push(c, nd.x + Math.sin(t) * R, nd.z + Math.cos(t) * R, A(Math.sin(t) * R, Math.cos(t) * R), B, 0.012); }
     for (let i = 0; i < N; i++) c.idx.push(o, o + 1 + i, o + 2 + i);
   }
   const mat = roadMaterial();
@@ -138,6 +138,7 @@ export function buildSplat(G, pitches) {
   const sand = layer('sand', () => {
     // The beach slopes into the bay beyond the land outline.
     path([[-560, -770], [-612, -740], [-720, -800], [-840, -900], [-880, -1010], [-740, -1010], [-690, -920], [-640, -868], [-580, -815]]); x.fill();
+    for (const p of [[[-760, 430], [-703, 454], [-612, 502], [-400, 498], [-172, 502], [-172, 902], [178, 902], [178, 590], [260, 590], [260, 960], [-760, 960]], [[338, -60], [476, -108], [482, -100], [482, -10], [338, -10]]]) { path(p); x.fill(); }
     // Desire lines worn across the maidans, corner to corner.
     x.lineCap = 'round'; x.globalAlpha = 0.62;
     for (const [a, b, c, d, e, f, w] of [[-222, -22, -186, 120, -134, 262, 2.0], [-226, 262, -178, 128, -132, 6, 1.6], [-222, -98, -130, -140, -92, -224, 2.0], [-224, -226, -120, -120, -50, -60, 1.6], [-46, -274, 20, -390, 40, -470, 2.0], [-116, -548, 10, -430, 128, -352, 2.0]]) { x.beginPath(); x.moveTo((a - RECT.x0) * sx, (b - RECT.z0) * sz); x.quadraticCurveTo((c - RECT.x0) * sx, (d - RECT.z0) * sz, (e - RECT.x0) * sx, (f - RECT.z0) * sz); x.lineWidth = w * sx; x.stroke(); }
@@ -165,7 +166,7 @@ export function beachY(G, x, z) { // sand level outside the land outline
   return 0.05 - d * 0.062;
 }
 
-export function buildLand(G, group, F, splat) {
+export function buildLand(G, group, F, splat, shelf) {
   const { map, roadnet } = G.world, C = new Chunks({});
   const S = 3, nx = Math.floor((RECT.x1 - RECT.x0) / S), nz = Math.floor((RECT.z1 - RECT.z0) / S), use = new Uint8Array(nx * nz);
   // Beyond the sea wall there is no land mesh: the water comes in under the tetrapods.
@@ -212,6 +213,7 @@ export function buildLand(G, group, F, splat) {
       }
     }
   }
+  const seen = new Set();
   // Beach slope.
   {
     const st = 8;
@@ -223,13 +225,20 @@ export function buildLand(G, group, F, splat) {
       const c = C.get(x, z), k = cs.map(([a, b], n) => put(c, a, ys[n], b)); c.idx.push(k[0], k[2], k[1], k[0], k[3], k[2]);
     }
   }
+  // Foreshore shelves outside the outline.
+  for (const [x0, z0, x1, z1] of shelf.zones) {
+    const st = 6; for (let x = x0; x < x1; x += st) for (let z = z0; z < z1; z += st) {
+      const cs = [[x, z], [x + st, z], [x + st, z + st], [x, z + st]], ys = cs.map(([a, b]) => (map.isLand(a, b) ? -0.1 : shelf.height(a, b) ?? -3)); if (Math.max(...ys) < -2.5 || cs.every(([a, b]) => map.isLand(a, b)) || seen.has(x * 4096 + z)) continue; seen.add(x * 4096 + z);
+      const c = C.get(x, z), k = cs.map(([a, b], n) => put(c, a, ys[n], b)); c.idx.push(k[0], k[2], k[1], k[0], k[3], k[2]);
+    }
+  }
   // City north and south of the playable edge.
   for (const [x0, z0, x1, z1] of [[-830, -1500, 560, -1098], [-170, 898, 176, 1250]]) for (let x = x0; x < x1; x += 200) for (let z = z0; z < z1; z += 200) quad(x, z, Math.min(x + 200, x1), Math.min(z + 200, z1));
   const rect = new THREE.Vector4(RECT.x0, RECT.z0, 1 / (RECT.x1 - RECT.x0), 1 / (RECT.z1 - RECT.z0));
   C.meshes(groundMaterial(splat, rect), group, 'land');
 }
 
-export function buildSea(G, group) {
+export function buildSea(G, group, shore) {
   const { map } = G.world, W = 240, H = 336, d8 = new Uint8Array(W * H * 2), L = map.LAND, land = new Uint8Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = RECT.x0 + ((i + 0.5) / W) * (RECT.x1 - RECT.x0), z = RECT.z0 + ((j + 0.5) / H) * (RECT.z1 - RECT.z0);
@@ -239,7 +248,7 @@ export function buildSea(G, group) {
       const ax = L[b][0], az = L[b][1], dx = L[a][0] - ax, dz = L[a][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ex = x - ax - dx * t, ez = z - az - dz * t;
       d = Math.min(d, ex * ex + ez * ez);
     }
-    d = Math.sqrt(d); if (inSandSlope(x, z)) d = Math.max(0, d - 26);
+    d = Math.sqrt(d); if (inSandSlope(x, z)) d = Math.max(0, d - 26); else if (shore.inside(x, z)) { const n = shore.near(x, z); if (n.w >= 3) d = Math.min(60, Math.max(0, n.d - n.w)); }
     d8[(j * W + i) * 2] = Math.min(255, (d / 60) * 255);
   }
   // Green channel: cells well inside the land, where the sea must not draw at all. The rail
@@ -339,21 +348,30 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
       g = far;
       // Retaining walls and parapet of the cutting; a plain boundary wall on the flat.
       for (const sd of [-1, 1]) {
-        const x = sd * r.half, wx = mx + Math.cos(h) * x, wz = mz + Math.sin(h) * x;
-        if (F.outerDist(wx, wz) < 0.2) { // a road bridge crosses here: deck side and parapet
-          if (F.roadDist(wx, wz) > 0.2) { g.mat('concrete', '#8d877b').box(x - 0.3, -2.0, -e, x + 0.3, KERB, e, 3); }
-          continue;
+        const x = sd * r.half, ba = bank(p.y), bb = bank(q.y), bw = (ba + bb) / 2, P = (o) => [mx + Math.cos(h) * o, mz + Math.sin(h) * o], [wx, wz] = P(x), top = x + sd * bw, [tx, tz] = P(top);
+        const under = [0, 0.5, 1].some((t) => F.outerDist(...P(x + sd * bw * t)) < 0.2); // a road or its footpath passes over
+        if (under) {
+          if (cut) { const lo = Math.min(y0, y1) - 0.2; g.mat('rustic', '#7d7568', { seed: 5 }).box(x - 0.3, lo, -e, x + 0.3, -0.35, e, 3, { front: false, back: false }); if (bw > 0.3) { g.mat('plain', '#6a645a'); g.floor(Math.min(x, top), -e, Math.max(x, top), e, 0.10); } }
+          if (F.outerDist(wx, wz) < 0.2 && F.roadDist(wx, wz) > 0.2) g.mat('concrete', '#8d877b').box(x - 0.3, -2.0, -e, x + 0.3, KERB, e, 3);
+          if (F.outerDist(tx, tz) < 0.2) continue;
         }
         if (r.platform && !cut && s < 18) continue; // the station end stands open
-        g.mat('rustic', '#6b645a', { seed: 5 });
-        const lo = Math.min(y0, y1) - 0.2;
-        g.box(x - 0.28, lo, -e, x + 0.28, 2.1, e, 3, { front: false, back: false });
-        g.mat('plain', '#9a9384').box(x - 0.36, 2.1, -e, x + 0.36, 2.26, e, 3, { front: false, back: false, bottom: true });
-        colliders.addBox(wx, wz, 0.35, e, h, { y0: -7, y1: 2.3, tag: 'railwall' });
+        if (cut && !under) { // planted bank from the ballast up to street level
+          const a = x + sd * ba, b = x + sd * bb, col = '#545e35'; g.mat('plain', col, { seed: 4 });
+          if (sd > 0) g.quad([x, y0, e], [a, 0.12, e], [b, 0.12, -e], [x, y1, -e], 0, 0, 2, 1.5); else g.quad([a, 0.12, e], [x, y0, e], [x, y1, -e], [b, 0.12, -e], 0, 0, 2, 1.5);
+          const B = G.rng.at('bank', wx, wz); for (let n = 0; n < 3; n++) if (bw > 2 && B.chance(0.7)) { const t = B.range(0.12, 0.85), c = P(x + sd * bw * t), u = B.range(-2.5, 2.5); out.shrubs.push([c[0] + Math.sin(h) * u, c[1] - Math.cos(h) * u, B.range(0.8, 1.7), (y0 + y1) / 2 * (1 - t) - 0.1]); }
+        }
+        // Knee wall and open palisade: the city shows over and through it from a coach window.
+        g.mat('rustic', '#8a8272', { seed: 5 }).box(top - 0.2, cut ? -0.5 : y0 - 0.2, -e, top + 0.2, 0.75, e, 3, { front: false, back: false });
+        g.mat('plain', '#9a9384').box(top - 0.26, 0.75, -e, top + 0.26, 0.86, e, 3, { front: false, back: false });
+        g = near; g.mat('metal', '#3f5a4c'); for (let u = -e; u < e; u += 0.75) g.box(top - 0.025, 0.86, u, top + 0.025, 1.95, u + 0.05, 2, { back: false }); g.box(top - 0.03, 1.7, -e, top + 0.03, 1.76, e, 2, { front: false, back: false }); g = far;
+        g.mat('concrete', '#8f897b').box(x - sd * 0.75 - 0.22, y0 - 0.1, -e, x - sd * 0.75 + 0.22, y0 + 0.16, e, 1.5, { front: false, back: false });
+        if (Math.round(s / st) % 13 === 6) { const q = x - sd * 1.0; g.mat('metal', '#5b6064').box(q - 0.07, y0, -0.07, q + 0.07, y0 + 4.6, 0.07, 2); g.mat('plain', '#18191a').box(q - 0.2, y0 + 3.6, -0.14, q + 0.2, y0 + 4.7, 0.14, 2); g.mat('panel', sd > 0 ? '#20ff70' : '#ff3018', { lit: 1 }).cbox(q, y0 + (sd > 0 ? 3.8 : 4.3), 0, 0.2, 0.2, 0.32, 1); }
+        colliders.addBox(tx, tz, 0.35, e, h, { y0: -7, y1: 2.3, tag: 'railwall' });
       }
       // Overhead line: portal every 42 m, contact and messenger wires.
       const W = r.half - 0.6;
-      if (Math.round(s / st) % 7 === 3) {
+      if (Math.round(s / st) % 5 === 3) {
         g.mat('metal', '#6d6f70');
         for (const x of [-W, W]) g.box(x - 0.16, y0, -0.16, x + 0.16, y0 + 7.4, 0.16, 2);
         g.box(-W, y0 + 6.9, -0.14, W, y0 + 7.35, 0.14, 1.2, { bottom: true });

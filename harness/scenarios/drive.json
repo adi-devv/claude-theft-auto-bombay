@@ -3342,6 +3342,55 @@
      "msg": "28 vehicles in view add under 250k triangles and 90 draw calls, shadows included"
     }
    ]
+  },
+  {
+   "name": "fleet-64",
+   "about": "64 vehicles in view, four abreast over 150 m, by day: triangles and draw calls they add to the frame, shadows included.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 15.5,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); __game.debug.teleport(5000, -8990, 0); __game.debug.cam(5000, 6, -8986, 0, -8, 60); })()"
+    },
+    {
+     "assert": "__game.G.vehicleCap >= 64 && __game.G.vehicleCap - __game.G.vehicles.filter((v) => v.moor).length === 64",
+     "msg": "G.vehicleCap is 64 on top of the moored boats"
+    },
+    {
+     "step": 10
+    },
+    {
+     "eval": "window.D0 = { ...__game.telemetry().draw }; 0"
+    },
+    {
+     "eval": "(() => { const T = ['taxi','hatch','sedan','suv','van','auto','bus','police','bike','scooter','sports','sedan2','sedan3','sports2','sports3']; window.F = []; for (let i = 0; i < 64; i++) F.push(__game.G.vehicleSys.spawn(T[i % 15], 4990 + (i % 4) * 6.5, -9002 - Math.floor(i / 4) * 9, 0, { driver: 'ai' })); })()"
+    },
+    {
+     "step": 10
+    },
+    {
+     "shot": "fleet64"
+    },
+    {
+     "eval": "(() => { const d = __game.telemetry().draw; window.DT = d.triangles - D0.triangles; window.DC = d.calls - D0.calls; console.warn('V64 ' + JSON.stringify({ tris: DT, calls: DC, live: __game.G.vehicles.length, ms: __game.telemetry().systems.vehicles.ms, programs: __game.telemetry().draw.programs })); })()"
+    },
+    {
+     "assert": "DT < 210000 && DC <= 90",
+     "msg": "64 vehicles in view add under 210k triangles and 90 draw calls, shadows included (28 cost 208k in round 3)"
+    },
+    {
+     "step": 120
+    },
+    {
+     "eval": "(() => { const S = __game.G.systems.vehicles.instance, t0 = performance.now(); for (let i = 0; i < 200; i++) S.update(1 / 60); const t1 = performance.now(); for (let i = 0; i < 200; i++) S.frame(1); const t2 = performance.now(); console.warn('VEL ' + JSON.stringify({ updateMs: +((t1 - t0) / 200).toFixed(3), frameMs: +((t2 - t1) / 200).toFixed(3) })); })()"
+    }
+   ]
   }
  ]
 }

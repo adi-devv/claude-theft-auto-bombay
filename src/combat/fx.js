@@ -17,7 +17,7 @@ export function createFx(G) {
   const wMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 });
   const held = {};
   for (const id of ['pistol', 'shotgun', 'rifle']) {
-    const m = new THREE.InstancedMesh(mergeParts(WEAPON_PARTS[id]), wMat, HELD);
+    const m = new THREE.InstancedMesh(G.characters?.weaponGeometry?.(id) || mergeParts(WEAPON_PARTS[id]), wMat, HELD);
     m.frustumCulled = false; m.count = 0; m.visible = false;
     group.add(m);
     held[id] = m;
@@ -40,10 +40,10 @@ export function createFx(G) {
     group,
     tracer(x0, y0, z0, x1, y1, z1) {
       // A short streak: long bars across the screen read as lasers.
-      const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.hypot(dx, dy, dz), v = 320 / l;
+      const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.hypot(dx, dy, dz), v = 240 / l;
       if (l < 6) return;
-      const s = 2.2 / l; // start clear of the muzzle: the streak is drawn about its middle
-      emit('tracer', x0 + dx * s, y0 + dy * s, z0 + dz * s, { vx: dx * v, vy: dy * v, vz: dz * v, life: Math.max(0.017, (l - 4) / 320) });
+      const s = 3.0 / l; // start clear of the muzzle: the streak is drawn about its middle
+      emit('tracer', x0 + dx * s, y0 + dy * s, z0 + dz * s, { vx: dx * v, vy: dy * v, vz: dz * v, life: Math.max(0.017, (l - 4) / 240) });
     },
     flash(x, y, z, size = 0.35, life = 0.05, color = 0xffc46b, grow = 0) {
       if (size > 1.2) emit('flashball', x, y, z, { size: size * 0.55, life: Math.min(life, 0.08) / 0.12, color, grow: grow * 0.25 }); // the fireball carries the blast, this only opens it

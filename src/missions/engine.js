@@ -31,7 +31,7 @@ export function createEngine(G, hooks) {
   // ---------- per-run context handed to stages ----------
   function context(def) {
     const c = {
-      G, kit, def, t: 0, total: 0, data: {}, timer: null, vehicles: [], peds: [], markers: [], bars: [], objective: '', drivers: [],
+      G, kit, def, t: 0, total: 0, data: {}, timer: null, vehicles: [], peds: [], markers: [], bars: [], objective: '', drivers: [], kept: [],
       get player() { return G.player; },
       dist: (p) => Math.hypot((p.pos || p).x - G.player.pos.x, (p.pos || p).z - G.player.pos.z),
       at: (p, r = 6) => c.dist(p) < r,
@@ -43,7 +43,7 @@ export function createEngine(G, hooks) {
       toast: (t, k) => G.ui?.toast?.(t, k),
       objectiveText(text) { if (c.objective !== text) { c.objective = text; G.mission.objective = text; G.ui?.objective?.(text); } },
       mark(p, o = {}) {
-        const m = { id: `obj:${++mk}`, kind: 'objective', x: (p.pos || p).x, z: (p.pos || p).z, label: o.label || def.title, blip: true, beam: true, radius: 3, route: true, ...o };
+        const m = { id: `obj:${++mk}`, kind: 'objective', x: (p.pos || p).x, z: (p.pos || p).z, label: o.label || def.title, of: p.pos ? p : null, blip: true, beam: true, radius: 3, route: true, ...o };
         c.markers.push(m); G.markers.push(m);
         return m;
       },
@@ -64,6 +64,16 @@ export function createEngine(G, hooks) {
         c.vehicles.push(v);
         return v;
       },
+      // A vehicle the job hands to the player, kept at c.data[key]. Until it has been driven its
+      // place is held free of traffic, and it is put back if it goes missing or gets blocked in.
+      keep(key, type, p, o = {}) {
+        const k = { key, type, x: p.x, z: p.z, heading: p.heading || 0, o, zone: `mission:${def.id}:${key}`, block: 0, t: 0, driven: false, restored: 0, cleared: 0, v: null };
+        try { G.traffic?.keepClear?.(k.zone, k.x, k.z, 7); } catch { /* optional */ }
+        k.v = c.data[key] = c.vehicle(type, p, k.heading, o);
+        k.v.tags?.add?.('owned');
+        c.kept.push(k);
+        return k.v;
+      },
       drive(v, pts, o) { const d = createDriver(G, v, pts, o); c.drivers.push(d); return d; },
       person(role, p, o = {}) {
         let q = null;
@@ -77,6 +87,41 @@ export function createEngine(G, hooks) {
       give(id, ammo) { G.combat?.give?.(id, ammo, true); },
     };
     return c;
+  }
+
+  // Is something standing against the kept vehicle's doors, or right in front of it?
+  function boxedIn(k) {
+    const v = k.v, s = Math.sin(v.heading), c = Math.cos(v.heading), hx = v.hx || 0.9, hz = v.hz || 2.1;
+    for (const o of G.vehicles) {
+      if (o === v || o === G.player.vehicle || o.tags?.has?.('mission')) continue;
+      const dx = o.pos.x - v.pos.x, dz = o.pos.z - v.pos.z, r = o.hx || 0.9;
+      const side = Math.abs(dx * c + dz * s) - hx - r, along = Math.abs(dx * s - dz * c) - hz - (o.hz || 2.1);
+      if (side < 1 && along < 1.5) return true;
+    }
+    return false;
+  }
+  function release(k) { if (k.zone) { try { G.traffic?.release?.(k.zone); } catch { /* optional */ } k.zone = null; } }
+  function guardKept(c, dt) {
+    for (const k of c.kept) {
+      if (k.driven || k.v.ghost) continue;
+      if (k.v === G.player.vehicle) { k.driven = true; release(k); continue; }
+      const v = k.v, far = c.dist(v) > 40, busy = G.player.mode === 'entering';
+      const gone = !G.vehicles.includes(v) || v.removed || v.sunk;
+      const wreck = !gone && (v.destroyed || v.health <= 0), moved = !gone && Math.hypot(v.pos.x - k.x, v.pos.z - k.z) > 6;
+      const lost = gone || (!busy && (v.tipped || moved || wreck) && (far || !wreck));
+      if (lost && (k.t += dt) > (gone ? 0.2 : 2)) {
+        k.t = 0; k.block = 0; k.restored++;
+        if (!gone) { c.vehicles.splice(c.vehicles.indexOf(v), 1); G.vehicleSys?.despawn?.(v); }
+        k.v = c.data[k.key] = c.vehicle(k.type, k, k.heading, k.o);
+        k.v.tags?.add?.('owned');
+        for (const m of c.markers) if (m.of === v) { m.of = k.v; m.x = k.x; m.z = k.z; }
+        continue;
+      }
+      if (!lost) k.t = 0;
+      if (wreck || gone || G.time.step % 10) continue;
+      k.block = boxedIn(k) ? k.block + dt * 10 : 0;
+      if (k.block > 1.5) { k.block = 0; k.cleared++; G.traffic?.clearAround?.(v.pos.x, v.pos.z, 7); }
+    }
   }
 
   function enterStage(i) {
@@ -94,7 +139,7 @@ export function createEngine(G, hooks) {
 
   function finish() {
     const { c, def } = run;
-    c.unmark();
+    c.unmark(); c.kept.forEach(release);
     for (const d of c.drivers) { const v = d.vehicle; if (v.ctrl) { v.ctrl.throttle = 0; v.ctrl.brake = 1; } if (v.driver === 'mission') v.driver = null; }
     for (const v of c.vehicles) if (!v.ghost) cleanup.push({ v, t: 0 });
     for (const p of c.peds) { if (p.dummy) p.remove = true; else { p.persistent = false; p.mission = false; } }
@@ -149,6 +194,7 @@ export function createEngine(G, hooks) {
       const c = run.c, st = run.def.stages[run.i];
       c.t += dt; c.total += dt;
       if (c.timer !== null) { c.timer -= dt; if (c.timer <= 0) { c.timer = 0; if (!st.overtime) return this.fail(st.late || 'Out of time'); } }
+      guardKept(c, dt);
       for (const d of c.drivers) d.update(dt);
       const r = st.step?.(c, dt);
       if (!run) return; // the stage ended the mission itself

@@ -31,7 +31,7 @@ const list = {
   bus: { name: 'Double-Decker Bus', length: 9.78, width: 2.5, height: 4.38, mass: 10500, topSpeed: 20.6, a0: 1.6, power: 17, zF: -2.95, zR: 2.45, trackF: 2.1, trackR: 2.05, wheelR: 0.49, wheelW: 0.3, wheelVar: 2,
     mu: 0.74, muRear: 1.15, drive: 'r', steer: 0.72, steerRate: 1.7, brake: 0.33, roll: 0.2, rollHz: 0.55, rollDamp: 0.17, pitch: 0.06, cg: 1.3, yawDamp: 2.2, gears: 5, assist: 0.2, seats: 60, rev: 4, kerb: 0.4, crash: 0.35, hbGrip: 0.8, pitchHz: 0.7, pitchDamp: 0.2, peak: 0.2, relax: 1.6, liftOff: 0, brakeRate: 2.4, xferRate: 3, traffic: 1,
     seat: [[0.62, 1.1, -3.72], [-0.8, 1.1, -1.4], [0.8, 1.1, 0.6]], door: [1.62, -3.7], hasDoor: false },
-  scooter: { name: 'Scooter', length: 1.82, width: 0.7, height: 1.2, mass: 175, topSpeed: 24, a0: 3.8, power: 36, zF: -0.68, zR: 0.62, trackF: 0, trackR: 0, wheelR: 0.235, wheelW: 0.1, wheelVar: 3, wheels: 2, twoWheeler: true,
+  scooter: { name: 'Scooter', length: 1.82, width: 0.7, height: 1.2, mass: 175, topSpeed: 24, a0: 3.8, power: 36, zF: -0.68, zR: 0.62, trackF: 0, trackR: 0, wheelR: 0.235, wheelW: 0.115, wheelVar: 4, wheels: 2, twoWheeler: true,
     mu: 0.92, muRear: 1.08, drive: 'r', steer: 0.62, steerRate: 5.5, brake: 0.93, roll: 0, rollHz: 2, rollDamp: 0.8, pitch: 0.085, cg: 0.55, yawDamp: 2.4, yawI: 1.5, gears: 1, seats: 2, rev: 1.6, kerb: 1.6, crash: 2.2, assist: 0.7, hbGrip: 0.6, peak: 0.15, relax: 0.4, liftOff: 0, xferK: 0.7, brakeRate: 9, traffic: 5,
     seat: [[0, 0.8, 0.12], [0, 0.85, 0.5]], door: [-0.62, 0.05], hasDoor: false },
   bike: { name: 'Motorbike', length: 2.1, width: 0.76, height: 1.25, mass: 235, topSpeed: 41, a0: 6.6, power: 105, zF: -0.78, zR: 0.62, trackF: 0, trackR: 0, wheelR: 0.31, wheelW: 0.12, wheelVar: 3, wheels: 2, twoWheeler: true,

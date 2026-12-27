@@ -122,8 +122,10 @@ function aimArms(long, kick, c) {
   const p = aimP(c), lean = P[0] + P[3] + P[6]; // cancel the torso's own pitch so the gun stays level
   add(B.chest, p * 0.25);
   const q = p * 0.75 - lean;
-  if (long) { set(B.armR, 0.92 + q + kick * 0.1, 0, 0.16); set(B.foreR, 0.65 + kick * 0.05); set(B.handR, 0); set(B.armL, 1.25 + q, 0, 0.36); set(B.foreL, 0.4, 0, 0.1); set(B.handL, 0); set(B.head, p * 0.3 - 0.06, 0, -0.12); }
-  else { set(B.armR, 1.42 + q + kick * 0.3, 0, -0.2); set(B.foreR, 0.15 + kick * 0.12); set(B.handR, 0); set(B.armL, 1.3 + q + kick * 0.25, 0, 0.38); set(B.foreL, 0.3, 0, 0.18); set(B.handL, 0.0); set(B.head, p * 0.35, 0, 0); }
+  // Only the stance: the arms are solved onto the gun (characters.js, HOLDS).
+  if (long) { add(B.hips, 0, -0.16); add(B.spine, -0.05, -0.14); add(B.chest, -0.05, -0.2 + kick * 0.03); set(B.armR, 0.92 + q, 0, 0.16); set(B.foreR, 0.65); set(B.armL, 1.25 + q, 0, 0.36); set(B.foreL, 0.4); set(B.neck, -0.08, 0.2, -0.06); set(B.head, p * 0.4 - 0.12, 0.3, -0.16); }
+  else { add(B.chest, -0.05); set(B.armR, 1.42 + q, 0, -0.2); set(B.foreR, 0.15); set(B.armL, 1.3 + q, 0, 0.38); set(B.foreL, 0.3); set(B.neck, -0.05); set(B.head, p * 0.4, 0, 0); }
+  if (c.speed < 0.25) { const h = P[1]; set(B.thighL, 0.24, -h, -0.1); set(B.shinL, -0.2); set(B.footL, -0.04); set(B.thighR, -0.2, -h - 0.25, 0.12); set(B.shinR, -0.1); set(B.footR, 0.3); ground(); } // left foot forward
 }
 function crouch(t, s, d = 1) {
   set(B.hips, -0.25 * d, 0, 0); set(B.spine, -0.25 * d); set(B.chest, -0.2 * d); set(B.neck, 0.2 * d); set(B.head, 0.35 * d, 0.3 * sin(t * 0.8 + s.o));

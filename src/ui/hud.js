@@ -58,8 +58,8 @@ export function createHud(G, root, map) {
       if (old) { old.t = 3.5; return; }
       const d = document.createElement('div');
       d.className = `toast ${kind}`; d.textContent = msg;
-      ui.toasts.appendChild(d); toasts.push({ d, msg, kind, t: 3.6 });
-      while (toasts.length > 4) toasts.shift().d.remove();
+      toasts.push({ d, msg, kind, t: 3.6, up: false });
+      while (toasts.length > 5) toasts.shift().d.remove();
     },
     cashChanged(delta) { if (!delta) return; deltaSum = deltaT > 0 && Math.sign(deltaSum) === Math.sign(delta) ? deltaSum + delta : delta; deltaT = 1.8; ui.delta.textContent = `${deltaSum > 0 ? '+' : '−'}₹${rupees(Math.abs(deltaSum))}`; ui.delta.className = 'delta'; void ui.delta.offsetWidth; ui.delta.className = `delta on${deltaSum < 0 ? ' neg' : ''}`; },
     count(t) { ui.count.textContent = t; ui.count.classList.remove('go'); void ui.count.offsetWidth; ui.count.classList.add('go'); },
@@ -67,7 +67,12 @@ export function createHud(G, root, map) {
     update(dt) {
       if (sub) { sub.t -= dt; if (sub.t <= 0) sub = null; }
       if (!sub && subs.length) sub = subs.shift();
-      for (let i = toasts.length - 1; i >= 0; i--) { const q = toasts[i]; q.t -= dt; if (q.t < 0.3) q.d.classList.add('out'); if (q.t <= 0) { q.d.remove(); toasts.splice(i, 1); } }
+      // At the wheel only one notice shows at a time, at the top centre; on foot up to three stack.
+      const wheel = !!G.player.vehicle, room = wheel ? 1 : 3;
+      cls(ui.toasts, 'toastsTop', 'top', wheel);
+      if (toasts.length > room && toasts[0].up && toasts[0].t > 1.5) toasts[0].t = 1.5;
+      for (let i = 0; i < toasts.length; i++) { const q = toasts[i]; if (!q.up && i < room) { q.up = true; ui.toasts.appendChild(q.d); } else if (q.up && i >= room) { q.up = false; q.d.remove(); } }
+      for (let i = toasts.length - 1; i >= 0; i--) { const q = toasts[i]; if (!q.up) continue; q.t -= dt; if (q.t < 0.3) q.d.classList.add('out'); if (q.t <= 0) { q.d.remove(); toasts.splice(i, 1); } }
       deltaT = Math.max(0, deltaT - dt);
       callout.dT = Math.max(0, callout.dT - dt); callout.rT = Math.max(0, callout.rT - dt);
       // A jump (teleport, respawn, restarted job): forget the old street at once and read the new one.

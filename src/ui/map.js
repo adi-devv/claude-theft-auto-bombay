@@ -292,20 +292,38 @@ export function createMap(G) {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const size = Math.max(em * 0.95, Math.min(em * 1.2, view.zoom * 13));
     for (const s of spines) if (!s.minor || view.zoom > 0.8) textAlong(g, s.name, s.r, size) || textAlong(g, SHORT[s.name] || s.name, s.r, size);
-    for (const d of map.DISTRICTS) {
-      const [x, y] = toScreen(d.x, d.z);
-      g.font = `700 ${em * 1.25}px ${FONT}`; g.globalAlpha = 0.92; g.lineWidth = em * 0.4; g.strokeStyle = '#17121fcc'; g.strokeText(d.name.toUpperCase(), x, y - em * 1.4); g.fillStyle = '#f7ecd6'; g.fillText(d.name.toUpperCase(), x, y - em * 1.4); g.globalAlpha = 1;
-    }
+    // Icons first (their boxes are remembered), then names in whatever free place is nearest.
+    const taken = [], box = (x, y, hw, hh) => taken.push([x - hw, y - hh, x + hw, y + hh]);
+    const cover = (x, y, hw, hh) => { let n = 0; for (const t of taken) n += Math.max(0, Math.min(x + hw, t[2]) - Math.max(x - hw, t[0])) * Math.max(0, Math.min(y + hh, t[3]) - Math.max(y - hh, t[1])); return n; };
+    const icon = (p, size, color, glyph) => { const [x, y] = toScreen(p.x, p.z); blip(g, x, y, size, color, glyph); box(x, y, size * 0.62, size * 0.62); };
+    const marks = [];
     for (const l of map.LANDMARKS) {
-      if (!ICON[l.id]) continue;
       const [x, y] = toScreen(l.x, l.z);
-      g.fillStyle = C.ink; g.beginPath(); g.arc(x, y, em * 0.75, 0, TAU); g.fill(); g.fillStyle = '#e8d4b0'; drawGlyph(g, ICON[l.id], x, y, em);
+      if (x < -em * 4 || y < -em * 2 || x > w + em * 4 || y > h + em * 2) continue;
+      if (ICON[l.id]) { g.fillStyle = C.ink; g.beginPath(); g.arc(x, y, em * 0.75, 0, TAU); g.fill(); g.fillStyle = '#e8d4b0'; drawGlyph(g, ICON[l.id], x, y, em); box(x, y, em * 0.75, em * 0.75); }
+      marks.push({ l, x, y });
     }
     const sv = map.SERVICES;
-    for (const q of stations) { const [x, y] = toScreen(q.x, q.z); blip(g, x, y, em * 1.5, KIND.station.color, 'train'); }
-    for (const q of sv.hospitals) { const [x, y] = toScreen(q.x, q.z); blip(g, x, y, em * 1.3, KIND.hospital.color, 'cross'); }
-    for (const q of sv.policeStations) { const [x, y] = toScreen(q.x, q.z); blip(g, x, y, em * 1.3, KIND.police.color, 'shield'); }
-    for (const m of [...G.markers].filter((q) => q.blip).sort((a, b) => (a.fixed ? 0 : 1) - (b.fixed ? 0 : 1))) { const k = KIND[m.kind] || KIND.objective, [x, y] = toScreen(m.x, m.z); blip(g, x, y, em * (m.fixed && m.kind !== 'mission' ? 1.4 : 1.8), m.color || k.color, m.glyph || k.glyph); }
+    for (const q of stations) icon(q, em * 1.5, KIND.station.color, 'train');
+    for (const q of sv.hospitals) icon(q, em * 1.3, KIND.hospital.color, 'cross');
+    for (const q of sv.policeStations) icon(q, em * 1.3, KIND.police.color, 'shield');
+    for (const m of [...G.markers].filter((q) => q.blip).sort((a, b) => (a.fixed ? 0 : 1) - (b.fixed ? 0 : 1))) { const k = KIND[m.kind] || KIND.objective; icon(m, em * (m.fixed && m.kind !== 'mission' ? 1.4 : 1.8), m.color || k.color, m.glyph || k.glyph); }
+    { const [x, y] = toScreen(G.player.pos.x, G.player.pos.z); box(x, y, em, em); }
+    // must: draw in the least covered place even when none is free.
+    const name = (text, x, y, size, weight, fill, halo, spots, must) => {
+      g.font = `${weight} ${size}px ${FONT}`;
+      const hw = g.measureText(text).width / 2 + size * 0.2, hh = size * 0.62;
+      let best = null, bs = Infinity;
+      for (const [dx, dy] of spots(hw, hh)) { const n = cover(x + dx, y + dy, hw, hh); if (n < bs - 0.01) { bs = n; best = [x + dx, y + dy]; } if (!n) break; }
+      if (bs > (must ? Infinity : hw * hh * 0.1)) return;
+      g.lineJoin = 'round'; g.lineWidth = size * 0.32; g.strokeStyle = halo; g.strokeText(text, best[0], best[1]); g.fillStyle = fill; g.fillText(text, best[0], best[1]);
+      box(best[0], best[1], hw, hh);
+    };
+    const around = (r) => () => { const o = [[0, 0]]; for (const k of [1, 2, 3, 4, 5.5, 7]) for (let i = 0; i < 8; i++) o.push([Math.sin(i * 0.785) * r * k * 1.5, -Math.cos(i * 0.785) * r * k]); return o; };
+    for (const d of map.DISTRICTS) { const [x, y] = toScreen(d.x, d.z); name(d.name.toUpperCase(), x, y - em * 1.4, em * 1.25, 700, '#ffe9bd', '#17121f', around(em * 0.9), true); }
+    const beside = (hw, hh) => [[em + hw, 0], [-em - hw, 0], [0, em * 0.95 + hh], [0, -em * 0.95 - hh], [em + hw, hh * 1.6], [-em - hw, hh * 1.6], [em + hw, -hh * 1.6], [-em - hw, -hh * 1.6]];
+    marks.sort((a, b) => (ICON[b.l.id] ? 1 : 0) - (ICON[a.l.id] ? 1 : 0));
+    for (const { l, x, y } of marks) if (l.name) name(l.name, x, y, em * 0.92, 600, '#d9c6e8', '#17121f', beside, false);
     const [x, y] = toScreen(G.player.pos.x, G.player.pos.z);
     arrow(g, x, y, G.player.heading, em);
   }

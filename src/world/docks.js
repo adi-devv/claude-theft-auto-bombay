@@ -141,9 +141,13 @@ export function buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }) {
   const berth = (kind, x, z, turn, hb, hl) => { const g = edgeGeo(x, z); g.at(x, SEA, z, turn).flood(0); SHIPS[kind](g, R); colliders.addBox(x, z, hb, hl, 0, { y0: -6, y1: 14, tag: 'ship' }); };
   berth('box', 573, -528, 0, 10, 64); berth('bulk', 572.5, -735, 0, 9.5, 58); berth('box', 573, -960, Math.PI, 10, 64);
 
+  // Port offices and grain stores close the view east of the Town Hall: no open sea behind its steps.
+  { const Q = G.rng.stream('offices'); for (let z = -34; z < 66; z += 17) { const x = 312 + Q.range(-1.5, 1.5), hx = 8.1, hz = 8, H = Q.range(21, 30); if (!F.isLand(x + hx + 2, z - hz) || !F.isLand(x + hx + 2, z + hz) || F.overlaps(x, z, hx, hz, 0, 0.5) || F.outerDist(x - hx, z) < 1) continue; const lay = Q.pick(['sash', 'archwin', 'sash', 'grille']), col = Q.pick(['#b7a583', '#a99a80', '#c2ae88', '#9d8f7a']), sd = Q.int(0, 255);
+    for (const g of [nearGeo(x, z), farGeo(x, z)]) { g.at(x, Y, z, 0).flood(0).mat(lay, col, { seed: sd, lit: 0.3 }).ring([[hx, -hz], [-hx, -hz], [-hx, hz], [hx, hz]], 0, H, 4, 4.2); g.mat('plain', '#d6c8a8'); for (const y of [4.2, H - 0.5]) g.box(-hx - 0.4, y, -hz - 0.4, hx + 0.4, y + 0.5, hz + 0.4, 4, { bottom: true }); g.mat('tiles', '#ffffff').hip(-hx, -hz, hx, hz, H, 3.2, null, 3, 0.4); }
+    colliders.addBox(x, z, hx, hz, 0, { y1: H, tag: 'building' }); F.claim(x, z, hx + 0.4, hz + 0.4, 0, 'office'); out.masses.push({ x, z, hx, hz, h: H, heading: 0, landmark: true }); } }
   // ---- Naval dockyard: workshops, jib cranes, frigates ----
   const D = G.rng.stream('dockyard');
   for (let x = 214, i = 0; x < 312; x += 30, i++) for (let z = 445, j = 0; z > 0; j++) { const hz = [19, 26, 15][(i + j) % 3], k = ['sawtooth', 'godown', 'transit', 'godown'][(i + j * 3) % 4]; shed(k, x, z - hz, 8.5, hz, D.pick(cols[k])); z -= hz * 2 + 15; }
-  for (const [z, t] of [[52, 1.2], [128, 2.0], [214, 1.0], [300, 1.7], [392, 1.3]]) { const g = edgeGeo(324, z); g.at(324, 0.12, z, 0).flood(0); jib(g, D.pick(['#7f8a8e', '#b8862a', '#5f7480']), t); colliders.addBox(324, z, 3.4, 3.4, 0, { y1: 12, tag: 'crane' }); F.claim(324, z, 4, 4, 0, 'crane'); beacon(324 + Math.sin(t) * 17, 29.4, z - Math.cos(t) * 17); }
-  berth('navy', 347, 100, 0, 7, 56); berth('navy', 346.5, 246, 0, 7, 56); berth('bulk', 349, 400, Math.PI, 9.5, 58);
+  for (const [z, t] of [[52, 1.2], [128, 2.0], [214, 1.0]]) { const g = edgeGeo(324, z); g.at(324, 0.12, z, 0).flood(0); jib(g, D.pick(['#7f8a8e', '#b8862a', '#5f7480']), t); colliders.addBox(324, z, 3.4, 3.4, 0, { y1: 12, tag: 'crane' }); F.claim(324, z, 4, 4, 0, 'crane'); beacon(324 + Math.sin(t) * 17, 29.4, z - Math.cos(t) * 17); }
+  berth('navy', 347, 100, 0, 7, 56); berth('navy', 346.5, 246, 0, 7, 56); berth('navy', 346.5, 392, Math.PI, 7, 56);
 }
