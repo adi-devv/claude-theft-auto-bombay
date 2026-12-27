@@ -1008,3 +1008,153 @@ prove each fix.
   requests to other builders.
 - A fix counts only when you have seen it in a screenshot or telemetry from the running game.
 - Never regress: rerun your own suite before reporting and say how many scenarios pass.
+
+## 16. Round 6 brief
+
+Round 5 scored 3/4/3/5/5/5/4 = 4.1 (round 4: 5.0). The mean FELL. Two causes were ours:
+northbound Marine Drive gridlocks near the Veer Nariman Road junction (mission 2 fails for the
+scripted driver on two of three seeds), and frames lean harder on resolution scaling. Read
+`captures/round-5/CRITIC.md` (the whole report) and `captures/round-5/NOTES.md` before you
+start, and open the screenshots it names for your area. This round is very likely the last:
+leave nothing half-wired. A smaller thing finished and seen working beats a larger thing
+that is not.
+
+### 16.1 Tasks, worst first within each builder
+
+Ownership is as in §14/§15 with ONE change for this round: `src/ai/trains.js` belongs to
+VEHICLES, not LIFE.
+
+**LIFE** (`src/ai/*` except `crowd.js` and `trains.js`; `harness/scenarios/life.json`)
+1. Gridlock. Reproduce the Marine Drive jam (`driven-m2/en-route-2.png`, `driven-m2/end.png`,
+   `driven-m2-seed7/end.png`: all four northbound lanes stopped near the Veer Nariman Road
+   junction for minutes, mission seeds 1 and 7, time 20, about 170 s and 480 s into the
+   mission). Fix the cause, then add a safety net: no vehicle within 150 m of the player sits
+   still longer than 15 s unless at a red signal (off-camera ones may be removed; on-camera
+   ones change lane, reverse out or reroute). Add a `soak-marine-vn` scenario that gates it.
+   `soak-regal` must pass (nothing waits over 8 s).
+2. After a scare the street comes back: `traffic-gunfire` passes (over 40% moving at 25 s);
+   abandoned cars are re-entered or cleared off-camera.
+3. Five stars must look like five stars (`wanted-5/stars-5.png`, `chase-5.png`,
+   `wanted-lethal-5/lethal-5.png`): marked police cars with lit beacons and a visible
+   roadblock in frame, not civilian-looking vans.
+4. Autorickshaws stay (the user asked for them) but become a clearly smaller share of
+   traffic than kaali-peeli taxis: at most one vehicle in eight.
+5. Simulation cost: `noon-cst` spends 32.7 ms CPU at p95. Find the cost and cut it.
+Do not loosen any existing assertion.
+
+**VEHICLES** (`src/vehicles/*`, `src/ai/trains.js` this round; `drive.json`)
+1. Local trains (critic defect 6): coaches get closed sides with windows and open doorways,
+   and a modelled interior (bench seats, grab handles, ceiling fans, floor texture); the
+   seated and standing rider views (`people-train/riding.png`, `seated.png`) must look like
+   a Bombay local. Keep rides working (`trains`, `people-train`, `c4-train-window-*`).
+2. Headlights bleach 30 m of road to white at night (`driven-m3/en-route-0.png`,
+   `lm-ballard-night/ballard.png`): headlight pools with falloff. Agree nothing with LOOK:
+   you fix what the vehicle lights emit; LOOK fixes exposure.
+3. Damage reads as dark scribbles (`driven-m1/en-route-2.png`, `wanted-3/chase-3.png`):
+   dents, scuffed paint, cracked glass that look like metal and glass.
+4. Felled lamps stop glowing; props that lose collision also disappear or fall (ask CITY/LOOK
+   only through your report: do it with what `G.vehicleSys.street` already controls).
+5. Braking distance differs by class; the `fromKmh: 0` brake trace is fixed; parked
+   two-wheelers near the camera are real models, not boxes, if they are yours.
+
+**LOOK** (`src/render/*`, `src/combat/fx.js`, `src/world/landmarks*.js`, `src/world/lm-*.js`;
+`render.json`, `landmarks.json`)
+1. Night exposure (critic defect 4): no bleached road, no blown-out lamp rectangles, no
+   pure-white unshaded strips (`play-police-siren/siren-a.png`, `driven-yacht/en-route-2.png`),
+   maidan grass not pitch black (`lm-university-night/university.png`).
+2. USER REQUEST: iconic buildings carry the lettering the real ones carry, modelled or
+   drawn on the facade where the real one has it and readable from the street: the Town
+   Hall / Asiatic Society library, the terminus name on CST, Churchgate station, the
+   municipal corporation building, Crawford Market, the High Court, the University, the
+   Gateway's inscription panel, the art-deco cinemas' vertical signs, the museum and the
+   gallery at Kala Ghoda. Public landmark names are fine; every business stays fictional.
+3. The Queen's Necklace reads as a bright, evenly spaced lamp chain reflected in the bay
+   (`view-marine-drive-necklace/necklace.png`).
+4. Ballard stone at the right texel scale (`view-ballard/ballard.png`); Town Hall roof;
+   `landmarks: no plot for causeway_block` fixed; softer explosion and visible tracers.
+5. Render headroom: `play-drive-rain` should hold scale 0.9 or better.
+6. Indoors (see 16.2): when `G.world.interiors?.inside` is set, no rain, lightning, fog or
+   sea haze is drawn, and exposure suits a lit room at any hour.
+
+**CITY** (`src/world/*` except landmarks/lm-*/mapdata/roadnet; `world.json`)
+1. USER REQUEST: walk-in interiors (contract in 16.2). Four rooms, in this order: an Irani
+   café (fictional name; bentwood chairs, marble tables, mirrors, glass jars, a counter),
+   the Asiatic Library reading room (long tables, shelves, busts, tall windows), the museum
+   at Kala Ghoda (plinths, cases, a few exhibits with plaques), the aquarium on Marine Drive
+   (tanks with fish that move). Finish and verify one before starting the next. The zoo is
+   outside the map; the aquarium stands in for it.
+2. Trees and grass (critic defect 5): leaf canopies that take scene lighting, no
+   cross-hatching or neon green; grass that does not shimmer (`c5-azad`, `view-flora`,
+   `c2-oval`).
+3. Filler buildings at night (`c5-shops-3am`, `small-hours`): windows that are not blurry
+   paint, no blank grey walls; the near-black slab across the paving at the Flora Fountain
+   spawn (`r-tracers/tracers.png`) removed; rail corridor dressed (`w-rail`).
+4. If budget remains: the straight north and south map edges.
+
+**PEOPLE** (`src/player/*`, `src/camera/*`, `src/ai/crowd.js`; `people.json`)
+1. Faces and hands at close range (critic defect 2: `people-lineup/face-woman.png`,
+   `faces-close.png`, `hand.png`, `r-close-day/face.png`): clean, symmetric face shape,
+   eyes that look forward, separate fingers that can close round a grip.
+2. Combat and arrest (critic defect 7): cover is a crouch below the roofline; both hands
+   grip the weapon; a punched or shot person reacts and falls loosely; the arrest pose is
+   hands on head or behind the back with an officer beside (`combat-cover/*`,
+   `combat-punch/contact.png`, `people-aim/rifle-side.png`, `busted/nabbed.png`).
+3. Indoors (see 16.2): while `G.world.interiors?.inside` is set the camera stays inside
+   its bounds (closer, slightly higher, no clipping through walls); seated patrons at
+   `inside.seats` if the room supplies them.
+
+**PLAY** (`src/combat/*` except fx.js, `src/missions/*`, `src/ui/*`, `src/audio/*`;
+`play.json`)
+1. Do not make any existing mission harder. All 15 `driven-*` runs must pass once LIFE's
+   jam is fixed; if a seed fails for a reason of yours, cut opposition.
+2. USER REQUEST: a character story. Exactly ONE playable main character (the existing
+   taxi driver; keep his name). Named supporting cast with a line of biography each, shown
+   on a "People" page in the pause menu and introduced by short title cards. The story is
+   original and about Bombay: no character, mission or line from any existing game or film.
+   Add at least two new main missions that continue the story after mission 5, built from
+   the stage machinery that already works, each with a `mission-` scenario and one
+   `driven-` seed that passes.
+3. USER REQUEST: more side missions: at least three new kinds beyond fares and races (for
+   example a tiffin round against the clock, a sightseeing fare that names landmarks as you
+   pass them, a night ferry run), startable from markers on the map.
+4. USER REQUEST: music with plenty of options: at least eight procedural radio stations of
+   clearly different genres (all generated in code, original; no existing tune), a station
+   picker, next/previous keys, an off position, the station name on the HUD.
+5. Indoors (see 16.2): on `interior:enter` show the room's name, hide the road name, quieten
+   street sound; show `inside.plaques` text when the player stands at one; sell food at
+   `inside.counter` with the existing shop UI.
+6. HUD bugs from the critic's smaller list (road name three times, wrong district on a
+   train, "Job done" ticket covering a third of the screen while driving).
+
+### 16.2 Interiors contract (CITY owns it; everyone else only reads it)
+
+- `G.world.interiors = { list, inside, enter(id), exit() }`.
+- `list`: `[{ id, name, door: {x, z, heading}, kind }]` (doors are on the real buildings).
+- `inside`: `null` on the street, otherwise `{ id, name, bounds: {minX, maxX, minZ, maxZ,
+  floorY, ceilY}, counter?: {x, z}, plaques?: [{x, z, title, text}], seats?: [{x, y, z,
+  heading}] }`.
+- Events: `interior:enter` and `interior:exit` with `{ id, name }`.
+- CITY makes the rooms work with NO help from anyone: its own lighting that looks right at
+  any hour and in rain, its own door prompt and fade, colliders, and exit. Entry is refused
+  with a toast while the player is wanted. Rooms may sit anywhere out of sight (for example
+  far below the map) as long as nothing of the street shows through.
+- Every reader guards with `G.world.interiors?.inside` and must work when it is absent.
+- URL parameter `inside=<id>` starts the player in that room (CITY implements; harness
+  scenarios use it).
+
+### 16.3 Rules (unchanged from §15.2 except the numbers)
+
+- Edit only your own files. Anything you need from another builder goes in your report.
+- Scratch folder: `C:/Users/aadit/AppData/Local/Temp/claude/s/070319333733/scratchpad/R6/<BUILDER>/`. Harness output: `--out captures/tmp-<builder>6`
+  (path relative to the project root; never `cd` into it; never run `run.mjs --help`).
+- Six builders share one laptop. Run only your own suite, and prefer `--only <substring>`
+  for the scenarios you are working on. Runs use the GTX 1650 by default.
+- A feature counts only when you have seen it working in a harness screenshot that you
+  opened and looked at (960×540). Add scenarios with assertions for everything new.
+- Never loosen an existing assertion. Budgets: 600 draw calls, 1.5 M triangles, 40 shader
+  programs, load 8 s, zero console errors.
+- No commits, no pushes, no subagents, no downloads. Everything generated in code.
+- HARD token budget: 230,000. There is NO second pass this round. At 190,000 stop adding,
+  make sure your suite passes and the game boots, and report.
+- Report in at most 250 words: what is done and seen working (name the screenshots), what
+  is not done, suite pass count, new API, requests for other builders.
