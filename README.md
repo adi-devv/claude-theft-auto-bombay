@@ -5,15 +5,15 @@ Marine Drive to the Gateway of India, Churchgate to Crawford Market — running 
 browser on Three.js/WebGL. Every model, texture, sound and animation is generated in code;
 nothing is downloaded at runtime.
 
-> **Status: round 6.** The whole game is playable: the city and its landmarks, nearly thirty
+> **Status: round 7 (final).** The whole game is playable: the city and its landmarks, nearly thirty
 > vehicle models including supercars and boats, each with its own engine sound, on-foot movement
 > and combat with eight weapons, hidden stashes and loot from fallen gunmen, people you can talk
 > to, dense traffic, vendors, police and a five-star wanted level, seven story missions with
 > on-screen guidance and retry, fares, races, shops, rooms you can walk into (café, library,
 > museum, aquarium), local trains and a metro you can ride, street props that break, a full day
 > and night with monsoon storms, HUD, square minimap and full map, ten radio stations and
-> saving. Known faults: the last two story missions are hard without health regeneration, and
-> police rarely ram. It is still far
+> saving. Known faults: traffic is slow to return after gunfire, and the camera is cramped in
+> train coaches and narrow lanes. It is still far
 > from the commercial bar it is judged against. Each round an independent critic scores it and
 > the next round fixes that critic's list; scores and usage per round are in
 > [ROUNDS.md](ROUNDS.md).

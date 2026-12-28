@@ -136,6 +136,7 @@ time. The title stays "SoBo Nights" unless the user picks an original one.
 | 4 | 4 | 4 | 4 | 5 | 6 | 6 | 6 | 5.0 |
 | 5 | 3 | 4 | 3 | 5 | 5 | 5 | 4 | 4.1 |
 | 6 | 3 | 3 | 2 | 4 | 5 | 4 | 4 | 3.6 |
+| 7 | 4 | 4 | 3 | 5 | 6 | 3 | 5 | 4.3 |
 
 Round 0 has no game to judge, so no critic ran.
 
@@ -150,6 +151,7 @@ Round 0 has no game to judge, so no critic ran.
 | 4 | 6 (281,711 + 317,907 + 310,342 + 125,940 + 351,903 + 285,160 = 1,672,963; VEHICLES' 125,940 probably understates it) | 1 (348,470) | 2,021,433 | 7,930,314 |
 | 5 | 6 (PEOPLE 326,867 + PLAY 545,574 + LOOK 332,026 + CITY 127,355 + VEHICLES 256,818 + LIFE 559,176 = 2,147,816; PLAY and LIFE include a second pass each, and resumed runs and CITY's figure probably understate it) | 1 (279,027) | 2,426,843 | 10,357,157 |
 | 6 | 16 (PEOPLE 251,626 + CITY 262,831 + 213,864 + 191,640 + LOOK 281,040 + PLAY 300,768 + VEHICLES 278,140 + LIFE 292,055 + 240,258 + SOUND 299,134 + TRANSIT 310,920 + CARS 254,790 + GUIDE 306,668 + ARMS 340,577 + SOCIAL 268,203 + BALANCE 293,931 = 4,386,445; ten of them built features the user asked for during the round) | 1 (290,474) | 4,676,919 | 15,034,076 |
+| 7 | 4 (VIEW 337,442 + PEOPLE 330,211 + LOOK 343,108 + LIFE 312,308 = 1,323,069) | 1 (251,953) | 1,575,022 | 16,609,098 |
 
 Subagent token counts are the figures each subagent run reports back. The orchestrator
 (Fable 5.2) is not a subagent; its own spend is not metered per round by any tool it can
@@ -1162,3 +1164,60 @@ metro concourse (`on-foot/sprint.png`) are real.
   and the four new suites 130 of 130; `on-foot` passes and its shots are on the test pad
   again. Seen: the camera clear of the café counter (`cam7-cafe`), an auto driver with a
   face (`p7-face-auto-driver`), a punch that lands on the jaw (`p7-punch/contact`).
+
+### Round 7 result
+
+Scored capture on the integrated GPU: 495 scenarios, 493 pass (`captures/round-7/NOTES.md`).
+Failures: `traffic-gunfire` (the street has not come back to life 25 s after shots; it passed
+last round, so the traffic changes regressed it) and `indoor-ui` (the scenario cannot find
+the room-name element after the HUD rework). 21 of 21 driven mission runs pass (20 of 21 last
+round). Peak 535 draw calls, 38 programs, **triangles back under budget: peak 1.29 M**
+(1.56 M last round). **The frame-time and load columns of this packet are not trustworthy:**
+the laptop was in use during the run and the browser capped at 72 Hz, so 148 of 241
+real-time rows read as missing the target and the median load reads 8.2 s; two slow rows
+re-measured straight afterwards ran at twice the frame rate. The same build on the GTX
+loads in 6.9 s (6.7 s last round).
+
+Critic (Fable 5.2, fresh, 110 screenshots, 251,953 tokens; full report in
+`captures/round-7/CRITIC.md`):
+
+| | Graphics | Driving | On-foot | City life | Authenticity | Performance | Bugs | Mean |
+|---|---|---|---|---|---|---|---|---|
+| Round 6 | 3 | 3 | 2 | 4 | 5 | 4 | 4 | 3.6 |
+| Round 7 | 4 | 4 | 3 | 5 | 6 | 3 | 5 | 4.3 |
+
+**The mean rose by 0.7: this round closed some of the gap.**
+
+Critic's top 10, worst first: (1) 148 of 241 real-time rows miss 60 fps, rain driving 29 fps; (2) people are mannequins up close: painted faces, mitten hands, cloned police; (3) infill buildings are boxes with one tiled texture and flat windows; (4) the player has one stiff idle pose, no rain reaction, upright cover; (5) police chases end in interpenetrating gridlock with the player boxed in; (6) traffic never resumes after gunfire; (7) the indoor HUD shows no room name; (8) the sea is flat and banded with pillar-length lamp reflections; (9) one cardboard tree model and flat grass repeated everywhere; (10) autos everywhere, a Ferris wheel at Chowpatty, a straight Horniman Circle, a box-fronted train.
+
+Usage: 4 builders (1,323,069 tokens) and one critic (251,953) = 1,575,022; project
+total 16,609,098.
+
+## Final report (28 Dec 2026)
+
+The run stops here: weekly usage reached the 80% stop the user set, after round 7 of a
+permitted 8. The PC is left on at the user's request.
+
+- **State of the build.** `main` is the round 7 build, tagged `round-7`, a working game at
+  every tagged commit. Run it with `node server.mjs` and open <http://localhost:5173>.
+- **What exists.** A compressed South Bombay from Nariman Point and Chowpatty to the Gateway
+  and Crawford Market with its named landmarks lettered; nearly thirty vehicle types with
+  their own handling and engine sounds; walking, sprinting, cover, eight weapons, hidden
+  stashes and looting; people you can talk to, bribe and haggle with; traffic with signals,
+  vendors, cricket, boats, local trains and a metro you can ride; rooms you can enter; a
+  five-star wanted system; seven story missions with guidance and retry, side jobs, fares and
+  races; day, night, rain and storm; a square minimap, full map, ten radio stations, pause
+  menu and saving.
+- **Scores by round** (mean of seven, a new critic each round): 4.3, 3.9, 5.1, 5.0, 4.1, 3.6,
+  4.3. The brief said the AAA bar would not be reached, and it was not; the rounds that
+  added the most features (5 and 6) scored lowest, and the rounds spent only on the critic's
+  list (3 and 7) are the ones to compare them with.
+- **Known defects at the stop.** `traffic-gunfire` and `indoor-ui` fail; the camera in a
+  train coach still hides up to half the player and side walls in narrow lanes still fill
+  more than a tenth of the frame; the Girgaon backdrop and the rail embankment are still
+  crude; the sedan's headlight beam is short; four or five stars can pin a passive driver
+  for good; nobody has listened to the audio; performance on an idle integrated GPU was not
+  re-measured for the whole packet this round.
+- **Not done from the user's requests.** Taxi rides as a passenger, pedestrian subways, a CST
+  concourse, line names on the map, scissor doors, a vada pav visible in the hand.
+- **Usage.** 16,609,098 subagent tokens over seven rounds (table above).
