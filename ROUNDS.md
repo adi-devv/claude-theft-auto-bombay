@@ -1221,3 +1221,24 @@ permitted 8. The PC is left on at the user's request.
 - **Not done from the user's requests.** Taxi rides as a passenger, pedestrian subways, a CST
   concourse, line names on the map, scissor doors, a vada pav visible in the hand.
 - **Usage.** 16,609,098 subagent tokens over seven rounds (table above).
+
+## Round 8 — resumed at the user's word: frame rate, people, buildings, chases (28 Dec 2026)
+
+### Round 8 log (weekly limit 80% at launch)
+
+The user lifted the 80% stop ("u may start again but dont hv more than 6 subagents at once").
+This is the last permitted round, so the "Final report" above is superseded by the one that
+will follow this round. Four Opus 5.6 builders, one pass each, hard budget 240k tokens, each
+given a subset of round 7's critic list and nothing else:
+
+- RENDER (`src/render`, the sea): critic #1 frame rate on integrated graphics, rain driving;
+  #8 flat banded sea and pillar-length reflections.
+- PEOPLE (`src/player`, crowd and body code): #2 mannequin faces, mitten hands, cloned
+  police; #4 one stiff idle, no rain reaction, upright cover.
+- CITY (`src/world`, train front): #3 boxy infill buildings with flat windows; #9 one tree
+  model and flat grass; #10 Horniman Circle, the Chowpatty Ferris wheel, the train's front.
+- LIFE (police, traffic, two HUD files): #5 chases ending in interpenetrating gridlock;
+  #6 `traffic-gunfire`; #7 `indoor-ui`.
+
+Decision: four builders rather than the six allowed, because the rounds with the most
+builders working in one tree are the rounds that scored worst.
