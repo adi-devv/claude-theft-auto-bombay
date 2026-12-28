@@ -5,6 +5,7 @@ import * as MAP from './mapdata.js';
 
 export const LANE_W = 3.3;
 export const KERB_H = 0.15;
+const WIDE_1 = 3.75; // a road with one lane each way: 7.5 m kerb to kerb, taken from its footpaths
 export const RING_W = 7.5; // roundabout circulating carriageway width
 const KIND = {
   avenue: { speed: 60, median: 1.2, footpath: 4.5 },
@@ -56,17 +57,17 @@ export function buildRoadnet(map = MAP) {
       const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)];
       pts[i].heading = headingOf(q.x - p.x, q.z - p.z);
     }
-    const median = def.median ?? k.median;
+    const median = def.median ?? k.median, laneW = def.laneW ?? (def.lanes === 1 ? WIDE_1 : LANE_W), trim = def.lanes === 1 && !def.laneW ? WIDE_1 - LANE_W : 0;
     const road = {
       id: def.id, name: def.name, a: def.a, b: def.b, kind: def.kind, lanes: def.lanes, oneway: false,
       speed: (def.speed ?? k.speed) / 3.6, speedKmh: def.speed ?? k.speed,
-      median, half: def.lanes * LANE_W + median / 2, width: 0, footpath: def.footpath ?? k.footpath, footL: 0, footR: 0,
+      median, laneW, half: def.lanes * laneW + median / 2, width: 0, footpath: (def.footpath ?? k.footpath) - trim, footL: 0, footR: 0,
       arcade: !!def.arcade, seaSide: def.seaSide || null, bridge: def.bridge || null,
       pts, length: pts[pts.length - 1].s, sA: 0, sB: 0, index: roads.length,
     };
     road.width = road.half * 2;
     // Footpath widths per side (L = left of A→B). A sea-side promenade is wider.
-    road.footL = road.seaSide === 'left' && def.promenade ? def.promenade : road.footpath;
+    road.footL = road.seaSide === 'left' && def.promenade ? def.promenade - trim : road.footpath;
     road.footR = road.seaSide === 'right' && def.promenade ? def.promenade : road.footpath;
     roads.push(road);
     byId.set(road.id, road);
@@ -156,7 +157,7 @@ export function buildRoadnet(map = MAP) {
 
   // Signed lateral offset from the centreline; + is right of A→B. Lane 0 is kerbside.
   function laneOffset(road, dir, lane) {
-    const off = road.median / 2 + (road.lanes - 0.5 - lane) * LANE_W;
+    const off = road.median / 2 + (road.lanes - 0.5 - lane) * road.laneW;
     return dir > 0 ? -off : off;
   }
 

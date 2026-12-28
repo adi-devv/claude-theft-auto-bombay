@@ -34,7 +34,7 @@ const PAINTS = {
 export default function create(G) {
   let R = null, street = null, rescue = null, nextId = 1;
   const rng = G.rng.stream('vehicles'), fxr = G.rng.stream('vehicle-fx');
-  const env = { groundY: (x, z) => G.world.groundY(x, z), surface: (x, z) => G.world.surface(x, z), wet: 0 };
+  const env = { groundY: (x, z) => G.world.groundY(x, z), surface: (x, z) => G.world.surface(x, z), hill: G.world.map.hillY, wet: 0 };
   const col = new THREE.Color();
   const emit = (kind, x, y, z, o) => G.render?.particles?.emit?.(kind, x, y, z, o);
   const nearCam = (v, r) => { const c = G.camera.position; return (v.pos.x - c.x) ** 2 + (v.pos.z - c.z) ** 2 < r * r; };

@@ -3,6 +3,7 @@
 // lit-window chance and floodlight level. Local space: +X right, +Y up, front faces −Z.
 import * as THREE from 'three';
 import { LAYERS as L } from './textures.js';
+import { hillY } from './mapdata.js';
 
 const grow = (a, n) => { const b = new a.constructor(n); b.set(a); return b; };
 const _c = new THREE.Color();
@@ -244,6 +245,7 @@ export class Geo {
   build() {
     if (!this.v) return null;
     // Views, not copies: the arrays go to the GPU once and are dropped.
+    for (let i = 0, e = this.v * 3; i < e; i += 3) if (this.p[i] < -765) this.p[i + 1] += hillY(this.p[i], this.p[i + 2]);
     const g = new THREE.BufferGeometry(), n = this.v, p = this.p, B = (a, T) => new T(a.buffer, 0, n * 4), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     g.setAttribute('position', new THREE.BufferAttribute(p.subarray(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(B(this.nn, Int8Array), 4, true));

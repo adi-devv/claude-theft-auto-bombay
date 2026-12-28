@@ -16,6 +16,7 @@ import { planJetties, buildJetties } from './waterfront.js';
 import { buildDocks } from './docks.js';
 import { createShore } from './shore.js';
 import { createInteriors } from './interiors.js';
+import { buildHill } from './hill.js';
 
 const CH = 128;
 const NEAR = 225, HEAVY = 150; // metres from the camera to a chunk's edge where full detail switches on; dense chunks later
@@ -61,9 +62,9 @@ export default function create(G) {
       for (let i = 0; i < n; i++) { const x = ax + ((bx - ax) * (i + 0.5)) / n, z = az + ((bz - az) * (i + 0.5)) / n, l = L / n / 2; if (F.outerDist(x, z) < 1.2 || !map.isLand(x, z) || F.overlaps(x, z, 0.3, l, hd, 0.2)) continue; const r = F.railAt(x, z); if (r && r.d < r.half + 1) continue; const g = edgeGeo(x, z); g.at(x, 0, z, hd).flood(0).mat(layer, col, { seed: 6 }).box(-0.2, 0, -l, 0.2, h, l, 3, { front: false, back: false }); g.mat('plain', '#a59c8a').box(-0.3, h, -l, 0.3, h + 0.16, l, 3, { front: false, back: false, bottom: true }); g.box(-0.34, 0, -l - 0.3, 0.34, h + 0.45, -l + 0.3, 3); colliders.addBox(x, z, 0.3, l, hd, { y1: h, tag: 'wall' }); }
     };
     for (const z of map.ZONES) if (z.use === 'restricted') for (let i = 0; i < z.poly.length; i++) { const a = z.poly[i], b = z.poly[(i + 1) % z.poly.length]; run(a[0], a[1], b[0], b[1], 3.4, 'rustic', '#8a8172'); }
-    run(-820, -1046, 540, -1046, 3.6, 'plain', '#a89c86'); run(-168, 834, 176, 834, 3.6, 'plain', '#a89c86');
+    run(-1318, -1046, 540, -1046, 3.6, 'plain', '#a89c86'); run(-168, 834, 176, 834, 3.6, 'plain', '#a89c86');
     const B = W.bounds, cx = (B.minX + B.maxX) / 2, cz = (B.minZ + B.maxZ) / 2, hx = (B.maxX - B.minX) / 2 + 40, hz = (B.maxZ - B.minZ) / 2 + 20;
-    for (const [x, z, a, b] of [[cx, B.minZ - 9, hx, 2], [cx, B.maxZ + 9, hx, 2], [B.minX - 20, cz, 2, hz], [B.maxX + 34, cz, 2, hz]]) colliders.addBox(x, z, a, b, 0, { y0: -10, y1: 200, tag: 'edge' });
+    for (const [x, z, a, b] of [[cx, B.minZ - 9, hx, 2], [cx, B.maxZ + 9, hx, 2], [B.minX - 20, cz, 2, hz], [B.maxX + 34, cz, 2, hz], [-880, 85, 2, 780], [-1125, -694, 247, 2]]) colliders.addBox(x, z, a, b, 0, { y0: -10, y1: 200, tag: 'edge' });
   }
 
   function medians() {
@@ -101,6 +102,9 @@ export default function create(G) {
     async init() {
       let t = performance.now(); const lap = (k) => { const n = performance.now(); stats.ms[k] = Math.round(n - t); t = n; };
       G.scene.add(group);
+      // What stands on Malabar Hill is laid out at street level and lifted by the lie of the land.
+      const addBox = colliders.addBox, addCircle = colliders.addCircle, addGlow = G.render?.addGlow, lift = (x, z, o) => { const y = map.hillY(x, z); return y ? { ...o, y0: (o?.y0 ?? 0) > 0.6 ? o.y0 + y : o?.y0 ?? 0, y1: (o?.y1 ?? 30) + y } : o; };
+      colliders.addBox = (x, z, hx, hz, rot, o) => addBox.call(colliders, x, z, hx, hz, rot, lift(x, z, o)); colliders.addCircle = (x, z, r, o) => addCircle.call(colliders, x, z, r, lift(x, z, o)); if (addGlow) G.render.addGlow = (x, y, z, ...a) => addGlow.call(G.render, x, y + map.hillY(x, z), z, ...a);
       F = createField(G); lap('field');
       const tex = createFacadeTextures(noiseTex.image.data), painted = tex.ready; city = cityMaterial(tex.facA, tex.facB); lap('textures'); await pause();
       for (const l of map.LANDMARKS) if (!l.backdrop && l.id === 'wankhede') { for (let a = 0; a < 4; a++) F.claim(l.x, l.z, 57, 24, (a * Math.PI) / 4, l.id); } else if (!l.backdrop && l.id !== 'flora_fountain') F.claim(l.x, l.z, l.w / 2 + 2, l.d / 2 + 3, (l.heading * Math.PI) / 180, l.id);
@@ -119,14 +123,14 @@ export default function create(G) {
       });
       W.landmarks = L.records; for (const m of L.masses) out.masses.push({ ...m, landmark: true }); out.landmarkSigns = [...L.signs, ...out.landmarkSigns0]; lap('landmarks'); await pause();
 
-      const bl = createBuildings(G, F, nearGeo, farGeo, out, (x, z, fn) => { chunk(x, z).todo.push(fn); }); bl.streets(); lap('streets'); await pause(); buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }); bl.blocks(); walls(); bl.beyond(); rooms = createInteriors(G, nearGeo); rooms.place(); stats.buildings = bl.count; lap('blocks'); await pause();
+      const bl = createBuildings(G, F, nearGeo, farGeo, out, (x, z, fn) => { chunk(x, z).todo.push(fn); }); bl.streets(); lap('streets'); await pause(); buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }); bl.blocks(); walls(); bl.beyond(); const hillGeo = new Geo(), towerGeo = new Geo(), hillCars = buildHill(G, F, hillGeo, towerGeo, out); for (const [g, name] of [[hillGeo, 'hill'], [towerGeo, 'lm:aasmaan']]) { stats.nearTris += g.tris; const m = mesh(build(g), { cast: true, name }); shed(m); m.layers.enable(SHADOW_LAYER); } stats.tower = out.towerTop + map.HILL_TOP; W.estates = map.ESTATES; rooms = createInteriors(G, nearGeo); rooms.place(); stats.buildings = bl.count; lap('blocks'); await pause();
       for (const c of chunks.values()) {
         c.cx = (c.i + 0.5) * CH; c.cz = (c.j + 0.5) * CH; stats.farTris += c.far.tris;
         const f = build(c.far); c.detail = !!(c.near.v || c.todo.length); if (!c.detail) c.near = null; c.far = f && mesh(f, { name: 'far' }); if (f) c.shadow = mesh(f, { shadowOnly: true, name: 'shadow' });
       }
       for (const g of bigEdge.values()) { const b = build(g); if (b) shed(mesh(b, { name: 'edge' })); } lap('mesh'); await pause();
 
-      props = createProps(G, F, group, out); const { lamps } = props.build(); lap('props');
+      props = createProps(G, F, group, out); const { lamps } = props.build(); W.spawnPoints.parking.push(...hillCars); lap('props');
       for (const l of L.lamps) { lamps.push({ x: l.x, z: l.z, c: 0xfff0dc, p: 2.2, y: 30 }); G.render?.addGlow?.(l.x, l.y, l.z, 0xfff4e0, 6, { intensity: 1.5, street: true }); }
       for (const b of [...out.beacons, ...L.beacons]) G.render?.addGlow?.(b.x, b.y, b.z, 0xff2010, 1.6, { intensity: 0.9, street: true });
       bakeLight({ lamps, shopGlow: out.shopGlow, masses: out.masses, treeAt: out.treeAt }); lap('bake');
@@ -136,12 +140,13 @@ export default function create(G) {
       const slope = (x, z) => x < -545 && z < -735 && z > -1012;
       const platform = (x, z) => { for (const f of out.platforms) { const y = f(x, z); if (y !== null) return y; } return null; };
       W.surface = (x, z) => { const s = surf(x, z); if (s !== 'road' && s !== 'footpath' && (out.jets.inside(x, z) || platform(x, z) !== null)) return 'plaza'; return s === 'water' && ((slope(x, z) && beachY(G, x, z) > -0.7) || (shore.inside(x, z) && shore.height(x, z) > -1.2 && shore.height(x, z) !== null)) ? 'sand' : s; };
-      W.groundY = (x, z) => out.jets.inside(x, z) ? out.jets.top : platform(x, z) ?? (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z));
+      W.groundY = (x, z) => out.jets.inside(x, z) ? out.jets.top : platform(x, z) ?? (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z) + (x < -765 ? map.hillY(x, z) : 0));
       rooms.open();
       W.landmark = (id) => W.landmarks.find((l) => l.id === id) || null;
       for (const [x, z] of [[252, 510], [262, 560], [250, 600], [274, 535], [286, 590], [246, 640], [268, 660], [300, 560]]) W.spawnPoints.boats.push({ x, z, heading: G.rng.at('boat', x, z).range(-0.6, 0.6) + 0.3 });
       stats.count = { lamps: lamps.length, signs: out.signs.length, vendors: W.spawnPoints.vendors.length, parking: W.spawnPoints.parking.length, trees: out.treeAt.length, dressed: out.dressed?.placed };
       out.signs = out.shopGlow = out.tetrapods = null;
+      colliders.addBox = addBox; colliders.addCircle = addCircle; if (addGlow) G.render.addGlow = addGlow;
       await painted; lap('tiles');
     },
 

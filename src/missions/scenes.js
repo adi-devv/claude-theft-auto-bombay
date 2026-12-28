@@ -5,6 +5,7 @@
 //   play(spec) → handle, talk({ who, lines, choice?, onEnd? }) → handle, banter(lines), skip(), active
 //   shot = { dur?, cam?, actors?, lines?, choice?, sfx?, fade? } as in the round 8 brief. More:
 //   cam left out        coverage by itself: a two-shot, then over the listener's shoulder, line by line
+//   cam.keep            stay on the listener (else over/close shots turn to whoever speaks)
 //   cam.at              also 'close:<actor>' and 'out:<actor>' (their car from outside)
 //   actor.seat          a seat number in the player's vehicle; actor.at.y a height of its own
 //   shot.if             plays only if this id was chosen earlier in the scene
@@ -213,9 +214,17 @@ export function createScenes(G) {
     if (!b || (run.i === 0 && run.line <= 0) || run.line % 5 === 4) return { at: `two:${A[0].who},${(other(A[0]) || A[1]).who}`, move: 'push' };
     return { at: `over:${b.who}`, look: s.who, move: 'push' };
   }
+  // A shot over a shoulder turns round when the listener answers. `cam.keep` holds it on the one who listens.
+  function turned(cam) {
+    const m = /^(over|close):([^,]+)/.exec(typeof cam.at === 'string' ? cam.at : ''), s = run.actors.get(run.speaker); if (!m || !s || cam.keep) return cam;
+    const a = actorNamed(m[2].trim()), b = m[1] === 'close' ? a : typeof cam.look === 'string' ? actorNamed(cam.look) : other(a);
+    return !b || b === s ? cam : m[1] === 'close' ? { ...cam, at: `close:${s.who}`, look: undefined } : { ...cam, at: `over:${b.who}`, look: s.who };
+  }
   function frame(cam) {
-    run.cam = cam; const list = setups(cam); let best = list[0], bs = -9;
-    for (let k = 0; k < list.length && bs < 0.9; k++) {
+    run.cam = cam; const list = setups(cam); let best = list[0], bs = -9, near = typeof cam.at === 'object';
+    for (let k = 0; bs < 0.9; k++) {
+      // No room for the shot asked for: come in closer.
+      if (k === list.length) { if (bs > 0.7 || near) break; near = true; const a = lead(), b = other(a); if (b) for (let i = 0; i < 8; i++) list.push(S.two(a, b, i)); for (let i = 0; i < 7; i++) list.push(S.close(a, i)); }
       const o = list[k](rig); let s = (o.free ? 1 : G.cameraSys?.sight?.(o) ?? 1) - k * 0.012;
       if (!o.free) for (const a of run.actors.values()) if (a.seat === null && Math.hypot(a.head.x - o.ex, a.head.z - o.ez) < 0.4) s -= 1;
       if (s > bs) { bs = s; best = list[k]; }
@@ -284,13 +293,14 @@ export function createScenes(G) {
     hush(); if (s.sfx) G.audio?.play?.(s.sfx, {});
     r.coverNow = !s.cam; r.setDur = r.dur;
     if (L.length) speak(0);
-    if (s.cam) frame(s.cam); else if (!L.length) frame(cover());
+    if (s.cam) frame(turned(s.cam)); else if (!L.length) frame(cover());
     if (s.fade === 'in') view.fade = 1;
   }
   function speak(n) {
     const r = run, l = r.shot.lines[n]; r.line = n; r.lineT = 0; r.lineDur = lineTime(l[1]); r.speaker = keyOf(l[0]);
     view.who = nameOf(l[0]); view.line = l[1]; view.color = colorOf(l[0]);
     if (r.coverNow) { r.setDur = r.lineDur; frame(cover()); }
+    else if (n) { const c = turned(r.shot.cam); if (c.at !== run.cam.at || c.look !== run.cam.look) { r.setDur = r.lineDur; frame(c); } }
   }
   // Passers-by keep out of the picture; the people the actors play are put away meanwhile.
   function hush() {

@@ -694,7 +694,7 @@
      "settle": 550
     },
     {
-     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { if (G.scenes.state.choosing) G.scenes.choose(0); S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
      "as": "end-m1_delivery"
     },
     {
@@ -706,7 +706,7 @@
      "settle": 550
     },
     {
-     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { if (G.scenes.state.choosing) G.scenes.choose(0); S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
      "as": "end-m2_chase"
     },
     {
@@ -718,7 +718,7 @@
      "settle": 550
     },
     {
-     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { if (G.scenes.state.choosing) G.scenes.choose(0); S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
      "as": "end-m3_tail"
     },
     {
@@ -730,7 +730,7 @@
      "settle": 550
     },
     {
-     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { if (G.scenes.state.choosing) G.scenes.choose(0); S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
      "as": "end-m4_heist"
     },
     {
@@ -742,7 +742,7 @@
      "settle": 550
     },
     {
-     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { if (G.scenes.state.choosing) G.scenes.choose(0); S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
      "as": "end-m5_finale"
     },
     {
@@ -754,7 +754,7 @@
      "settle": 550
     },
     {
-     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { if (G.scenes.state.choosing) G.scenes.choose(0); S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
      "as": "end-m6_maproom"
     },
     {
@@ -766,7 +766,7 @@
      "settle": 550
     },
     {
-     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { if (G.scenes.state.choosing) G.scenes.choose(0); S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
      "as": "end-m7_ice"
     },
     {

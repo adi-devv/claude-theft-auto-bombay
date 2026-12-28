@@ -1364,3 +1364,16 @@ drivable. (2) The tower is an original design under an invented name, "Aasmaan H
 with an invented owner: the real Antilia is a living person's home (and stands north of the
 map), and crime missions will be set there, so neither its name nor its exact design is
 used.
+
+- SEASONS reported (tokens not given in its notice): `seasons8` 25/25. A game day is 24
+  real minutes (kept). Fixed: weather never changed in normal play; the moon never rose or
+  set. Summer, monsoon, October heat and winter differ in sun (noon 82°, 84°, 50°), sky,
+  grass, trees, sea, mist and stars; wet spells 48% in July, about 0% in April and
+  December; a month is two game days; date and season saved and shown in "Tonight". Old
+  `time=`/`weather=` URLs render byte-identical. Failing: smoke `boot-default` under 20 fps
+  twice on the loaded machine (seasons showed no added cost in alternating runs). Peak 39
+  programs. Weak: smoky spray, heat haze is colour only, moon path not seen in a
+  screenshot. New `src/core/season.js`; `G.time.solar` for sun position, `G.time.clock`
+  for opening hours.
+- MAPUI (Opus 5.6) started in the freed slot: minimal, elegant minimap and full map, no
+  lights or glow.

@@ -213,7 +213,7 @@ function groundSamples(v, env, fx, fz, rx, rz, full) {
     // Four contact points even for 2–3 wheels: keeps pitch and roll well defined.
     const x = i % 2 ? -s.hx * 0.8 : s.hx * 0.8, z = i < 2 ? s.zF : s.zR;
     const px = P.x + rx * x - fx * z, pz = P.z + rz * x - fz * z;
-    const y = env.groundY(px, pz), old = v.gy[i];
+    const y = env.groundY(px, pz), e = env.hill ? env.hill(px, pz) : 0, E = (v.ge ||= [e, e, e, e]), old = v.gy[i] + e - E[i]; E[i] = e; // a slope is not a kerb
     if (y - old > 0.09 && y - old < 0.6 && Math.abs(v.speed) > 1) { // mounting a kerb
       const k = 1 - 0.035 * s.kerb; v.vel.x *= k; v.vel.z *= k;
       v.vy += Math.min(1.1, 0.055 * Math.abs(v.speed)) * s.kerb * 0.8;
@@ -235,9 +235,10 @@ function groundSamples(v, env, fx, fz, rx, rz, full) {
 }
 
 function bodyMotion(v, s, dt, ay, ax) {
-  // Heave on the springs, falling freely when the ground drops away.
+  // Heave on the springs, falling freely when the ground drops away. On a hill the springs ride the grade.
+  const E = v.ge, grade = E && (E[0] || E[2]) ? ((E[0] + E[1] - E[2] - E[3]) / 2 / s.wheelbase) * v.speed : 0;
   const d = v.gyMean - v.y;
-  let acc = 260 * d - 22 * v.vy; if (acc < -G9) acc = -G9; if (acc > 120) acc = 120;
+  let acc = 260 * d - 22 * (v.vy - grade); if (acc < -G9) acc = -G9; if (acc > 120) acc = 120;
   v.vy += acc * dt; v.y += v.vy * dt;
   v.airborne = d < -0.22;
   v.pos.y = v.y;

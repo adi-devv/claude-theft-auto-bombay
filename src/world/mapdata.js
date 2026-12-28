@@ -4,7 +4,7 @@
 // Owner: core. Roads and nodes are the contract every system shares — do not move them
 // inside a round.
 
-export const BOUNDS = { minX: -860, maxX: 520, minZ: -1040, maxZ: 830 };
+export const BOUNDS = { minX: -1350, maxX: 520, minZ: -1040, maxZ: 830 };
 
 // kind: 'signal' (traffic lights) | 'junction' (give way) | 'roundabout' (clockwise) | 'end'
 // r: for roundabouts, the outer radius of the circulating carriageway.
@@ -58,6 +58,9 @@ export const NODES = {
   causeway_mid:   { x: 52, z: 642, kind: 'signal' },
   causeway_s:     { x: 62, z: 748, kind: 'signal', name: 'Colaba Market' },
   wode_s:         { x: -72, z: 746, kind: 'junction' },
+  // Malabar Hill (round 8)
+  mh_low:         { x: -1005, z: -985, kind: 'junction', name: 'Malabar Hill' },
+  mh_w:           { x: -1262, z: -905, kind: 'junction', name: 'Ridge Road' },
 };
 
 // lanes = lanes per direction. kind sets defaults in roadnet.js:
@@ -137,6 +140,10 @@ export const ROADS = [
   { id: 'ab1', name: 'Arthur Bunder Road', a: 'causeway_s', b: 'apollo_s', lanes: 1, kind: 'lane' },
   { id: 'wd1', name: 'Wodehouse Road', a: 'mc_cooperage', b: 'wode_s', via: [[-100, 540]], lanes: 1, kind: 'street' },
   { id: 'wd2', name: 'Colaba Market Road', a: 'wode_s', b: 'causeway_s', lanes: 1, kind: 'lane' },
+  // ---- Malabar Hill: up from Chowpatty, then a loop round the top ----
+  { id: 'wk1', name: 'Walkeshwar Road', a: 'md_chowpatty', b: 'mh_low', via: [[-698, -965], [-752, -1023], [-870, -1021]], lanes: 2, kind: 'street' },
+  { id: 'mh1', name: 'Ridge Road', a: 'mh_low', b: 'mh_w', via: [[-1070, -968], [-1180, -972]], lanes: 1, laneW: 4.5, kind: 'street' },
+  { id: 'mh2', name: 'Mount Pleasant Road', a: 'mh_low', b: 'mh_w', via: [[-1012, -905], [-1060, -838], [-1160, -822], [-1235, -848]], lanes: 1, laneW: 4.5, kind: 'street' },
 ];
 
 // Land outline, clockwise from the north-west. The Back Bay (west) coast is generated
@@ -151,7 +158,10 @@ export const LAND = [
   [-504, 3], [-502, -42], [-501, -86], [-501, -149], [-503, -194], [-505, -239], [-507, -284],
   [-508, -329], [-509, -374], [-510, -420], [-510, -465], [-508, -511], [-506, -556], [-503, -601],
   [-500, -646], [-504, -675], [-512, -715], [-529, -749], [-551, -784], [-612, -792], [-690, -828],
-  [-770, -898], [-815, -968], [-830, -1010],
+  [-770, -898], [-815, -968], [-834, -1000],
+  // Malabar Hill
+  [-868, -988], [-920, -955], [-965, -880], [-985, -800], [-1030, -748], [-1110, -728], [-1210, -732],
+  [-1290, -765], [-1325, -840], [-1332, -940], [-1318, -1040], [-1270, -1096], [-1100, -1112], [-900, -1108],
 ];
 
 // Named ground areas. poly = [x,z] list; circle = { x, z, r }.
@@ -185,6 +195,8 @@ export const ZONES = [
     poly: [[-330, -165], [-272, -165], [-282, -470], [-330, -470]] },
   { id: 'wankhede', name: 'Wankhede Stadium', surface: 'plaza', use: 'stadium',
     circle: { x: -396, z: -330, r: 58 } },
+  { id: 'malabar_hill', name: 'Malabar Hill', surface: 'grass', use: 'hill',
+    poly: [[-790, -1012], [-834, -1003], [-869, -991], [-922, -957], [-967, -881], [-987, -801], [-1031, -750], [-1110, -731], [-1210, -735], [-1288, -767], [-1322, -841], [-1329, -940], [-1315, -1039], [-1269, -1093], [-1100, -1108], [-900, -1104], [-790, -1097]] },
 ];
 
 // Rail lines. y is track height at each point: the Western line drops into a walled cutting
@@ -297,6 +309,37 @@ export const PLACES = {
   'taj':            { x: 160, z: 610, heading: 300, name: 'Taj Seafront' },
 };
 
+// Malabar Hill: seven walled mansions and one private tower. (x, z) = centre of the compound,
+// heading = the way its gate faces (degrees), hx / hz = half its width and depth. Everything else
+// is worked out below, in world coordinates, headings in degrees:
+//   gate   middle of the open gateway on the wall line (heading: looking in)
+//   drive  where a car stands on the driveway just inside (heading: looking in)
+//   porch  under the porch, at the foot of the front door
+//   door   the front door marker (heading: looking at the house)
+//   garden middle of the lawn; walkable
+//   garage where the family's car is parked, nose to the drive
+//   gx     the gateway's offset along the front wall, in the compound's own frame
+const estate = (id, name, family, style, x, z, heading, hx, hz, L) => {
+  const h = (heading * Math.PI) / 180, c = Math.cos(h), s = Math.sin(h), back = heading + 180, r = (v) => Math.round(v * 100) / 100;
+  const at = (lx, lz, face) => ({ x: r(x + lx * c - lz * s), z: r(z + lx * s + lz * c), heading: r(face % 360) });
+  const gx = L.gx ?? -hx + 7.5;
+  return { id, name, family, style, x, z, heading, hx, hz, gx, front: L.front, doorX: 4,
+    gate: at(gx, -hz, back), drive: at(gx, -hz + 8, back), porch: at(4, L.front - 3.6, back), door: at(4, L.front - 1.7, back),
+    garden: at(L.garden[0], L.garden[1], heading), garage: at(L.gx ? -28 : gx, L.gx ? 6 : 9.4, heading) };
+};
+export const ESTATES = [
+  estate('aasmaan', 'Aasmaan House', 'Rajvansh', 'tower', -1125.4, -924.3, 7.8, 36, 38, { gx: -14, front: -4, garden: [25, 24] }),
+  estate('mansion_1', 'Kadamba', 'Sorabji', 'bungalow', -1061.6, -1007, 169.6, 25, 27, { front: 0, garden: [10, -15] }),
+  estate('mansion_2', 'Sagar Mahal', 'Khatau', 'deco', -1127.5, -1012.4, 186.3, 28, 28, { front: 0, garden: [12, -15] }),
+  estate('mansion_3', 'Neelgiri Lodge', 'Pinto', 'lodge', -1200.5, -1004.4, 156.4, 27, 27, { front: 0, garden: [11, -14] }),
+  estate('mansion_4', 'Villa Meher', 'Dastur', 'ziggurat', -1214.3, -878.2, 238, 20, 24, { front: 0, garden: [8, -13] }),
+  estate('mansion_5', 'Ten Cliff', 'Malhotra', 'modern', -1051.3, -900.7, 115.5, 22, 24, { front: 0, garden: [10, -13] }),
+  estate('mansion_6', 'Firdaus Bagh', 'Wadhwani', 'portico', -1096.4, -790, 350.8, 27, 25, { front: 0, garden: [11, -13] }),
+  estate('mansion_7', 'Samudra Kutir', 'Rane', 'terrace', -1177.9, -788.1, 8.2, 29, 25, { front: -2, garden: [12, -14] }),
+];
+for (const e of ESTATES) PLACES[e.id] = { x: e.gate.x + (e.gate.x - e.drive.x) * 0.3, z: e.gate.z + (e.gate.z - e.drive.z) * 0.3, heading: e.gate.heading, name: e.name };
+PLACES['malabar-hill'] = { x: -950, z: -1003, heading: 285, name: 'Malabar Hill' };
+
 // Respawn points and services. PLAY owns the gameplay; the positions are part of the map.
 export const SERVICES = {
   hospitals: [
@@ -317,6 +360,7 @@ export const DISTRICTS = [
   { id: 'nariman', name: 'Nariman Point', x: -510, z: 390 },
   { id: 'marine', name: 'Marine Drive', x: -430, z: -300 },
   { id: 'chowpatty', name: 'Girgaon Chowpatty', x: -640, z: -900 },
+  { id: 'malabar', name: 'Malabar Hill', x: -1130, z: -870 },
   { id: 'churchgate', name: 'Churchgate', x: -250, z: -100 },
   { id: 'fort', name: 'Fort', x: 110, z: -90 },
   { id: 'kalaghoda', name: 'Kala Ghoda', x: 70, z: 220 },
@@ -327,6 +371,26 @@ export const DISTRICTS = [
   { id: 'colaba', name: 'Colaba', x: 30, z: 620 },
   { id: 'apollo', name: 'Apollo Bunder', x: 170, z: 560 },
 ];
+
+// Height of the natural ground above the street level of the city: 0 everywhere but Malabar Hill,
+// which climbs from x = -765 to a level top and falls away in its last 16 m to the shore.
+export const HILL_TOP = 17;
+const HILL_SHORE = [[-834, -1000], [-868, -988], [-920, -955], [-965, -880], [-985, -800], [-1030, -748], [-1110, -728], [-1210, -732],
+  [-1290, -765], [-1325, -840], [-1332, -940], [-1318, -1040], [-1270, -1096], [-1100, -1112], [-900, -1108], [-830, -1100]];
+export function hillY(x, z) {
+  if (x > -765 || x < -1332 || z > -728 || z < -1112) return 0;
+  // Constant grade with a 28 m round at the foot and at the crest.
+  const L = 240, r = 28, g = HILL_TOP / (L - r), u = Math.min(L, -765 - x);
+  let y = u < r ? (g * u * u) / (2 * r) : u < L - r ? g * (u - r / 2) : HILL_TOP - (g * (L - u) * (L - u)) / (2 * r);
+  let d2 = 256;
+  for (let i = 0; i + 1 < HILL_SHORE.length; i++) {
+    const a = HILL_SHORE[i], b = HILL_SHORE[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+    let t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = x - a[0] - dx * t, ez = z - a[1] - dz * t; d2 = Math.min(d2, ex * ex + ez * ez);
+  }
+  if (d2 < 256) { if (x < -834 && !pointInPoly(x, z, LAND)) return 0; const q = Math.sqrt(d2) / 16; y *= q * q * (3 - 2 * q); }
+  return y;
+}
 
 export function pointInPoly(x, z, poly) {
   let inside = false;

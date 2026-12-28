@@ -193,10 +193,12 @@ export function portTrust(g, k, box, hw, hd) {
 // ---------- Malabar Hill (world coordinates) ----------
 // Spine from the mainland behind Chowpatty round to Raj Bhavan point: x, z, half-width on the
 // bay side, half-width on the ocean side, crest height.
-const SPINE = [[-640, -1290, 90, 220, 14], [-770, -1190, 88, 200, 27], [-880, -1110, 84, 180, 42], [-985, -1020, 98, 160, 54], [-1075, -915, 104, 150, 60], [-1150, -795, 100, 140, 58], [-1212, -670, 88, 120, 50], [-1262, -555, 70, 95, 38], [-1296, -460, 50, 64, 25], [-1318, -385, 26, 34, 12], [-1330, -340, 7, 8, 1]];
-export function malabar(g, l) {
-  const R = l.rng, n = SPINE.length - 1, cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-  const at = (t) => { const f = Math.max(0, Math.min(n - 1e-4, t * n)), i = Math.floor(f), u = f - i, q = (j) => SPINE[Math.max(0, Math.min(n, j))]; return [0, 1, 2, 3, 4].map((c) => cr(q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c], u)); };
+const SPINE = [[-1140, -668, 26, 40, 2], [-1158, -640, 70, 90, 20], [-1178, -605, 86, 112, 36], [-1205, -560, 88, 116, 44], [-1235, -505, 80, 105, 42], [-1262, -450, 70, 95, 36], [-1290, -390, 50, 64, 25], [-1312, -330, 26, 34, 12], [-1325, -290, 7, 8, 1]];
+const NORTH = [[-800, -1330, 60, 60, 12], [-930, -1300, 110, 100, 30], [-1070, -1285, 125, 110, 42], [-1210, -1280, 125, 110, 40], [-1330, -1250, 90, 90, 24], [-1420, -1220, 20, 24, 2]];
+export function malabar(g, l, SP = SPINE) {
+  if (SP === SPINE) malabar(g, l, NORTH);
+  const R = l.rng, n = SP.length - 1, cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  const at = (t) => { const f = Math.max(0, Math.min(n - 1e-4, t * n)), i = Math.floor(f), u = f - i, q = (j) => SP[Math.max(0, Math.min(n, j))]; return [0, 1, 2, 3, 4].map((c) => cr(q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c], u)); };
   // Point on the hill: t along the spine, s across (−1 bay shore … 1 ocean shore).
   const hill = (t, s) => {
     const p = at(t), a = at(t - 0.01), b = at(t + 0.01), dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
@@ -228,13 +230,14 @@ export function malabar(g, l) {
     g.pop();
   };
   const cols = ['#f4ecdc', '#e8dcc4', '#fff8ea', '#e2e2dc', '#f0d8b8', '#dfe4e2'], tall = ['modern', 'ribbon', 'modern', 'grid'];
-  for (let i = 0; i < 34; i++) put(0.12 + 0.60 * ((i + R.range(0.1, 0.9)) / 34), R.range(-0.42, 0.12), R.range(11, 17), R.range(10, 14), [30, 88, 44, 62, 24, 104, 50, 36, 74, 28, 58][(i * 4) % 11] * R.range(0.88, 1.12), R.pick(tall), R.pick(cols), 0.5);
+  for (let i = 0; i < (south ? 20 : 14); i++) put(0.12 + 0.60 * ((i + R.range(0.1, 0.9)) / 34), R.range(-0.42, 0.12), R.range(11, 17), R.range(10, 14), [30, 88, 44, 62, 24, 104, 50, 36, 74, 28, 58][(i * 4) % 11] * R.range(0.88, 1.12), R.pick(tall), R.pick(cols), 0.5);
+  const south = SP === SPINE;
   // Raj Bhavan: white bungalows with tiled roofs under the trees at the point, and the flag.
-  for (const [t, s, w] of [[0.86, -0.35, 26], [0.895, -0.3, 20], [0.925, -0.2, 16], [0.84, -0.7, 14]]) put(t, s, w, 12, 8, 'verandah', '#ffffff', 0.9, true);
-  for (let i = 0; i < 70; i++) put(R.range(0.08, 0.82), R.range(-0.84, -0.12), R.range(10, 20), R.range(9, 13), R.range(8, 18), R.pick(['deco', 'modern', 'verandah']), R.pick(cols), 0.55, R.chance(0.35));
-  { const p = hill(0.905, 0.05); g.push(p[0], p[1], p[2], 2.2); g.mat('metal', '#f4f4f0').cbox(0, 0, 0, 0.5, 26, 0.5, 3); ['#1d6b34', '#f2f0ea', '#e0741c'].forEach((c, i) => g.mat('smooth', c).box(0, 20.2 + i * 1.6, -0.05, 7, 21.8 + i * 1.6, 0.05, 3, { bottom: true })); g.pop(); }
+  if (south) for (const [t, s, w] of [[0.86, -0.35, 26], [0.895, -0.3, 20], [0.925, -0.2, 16], [0.84, -0.7, 14]]) put(t, s, w, 12, 8, 'verandah', '#ffffff', 0.9, true);
+  for (let i = 0; i < (south ? 40 : 24); i++) put(R.range(0.08, 0.82), R.range(-0.84, -0.12), R.range(10, 20), R.range(9, 13), R.range(8, 18), R.pick(['deco', 'modern', 'verandah']), R.pick(cols), 0.55, R.chance(0.35));
+  if (south) { const p = hill(0.905, 0.05); g.push(p[0], p[1], p[2], 2.2); g.mat('metal', '#f4f4f0').cbox(0, 0, 0, 0.5, 26, 0.5, 3); ['#1d6b34', '#f2f0ea', '#e0741c'].forEach((c, i) => g.mat('smooth', c).box(0, 20.2 + i * 1.6, -0.05, 7, 21.8 + i * 1.6, 0.05, 3, { bottom: true })); g.pop(); }
   // Walkeshwar temple: white curvilinear spire by the water.
-  { const p = hill(0.76, -0.86), y = p[1]; g.flood(0.9, 1).mat('smooth', '#fff8ea').lathe(p[0], p[2], [[5, y - 3], [5, y + 6], [4.6, y + 10], [3.4, y + 16], [1.8, y + 21], [1.4, y + 22], [2.0, y + 23], [0, y + 25.5]], 12, 6); g.flood(0); }
+  if (south) { const p = hill(0.76, -0.86), y = p[1]; g.flood(0.9, 1).mat('smooth', '#fff8ea').lathe(p[0], p[2], [[5, y - 3], [5, y + 6], [4.6, y + 10], [3.4, y + 16], [1.8, y + 21], [1.4, y + 22], [2.0, y + 23], [0, y + 25.5]], 12, 6); g.flood(0); }
   // Trees: overlapping crowns over the whole bay slope and crest.
   const greens = ['#3f5f2b', '#4b6f33', '#36532a', '#577a38', '#445f2e', '#2f4a27'], N = 5; // 15 triangles a crown: the hill is only ever seen from across the water
   const crown = (x, y, z, r, h) => {
@@ -243,9 +246,9 @@ export function malabar(g, l) {
     const c = g.vert(x, y + h, z, 0, 1, 0, x * 0.1, z * 0.1);
     for (let i = 0; i < N; i++) { const e = (i + 1) % N; const a = i0 + i, b = i0 + e; g.idx(a, b, b + N); g.idx(a, b + N, a + N); g.idx(a + N, b + N, c); }
   };
-  for (let i = 0; i < 1350; i++) { const t = Math.pow(R.next(), 0.9) * 0.985, s = R.range(-0.95, 0.3), p = hill(t, s); if (p[1] < 1.2 || (t < 0.13 && p[2] > -1100)) continue; const r = R.range(6.6, 11.6); crown(p[0], p[1] - 2, p[2], r, r * R.range(0.95, 1.3)); }
+  for (let i = 0; i < (south ? 760 : 420); i++) { const t = Math.pow(R.next(), 0.9) * 0.985, s = R.range(-0.95, 0.3), p = hill(t, s); if (p[1] < 1.2 || false) continue; const r = R.range(6.6, 11.6); crown(p[0], p[1] - 2, p[2], r, r * R.range(0.95, 1.3)); }
   // Walkeshwar Road: the necklace carries on along the foot of the hill.
-  for (let i = 0; i < 40; i++) { const p = hill(0.27 + (i / 40) * 0.6, -0.955), y = Math.max(5, p[1] + 5); g.mat('metal', '#4a4a48').box(p[0] - 0.15, p[1] - 3, p[2] - 0.15, p[0] + 0.15, y, p[2] + 0.15, 3); l.glow(p[0], y + 0.6, p[2], 0xffb060, 3.4, 1.1); }
+  if (south) for (let i = 0; i < 22; i++) { const p = hill(0.2 + (i / 22) * 0.68, -0.955), y = Math.max(5, p[1] + 5); g.mat('metal', '#4a4a48').box(p[0] - 0.15, p[1] - 3, p[2] - 0.15, p[0] + 0.15, y, p[2] + 0.15, 3); l.glow(p[0], y + 0.6, p[2], 0xffb060, 3.4, 1.1); }
 }
 
 // Lokmanya Tilak's statue at the head of Chowpatty beach.

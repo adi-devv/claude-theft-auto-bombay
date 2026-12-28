@@ -68,8 +68,8 @@ export function solarHour(h, rise, set) {
 // Chance of each kind of weather in one spell.
 export function weatherOdds(doy, hour) {
   const s = seasonOf(doy);
-  if (s === 'monsoon') { // eases in during June and out during September
-    const edge = doy < 176 || doy > 243, k = edge ? 0.75 : 1, rain = 0.36 * k, storm = 0.14 * k, clear = edge ? 0.2 : 0.08;
+  if (s === 'monsoon') { // eases in during June and out during September; every fourth spell is usually a dry gap
+    const edge = doy < 176 || doy > 243, k = (edge ? 0.75 : 1) * (Math.round(hour / SLOT_HOURS) % 4 === 3 ? 0.25 : 1.2), rain = 0.36 * k, storm = 0.14 * k, clear = edge ? 0.2 : 0.08;
     return { clear, haze: 1 - clear - rain - storm, rain, storm };
   }
   if (s === 'october') return { clear: 0.45, haze: 0.48, rain: 0.05, storm: 0.02 };

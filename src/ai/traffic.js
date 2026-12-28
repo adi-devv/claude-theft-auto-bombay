@@ -1419,7 +1419,7 @@ export function createTraffic(G, nav, VS) {
     const src = G.world.spawnPoints.parking || [];
     const r = G.rng.stream('parking');
     if (src.length) {
-      for (const p of src) if (r.chance(0.55)) parkedSlots.push({ x: p.x, z: p.z, heading: p.heading || 0, type: p.type || r.pick(['hatch', 'hatch', 'sedan', 'taxi', 'scooter', 'bike', 'suv', 'auto']), hex: r.pick(CAR_COLORS), veh: null, gone: false });
+      for (const p of src) if (r.chance(0.55) || p.always) parkedSlots.push({ x: p.x, z: p.z, heading: p.heading || 0, type: p.type || r.pick(['hatch', 'hatch', 'sedan', 'taxi', 'scooter', 'bike', 'suv', 'auto']), hex: r.pick(CAR_COLORS), veh: null, gone: false });
     } else {
       for (const road of net.roads) {
         if (road.kind === 'avenue' || road.arcade) continue;

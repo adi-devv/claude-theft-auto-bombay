@@ -1,6 +1,6 @@
 // Raster fields of the city: signed distance to roads and corridors, occupancy, building
 // heights. Everything that has to know "is this spot free?" asks here.
-export const RECT = { x0: -900, z0: -1140, x1: 600, z1: 960 };
+export const RECT = { x0: -1350, z0: -1140, x1: 600, z1: 960 };
 export const CELL = 1.5;
 export const NX = Math.round((RECT.x1 - RECT.x0) / CELL) + 1, NZ = Math.round((RECT.z1 - RECT.z0) / CELL) + 1;
 

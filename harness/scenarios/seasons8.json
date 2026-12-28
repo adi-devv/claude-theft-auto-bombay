@@ -146,6 +146,10 @@
      "msg": "roads are still wet after the rain stops"
     },
     {
+     "assert": "(()=>{let n=0,m=0;for(const q of L){n=q.rain>.05?n+1:0;m=Math.max(m,n)}return m<480})()",
+     "msg": "it never rains for eight hours without a break"
+    },
+    {
      "shot": "a-day-later"
     }
    ]
@@ -579,6 +583,43 @@
    ]
   },
   {
+   "name": "seasons8-surf-live",
+   "about": "The same swell in real time from the promenade, on a dry monsoon evening.",
+   "params": {
+    "pos": "marine-drive",
+    "season": "monsoon",
+    "weather": "haze",
+    "time": 18.4,
+    "cam": "-490,3.2,-150,350,-8,60"
+   },
+   "steps": [
+    {
+     "wait": 5000
+    },
+    {
+     "shot": "live-a"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "shot": "live-b"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "shot": "live-c"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "shot": "live-d"
+    }
+   ]
+  },
+  {
    "name": "seasons8-winter-stars",
    "about": "A clear winter night over the bay.",
    "params": {
@@ -698,6 +739,84 @@
     {
      "assert": "/25 December/.test(document.body.innerText)&&/Winter/i.test(document.body.innerText)",
      "msg": "the date and season are in the Tonight pane"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-cost-classic-1",
+   "about": "The opening scene with and without a season, in turn: what the season costs.",
+   "params": {
+    "time": 18.25,
+    "weather": "haze"
+   },
+   "steps": [
+    {
+     "wait": 4000
+    },
+    {
+     "perf": 6000,
+     "label": "perf"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-cost-season-1",
+   "about": "The opening scene with and without a season, in turn: what the season costs.",
+   "params": {},
+   "steps": [
+    {
+     "wait": 4000
+    },
+    {
+     "perf": 6000,
+     "label": "perf"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-cost-classic-2",
+   "about": "The opening scene with and without a season, in turn: what the season costs.",
+   "params": {
+    "time": 18.25,
+    "weather": "haze"
+   },
+   "steps": [
+    {
+     "wait": 4000
+    },
+    {
+     "perf": 6000,
+     "label": "perf"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-cost-season-2",
+   "about": "The opening scene with and without a season, in turn: what the season costs.",
+   "params": {},
+   "steps": [
+    {
+     "wait": 4000
+    },
+    {
+     "perf": 6000,
+     "label": "perf"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "budgets hold"
     }
    ]
   }

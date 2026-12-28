@@ -6,6 +6,7 @@ import { roadMaterial, footpathMaterial, groundMaterial, seaMaterial } from './m
 
 import { beyondEdge } from './buildings.js';
 
+import { hillY } from './mapdata.js';
 const KERB = 0.15;
 export const SEA_Y = -1.55;
 const CH = 380; // ground chunk size
@@ -27,6 +28,7 @@ class Chunks {
   }
   meshes(material, group, name) {
     for (const c of this.m.values()) {
+      { const p = c.pos.data; for (let i = 0; i < p.length; i += 3) if (p[i] < -765) p[i + 1] += hillY(p[i], p[i + 2]); }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(c.pos.data, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(c.nor.data, 4, true));
@@ -125,8 +127,8 @@ export function buildFootpaths(G, group, F, st = 1) {
   // Whole cells merge into the largest rectangles that fit.
   for (let j = 0; j < NZ - st; j += st) for (let i = 0; i < NX - st; i += st) {
     if (full[j * NX + i] !== 1) continue;
-    let w = st, h = st; while (w < 40 && full[j * NX + i + w] === 1) w += st;
-    grow: while (h < 40) { for (let k = 0; k < w; k += st) if (full[(j + h) * NX + i + k] !== 1) break grow; h += st; }
+    const cap = RECT.x0 + i * CELL < -766 ? 6 : 40; let w = st, h = st; while (w < cap && full[j * NX + i + w] === 1) w += st;
+    grow: while (h < cap) { for (let k = 0; k < w; k += st) if (full[(j + h) * NX + i + k] !== 1) break grow; h += st; }
     for (let a = 0; a < h; a += st) for (let b = 0; b < w; b += st) full[(j + a) * NX + i + b] = 2;
     const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + w * CELL, z1 = z0 + h * CELL;
     flat(C.get((x0 + x1) / 2, (z0 + z1) / 2), [[x0, z0, 2.2], [x1, z0, 2.2], [x1, z1, 2.2], [x0, z1, 2.2]]);
@@ -136,7 +138,7 @@ export function buildFootpaths(G, group, F, st = 1) {
 
 // Top-down surface map: r grass, g sand / beaten earth, b plaza, a = 1 − rail ballast.
 export function buildSplat(G, pitches) {
-  const { map } = G.world, W = 768, H = 1076, sx = W / (RECT.x1 - RECT.x0), sz = H / (RECT.z1 - RECT.z0);
+  const { map } = G.world, W = 998, H = 1076, sx = W / (RECT.x1 - RECT.x0), sz = H / (RECT.z1 - RECT.z0);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d', { willReadFrequently: true });
   const path = (poly) => { x.beginPath(); poly.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a - RECT.x0) * sx, (b - RECT.z0) * sz)); x.closePath(); };
@@ -203,8 +205,9 @@ export function buildLand(G, group, F, splat, shelf) {
   const done = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     if (use[j * nx + i] !== 1 || done[j * nx + i]) continue;
-    let w = 1; while (i + w < nx && w < 48 && use[j * nx + i + w] === 1 && !done[j * nx + i + w]) w++;
-    let h = 1; grow: while (j + h < nz && h < 48) { for (let k = 0; k < w; k++) if (use[(j + h) * nx + i + k] !== 1 || done[(j + h) * nx + i + k]) break grow; h++; }
+    const cap = RECT.x0 + i * S < -766 ? 4 : 48; // short enough to follow the hill
+    let w = 1; while (i + w < nx && w < cap && use[j * nx + i + w] === 1 && !done[j * nx + i + w]) w++;
+    let h = 1; grow: while (j + h < nz && h < cap) { for (let k = 0; k < w; k++) if (use[(j + h) * nx + i + k] !== 1 || done[(j + h) * nx + i + k]) break grow; h++; }
     for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) done[(j + a) * nx + i + b] = 1;
     quad(RECT.x0 + i * S, RECT.z0 + j * S, RECT.x0 + (i + w) * S, RECT.z0 + (j + h) * S);
   }
@@ -257,7 +260,7 @@ export function buildLand(G, group, F, splat, shelf) {
 }
 
 export function buildSea(G, group, shore, F) {
-  const { map } = G.world, W = 240, H = 336, d8 = new Uint8Array(W * H * 2), L = map.LAND, land = new Uint8Array(W * H), D = new Float32Array(W * H).fill(3600), cw = (RECT.x1 - RECT.x0) / W, ch = (RECT.z1 - RECT.z0) / H;
+  const { map } = G.world, W = 312, H = 336, d8 = new Uint8Array(W * H * 2), L = map.LAND, land = new Uint8Array(W * H), D = new Float32Array(W * H).fill(3600), cw = (RECT.x1 - RECT.x0) / W, ch = (RECT.z1 - RECT.z0) / H;
   // Squared distance to the coast, written outwards from each stretch of it up to 60 m.
   for (let a = 0, b = L.length - 1; a < L.length; b = a++) {
     const ax = L[b][0], az = L[b][1], dx = L[a][0] - ax, dz = L[a][1] - az, l2 = dx * dx + dz * dz || 1, lo = (v, o, c) => Math.max(0, Math.floor((v - 62 - o) / c)), hi = (v, o, c, n) => Math.min(n - 1, Math.ceil((v + 62 - o) / c));
