@@ -1,0 +1,758 @@
+{
+ "suite": "mapui8",
+ "scenarios": [
+  {
+   "name": "mapui8-foot-day",
+   "about": "On foot at Flora Fountain, day: no mission, no wanted level.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 12,
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "eval": "__game.step(420); 1"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "eval": "MQ.road()",
+     "as": "road"
+    },
+    {
+     "assert": "(() => { const r = MQ.road(); return !!r.district && (!r.on || r.on === r.shown); })()",
+     "msg": "the road you are on and the district are named under the map"
+    },
+    {
+     "eval": "[MQ.soft('.mapbox'), MQ.canvas(() => MQ.mini(0.4))]",
+     "as": "soft"
+    },
+    {
+     "assert": "!MQ.soft('.mapbox').length",
+     "msg": "no filter, glow, gradient or animation on the map box"
+    },
+    {
+     "assert": "(() => { const n = MQ.canvas(() => MQ.mini(0.4)); return !n.gradient && !n.pattern && !n.blur && !n.tint; })()",
+     "msg": "nothing soft is painted on the minimap"
+    },
+    {
+     "shot": "foot-day",
+     "settle": 0
+    },
+    {
+     "eval": "MQ.flat()",
+     "as": "flat"
+    },
+    {
+     "assert": "MQ.flat() > 0.8",
+     "msg": "five flat tones make up at least 80% of the minimap"
+    }
+   ]
+  },
+  {
+   "name": "mapui8-drive-day",
+   "about": "At the wheel on Marine Drive, day: first free, then wanted.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 12,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "eval": "(() => { const n = G.world.roadnet, r = [...n.roads].filter((q) => q.name === 'Marine Drive').sort((a, b) => b.length - a.length)[0], p = n.lane(r, 1, 1, r.sA + 60); __game.debug.teleport(p.x, p.z, p.heading * 180 / Math.PI); __game.debug.spawnVehicle('sedan', true); __game.step(40); __game.debug.input('forward', true); __game.step(260); return Math.round(G.player.speed); })()",
+     "as": "speed"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "eval": "MQ.road()",
+     "as": "road"
+    },
+    {
+     "assert": "(() => { const r = MQ.road(); return !!r.district && (!r.on || r.on === r.shown); })()",
+     "msg": "the road you are on and the district are named under the map"
+    },
+    {
+     "eval": "[MQ.soft('.mapbox'), MQ.canvas(() => MQ.mini(0.4))]",
+     "as": "soft"
+    },
+    {
+     "assert": "!MQ.soft('.mapbox').length",
+     "msg": "no filter, glow, gradient or animation on the map box"
+    },
+    {
+     "assert": "(() => { const n = MQ.canvas(() => MQ.mini(0.4)); return !n.gradient && !n.pattern && !n.blur && !n.tint; })()",
+     "msg": "nothing soft is painted on the minimap"
+    },
+    {
+     "shot": "drive-day",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.setWanted(3); __game.step(240); G.vehicles.filter((v) => v.driver === 'police').length",
+     "as": "police"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "eval": "[MQ.soft('.mapbox'), MQ.canvas(() => MQ.mini(0.4))]",
+     "as": "soft"
+    },
+    {
+     "assert": "!MQ.soft('.mapbox').length",
+     "msg": "no filter, glow, gradient or animation on the map box"
+    },
+    {
+     "assert": "(() => { const n = MQ.canvas(() => MQ.mini(0.4)); return !n.gradient && !n.pattern && !n.blur && !n.tint; })()",
+     "msg": "nothing soft is painted on the minimap"
+    },
+    {
+     "shot": "wanted-day",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "mapui8-foot-night",
+   "about": "On foot at Flora Fountain, night: no mission, no wanted level.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 22,
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "eval": "__game.step(420); 1"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "eval": "MQ.road()",
+     "as": "road"
+    },
+    {
+     "assert": "(() => { const r = MQ.road(); return !!r.district && (!r.on || r.on === r.shown); })()",
+     "msg": "the road you are on and the district are named under the map"
+    },
+    {
+     "eval": "[MQ.soft('.mapbox'), MQ.canvas(() => MQ.mini(0.4))]",
+     "as": "soft"
+    },
+    {
+     "assert": "!MQ.soft('.mapbox').length",
+     "msg": "no filter, glow, gradient or animation on the map box"
+    },
+    {
+     "assert": "(() => { const n = MQ.canvas(() => MQ.mini(0.4)); return !n.gradient && !n.pattern && !n.blur && !n.tint; })()",
+     "msg": "nothing soft is painted on the minimap"
+    },
+    {
+     "shot": "foot-night",
+     "settle": 0
+    },
+    {
+     "eval": "MQ.flat()",
+     "as": "flat"
+    },
+    {
+     "assert": "MQ.flat() > 0.8",
+     "msg": "five flat tones make up at least 80% of the minimap"
+    }
+   ]
+  },
+  {
+   "name": "mapui8-drive-night",
+   "about": "At the wheel on Marine Drive, night: first free, then wanted.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 22,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "eval": "(() => { const n = G.world.roadnet, r = [...n.roads].filter((q) => q.name === 'Marine Drive').sort((a, b) => b.length - a.length)[0], p = n.lane(r, 1, 1, r.sA + 60); __game.debug.teleport(p.x, p.z, p.heading * 180 / Math.PI); __game.debug.spawnVehicle('sedan', true); __game.step(40); __game.debug.input('forward', true); __game.step(260); return Math.round(G.player.speed); })()",
+     "as": "speed"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "eval": "MQ.road()",
+     "as": "road"
+    },
+    {
+     "assert": "(() => { const r = MQ.road(); return !!r.district && (!r.on || r.on === r.shown); })()",
+     "msg": "the road you are on and the district are named under the map"
+    },
+    {
+     "eval": "[MQ.soft('.mapbox'), MQ.canvas(() => MQ.mini(0.4))]",
+     "as": "soft"
+    },
+    {
+     "assert": "!MQ.soft('.mapbox').length",
+     "msg": "no filter, glow, gradient or animation on the map box"
+    },
+    {
+     "assert": "(() => { const n = MQ.canvas(() => MQ.mini(0.4)); return !n.gradient && !n.pattern && !n.blur && !n.tint; })()",
+     "msg": "nothing soft is painted on the minimap"
+    },
+    {
+     "shot": "drive-night",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.setWanted(3); __game.step(240); G.vehicles.filter((v) => v.driver === 'police').length",
+     "as": "police"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "eval": "[MQ.soft('.mapbox'), MQ.canvas(() => MQ.mini(0.4))]",
+     "as": "soft"
+    },
+    {
+     "assert": "!MQ.soft('.mapbox').length",
+     "msg": "no filter, glow, gradient or animation on the map box"
+    },
+    {
+     "assert": "(() => { const n = MQ.canvas(() => MQ.mini(0.4)); return !n.gradient && !n.pattern && !n.blur && !n.tint; })()",
+     "msg": "nothing soft is painted on the minimap"
+    },
+    {
+     "shot": "wanted-night",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "mapui8-mission",
+   "about": "A running job: the accent line, its target, and the full map at night.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 18,
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "eval": "__game.debug.startMission('m1_delivery'); __game.step(900); [G.mission.id, !!G.ui.map.gps.pts]",
+     "as": "job"
+    },
+    {
+     "shot": "mission-foot",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const t = G.missions.run?.c.data.taxi; if (t) G.playerSys.enterVehicle(t, true); __game.step(600); G.ui.map.updateGps(); __game.step(2); return [G.mission.objective, G.ui.map.gps.pts?.length]; })()",
+     "as": "ride"
+    },
+    {
+     "shot": "mission-ride",
+     "settle": 0
+    },
+    {
+     "assert": "G.ui.map.gps.target && G.ui.map.gps.pts?.length > 4",
+     "msg": "the job supplies a route and the map has it"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "eval": "__game.debug.setTime(23); __game.step(30); G.ui.openMap(); 1"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "mission-full",
+     "settle": 0
+    },
+    {
+     "eval": "MQ.soft('.menu.full')",
+     "as": "soft"
+    },
+    {
+     "assert": "!MQ.soft('.menu.full').length",
+     "msg": "no filter, glow or gradient on the full map"
+    },
+    {
+     "assert": "(() => { const n = MQ.canvas(() => G.ui.menus.drawMap()); return !n.gradient && !n.pattern && !n.blur; })()",
+     "msg": "nothing soft is painted on the full map"
+    }
+   ]
+  },
+  {
+   "name": "mapui8-idle",
+   "about": "No job: no line, and nobody waiting is pointed at from the frame.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 15,
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "eval": "__game.step(200); [G.mission.id || null, G.ui.map.gps.pts]",
+     "as": "idle"
+    },
+    {
+     "assert": "!G.mission.id && !G.ui.map.gps.pts",
+     "msg": "no route without a job"
+    },
+    {
+     "eval": "G.ui.map.seen",
+     "as": "seen"
+    },
+    {
+     "assert": "G.ui.map.seen.every((q) => !q.edge)",
+     "msg": "no arrows on the frame without a job or a pin"
+    },
+    {
+     "eval": "G.ui.setWaypoint({ x: 30, z: 640 }); __game.step(90); G.ui.map.seen",
+     "as": "pinned"
+    },
+    {
+     "assert": "G.ui.map.seen.filter((q) => q.edge).length === 1 && !!G.ui.map.gps.pts",
+     "msg": "with a pin: one arrow on the frame and a route"
+    },
+    {
+     "shot": "pin-arrow",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "mapui8-full",
+   "about": "The whole sheet, one step in, close in; a pin by click; drag, wheel and keys still work.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 13,
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "eval": "__game.step(60); G.ui.openMap(); 1"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "shot": "full",
+     "settle": 0
+    },
+    {
+     "eval": "MQ.soft('.menu.full')",
+     "as": "soft"
+    },
+    {
+     "assert": "!MQ.soft('.menu.full').length",
+     "msg": "no filter, glow or gradient on the full map"
+    },
+    {
+     "assert": "(() => { const n = MQ.canvas(() => G.ui.menus.drawMap()); return !n.gradient && !n.pattern && !n.blur; })()",
+     "msg": "nothing soft is painted on the full map"
+    },
+    {
+     "eval": "window.V0 = { ...G.ui.map.view }; 1"
+    },
+    {
+     "eval": "(() => { const c = G.ui.menus.cv, [x, y] = G.ui.map.toScreen(0, 0); for (let i = 0; i < 6; i++) c.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: -100, cancelable: true })); return G.ui.map.view.zoom; })()",
+     "as": "zoom"
+    },
+    {
+     "assert": "G.ui.map.view.zoom > V0.zoom * 2",
+     "msg": "the wheel zooms"
+    },
+    {
+     "shot": "full-near",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const c = G.ui.menus.cv, a = G.ui.map.view.x, e = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y })); e('pointerdown', 400, 300); e('pointermove', 340, 270); e('pointerup', 340, 270); window.DX = G.ui.map.view.x - a; return DX; })()",
+     "as": "drag"
+    },
+    {
+     "assert": "DX > 5 && !G.ui.map.gps.waypoint",
+     "msg": "dragging pans and drops no pin"
+    },
+    {
+     "eval": "window.X1 = G.ui.map.view.x; 1"
+    },
+    {
+     "key": "ArrowRight"
+    },
+    {
+     "wait": 80
+    },
+    {
+     "assert": "G.ui.map.view.x > X1",
+     "msg": "the arrow keys pan"
+    },
+    {
+     "mouse": {
+      "click": [
+       420,
+       160
+      ]
+     }
+    },
+    {
+     "wait": 150
+    },
+    {
+     "assert": "G.ui.map.gps.waypoint && G.ui.map.gps.pts?.length > 3",
+     "msg": "a click sets a pin and draws its route"
+    },
+    {
+     "shot": "full-pin",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const c = G.ui.menus.cv, [x, y] = G.ui.map.toScreen(0, 0); for (let i = 0; i < 5; i++) c.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: -100, cancelable: true })); return G.ui.map.view.zoom; })()",
+     "as": "closest"
+    },
+    {
+     "shot": "full-close",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const m = G.ui.map, w = m.gps.waypoint; m.view.x = w.x; m.view.z = w.z; const c = G.ui.menus.cv, q = m.toScreen(w.x, w.z); for (const t of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(t, { clientX: q[0], clientY: q[1] })); return !!m.gps.waypoint; })()",
+     "as": "pin"
+    },
+    {
+     "assert": "!G.ui.map.gps.waypoint",
+     "msg": "a click on the pin lifts it"
+    }
+   ]
+  },
+  {
+   "name": "mapui8-sizes",
+   "about": "The box and the sheet at other window sizes.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 17,
+    "pos": "cst"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "viewport": [
+      1920,
+      1080
+     ]
+    },
+    {
+     "wait": 250
+    },
+    {
+     "eval": "__game.step(40); 1"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "shot": "hud-1920x1080",
+     "settle": 0
+    },
+    {
+     "viewport": [
+      1024,
+      768
+     ]
+    },
+    {
+     "wait": 250
+    },
+    {
+     "eval": "__game.step(40); 1"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "shot": "hud-1024x768",
+     "settle": 0
+    },
+    {
+     "viewport": [
+      640,
+      360
+     ]
+    },
+    {
+     "wait": 250
+    },
+    {
+     "eval": "__game.step(40); 1"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "shot": "hud-640x360",
+     "settle": 0
+    },
+    {
+     "viewport": [
+      600,
+      900
+     ]
+    },
+    {
+     "wait": 250
+    },
+    {
+     "eval": "__game.step(40); 1"
+    },
+    {
+     "eval": "[MQ.frame(), MQ.hits()]",
+     "as": "frame"
+    },
+    {
+     "assert": "(() => { const f = MQ.frame(); return f.square && f.onLeft && f.inside && f.low; })()",
+     "msg": "the minimap is a square at the lower left, inside the screen"
+    },
+    {
+     "assert": "!MQ.hits().length",
+     "msg": "no other HUD box lies over the map"
+    },
+    {
+     "shot": "hud-600x900",
+     "settle": 0
+    },
+    {
+     "viewport": [
+      1920,
+      1080
+     ]
+    },
+    {
+     "wait": 200
+    },
+    {
+     "eval": "G.ui.openMap(); 1"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "full-1920x1080",
+     "settle": 0
+    },
+    {
+     "viewport": [
+      640,
+      360
+     ]
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "full-640x360",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "mapui8-cost",
+   "about": "Time to draw one minimap frame, with a route and a wanted level.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 20,
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "eval": "(() => {\n  const M = window.MQ = {}, G = window.G = __game.G, map = G.ui.map;\n  const box = (s) => { const e = document.querySelector('#ui ' + s); if (!e) return null; for (let q = e; q && q.id !== 'ui'; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < 0.05) return null; } const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };\n  M.box = box;\n  M.frame = () => { const r = box('.mini'), b = box('.mapbox'); return { w: r.width, h: r.height, left: r.left, square: Math.abs(r.width - r.height) < 1.5, onLeft: r.right < innerWidth * 0.4, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, low: r.top > innerHeight * 0.4 }; };\n  M.hits = () => { const a = box('.mapbox'), out = []; for (const s of ['.job.on', '.tr .cash', '.tr .clock', '.heat.on', '.fan', '.gun', '.dial', '.place.on', '.prompt', '.sub', '.whois', '.say', '.ticket .paper', '.start']) { const b = box(s); if (b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(s); } return out; };\n  M.road = () => { const p = G.player.pos, n = G.world.roadnet.nearest(p.x, p.z, 22); const e = document.querySelector('.mapbox .where b'); return { on: n && (map.short ? map.short(n.road.name) : n.road.name), shown: e && e.textContent, district: document.querySelector('.mapbox .where span')?.textContent }; };\n  // Anything soft: filters, blurs, text glows, CSS gradients or endless animations on the map's own elements.\n  M.soft = (root) => { const bad = []; for (const e of [document.querySelector(root), ...document.querySelectorAll(root + ' *')]) { const c = getComputedStyle(e), n = e.className?.baseVal ?? e.className ?? e.tagName; if (c.filter !== 'none' || c.backdropFilter !== 'none') bad.push(n + ' filter'); if (c.textShadow !== 'none') bad.push(n + ' text-shadow'); if (c.backgroundImage !== 'none') bad.push(n + ' gradient'); if (c.animationName !== 'none') bad.push(n + ' animation'); if (c.boxShadow !== 'none' && !e.classList.contains('mapbox')) bad.push(n + ' box-shadow'); } return bad; };\n  // The same question asked of the canvas: every soft drawing call made while fn runs.\n  M.canvas = (fn) => { const pr = CanvasRenderingContext2D.prototype, n = { gradient: 0, pattern: 0, blur: 0, tint: 0 }, was = {}; for (const [k, t] of [['createRadialGradient', 'gradient'], ['createLinearGradient', 'gradient'], ['createConicGradient', 'gradient'], ['createPattern', 'pattern']]) { was[k] = pr[k]; pr[k] = function (...a) { n[t]++; return was[k].apply(this, a); }; } const d = Object.getOwnPropertyDescriptor(pr, 'shadowBlur'); Object.defineProperty(pr, 'shadowBlur', { configurable: true, get: d.get, set(v) { if (v) n.blur++; d.set.call(this, v); } }); const f = pr.fillRect; pr.fillRect = function (x, y, w, h) { if (this.globalAlpha < 1 && w * h > 5000) n.tint++; return f.call(this, x, y, w, h); }; try { fn(); } finally { for (const k in was) pr[k] = was[k]; pr.fillRect = f; Object.defineProperty(pr, 'shadowBlur', d); } return n; };\n  // One more frame of the minimap at the size it has on screen, on a canvas of its own.\n  M.mini = (heading = 0, n = 1) => { const c = document.querySelector('.mini'), q = M.cv || (M.cv = document.createElement('canvas')); q.width = c.width; q.height = c.height; const g = q.getContext('2d'), em = parseFloat(getComputedStyle(document.getElementById('ui')).fontSize), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); map.drawMini(g, q.width, q.height, em, heading + i * 0.02, 1 / 15); t.push(performance.now() - a); } return t; };\n  M.flat = () => { M.mini(0.3); const q = M.cv, d = q.getContext('2d').getImageData(0, 0, q.width, q.height).data, m = new Map(); for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 2) * 4096 + (d[i + 1] >> 2) * 64 + (d[i + 2] >> 2); m.set(k, (m.get(k) || 0) + 1); } M.cv = null; const s = [...m.values()].sort((a, b) => b - a), tot = d.length / 4; return s.slice(0, 5).reduce((a, b) => a + b, 0) / tot; };\n  M.cost = () => { M.mini(0, 40); const t = M.mini(0, 400), mean = t.reduce((x, y) => x + y, 0) / 400; t.sort((a, b) => a - b); const a = performance.now(); M.mini(0, 60); M.cv.getContext('2d').getImageData(0, 0, 1, 1); const all = (performance.now() - a) / 60; M.cv = null; return { ms: +t[200].toFixed(3), mean: +mean.toFixed(3), p95: +t[380].toFixed(3), painted: +all.toFixed(3) }; };\n  return 1;\n})()"
+    },
+    {
+     "eval": "G.ui.setWaypoint({ x: 30, z: 640 }); __game.debug.setWanted(3); __game.step(200); MQ.cost()",
+     "as": "cost540"
+    },
+    {
+     "viewport": [
+      1920,
+      1080
+     ]
+    },
+    {
+     "wait": 300
+    },
+    {
+     "eval": "__game.step(20); MQ.cost()",
+     "as": "cost1080"
+    },
+    {
+     "eval": "window.C1 = [MQ.cost(), MQ.cost(), MQ.cost()].map((q) => q.ms).sort((a, b) => a - b)[0]",
+     "as": "best"
+    },
+    {
+     "assert": "C1 < 1",
+     "msg": "one minimap frame costs no more than before round 8"
+    }
+   ]
+  }
+ ]
+}

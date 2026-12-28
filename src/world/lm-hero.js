@@ -196,7 +196,7 @@ export function portTrust(g, k, box, hw, hd) {
 const SPINE = [[-1140, -668, 26, 40, 2], [-1158, -640, 70, 90, 20], [-1178, -605, 86, 112, 36], [-1205, -560, 88, 116, 44], [-1235, -505, 80, 105, 42], [-1262, -450, 70, 95, 36], [-1290, -390, 50, 64, 25], [-1312, -330, 26, 34, 12], [-1325, -290, 7, 8, 1]];
 const NORTH = [[-800, -1330, 60, 60, 12], [-930, -1300, 110, 100, 30], [-1070, -1285, 125, 110, 42], [-1210, -1280, 125, 110, 40], [-1330, -1250, 90, 90, 24], [-1420, -1220, 20, 24, 2]];
 export function malabar(g, l, SP = SPINE) {
-  if (SP === SPINE) malabar(g, l, NORTH);
+  const south = SP === SPINE; if (south) malabar(g, l, NORTH);
   const R = l.rng, n = SP.length - 1, cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
   const at = (t) => { const f = Math.max(0, Math.min(n - 1e-4, t * n)), i = Math.floor(f), u = f - i, q = (j) => SP[Math.max(0, Math.min(n, j))]; return [0, 1, 2, 3, 4].map((c) => cr(q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c], u)); };
   // Point on the hill: t along the spine, s across (−1 bay shore … 1 ocean shore).
@@ -231,7 +231,6 @@ export function malabar(g, l, SP = SPINE) {
   };
   const cols = ['#f4ecdc', '#e8dcc4', '#fff8ea', '#e2e2dc', '#f0d8b8', '#dfe4e2'], tall = ['modern', 'ribbon', 'modern', 'grid'];
   for (let i = 0; i < (south ? 20 : 14); i++) put(0.12 + 0.60 * ((i + R.range(0.1, 0.9)) / 34), R.range(-0.42, 0.12), R.range(11, 17), R.range(10, 14), [30, 88, 44, 62, 24, 104, 50, 36, 74, 28, 58][(i * 4) % 11] * R.range(0.88, 1.12), R.pick(tall), R.pick(cols), 0.5);
-  const south = SP === SPINE;
   // Raj Bhavan: white bungalows with tiled roofs under the trees at the point, and the flag.
   if (south) for (const [t, s, w] of [[0.86, -0.35, 26], [0.895, -0.3, 20], [0.925, -0.2, 16], [0.84, -0.7, 14]]) put(t, s, w, 12, 8, 'verandah', '#ffffff', 0.9, true);
   for (let i = 0; i < (south ? 40 : 24); i++) put(R.range(0.08, 0.82), R.range(-0.84, -0.12), R.range(10, 20), R.range(9, 13), R.range(8, 18), R.pick(['deco', 'modern', 'verandah']), R.pick(cols), 0.55, R.chance(0.35));

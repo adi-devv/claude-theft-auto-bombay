@@ -123,7 +123,7 @@ export default function create(G) {
       });
       W.landmarks = L.records; for (const m of L.masses) out.masses.push({ ...m, landmark: true }); out.landmarkSigns = [...L.signs, ...out.landmarkSigns0]; lap('landmarks'); await pause();
 
-      const bl = createBuildings(G, F, nearGeo, farGeo, out, (x, z, fn) => { chunk(x, z).todo.push(fn); }); bl.streets(); lap('streets'); await pause(); buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }); bl.blocks(); walls(); bl.beyond(); const hillGeo = new Geo(), towerGeo = new Geo(), hillCars = buildHill(G, F, hillGeo, towerGeo, out); for (const [g, name] of [[hillGeo, 'hill'], [towerGeo, 'lm:aasmaan']]) { stats.nearTris += g.tris; const m = mesh(build(g), { cast: true, name }); shed(m); m.layers.enable(SHADOW_LAYER); } stats.tower = out.towerTop + map.HILL_TOP; W.estates = map.ESTATES; rooms = createInteriors(G, nearGeo); rooms.place(); stats.buildings = bl.count; lap('blocks'); await pause();
+      const bl = createBuildings(G, F, nearGeo, farGeo, out, (x, z, fn) => { chunk(x, z).todo.push(fn); }); bl.streets(); lap('streets'); await pause(); buildDocks(G, F, { nearGeo, farGeo, edgeGeo, out }); bl.blocks(); stats.sealed = bl.seal(); walls(); bl.beyond(); const hillGeo = new Geo(), towerGeo = new Geo(), hillCars = buildHill(G, F, hillGeo, towerGeo, out); for (const [g, name] of [[hillGeo, 'hill'], [towerGeo, 'lm:aasmaan']]) { stats.nearTris += g.tris; const m = mesh(build(g), { cast: true, name }); shed(m); m.layers.enable(SHADOW_LAYER); } stats.tower = out.towerTop + map.HILL_TOP; W.estates = map.ESTATES; rooms = createInteriors(G, nearGeo); rooms.place(); stats.buildings = bl.count; lap('blocks'); await pause();
       for (const c of chunks.values()) {
         c.cx = (c.i + 0.5) * CH; c.cz = (c.j + 0.5) * CH; stats.farTris += c.far.tris;
         const f = build(c.far); c.detail = !!(c.near.v || c.todo.length); if (!c.detail) c.near = null; c.far = f && mesh(f, { name: 'far' }); if (f) c.shadow = mesh(f, { shadowOnly: true, name: 'shadow' });
@@ -137,7 +137,7 @@ export default function create(G) {
 
       // Sand runs on down into the bay; everything else keeps the contract's answers.
       const surf = W.surface, gy = W.groundY;
-      const slope = (x, z) => x < -545 && z < -735 && z > -1012;
+      const slope = (x, z) => x < -545 && x > -836 && z < -735 && z > -1012;
       const platform = (x, z) => { for (const f of out.platforms) { const y = f(x, z); if (y !== null) return y; } return null; };
       W.surface = (x, z) => { const s = surf(x, z); if (s !== 'road' && s !== 'footpath' && (out.jets.inside(x, z) || platform(x, z) !== null)) return 'plaza'; return s === 'water' && ((slope(x, z) && beachY(G, x, z) > -0.7) || (shore.inside(x, z) && shore.height(x, z) > -1.2 && shore.height(x, z) !== null)) ? 'sand' : s; };
       W.groundY = (x, z) => out.jets.inside(x, z) ? out.jets.top : platform(x, z) ?? (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z) + (x < -765 ? map.hillY(x, z) : 0));

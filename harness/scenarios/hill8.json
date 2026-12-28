@@ -1,0 +1,692 @@
+{
+ "suite": "hill8",
+ "about": "Round 8: no tight lanes left, and Malabar Hill with its mansions and Aasmaan House.",
+ "defaults": {
+  "seed": 1947,
+  "freeze": 1,
+  "hud": 0
+ },
+ "scenarios": [
+  {
+   "name": "hill8-lanes",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "import('/harness/lib/hill8-probe.js');1"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "(()=>{const q=__hill.reach();__hill.r=q;return{open:q.open,slots:q.slots.length,top:__hill.clusters(q.slots).slice(0,40),sealed:__game.telemetry().systems.world.sealed}})()",
+     "as": "reach"
+    },
+    {
+     "assert": "__game.G.world.roadnet.roads.filter(r=>r.width<7).length===0",
+     "msg": "no road narrower than 7 m kerb to kerb"
+    },
+    {
+     "assert": "__hill.r.slots.length<200",
+     "msg": "almost no slot off a street that a car can wedge into"
+    }
+   ]
+  },
+  {
+   "name": "hill8-drive-1",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "import('/harness/lib/hill8-probe.js');1"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "__hill.all(0,4)"
+    },
+    {
+     "eval": "__hill.all(4,8)"
+    },
+    {
+     "eval": "__hill.all(8,12)"
+    },
+    {
+     "eval": "__hill.all(12,16)"
+    },
+    {
+     "eval": "({n:__hill.done.length,bad:__hill.bad(),top:Math.min(...__hill.done.map(q=>q.top))})",
+     "as": "roads"
+    },
+    {
+     "assert": "__hill.done.length===32&&__hill.bad().length===0",
+     "msg": "50 km/h down every one of these 16 roads, both ways, without touching anything"
+    }
+   ]
+  },
+  {
+   "name": "hill8-drive-2",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "import('/harness/lib/hill8-probe.js');1"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "__hill.all(16,20)"
+    },
+    {
+     "eval": "__hill.all(20,24)"
+    },
+    {
+     "eval": "__hill.all(24,28)"
+    },
+    {
+     "eval": "__hill.all(28,32)"
+    },
+    {
+     "eval": "({n:__hill.done.length,bad:__hill.bad(),top:Math.min(...__hill.done.map(q=>q.top))})",
+     "as": "roads"
+    },
+    {
+     "assert": "__hill.done.length===32&&__hill.bad().length===0",
+     "msg": "50 km/h down every one of these 16 roads, both ways, without touching anything"
+    }
+   ]
+  },
+  {
+   "name": "hill8-drive-3",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "import('/harness/lib/hill8-probe.js');1"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "__hill.all(32,36)"
+    },
+    {
+     "eval": "__hill.all(36,40)"
+    },
+    {
+     "eval": "__hill.all(40,44)"
+    },
+    {
+     "eval": "__hill.all(44,48)"
+    },
+    {
+     "eval": "({n:__hill.done.length,bad:__hill.bad(),top:Math.min(...__hill.done.map(q=>q.top))})",
+     "as": "roads"
+    },
+    {
+     "assert": "__hill.done.length===32&&__hill.bad().length===0",
+     "msg": "50 km/h down every one of these 16 roads, both ways, without touching anything"
+    }
+   ]
+  },
+  {
+   "name": "hill8-drive-4",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "import('/harness/lib/hill8-probe.js');1"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "__hill.all(48,52)"
+    },
+    {
+     "eval": "__hill.all(52,56)"
+    },
+    {
+     "eval": "__hill.all(56,60)"
+    },
+    {
+     "eval": "__hill.all(60,64)"
+    },
+    {
+     "eval": "({n:__hill.done.length,bad:__hill.bad(),top:Math.min(...__hill.done.map(q=>q.top))})",
+     "as": "roads"
+    },
+    {
+     "assert": "__hill.done.length===32&&__hill.bad().length===0",
+     "msg": "50 km/h down every one of these 16 roads, both ways, without touching anything"
+    }
+   ]
+  },
+  {
+   "name": "hill8-climb",
+   "params": {
+    "pos": "chowpatty",
+    "time": 10,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "import('/harness/lib/hill8-probe.js');1"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "__hill.up=__hill.run([{x:-520,z:-795},{x:-870,z:-1019},{x:-1180,z:-972},{x:-1262,z:-905},{x:-1160,z:-822},{x:-1012,z:-905},{x:-870,z:-1023},{x:-560,z:-840}],45)",
+     "as": "climb"
+    },
+    {
+     "assert": "__hill.up.ok&&__hill.up.y>16.5&&__hill.up.dip<0.5",
+     "msg": "from Marine Drive up to the loop, round it and back, touching nothing"
+    }
+   ]
+  },
+  {
+   "name": "hill8-gates",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 10,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "import('/harness/lib/hill8-probe.js');1"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "(()=>{const q=__hill.reach(1.05,-1340,-760,-1110,-725),f=__hill.reach(0.4,-1340,-760,-1110,-725);__hill.g=__game.G.world.map.ESTATES.map(e=>({id:e.id,car:q.seenAt(e.drive.x,e.drive.z)&&q.seenAt(e.gate.x,e.gate.z),porch:q.seenAt(e.porch.x,e.porch.z),door:f.seenAt(e.door.x,e.door.z),garden:f.seenAt(e.garden.x,e.garden.z)}));return __hill.g})()",
+     "as": "gates"
+    },
+    {
+     "assert": "__hill.g.length===8&&__hill.g.every(q=>q.car&&q.porch&&q.door&&q.garden)",
+     "msg": "at all eight gates a car gets in and reaches the porch; the door and the garden can be walked to"
+    }
+   ]
+  },
+  {
+   "name": "hill8-enter",
+   "params": {
+    "pos": "mansion_1",
+    "time": 17.5,
+    "weather": "clear",
+    "veh": "sedan",
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "trace": {
+      "label": "in",
+      "hold": [
+       "w"
+      ],
+      "ms": 2600,
+      "analyze": "accel"
+     }
+    },
+    {
+     "hold": [
+      "s"
+     ],
+     "ms": 900
+    },
+    {
+     "shot": "inside"
+    },
+    {
+     "assert": "(()=>{const G=__game.G,e=G.world.estates[1],p=G.player.pos;return G.player.mode==='driving'&&Math.hypot(p.x-e.x,p.z-e.z)<32&&(p.x-e.gate.x)*(e.drive.x-e.gate.x)+(p.z-e.gate.z)*(e.drive.z-e.gate.z)>0})()",
+     "msg": "driven in through the open gate"
+    }
+   ]
+  },
+  {
+   "name": "hill8-garden",
+   "params": {
+    "pos": "mansion_6",
+    "time": 16.5,
+    "weather": "clear",
+    "traffic": 0.5,
+    "peds": 0.5
+   },
+   "steps": [
+    {
+     "eval": "(()=>{const g=__game.G.world.estates[6].garden;__game.debug.teleport(g.x,g.z,g.heading+180);__hill0=[g.x,g.z]})()"
+    },
+    {
+     "wait": 1200
+    },
+    {
+     "hold": [
+      "w"
+     ],
+     "ms": 1200
+    },
+    {
+     "hold": [
+      "a"
+     ],
+     "ms": 900
+    },
+    {
+     "shot": "garden"
+    },
+    {
+     "assert": "(()=>{const G=__game.G,p=G.player.pos;return Math.hypot(p.x-__hill0[0],p.z-__hill0[1])>2&&p.y>16.5&&G.world.surface(p.x,p.z)==='grass'})()",
+     "msg": "the garden is walked, up on the hill"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-tower-gate-day",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1130.0,20,-993.6,187.79999999999995,26,78"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-tower-gate-night",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 21.5,
+    "weather": "clear",
+    "cam": "-1130.0,20,-993.6,187.79999999999995,26,78"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-tower-near-night",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 21,
+    "weather": "clear",
+    "cam": "-1134.4,20,-961.9,187.79999999999995,4,66"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-from-marine-day",
+   "params": {
+    "pos": "marine-drive",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-560,9,-560,305,3,50"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-from-marine-night",
+   "params": {
+    "pos": "marine-drive",
+    "time": 21.5,
+    "weather": "clear",
+    "cam": "-494,6,-480,302,3,55"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-aerial",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 10,
+    "weather": "clear",
+    "cam": "-900,150,-660,315,-26,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-road-up",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 10,
+    "weather": "clear",
+    "cam": "-790,9,-1018,268,2,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-mansion_1",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1029.3,41,-966.2,321.6,-22,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-mansion_2",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 18.6,
+    "weather": "clear",
+    "cam": "-1108.3,41,-964.1,338.3,-22,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-mansion_3",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1159.7,41,-972.1,308.4,-22,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-mansion_4",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 18.6,
+    "weather": "clear",
+    "cam": "-1240.3,41,-833.2,30.0,-22,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-mansion_5",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-999.3,41,-903.0,267.5,-22,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-mansion_6",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 18.6,
+    "weather": "clear",
+    "cam": "-1127.8,41,-831.4,142.8,-22,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-mansion_7",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1195.5,41,-837.0,160.2,-22,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "hill8-gate-street",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 19.5,
+    "weather": "clear",
+    "cam": "-1111.2,18.7,-973.4,6.300000000000011,0,62"
+   },
+   "steps": [
+    {
+     "wait": 3500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "telemetry": "view"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  }
+ ]
+}

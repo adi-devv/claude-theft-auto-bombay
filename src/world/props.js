@@ -187,7 +187,7 @@ export function createProps(G, F, group, out) {
   mk('cargo', DRESS.cargo(), prop, 140, { color: true }); mk('lorry', DRESS.lorry(), prop, 260, { color: true }); mk('railing', DRESS.railing(), prop, 130, { shadow: false }); mk('span', DRESS.span(), prop, 170, { shadow: false });
   mk('planter', M.planter(), prop, 140, { shadow: false });
   mk('shrub', bush(R0), leaf, 150, { shadow: false });
-  const signTex = createSignAtlas(), names = [...new Set(roadnet.roads.map((r) => r.name))].slice(0, 48), plates = createPlateAtlas(names);
+  const signTex = createSignAtlas(), names = [...new Set([...roadnet.roads.map((r) => r.name), ...map.ESTATES.map((e) => e.name)])].slice(0, 48), plates = createPlateAtlas(names);
   mk('sign', signGeo(), signMaterial(signTex, 'sb-sign'), 170, { shadow: false, attr: 'aCell' }); mk('board', signGeo(0.1), signMaterial(plates.tex, 'sb-sign'), 1200, { shadow: false, attr: 'aCell' });
   for (const k of ['rain', 'palm', 'royal', 'banyan', 'peepal', 'gulmohar', 'lamp2']) pools[k].high = true;
   spawnPoints.stalls = [];

@@ -1377,3 +1377,20 @@ used.
   for opening hours.
 - MAPUI (Opus 5.6) started in the freed slot: minimal, elegant minimap and full map, no
   lights or glow.
+
+- Token counts as notified: SEASONS 279,365; SCENES 140,192.
+- SCENES reported: `scenes8` + `smoke` 13/13. `G.scenes` play/talk/banter/skip/active
+  work; all seven story openings play, speaker in frame; idle HUD shows no guidance. Not
+  proven: mission regression — HILL had broken the world load (`landmark malabar: Cannot
+  access 'south' before initialization`), so `mission-*` ran 3/14 and `driven-*`/`balance`
+  did not run. `mission-m2` fails on its own (default choice is a ₹1,500 bribe; pay falls
+  under the asserted ₹8,000). `guide` 5/19: idle-guidance assertions retired by the user's
+  rule (fresh-start ×4, follow-the-line, lines-m1–m7 "ticket points at what is next",
+  lines "one is up afterwards", armed-hints, missions-page, beacon day/night, fail-retry
+  line); `lines-m6`/`lines-m7` stop at stage 2 for another reason. No voice blips exist.
+  Files: `src/missions/{scenes,index,markers}.js`, `src/ui/{scene,index,hud,hints,menus,
+  map}.js`, `src/camera/index.js`, `src/player/{acts,clips,characters,detail}.js`,
+  `src/ai/peds.js`.
+- MANSION (Opus 5.6) started in the freed slot: three missions on Malabar Hill in
+  `src/missions/story3.js` (a wedding, a night burglary, Aasmaan House). HILL and MISSIONS
+  were told of the load error and the m2/m6/m7 findings.

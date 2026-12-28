@@ -170,7 +170,7 @@ export function buildSplat(G, pitches) {
   return t;
 }
 
-const inSandSlope = (x, z) => x < -545 && z < -735 && z > -1012;
+const inSandSlope = (x, z) => x < -545 && x > -836 && z < -735 && z > -1012;
 export function beachY(G, x, z) { // sand level outside the land outline
   const L = G.world.map.LAND; let d = 1e9;
   for (let i = 0, j = L.length - 1; i < L.length; j = i++) {
@@ -205,7 +205,7 @@ export function buildLand(G, group, F, splat, shelf) {
   const done = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     if (use[j * nx + i] !== 1 || done[j * nx + i]) continue;
-    const cap = RECT.x0 + i * S < -766 ? 4 : 48; // short enough to follow the hill
+    const X0 = RECT.x0 + i * S, cap = X0 > -766 ? 48 : hillY(X0, RECT.z0 + j * S) < hillY(X0, -1021) - 0.02 || hillY(X0 + 12, RECT.z0 + j * S + 12) < hillY(X0 + 12, -1021) - 0.02 ? 1 : 4; // short enough to follow the hill
     let w = 1; while (i + w < nx && w < cap && use[j * nx + i + w] === 1 && !done[j * nx + i + w]) w++;
     let h = 1; grow: while (j + h < nz && h < cap) { for (let k = 0; k < w; k++) if (use[(j + h) * nx + i + k] !== 1 || done[(j + h) * nx + i + k]) break grow; h++; }
     for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) done[(j + a) * nx + i + b] = 1;
