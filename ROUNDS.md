@@ -1323,3 +1323,17 @@ Two Opus 5.6 builders, working to a written contract (`G.scenes.play / talk / ba
 
 Decision: before a mission starts the giver's marker and map blip stay (otherwise missions
 cannot be found); everything else that guides is hidden until the mission begins.
+
+More from the user while the second wave ran: "the animation shud be a lil realistic calm
+while walking / running. its cartoony rn. did u add seasons? full day night as well? also i
+hv noticed there's traffic on one side mostly or theres nothing at all. make it balanced,
+ofc hv traffic its bombay". Three more Opus 5.6 builders (five running, cap six):
+
+- GAIT (locomotion in `src/player`, pedestrian bodies): walk, jog and sprint retuned to
+  measured human gait; calm, not cartoony.
+- TRAFFIC (`src/ai/traffic.js`, `nav.js`): measure traffic by direction at twenty places,
+  four hours and three seeds, then make both directions carry traffic everywhere without
+  raising the vehicle cap.
+- SEASONS (time and weather code): confirm the 24-hour cycle in play; add a calendar and
+  Bombay's summer, monsoon and winter. Decision: the user asked whether seasons exist; they
+  did not, so they are being added in a light form (odds, light, sea, greenery).
