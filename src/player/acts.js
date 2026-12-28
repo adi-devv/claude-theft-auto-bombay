@@ -34,6 +34,10 @@ export const ACTS = {
   shield: [3.0, () => { R(2.3, 0.25, 1.35, -0.9); L(2.1, 0.25, 1.35, -0.9); add(B.head, -0.22); add(B.spine, -0.12); }], // hands over the head against the rain
   umbrella: [1e6, () => { L(0.62, 0.02, 1.5, 0.15, 0.1); }],
   behind: [6.0, () => { R(-0.42, 0.14, 0.35, -0.75); L(-0.42, 0.14, 0.35, -0.75); }], // clasped behind the back
+  laugh: [2.3, (u, t) => { const w = sin(u * PI), s = sin(t * 19) * w; add(B.spine, 0.1 * w + 0.03 * s); add(B.chest, 0.04 * w + 0.03 * s); add(B.head, 0.2 * w + 0.03 * s, 0.1 * w); R(0.5, 0.05, 1.75 + 0.05 * s, -0.75); L(0.15 + 0.05 * s, 0.1, 0.5); }],
+  lookAround: [4.2, (u) => { const w = sin(u * PI * 2); set(B.head, 0.03, 0.75 * w); add(B.chest, 0, 0.22 * w); add(B.spine, 0, 0.12 * w); }],
+  tilt: [1.8, (u) => { const w = sin(u * PI); add(B.head, -0.05 * w, 0.08 * w, 0.16 * w); }], // the Bombay yes
+  call: [60, (u, t) => { R(0.75, 0.35, 2.35, -0.3); set(B.head, -0.05 + 0.03 * sin(t * 2.3), -0.12, 0.14); }], // the phone at the ear
   startle: [0.9, (u) => { const w = sin(u * PI); R(1.1 * w, 0.5 * w, 1.7 * w); L(1.0 * w, 0.55 * w, 1.6 * w); add(B.spine, 0.16 * w); add(B.chest, 0.08 * w); }],
   stumble: [0.8, (u) => { const w = sin(u * PI); R(-0.5 * w, 0.7 * w, 0.6); L(0.7 * w, 0.8 * w, 0.7); add(B.spine, -0.3 * w, 0, 0.16 * w); add(B.head, 0.12 * w); }],
 };

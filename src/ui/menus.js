@@ -56,20 +56,20 @@ export function createMenus(G, root, map, hud) {
   ];
   function sceneUrl() {
     const p = G.player;
-    return `${location.origin}${location.pathname}?${toQuery({ seed: G.params.seed, pos: { x: p.pos.x, z: p.pos.z, heading: p.heading }, time: G.time.clock, weather: G.weather.kind })}`;
+    return `${location.origin}${location.pathname}?${toQuery({ seed: G.params.seed, pos: { x: p.pos.x, z: p.pos.z, heading: p.heading }, time: G.time.clock, weather: G.weather.kind, date: G.calendar.live ? G.calendar.date.key : null, drift: !G.weather.pinned })}`;
   }
   function drawPause() {
     const s = G.stats, p = G.player;
     const panes = {
       missions: missionsPane,
-      night: () => `<h2>${clockText(G.time.clock)} in ${esc(G.world.map.DISTRICTS.find((d) => d.id === hud.callout.district)?.name || 'South Bombay')}</h2><div class="cols"><table>
+      night: () => `<h2>${clockText(G.time.clock)} in ${esc(G.world.map.DISTRICTS.find((d) => d.id === hud.callout.district)?.name || 'South Bombay')}</h2><p class="note">${G.calendar.date.text} · ${G.calendar.name}</p><div class="cols"><table>
         <tr><td>Cash in hand</td><td>₹${rupees(p.cash)}</td></tr><tr><td>Earned so far</td><td>₹${rupees(s.earned || 0)}</td></tr>
         <tr><td>Road covered</td><td>${((s.distance || 0) / 1000).toFixed(1)} km</td></tr><tr><td>Fares carried</td><td>${s.fares || 0}</td></tr>
         <tr><td>Side jobs done</td><td>${(s.jobs || 0) + (s.yachts || 0)}</td></tr><tr><td>Races won</td><td>${s.racesWon || 0} of ${s.races || 0}</td></tr><tr><td>Hospital visits</td><td>${s.wasted || 0}</td></tr><tr><td>Nights in the lock-up</td><td>${s.busted || 0}</td></tr></table>
         <table>${(G.missions?.list || []).map((m) => { const d = G.missions.done().includes(m.id), n = G.missions.next === m.id; return `<tr><td style="color:${d ? C.leaf : n ? C.lamp : C.dim}">${d || n ? esc(m.title) : 'Not yet'}</td><td>${d ? 'Done' : n ? `See ${esc(m.giver)}` : ''}</td></tr>`; }).join('')}</table></div>`,
       controls: () => `<h2>Controls</h2><div class="cols keymap">${KEYS.map(([h, rows]) => `<div><p class="cap">${h}</p><table>${rows.map(([k, t]) => `<tr><td><kbd>${k}</kbd></td><td>${t}</td></tr>`).join('')}</table></div>`).join('')}</div>`,
       settings: () => `<h2>Settings</h2>${[['volume', 'Volume'], ['radio', 'Radio'], ['sfx', 'Street and engines']].map(([k, n]) => `<div class="set"><label for="s-${k}">${n}</label><input id="s-${k}" data-set="${k}" type="range" min="0" max="1" step="0.05" value="${settings[k]}"></div>`).join('')}
-        <div class="set"><label>Picture quality</label>${['low', 'med', 'high'].map((q) => `<button class="opt ${settings.quality === q ? 'sel' : ''}" data-q="${q}">${{ low: 'Low', med: 'Medium', high: 'High' }[q]}</button>`).join('')}</div><p class="note">Changing the picture quality reloads the night at the same place and time. Save first to keep your progress.</p>`,
+        <div class="set"><label>Picture quality</label>${['low', 'med', 'high'].map((q) => `<button class="opt ${settings.quality === q ? 'sel' : ''}" data-q="${q}">${{ low: 'Low', med: 'Medium', high: 'High' }[q]}</button>`).join('')}</div><div class="set"><label>Scenes seen before</label>${[['0', 'Play'], ['1', 'Skip']].map(([k, n]) => `<button class="opt ${!!G.stats.skipSeen === (k === '1') ? 'sel' : ''}" data-seen="${k}">${n}</button>`).join('')}</div><p class="note">Changing the picture quality reloads the night at the same place and time. Save first to keep your progress.</p>`,
       people: () => `<h2>People</h2><div class="people">${CAST.map((q) => { const known = q.you || !q.after || s[`met_${q.name}`] || G.missions?.done().includes(q.after); return `<div class="${known ? '' : 'no'}" style="border-color:${q.color}"><b>${esc(q.name)}</b><small>${esc(q.role)}${known ? '' : ' · not met yet'}</small><p>${esc(q.bio)}</p></div>`; }).join('')}</div>`,
       radio: () => `<h2>Radio</h2><div class="band">${[{ id: '', name: 'Off', style: 'engine and rain' }, ...(G.audio?.radio?.stations || [])].map((q) => `<button class="opt ${(G.audio?.radio?.id || '') === q.id ? 'sel' : ''}" data-st="${q.id}">${esc(q.name)}<small>${esc(q.style)}</small></button>`).join('')}</div><p class="note">Plays in any vehicle. At the wheel: <kbd>,</kbd> and <kbd>.</kbd> tune, <kbd>N</kbd> lists every station, <kbd>0</kbd> is off.</p>`,
       link: () => `<h2>Scene link</h2><p class="url">${esc(sceneUrl())}</p><p class="note">${msg || 'Opens the same street, hour, weather and seed.'}</p>`,
@@ -101,6 +101,7 @@ export function createMenus(G, root, map, hud) {
     if (w) return way(w.dataset.way);
     if (st) { st.dataset.st ? G.audio?.radio?.set(st.dataset.st) : G.audio?.radio?.off(); drawPause(); }
     if (n) act(n.dataset.nav);
+    const seen = e.target.closest('[data-seen]'); if (seen) { G.stats.skipSeen = +seen.dataset.seen; drawPause(); return; }
     if (q) { settings.quality = q.dataset.q; applySettings(); const u = new URL(sceneUrl()); u.searchParams.set('q', settings.quality); if (G.render?.setQuality) { G.render.setQuality(settings.quality); drawPause(); } else location.href = u.toString(); }
   });
   pause.addEventListener('input', (e) => { const k = e.target.dataset?.set; if (k) { settings[k] = +e.target.value; applySettings(); } });

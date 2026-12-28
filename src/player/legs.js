@@ -3,7 +3,7 @@
 // it, so a foot on the ground stays where it was put. Standing, each foot keeps its place in the
 // world while the body turns or settles over it, and steps round when it is left too far behind.
 const { sin, cos, sqrt, min, max, acos, atan2, PI, exp } = Math;
-const A = 0.42, S = 0.415, REACH = 0.8315, ANK = 0.085, HEEL = 0.055, BALL = 0.13, HIP_Y = 0.96, DROP = 0.04, WIDE = 0.092;
+const A = 0.42, S = 0.415, REACH = 0.8335, ANK = 0.085, HEEL = 0.055, BALL = 0.13, HIP_Y = 0.96, DROP = 0.04, WIDE = 0.092;
 const HX = 51, HY = 52, HZ = 53;
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -27,7 +27,7 @@ export function solveLeg(P, i, x, y, z, pitch, yaw) {
   const L = LEG[i], T = L[0], K = L[1], F = L[2];
   V.x = L[3] * WIDE; V.y = -DROP; V.z = 0; out(P, 0);
   V.x = x - P[HX] - V.x; V.y = y - HIP_Y - P[HY] - V.y; V.z = z - P[HZ] - V.z; back(P);
-  const d = cl(sqrt(V.x * V.x + V.y * V.y + V.z * V.z), 0.3, REACH + 0.004), kn = acos(cl((d * d - A * A - S * S) / (2 * A * S), -1, 1)), u = A + S * cos(kn), g = Math.asin(cl(V.x / u, -0.7, 0.7));
+  const d = cl(sqrt(V.x * V.x + V.y * V.y + V.z * V.z), 0.3, REACH + 0.001), kn = acos(cl((d * d - A * A - S * S) / (2 * A * S), -1, 1)), u = A + S * cos(kn), g = Math.asin(cl(V.x / u, -0.7, 0.7));
   const a = wrap(atan2(V.z, V.y) - atan2(S * sin(kn), -cos(g) * u));
   P[T] = a; P[T + 1] = 0; P[T + 2] = g; P[K] = -kn; P[K + 1] = P[K + 2] = 0;
   P[F] = cl(pitch - (P[0] + a - kn), -1.1, 0.8); P[F + 1] = yaw - P[1]; P[F + 2] = -g - P[2];
@@ -46,23 +46,24 @@ const at = new Float64Array(8);
 // stride: metres covered in a cycle (own scale); run and spr 0…1; bend: a stoop at the knee;
 // wide: feet apart; dir: the way of travel against the way they face.
 export function gaitLegs(P, ph, stride, wk, run, spr, bend, wide, dir) {
-  const duty = lerp(0.6, lerp(0.35, 0.225, spr), run), L = stride * duty, c = lerp(-0.03, -0.07, run), sm = min(1, wk);
-  const p0 = lerp(0.3 * sm, 0.06, run), q1 = lerp(0.95 * sm, 1.1, run), rise = lerp(0.46, 0.36, run), lift = lerp(0.05 + 0.03 * sm, lerp(0.2, 0.33, spr), run);
+  const duty = min(lerp(0.61, 0.34, run), lerp(0.86, 0.7, run) / stride), L = stride * duty, sm = min(1, wk), c = lerp(-0.095 * sm, -0.13, run); // the feet pass a little behind the hips: the body leans from the ankles
+  const p0 = lerp(0.36 * sm, 0.08, run), q1 = lerp(0.95 * sm, lerp(0.95, 1.08, spr), run), rise = lerp(0.38, 0.36, run), lift = lerp(0.02 + 0.02 * sm, lerp(0.14, 0.24, spr), run);
   const f0 = L * 0.5 + c + rf(p0), f1 = -L * 0.5 + c + rf(-q1), r1 = ss(rise, 1.12, 1);
-  let hip = lerp(0.904 - bend * 0.16, lerp(0.875, 0.865, spr), run), phR = 0;
+  const bob = lerp(min(0.028, 0.0078 * stride * stride), -0.03, run); // walking the hips are highest over the foot, running lowest
+  let hip = lerp(0.912 - bend * 0.16 - bob, lerp(0.878, 0.87, spr), run), phR = 0;
   for (let i = 0; i < 2; i++) {
     let u = ph - 0.25 + (i ? 0 : 0.5); u -= Math.floor(u); if (i) phR = u;
-    let f, y, p;
+    let f, y, p; at[i * 4 + 3] = u < duty ? 0 : run * 0.6 * min(u - duty, 1 - u); // running, a foot in the air does not hold the hips down
     if (u < duty) { const t = u / duty; p = p0 * (1 - ss(0, 0.17, t)) - q1 * ss(rise, 1.12, t) / r1; f = L * (0.5 - t) + c + rf(p); y = ru(p); } else {
-      const t = (u - duty) / (1 - duty), t2 = t * t, t3 = t2 * t, m = -stride * (1 - duty);
+      const t = (u - duty) / (1 - duty), t2 = t * t, t3 = t2 * t, m = -stride * (1 - duty), e0 = lerp(-0.3, 0.3, run), e1 = min(1, 0.6 / -m); // how much of the ground's speed the foot has as it leaves and as it lands: at a long stride it only gathers that in the last fifth, or it would be flung out ahead
       p = -q1 * (1 - ss(0.08, 0.62, t)) + p0 * ss(0.5, 0.92, t);
-      f = (2 * t3 - 3 * t2 + 1) * f1 + (t3 - 2 * t2 + t) * m * 0.35 + (3 * t2 - 2 * t3) * f0 + (t3 - t2) * m;
+      f = (2 * t3 - 3 * t2 + 1) * f1 + (t3 - 2 * t2 + t) * m * e0 + (3 * t2 - 2 * t3) * f0 + (t3 - t2) * m * e1 + m * (1 - e1) * (t - 1) * ss(0.86, 1, t);
       y = lerp(ru(-q1), ru(p0), t) + lift * Math.pow(max(0, sin(PI * Math.pow(t, 0.78))), 1.3);
     }
     at[i * 4] = f; at[i * 4 + 1] = y; at[i * 4 + 2] = p;
   }
-  hip += lerp(0.012, -lerp(0.03, 0.042, spr), run) * cos(4 * PI * (phR - duty / 2));
-  for (let i = 0; i < 2; i++) hip = smin(hip, at[i * 4 + 1] + sqrt(max(0.05, REACH * REACH - at[i * 4] * at[i * 4])), 0.03);
+  hip += bob * cos(4 * PI * (phR - duty / 2));
+  for (let i = 0; i < 2; i++) hip = smin(hip, at[i * 4 + 1] + sqrt(max(0.05, REACH * REACH - at[i * 4] * at[i * 4])) + at[i * 4 + 3], 0.012);
   P[HY] = hip + DROP - HIP_Y;
   const cd = cos(dir), sd = sin(dir);
   for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; solveLeg(P, i, s * wide + at[i * 4] * sd, at[i * 4 + 1], -at[i * 4] * cd, at[i * 4 + 2], -s * lerp(0.1, 0.03, run)); }

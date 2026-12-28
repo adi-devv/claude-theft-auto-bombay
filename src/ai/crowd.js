@@ -88,19 +88,20 @@ void turn(inout vec3 p, inout vec3 n, float py, float pz, float a) { // +a swing
 }
 void limb(inout vec3 p, inout vec3 n) {
   float ph = aAnim.x, amp = aAnim.y, pose = aAnim.z, who = mod(aAnim.w, 8.0), gt = floor(aAnim.w / 8.0), l = aLimb.x, g = aLimb.y; // who: bit 0 sari, 1 woman, 2 kurta, 3+ way of walking (clips.js STYLE)
-  vec4 sty = gt < 0.5 ? vec4(1.08, 1.2, 0.2, 0.03) : gt < 1.5 ? vec4(0.95, 0.85, 0.08, 0.0) : gt < 2.5 ? vec4(0.9, 0.75, 0.14, -0.03) : vec4(0.68, 0.45, 0.42, 0.15);
+  vec4 sty = gt < 0.5 ? vec4(1.0, 1.05, 0.14, 0.02) : gt < 1.5 ? vec4(0.97, 0.88, 0.08, 0.0) : gt < 2.5 ? vec4(0.92, 0.75, 0.12, -0.01) : vec4(0.7, 0.5, 0.36, 0.12);
+  float jog = smoothstep(0.7, 0.95, amp); // running: elbows bent, the swing no wider
   bool sari = mod(who, 2.0) > 0.5, woman = mod(floor(who / 2.0), 2.0) > 0.5, kurta = who > 3.5, sit = pose == 1.0 || pose == 6.0;
   if ((g == 1.0 && woman) || (g == 2.0 && !woman) || (g == 3.0 && !sari) || (g == 4.0 && !kurta)) { p = vec3(0.0, 1.2, 0.0); return; }
   if (woman && p.y > 0.95 && p.y < 1.5) p.x *= 0.92;
   float up = 0.0, lo = 0.0, sgn = (l == 1.0 || l == 4.0) ? 1.0 : -1.0, st = sin(ph) * sgn, amt = min(amp, 1.0);
   if (l == 1.0 || l == 2.0) {
     if (g == 3.0 || g == 4.0) p.z -= 0.0;
-    up = 0.05 * amt + amp * 0.85 * sty.x * st; lo = 0.06 + amp * (0.15 + 1.25 * pow(max(0.0, cos(ph) * sgn), 1.5));
+    up = 0.05 * amt + amp * 0.85 * sty.x * st; lo = 0.06 + amp * (0.12 + (1.05 + 0.4 * jog) * pow(max(0.0, cos(ph) * sgn), 1.5));
     if (pose == 1.0) { up = 1.45; lo = 1.4; } else if (pose == 6.0) { up = 1.35 + 0.1 * sgn; lo = 2.35; } else if (pose == 3.0) { up = 1.9; lo = 2.2; }
     turn(p, n, 0.5, -0.004, -lo * aBend.y); turn(p, n, 0.92, 0.0, up * aBend.x);
     if (pose == 6.0) p.x += 0.16 * -sgn * aBend.y + 0.12 * sgn * aBend.x;
   } else if (l > 2.5) {
-    up = 0.03 + sty.w + amp * 0.75 * sty.y * st; lo = 0.1 + sty.z + amp * 0.3 + 0.2 * amp * st;
+    up = 0.02 + sty.w - 0.12 * jog + amp * 0.52 * sty.y * st; lo = 0.1 + sty.z + amp * 0.15 + 1.05 * jog + 0.14 * amp * st;
     if (sit) { up = 0.42; lo = 0.85; } if (pose == 2.0) { up = 1.45; lo = 0.15; } if (pose == 3.0) { up = 2.3; lo = 1.8; } if (pose == 4.0) { up = 2.75; lo = 0.55; } if (pose == 5.0 && l == 3.0) { up = 0.5 + 0.2 * st; lo = 1.3 + 0.3 * st; }
     if (pose == 0.0) p.x -= sign(p.x) * max(0.0, 1.425 - p.y) * aBend.x * (woman || kurta || gt == 2.0 ? 0.05 : 0.1); // hanging arms come in to the hips
     turn(p, n, 1.14, 0.015, lo * aBend.y); turn(p, n, 1.425, 0.01, up * aBend.x);

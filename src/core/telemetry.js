@@ -1,6 +1,6 @@
 // window.__game: telemetry and debug hooks for the harness. See ARCHITECTURE.md section 10.
 // Core owns the measurements so that no system can grade its own performance.
-import { setTime, setWeather } from './state.js';
+import { setTime, setWeather, setDate } from './state.js';
 
 const RING = 240;
 
@@ -83,7 +83,7 @@ export function createTelemetry(G) {
           police: G.vehicles.filter((v) => v.tags?.has?.('police')).length + G.peds.filter((q) => q.role === 'cop').length,
           colliders: G.world.colliders.count,
         },
-        time: { t: +G.time.t.toFixed(2), step: G.time.step, frame: G.time.frame, clock: +G.time.clock.toFixed(2), hours: +G.time.hours.toFixed(2), night: +G.time.night.toFixed(2), phase: G.time.phase, paused: G.time.paused },
+        time: { t: +G.time.t.toFixed(2), step: G.time.step, frame: G.time.frame, clock: +G.time.clock.toFixed(2), hours: +G.time.hours.toFixed(2), night: +G.time.night.toFixed(2), phase: G.time.phase, paused: G.time.paused, date: G.calendar.date.key, season: G.calendar.live ? G.calendar.season : null },
         weather: { kind: G.weather.kind, rain: +G.weather.rain.toFixed(2), wetness: +G.weather.wetness.toFixed(2), haze: +G.weather.haze.toFixed(2) },
         mission: { id: G.mission.id, stage: G.mission.stage, objective: G.mission.objective },
         systems,
@@ -113,6 +113,7 @@ export function createTelemetry(G) {
         return v ? v.id : null;
       },
       setTime: (h) => setTime(G, h),
+      setDate: (d) => setDate(G, d),
       setWeather: (kind) => setWeather(G, kind, true),
       setWanted: (stars) => (G.wantedSys?.set ? G.wantedSys.set(stars) : (G.player.wanted = stars)),
       giveAll() {

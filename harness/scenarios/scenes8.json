@@ -1,0 +1,868 @@
+{
+ "suite": "scenes8",
+ "before": [
+  {
+   "eval": "(() => {\n  const g = __game, G = g.G, S = window.S = { s: (n) => g.step(n) };\n  S.keep = () => { const p = G.player; S.was = { x: p.pos.x, z: p.pos.z, h: p.heading, mode: p.mode, v: p.vehicle, cash: p.cash, wanted: p.wanted, yaw: G.cameraSys.yaw }; };\n  S.back = () => { const p = G.player, w = S.was; return Math.hypot(p.pos.x - w.x, p.pos.z - w.z) < 0.1 && Math.abs(p.heading - w.h) < 0.02 && p.mode === w.mode && p.vehicle === w.v && p.wanted === w.wanted && p.character.root.visible && Math.abs(G.cameraSys.yaw - w.yaw) < 0.05; };\n  S.inFrame = (who) => { const f = G.scenes.faces().find((q) => q.who === who); return !!f && f.front && Math.abs(f.x) < 0.9 && Math.abs(f.y) < 0.75; };\n  S.bars = () => { const f = document.querySelector('.film'), b = f.querySelector('.barT').getBoundingClientRect(), c = f.querySelector('.barB').getBoundingClientRect(); return f.classList.contains('on') && b.top > -2 && b.height > 50 && c.bottom < 542 && c.height > 50; };\n  S.hudHidden = () => getComputedStyle(document.querySelector('.hud')).visibility === 'hidden';\n  S.sub = () => { const e = document.querySelector('.film .say2'); return e.classList.contains('on') ? e.textContent : ''; };\n  S.shown = (q) => { const e = document.querySelector(q); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity > 0; };\n  S.until = (fn, max = 1800) => { let n = 0; while (!fn() && n < max) { g.step(3); n += 3; } return fn(); };\n})()"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "scenes8-cutscene",
+   "about": "Three shots, two actors, a question; the world as it was afterwards.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "scenes": 1,
+    "freeze": 1,
+    "time": 18.5,
+    "weather": "clear",
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "S.keep()"
+    },
+    {
+     "eval": "(() => { S.h = __game.G.scenes.play({ id: 'test-cut', onEnd: (r) => { S.ended = r; }, shots: [\n  { cam: { at: 'wide:player', move: 'pan' }, dur: 2.5, fade: 'in', actors: [{ who: 'player' }, { who: 'Firoza' }] },\n  { cam: { at: 'two:player,Firoza', move: 'push' }, actors: [{ who: 'Firoza', face: 'player', anim: 'talk' }, { who: 'player', face: 'Firoza' }], lines: [['Firoza', 'You are late. The bun maska has gone cold and so has my opinion of you.'], ['Kabir', 'Signal at Flora, Firoza-ji. It stays red out of spite.']] },\n  { cam: { at: 'over:player', look: 'Firoza', move: 'push' }, lines: [['Firoza', 'Four tins, four doors, and not one dent. Can you manage that?']], actors: [{ who: 'Firoza', anim: 'point' }], choice: { prompt: 'Firoza waits for an answer', options: [{ id: 'yes', text: 'Not one dent. My word.' }, { id: 'price', text: 'What does it pay?' }] } },\n  { if: 'price', cam: { at: 'over:Firoza', look: 'player' }, lines: [['Kabir', 'My word costs extra after midnight.']], fade: 'out' } ] }); return 1; })()"
+    },
+    {
+     "step": 70
+    },
+    {
+     "eval": "__game.G.scenes.faces()",
+     "as": "wide"
+    },
+    {
+     "assert": "__game.G.scenes.active === S.h && !S.h.done",
+     "msg": "the scene is running"
+    },
+    {
+     "shot": "1-wide",
+     "settle": 550
+    },
+    {
+     "assert": "S.bars()",
+     "msg": "letterbox in place"
+    },
+    {
+     "assert": "S.hudHidden()",
+     "msg": "HUD hidden"
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 1); S.s(60)"
+    },
+    {
+     "eval": "__game.G.scenes.faces()",
+     "as": "two"
+    },
+    {
+     "assert": "S.inFrame('Firoza') && S.inFrame('Kabir')",
+     "msg": "both faces in the frame"
+    },
+    {
+     "assert": "/Firoza/.test(S.sub()) && /bun maska/.test(S.sub())",
+     "msg": "subtitle with the name"
+    },
+    {
+     "shot": "2-two",
+     "settle": 550
+    },
+    {
+     "assert": "(() => { let m = 0; for (let i = 0; i < 60; i++) { S.s(1); m = Math.max(m, __game.G.scenes.faces().find((f) => f.who === \"Firoza\").mouth); } return m > 0.4; })()",
+     "msg": "her mouth moves as she speaks"
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.line === 1); S.s(50)"
+    },
+    {
+     "shot": "2b-two",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 2); S.s(70)"
+    },
+    {
+     "eval": "__game.G.scenes.faces()",
+     "as": "over"
+    },
+    {
+     "assert": "S.inFrame('Firoza')",
+     "msg": "the listener’s view of the speaker"
+    },
+    {
+     "assert": "(() => { const f = __game.G.scenes.faces().find((q) => q.who === 'Firoza'); return f.d > 1.4 && f.d < 3.1 && f.detail !== 'mid'; })()",
+     "msg": "a detailed face at 1.4 to 3.1 m"
+    },
+    {
+     "shot": "3-over",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.choosing)"
+    },
+    {
+     "step": 20
+    },
+    {
+     "assert": "document.querySelectorAll('.film .pick.on button').length === 2",
+     "msg": "the question is asked"
+    },
+    {
+     "shot": "4-choice",
+     "settle": 550
+    },
+    {
+     "down": "ArrowDown"
+    },
+    {
+     "step": 2
+    },
+    {
+     "up": "ArrowDown"
+    },
+    {
+     "step": 2
+    },
+    {
+     "assert": "__game.G.scenes.view.choice.sel === 1",
+     "msg": "arrows move the choice"
+    },
+    {
+     "down": "Enter"
+    },
+    {
+     "step": 2
+    },
+    {
+     "up": "Enter"
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 3); S.s(60)"
+    },
+    {
+     "assert": "S.h.result === 'price'",
+     "msg": "Enter picks it"
+    },
+    {
+     "assert": "S.inFrame('Kabir')",
+     "msg": "the reverse shot shows Kabir"
+    },
+    {
+     "eval": "__game.G.scenes.faces()",
+     "as": "reverse"
+    },
+    {
+     "shot": "5-reverse",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => S.h.done, 900)"
+    },
+    {
+     "step": 40
+    },
+    {
+     "assert": "S.h.done && S.ended === 'price' && !__game.G.scenes.active",
+     "msg": "over, with its result"
+    },
+    {
+     "assert": "S.back()",
+     "msg": "player, camera and law as they were, within 0.1 m"
+    },
+    {
+     "assert": "!document.querySelector('.film').classList.contains('on') && !S.hudHidden()",
+     "msg": "bars gone, HUD back"
+    },
+    {
+     "shot": "6-after",
+     "settle": 550
+    }
+   ]
+  },
+  {
+   "name": "scenes8-cover",
+   "about": "No cameras given: the scene covers itself. Three cast members, every gesture, night.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "scenes": 1,
+    "freeze": 1,
+    "time": 22.5,
+    "weather": "clear",
+    "pos": "gateway"
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "S.keep()"
+    },
+    {
+     "eval": "(() => { const p = __game.G.player.pos, h = __game.G.player.heading, at = (f, s, d = 0) => ({ x: p.x + Math.sin(h) * f + Math.cos(h) * s, z: p.z - Math.cos(h) * f + Math.sin(h) * s, heading: h + Math.PI + d }); S.h = __game.G.scenes.play({ id: 'test-cover', shots: [\n    { actors: [{ who: 'player' }, { who: 'Bosco', at: at(5, 1), walkTo: at(1.6, 0.4) }, { who: 'Nalini', at: at(1.6, -0.8) }], dur: 3 },\n    { actors: [{ who: 'Bosco', anim: 'laugh' }], lines: [['Bosco', 'Six minutes, Colaba to Opera House. The cake did not lose a rose.'], ['Nalini', 'And the marriage lasted about as long.'], ['Kabir', 'You two should charge for tickets.'], ['Bosco', 'Arre, she started it!']] },\n    { actors: [{ who: 'Bosco', anim: 'angry' }, { who: 'Nalini', anim: 'shrug' }], cam: { at: 'close:Nalini', move: 'push' }, dur: 2 },\n    { actors: [{ who: 'Bosco', anim: 'phone' }, { who: 'Nalini', anim: 'look-around' }], cam: { at: 'wide:Bosco', move: 'orbit' }, dur: 2.5 } ] }); return 1; })()"
+    },
+    {
+     "step": 80
+    },
+    {
+     "shot": "1-walk-in",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 1); S.s(70)"
+    },
+    {
+     "assert": "S.inFrame('Bosco')",
+     "msg": "Bosco speaks in frame"
+    },
+    {
+     "shot": "2-laugh",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.line === 1); S.s(50)"
+    },
+    {
+     "eval": "__game.G.scenes.faces()",
+     "as": "nalini"
+    },
+    {
+     "assert": "S.inFrame('Nalini')",
+     "msg": "the cut goes to Nalini"
+    },
+    {
+     "shot": "3-nalini",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.line === 2); S.s(50)"
+    },
+    {
+     "assert": "S.inFrame('Kabir')",
+     "msg": "the cut goes to Kabir"
+    },
+    {
+     "shot": "4-kabir",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 2); S.s(50)"
+    },
+    {
+     "shot": "5-shrug",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 3); S.s(80)"
+    },
+    {
+     "shot": "6-phone",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => S.h.done)"
+    },
+    {
+     "step": 30
+    },
+    {
+     "assert": "S.back()",
+     "msg": "all as it was"
+    }
+   ]
+  },
+  {
+   "name": "scenes8-car",
+   "about": "Kabir at the wheel, Firoza riding: inside and outside the taxi.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "scenes": 1,
+    "freeze": 1,
+    "time": 18.5,
+    "weather": "clear",
+    "veh": "taxi"
+   },
+   "steps": [
+    {
+     "step": 40
+    },
+    {
+     "down": "w"
+    },
+    {
+     "step": 120
+    },
+    {
+     "eval": "S.keep()"
+    },
+    {
+     "eval": "(() => { S.sp = __game.G.player.vehicle.speed; S.h = __game.G.scenes.play({ id: 'test-car', shots: [ { cam: { at: 'out:player', move: 'orbit' }, dur: 2 }, { cam: { at: 'car:player' }, actors: [{ who: 'Firoza', seat: 1 }], lines: [['Firoza', 'Slow down. The dead have more patience than your clutch.'], ['Kabir', 'The clutch is older than both of us.']] } ] }); return 1; })()"
+    },
+    {
+     "up": "w"
+    },
+    {
+     "step": 50
+    },
+    {
+     "shot": "1-outside",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 1); S.s(60)"
+    },
+    {
+     "eval": "__game.G.scenes.faces()",
+     "as": "cab"
+    },
+    {
+     "assert": "S.inFrame('Kabir')",
+     "msg": "the driver’s face in the frame"
+    },
+    {
+     "shot": "2-inside",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => S.h.done)"
+    },
+    {
+     "assert": "Math.hypot(__game.G.player.pos.x - S.was.x, __game.G.player.pos.z - S.was.z) < 0.35 && __game.G.player.vehicle === S.was.v && Math.abs(__game.G.player.vehicle.speed - S.sp) < 0.6",
+     "msg": "car, place and speed as they were"
+    },
+    {
+     "step": 20
+    },
+    {
+     "shot": "3-after",
+     "settle": 550
+    }
+   ]
+  },
+  {
+   "name": "scenes8-talk",
+   "about": "A conversation in play with a named person in the street.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "scenes": 1,
+    "freeze": 1,
+    "time": 18.5,
+    "weather": "clear",
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(() => { const G = __game.G, p = G.player; S.p = G.pedSys.spawn('mission', p.pos.x + Math.sin(p.heading) * 1.7, p.pos.z - Math.cos(p.heading) * 1.7, p.heading + 1.4, { mission: true, persistent: true, name: 'Bosco' }); S.s(20); S.x = p.pos.x; S.z = p.pos.z; S.h = G.scenes.talk({ who: 'Bosco', lines: [['Bosco', 'Listen to that engine. She is singing for a new gasket.'], ['Kabir', 'She sings, I hum, nobody pays.']], choice: { prompt: 'Bosco taps the bonnet', options: [{ id: 'fix', text: 'Fix it tonight' }, { id: 'later', text: 'She will hold' }] }, onEnd: (r) => { S.ended = r; } }); return 1; })()"
+    },
+    {
+     "step": 60
+    },
+    {
+     "assert": "!document.querySelector('.film').classList.contains('on') && !S.hudHidden() && __game.G.player.mode === 'foot'",
+     "msg": "no letterbox, player in control"
+    },
+    {
+     "assert": "/Bosco/.test(document.querySelector('.hud .sub.on').textContent)",
+     "msg": "subtitle with the name"
+    },
+    {
+     "assert": "(() => { const G = __game.G, d = Math.atan2(G.player.pos.x - S.p.pos.x, -(G.player.pos.z - S.p.pos.z)) - S.p.heading; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.25; })()",
+     "msg": "he turns to the player"
+    },
+    {
+     "shot": "1-talk",
+     "settle": 550
+    },
+    {
+     "down": "e"
+    },
+    {
+     "step": 2
+    },
+    {
+     "up": "e"
+    },
+    {
+     "step": 2
+    },
+    {
+     "step": 20
+    },
+    {
+     "assert": "/Kabir/.test(document.querySelector('.hud .sub.on').textContent)",
+     "msg": "E goes on to the next line"
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.view.talk)"
+    },
+    {
+     "step": 10
+    },
+    {
+     "assert": "document.querySelectorAll('.bc .pick.on button').length === 2 && S.shown('.bc .pick')",
+     "msg": "the question is on the HUD"
+    },
+    {
+     "assert": "(() => { const a = document.querySelector('.bc .pick').getBoundingClientRect(); return ['.mapbox', '.tr', '.job.on', '.prompt.on', '.gun.on'].every((q) => { const e = document.querySelector('.hud ' + q); if (!e || getComputedStyle(e).visibility === 'hidden') return true; const b = e.getBoundingClientRect(); return !b.width || a.left >= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top; }); })()",
+     "msg": "it covers nothing else"
+    },
+    {
+     "shot": "2-question",
+     "settle": 550
+    },
+    {
+     "down": "d"
+    },
+    {
+     "step": 50
+    },
+    {
+     "up": "d"
+    },
+    {
+     "assert": "Math.hypot(__game.G.player.pos.x - S.x, __game.G.player.pos.z - S.z) > 0.4",
+     "msg": "the player can still walk"
+    },
+    {
+     "down": "2"
+    },
+    {
+     "step": 2
+    },
+    {
+     "up": "2"
+    },
+    {
+     "step": 2
+    },
+    {
+     "assert": "S.h.done && S.h.result === 'later' && S.ended === 'later' && __game.G.player.weapon === 'fist'",
+     "msg": "2 answers, and draws no gun"
+    }
+   ]
+  },
+  {
+   "name": "scenes8-banter",
+   "about": "Chatter at the wheel: one line at a time, the car still the player’s.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "scenes": 1,
+    "freeze": 1,
+    "time": 18.5,
+    "weather": "clear",
+    "veh": "taxi"
+   },
+   "steps": [
+    {
+     "step": 40
+    },
+    {
+     "eval": "(() => { const G = __game.G; S.seen = []; S.over = 0; G.scenes.banter([['Bosco', 'Left at the next one. Your other left.'], ['Kabir', 'I have driven this road since before you had knees.']]); G.scenes.banter(['Bosco', 'Then why are we passing the same peanut man again?']); return 1; })()"
+    },
+    {
+     "down": "w"
+    },
+    {
+     "step": 90
+    },
+    {
+     "assert": "!__game.G.scenes.active && !document.querySelector('.film').classList.contains('on') && document.querySelectorAll('.hud .sub.on').length === 1",
+     "msg": "a subtitle and no letterbox"
+    },
+    {
+     "assert": "__game.G.player.vehicle.speed > 3",
+     "msg": "still driving"
+    },
+    {
+     "shot": "1-banter",
+     "settle": 550
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 300; i++) { S.s(3); const q = document.querySelector('.hud .sub.on'); const t = q ? q.textContent : ''; if (t && S.seen[S.seen.length - 1] !== t) S.seen.push(t); } return S.seen; })()",
+     "as": "lines"
+    },
+    {
+     "up": "w"
+    },
+    {
+     "assert": "S.seen.length === 3 && /other left/.test(S.seen[0]) && /peanut/.test(S.seen[2])",
+     "msg": "three lines, in order, one after another"
+    }
+   ]
+  },
+  {
+   "name": "scenes8-skip",
+   "about": "Hold Space to skip; the question is still asked; seen scenes can be passed over.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "scenes": 1,
+    "freeze": 1,
+    "time": 18.5,
+    "weather": "clear",
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "S.keep()"
+    },
+    {
+     "eval": "(() => { S.h = __game.G.scenes.play({ id: 'test-cut', onEnd: (r) => { S.ended = r; }, shots: [\n  { cam: { at: 'wide:player', move: 'pan' }, dur: 2.5, fade: 'in', actors: [{ who: 'player' }, { who: 'Firoza' }] },\n  { cam: { at: 'two:player,Firoza', move: 'push' }, actors: [{ who: 'Firoza', face: 'player', anim: 'talk' }, { who: 'player', face: 'Firoza' }], lines: [['Firoza', 'You are late. The bun maska has gone cold and so has my opinion of you.'], ['Kabir', 'Signal at Flora, Firoza-ji. It stays red out of spite.']] },\n  { cam: { at: 'over:player', look: 'Firoza', move: 'push' }, lines: [['Firoza', 'Four tins, four doors, and not one dent. Can you manage that?']], actors: [{ who: 'Firoza', anim: 'point' }], choice: { prompt: 'Firoza waits for an answer', options: [{ id: 'yes', text: 'Not one dent. My word.' }, { id: 'price', text: 'What does it pay?' }] } },\n  { if: 'price', cam: { at: 'over:Firoza', look: 'player' }, lines: [['Kabir', 'My word costs extra after midnight.']], fade: 'out' } ] }); return 1; })()"
+    },
+    {
+     "step": 30
+    },
+    {
+     "assert": "S.shown('.film .leave') && /skip/i.test(document.querySelector('.film .leave').textContent)",
+     "msg": "the prompt is there"
+    },
+    {
+     "down": "Space"
+    },
+    {
+     "step": 35
+    },
+    {
+     "assert": "__game.G.scenes.view.hold > 0.3",
+     "msg": "the hold fills"
+    },
+    {
+     "shot": "1-hold",
+     "settle": 550
+    },
+    {
+     "step": 30
+    },
+    {
+     "up": "Space"
+    },
+    {
+     "step": 5
+    },
+    {
+     "assert": "__game.G.scenes.state.choosing",
+     "msg": "the question is still asked"
+    },
+    {
+     "down": "1"
+    },
+    {
+     "step": 2
+    },
+    {
+     "up": "1"
+    },
+    {
+     "step": 2
+    },
+    {
+     "eval": "S.until(() => S.h.done, 300)"
+    },
+    {
+     "step": 30
+    },
+    {
+     "assert": "S.h.done && S.h.result === 'yes'",
+     "msg": "answered with 1, then over"
+    },
+    {
+     "assert": "S.back()",
+     "msg": "all as it was"
+    },
+    {
+     "eval": "(() => { __game.G.stats.skipSeen = 1; const s = { id: 'test-cut', onEnd: (r) => { S.ended = r; }, shots: [\n  { cam: { at: 'wide:player', move: 'pan' }, dur: 2.5, fade: 'in', actors: [{ who: 'player' }, { who: 'Firoza' }] },\n  { cam: { at: 'two:player,Firoza', move: 'push' }, actors: [{ who: 'Firoza', face: 'player', anim: 'talk' }, { who: 'player', face: 'Firoza' }], lines: [['Firoza', 'You are late. The bun maska has gone cold and so has my opinion of you.'], ['Kabir', 'Signal at Flora, Firoza-ji. It stays red out of spite.']] },\n  { cam: { at: 'over:player', look: 'Firoza', move: 'push' }, lines: [['Firoza', 'Four tins, four doors, and not one dent. Can you manage that?']], actors: [{ who: 'Firoza', anim: 'point' }], choice: { prompt: 'Firoza waits for an answer', options: [{ id: 'yes', text: 'Not one dent. My word.' }, { id: 'price', text: 'What does it pay?' }] } },\n  { if: 'price', cam: { at: 'over:Firoza', look: 'player' }, lines: [['Kabir', 'My word costs extra after midnight.']], fade: 'out' } ] }; s.shots[2].choice = undefined; S.h2 = __game.G.scenes.play(s); return 1; })()"
+    },
+    {
+     "step": 3
+    },
+    {
+     "assert": "S.h2.done && S.back()",
+     "msg": "a scene seen before is passed over when the save says so"
+    }
+   ]
+  },
+  {
+   "name": "scenes8-idle",
+   "about": "Before a job: no guidance, only the giver’s marker and blip. All of it from the moment a job starts.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "freeze": 1,
+    "time": 18.5,
+    "weather": "clear",
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "step": 700
+    },
+    {
+     "assert": "!S.shown('.hud .job')",
+     "msg": "no objective panel while idle"
+    },
+    {
+     "assert": "!/Next:|away|Need cash|Hurt/.test(document.querySelector('.tl').innerText)",
+     "msg": "no next line, distance or tips"
+    },
+    {
+     "assert": "!__game.G.ui.map.gps.pts && !__game.G.ui.map.gps.target",
+     "msg": "no route"
+    },
+    {
+     "assert": "!document.querySelector('.ptr.on')",
+     "msg": "no pointer"
+    },
+    {
+     "assert": "!__game.G.markers.some((m) => m.beam)",
+     "msg": "no light column"
+    },
+    {
+     "assert": "__game.G.markers.some((m) => m.fixed && m.mission === __game.G.missions.next && m.blip)",
+     "msg": "the giver’s marker and blip are there"
+    },
+    {
+     "shot": "1-idle",
+     "settle": 550
+    },
+    {
+     "eval": "__game.G.missions.start(__game.G.missions.next)"
+    },
+    {
+     "step": 120
+    },
+    {
+     "shot": "2-job",
+     "settle": 550
+    },
+    {
+     "assert": "S.shown('.hud .job') && document.querySelector('.job .obj').textContent.length > 5",
+     "msg": "the objective appears with the job"
+    },
+    {
+     "assert": "__game.G.markers.some((m) => !m.fixed && m.beam)",
+     "msg": "and its column"
+    },
+    {
+     "eval": "__game.G.missions.abort()"
+    },
+    {
+     "step": 400
+    },
+    {
+     "assert": "!__game.G.ui.map.gps.pts && !document.querySelector('.ptr.on') && !document.querySelector('.job .obj').textContent",
+     "msg": "and goes with it"
+    }
+   ]
+  },
+  {
+   "name": "scenes8-openings",
+   "about": "Every story mission’s opening played in full: whoever speaks is in the picture, close enough to read.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "scenes": 1,
+    "freeze": 1,
+    "time": 18.5,
+    "weather": "clear",
+    "pos": "flora"
+   },
+   "steps": [
+    {
+     "step": 30
+    },
+    {
+     "eval": "S.bad = []; S.lines = 0; S.back2 = []; 1"
+    },
+    {
+     "eval": "(() => { const G = __game.G, i = 0; G.missions.abort(); G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\",\"m7_ice\"].slice(0, i)); const m = G.missions.list.find((q) => q.id === 'm1_delivery'); __game.debug.teleport(m.start.x, m.start.z, 0); S.s(20); S.at = [G.player.pos.x, G.player.pos.z]; G.missions.start('m1_delivery'); S.seen = {}; let n = 0; while (G.scenes.active && !(G.scenes.state.shot === 1 && G.scenes.faces().length) && n++ < 1200) { S.look = () => { const q = G.scenes.state; if (!q || !q.speaker) return; const k = q.shot + ':' + q.line; S.seen[k] = (S.seen[k] || 0) + 1; if (S.seen[k] !== 12) return; S.lines++; const who = q.speaker === 'player' ? 'Kabir' : q.speaker, f = G.scenes.faces().find((z) => z.who === who); if (!f || !f.front || Math.abs(f.x) > 0.93 || Math.abs(f.y) > 0.78 || f.d > 9.5) S.bad.push(['m1_delivery', k, f]); }; S.look(); S.s(3); } S.s(40); return [n, G.scenes.state]; })()",
+     "as": "start-m1_delivery"
+    },
+    {
+     "shot": "m1_delivery",
+     "settle": 550
+    },
+    {
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "as": "end-m1_delivery"
+    },
+    {
+     "eval": "(() => { const G = __game.G, i = 1; G.missions.abort(); G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\",\"m7_ice\"].slice(0, i)); const m = G.missions.list.find((q) => q.id === 'm2_chase'); __game.debug.teleport(m.start.x, m.start.z, 0); S.s(20); S.at = [G.player.pos.x, G.player.pos.z]; G.missions.start('m2_chase'); S.seen = {}; let n = 0; while (G.scenes.active && !(G.scenes.state.shot === 1 && G.scenes.faces().length) && n++ < 1200) { S.look = () => { const q = G.scenes.state; if (!q || !q.speaker) return; const k = q.shot + ':' + q.line; S.seen[k] = (S.seen[k] || 0) + 1; if (S.seen[k] !== 12) return; S.lines++; const who = q.speaker === 'player' ? 'Kabir' : q.speaker, f = G.scenes.faces().find((z) => z.who === who); if (!f || !f.front || Math.abs(f.x) > 0.93 || Math.abs(f.y) > 0.78 || f.d > 9.5) S.bad.push(['m2_chase', k, f]); }; S.look(); S.s(3); } S.s(40); return [n, G.scenes.state]; })()",
+     "as": "start-m2_chase"
+    },
+    {
+     "shot": "m2_chase",
+     "settle": 550
+    },
+    {
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "as": "end-m2_chase"
+    },
+    {
+     "eval": "(() => { const G = __game.G, i = 2; G.missions.abort(); G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\",\"m7_ice\"].slice(0, i)); const m = G.missions.list.find((q) => q.id === 'm3_tail'); __game.debug.teleport(m.start.x, m.start.z, 0); S.s(20); S.at = [G.player.pos.x, G.player.pos.z]; G.missions.start('m3_tail'); S.seen = {}; let n = 0; while (G.scenes.active && !(G.scenes.state.shot === 1 && G.scenes.faces().length) && n++ < 1200) { S.look = () => { const q = G.scenes.state; if (!q || !q.speaker) return; const k = q.shot + ':' + q.line; S.seen[k] = (S.seen[k] || 0) + 1; if (S.seen[k] !== 12) return; S.lines++; const who = q.speaker === 'player' ? 'Kabir' : q.speaker, f = G.scenes.faces().find((z) => z.who === who); if (!f || !f.front || Math.abs(f.x) > 0.93 || Math.abs(f.y) > 0.78 || f.d > 9.5) S.bad.push(['m3_tail', k, f]); }; S.look(); S.s(3); } S.s(40); return [n, G.scenes.state]; })()",
+     "as": "start-m3_tail"
+    },
+    {
+     "shot": "m3_tail",
+     "settle": 550
+    },
+    {
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "as": "end-m3_tail"
+    },
+    {
+     "eval": "(() => { const G = __game.G, i = 3; G.missions.abort(); G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\",\"m7_ice\"].slice(0, i)); const m = G.missions.list.find((q) => q.id === 'm4_heist'); __game.debug.teleport(m.start.x, m.start.z, 0); S.s(20); S.at = [G.player.pos.x, G.player.pos.z]; G.missions.start('m4_heist'); S.seen = {}; let n = 0; while (G.scenes.active && !(G.scenes.state.shot === 1 && G.scenes.faces().length) && n++ < 1200) { S.look = () => { const q = G.scenes.state; if (!q || !q.speaker) return; const k = q.shot + ':' + q.line; S.seen[k] = (S.seen[k] || 0) + 1; if (S.seen[k] !== 12) return; S.lines++; const who = q.speaker === 'player' ? 'Kabir' : q.speaker, f = G.scenes.faces().find((z) => z.who === who); if (!f || !f.front || Math.abs(f.x) > 0.93 || Math.abs(f.y) > 0.78 || f.d > 9.5) S.bad.push(['m4_heist', k, f]); }; S.look(); S.s(3); } S.s(40); return [n, G.scenes.state]; })()",
+     "as": "start-m4_heist"
+    },
+    {
+     "shot": "m4_heist",
+     "settle": 550
+    },
+    {
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "as": "end-m4_heist"
+    },
+    {
+     "eval": "(() => { const G = __game.G, i = 4; G.missions.abort(); G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\",\"m7_ice\"].slice(0, i)); const m = G.missions.list.find((q) => q.id === 'm5_finale'); __game.debug.teleport(m.start.x, m.start.z, 0); S.s(20); S.at = [G.player.pos.x, G.player.pos.z]; G.missions.start('m5_finale'); S.seen = {}; let n = 0; while (G.scenes.active && !(G.scenes.state.shot === 1 && G.scenes.faces().length) && n++ < 1200) { S.look = () => { const q = G.scenes.state; if (!q || !q.speaker) return; const k = q.shot + ':' + q.line; S.seen[k] = (S.seen[k] || 0) + 1; if (S.seen[k] !== 12) return; S.lines++; const who = q.speaker === 'player' ? 'Kabir' : q.speaker, f = G.scenes.faces().find((z) => z.who === who); if (!f || !f.front || Math.abs(f.x) > 0.93 || Math.abs(f.y) > 0.78 || f.d > 9.5) S.bad.push(['m5_finale', k, f]); }; S.look(); S.s(3); } S.s(40); return [n, G.scenes.state]; })()",
+     "as": "start-m5_finale"
+    },
+    {
+     "shot": "m5_finale",
+     "settle": 550
+    },
+    {
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "as": "end-m5_finale"
+    },
+    {
+     "eval": "(() => { const G = __game.G, i = 5; G.missions.abort(); G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\",\"m7_ice\"].slice(0, i)); const m = G.missions.list.find((q) => q.id === 'm6_maproom'); __game.debug.teleport(m.start.x, m.start.z, 0); S.s(20); S.at = [G.player.pos.x, G.player.pos.z]; G.missions.start('m6_maproom'); S.seen = {}; let n = 0; while (G.scenes.active && !(G.scenes.state.shot === 1 && G.scenes.faces().length) && n++ < 1200) { S.look = () => { const q = G.scenes.state; if (!q || !q.speaker) return; const k = q.shot + ':' + q.line; S.seen[k] = (S.seen[k] || 0) + 1; if (S.seen[k] !== 12) return; S.lines++; const who = q.speaker === 'player' ? 'Kabir' : q.speaker, f = G.scenes.faces().find((z) => z.who === who); if (!f || !f.front || Math.abs(f.x) > 0.93 || Math.abs(f.y) > 0.78 || f.d > 9.5) S.bad.push(['m6_maproom', k, f]); }; S.look(); S.s(3); } S.s(40); return [n, G.scenes.state]; })()",
+     "as": "start-m6_maproom"
+    },
+    {
+     "shot": "m6_maproom",
+     "settle": 550
+    },
+    {
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "as": "end-m6_maproom"
+    },
+    {
+     "eval": "(() => { const G = __game.G, i = 6; G.missions.abort(); G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\",\"m7_ice\"].slice(0, i)); const m = G.missions.list.find((q) => q.id === 'm7_ice'); __game.debug.teleport(m.start.x, m.start.z, 0); S.s(20); S.at = [G.player.pos.x, G.player.pos.z]; G.missions.start('m7_ice'); S.seen = {}; let n = 0; while (G.scenes.active && !(G.scenes.state.shot === 1 && G.scenes.faces().length) && n++ < 1200) { S.look = () => { const q = G.scenes.state; if (!q || !q.speaker) return; const k = q.shot + ':' + q.line; S.seen[k] = (S.seen[k] || 0) + 1; if (S.seen[k] !== 12) return; S.lines++; const who = q.speaker === 'player' ? 'Kabir' : q.speaker, f = G.scenes.faces().find((z) => z.who === who); if (!f || !f.front || Math.abs(f.x) > 0.93 || Math.abs(f.y) > 0.78 || f.d > 9.5) S.bad.push(['m7_ice', k, f]); }; S.look(); S.s(3); } S.s(40); return [n, G.scenes.state]; })()",
+     "as": "start-m7_ice"
+    },
+    {
+     "shot": "m7_ice",
+     "settle": 550
+    },
+    {
+     "eval": "(() => { const G = __game.G; let n = 0; while (G.scenes.active && n++ < 2500) { S.look(); S.s(3); } const P = G.player; S.back2.push([G.scenes.active ? 1 : 0, P.mode, +Math.hypot(P.pos.x - S.at[0], P.pos.z - S.at[1]).toFixed(2)]); return S.back2; })()",
+     "as": "end-m7_ice"
+    },
+    {
+     "eval": "S.bad",
+     "as": "bad"
+    },
+    {
+     "assert": "S.lines >= 14",
+     "msg": "lines were spoken"
+    },
+    {
+     "assert": "S.bad.length === 0",
+     "msg": "every speaker is in the frame"
+    },
+    {
+     "assert": "S.back2.every((q) => q[0] === 0 && q[1] !== 'cutscene')",
+     "msg": "every opening ends"
+    }
+   ]
+  },
+  {
+   "name": "scenes8-poses",
+   "about": "Leaning, sitting, a handover, a pull-back; then a phone call in play.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "scenes": 1,
+    "freeze": 1,
+    "time": 19.2,
+    "weather": "clear",
+    "pos": "gateway"
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "S.keep()"
+    },
+    {
+     "eval": "(() => { const p = __game.G.player.pos, h = __game.G.player.heading, at = (f, s, d = 0) => ({ x: p.x + Math.sin(h) * f + Math.cos(h) * s, z: p.z - Math.cos(h) * f + Math.sin(h) * s, heading: h + Math.PI + d }); S.h = __game.G.scenes.play({ id: 'test-poses', shots: [\n    { actors: [{ who: 'player' }, { who: 'Khemka', at: at(1.7, 0.6), anim: 'lean' }, { who: 'Savitri', at: at(1.7, -0.9), anim: 'sit' }], cam: { at: 'wide:player', move: 'none', fov: 26 }, dur: 2.5 },\n    { cam: { at: 'over:player', look: 'Savitri', move: 'pull' }, actors: [{ who: 'Savitri', anim: 'sit' }], lines: [['Savitri', 'Eleven boats, and not one of them is for sale.']] },\n    { cam: { at: 'over:player', look: 'Khemka', move: 'handheld' }, actors: [{ who: 'Khemka', anim: 'handover' }], lines: [['Khemka', 'Everything is for sale after dark.']] } ] }); return 1; })()"
+    },
+    {
+     "step": 80
+    },
+    {
+     "shot": "1-poses",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 1); S.s(60)"
+    },
+    {
+     "assert": "S.inFrame('Savitri')",
+     "msg": "a seated speaker is framed"
+    },
+    {
+     "shot": "2-seated",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => __game.G.scenes.state.shot === 2); S.s(50)"
+    },
+    {
+     "assert": "S.inFrame('Khemka')",
+     "msg": "and a standing one"
+    },
+    {
+     "shot": "3-handover",
+     "settle": 550
+    },
+    {
+     "eval": "S.until(() => S.h.done)"
+    },
+    {
+     "step": 20
+    },
+    {
+     "assert": "S.back()",
+     "msg": "all as it was"
+    },
+    {
+     "eval": "(() => { S.h = __game.G.scenes.talk({ who: 'Nalini', lines: [['Nalini', 'Are you standing near a door? Do not touch it. I will explain.']] }); return 1; })()"
+    },
+    {
+     "step": 60
+    },
+    {
+     "assert": "__game.G.player.character.act === 'call'",
+     "msg": "with nobody there it is a phone call"
+    },
+    {
+     "shot": "4-call",
+     "settle": 550
+    }
+   ]
+  }
+ ]
+}

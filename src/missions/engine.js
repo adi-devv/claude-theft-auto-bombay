@@ -329,7 +329,7 @@ export function createEngine(G, hooks) {
 // `ok`: now is the moment to press E; `look`: what to look at; `go`: safe to walk on.
 export function createStages(kit) {
   const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), get = (v, c) => (typeof v === 'function' ? v(c) : v);
-  const near = (c, p, r) => c.at(p, r) && c.player.mode === 'foot', out = (c, text) => (c.player.vehicle ? 'Get out of the vehicle (F)' : text);
+  const near = (c, p, r) => (c.auto.here = c.at(p, r) && c.player.mode === 'foot'), out = (c, text) => (c.player.vehicle ? 'Get out of the vehicle (F)' : text);
   const holdE = (c) => c.G.input.down('interact'), hitE = (c) => c.G.input.pressed('interact');
   const sfx = (c, id, gain = 0.6) => c.G.audio?.play?.(id, { gain });
   const base = (o, kind, enter, step) => ({ ...o, kind, enter(c) { c.data.k = {}; enter(c, c.data.k); o.enter?.(c); }, step(c, dt) { const bad = o.check?.(c, dt); if (bad) return { fail: bad }; const r = step(c, dt, c.data.k); if (r === true) o.leave?.(c); return r; } });

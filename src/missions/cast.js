@@ -22,3 +22,23 @@ export const CAST = [
     bio: 'The only officer on the night roster who reads the whole file. Knows exactly how many red lights Kabir has met personally.' },
 ];
 export const castOf = (who) => CAST.find((p) => p.id === who) || null;
+
+// What people say when a landmark goes past the window: once each, ever. By landmark, by speaker.
+export const CHATTER = {
+  flora_fountain: { Kabir: ['Flora. Best view in Fort, and nobody looks up.'], Savitri: ['All that water and not one fish. Waste.'] },
+  churchgate: { Kabir: ['Churchgate at nine is a rugby match with tiffins.'] },
+  eros: { Kabir: ['Eros. I saw one film there eleven times. The AC worked.'], Savitri: ['My cousin wept in that cinema. It was a comedy.'] },
+  wankhede: { Kabir: ['Wankhede. When it roars, my fares forget to pay.'] },
+  cst: { Kabir: ['The terminus. Even the gargoyles look late.'], Savitri: ['Three million people. And they say MY market is crowded.'], 'Professor D’Mello': ['Eighteen eighty-seven. The peacocks on it are anatomically optimistic.'] },
+  rajabai: { Kabir: ['Rajabai says ten past. Rajabai is being kind.'], 'Professor D’Mello': ['That clock is four minutes slow. I have written to them.'] },
+  gpo: { Kabir: ['The GPO. My father’s letter is still in there somewhere.'], 'Professor D’Mello': ['The largest post office ever to lose my parcel.'] },
+  metro_cinema: { Kabir: ['Metro. First day, first show, last row.'], Savitri: ['They sell popcorn for the price of a pomfret!'] },
+  crawford: { Kabir: ['Crawford. Buy one mango, get four opinions.'], Savitri: ['Left side honest. Right side my relatives. Go left.'] },
+  regal_cinema: { Kabir: ['Regal. The rain waits for the interval there.'], 'Professor D’Mello': ['A cinema? What happened to the band-stand?'], Savitri: ['Park near Regal? You would sooner park on the moon.'] },
+  museum: { 'Professor D’Mello': ['The museum. They have my umbrella. Since 1974.'], Savitri: ['My grandmother’s net is in there. With a label!'] },
+  jehangir: { Kabir: ['That gallery sold a painting of my taxi. For more than my taxi.'] },
+  taj: { Kabir: ['One tea in there costs one tyre out here.'], 'Professor D’Mello': ['The front faces the sea. Everyone insists it does not.'], Savitri: ['We were here first. They have better curtains.'] },
+  gateway: { Kabir: ['The Gateway. Four hundred pigeons and one selfie stick each.'] },
+  bse: { Kabir: ['The Exchange. My fares go in singing, come out walking.'] },
+  bmc: { Kabir: ['The Corporation. I complained about a pothole. It has seniority now.'], Savitri: ['I waited there nine hours. For a form. For a form!'] },
+};

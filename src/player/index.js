@@ -94,8 +94,8 @@ export default function create(G) {
       const want = v > 0.05 ? go : P.heading; P.heading = wrap(P.heading + clamp(wrap(want - P.heading), -12 * dt, 12 * dt));
     }
     v = Math.hypot(P.vel.x, P.vel.z);
-    const k = 1 - Math.exp(-9 * dt), turn = wrap(P.heading - h0) / dt;
-    lean.f += (clamp((v - was) / dt * 0.024, -0.2, 0.13) * (P.aiming ? 0.3 : 1) - lean.f) * k; lean.s += (clamp(turn * v * 0.011, -0.2, 0.2) - lean.s) * k;
+    const k = 1 - Math.exp(-6 * dt), turn = wrap(P.heading - h0) / dt;
+    lean.f += (clamp((v - was) / dt * 0.016, -0.12, 0.09) * (P.aiming ? 0.3 : 1) - lean.f) * k; lean.s += (clamp(turn * v * 0.0075, -0.13, 0.13) - lean.s) * k;
     if (I.pressed('jump') && !airborne && jumpCd <= 0 && !P.inCover) { windT = 0.12; jumpCd = 0.95; ch.play('jump', { fade: 0.05, restart: true }); }
     else if (windT > 0 && (windT -= dt) <= 0 && !airborne) { airborne = true; vy = 4.4; fallFrom = P.pos.y; } // off the ground once the knees have bent
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
@@ -115,7 +115,7 @@ export default function create(G) {
     if (!one) {
       if (P.aiming) ch.play(LONG[P.weapon] ? 'aimLong' : 'aimPistol', { fade: P.inCover ? 0.26 : 0.14 });
       else if (P.inCover) ch.play(coverEnd ? 'coverHigh' : 'cover', { fade: 0.28 });
-      else ch.play(v < 0.3 ? 'idle' : v < 2.1 ? 'walk' : v < 4.2 ? 'run' : 'sprint', { fade: v < 0.3 ? 0.28 : 0.22 });
+      else ch.play(v < 0.3 ? 'idle' : v < 2.1 ? 'walk' : v < 4.2 ? 'run' : 'sprint', { fade: v < 0.3 ? 0.36 : 0.26 });
     }
     if (I.pressed('enterExit') && !airborne) tryEnter();
     offerSeat();

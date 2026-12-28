@@ -228,7 +228,23 @@ export default function create(G) {
     now.p.copy(piv).addScaledVector(dir, -arm); groundClamp(now.p); now.yaw = orbit; now.pitch = -0.14; now.roll = 0; now.fov = 45; yaw = wrap(orbit);
   }
 
+  // Directed by a cutscene (missions/scenes.js): the lens and what it looks at are given; the arm
+  // between them is kept clear of walls and vehicles like any other.
+  let cine = null; const lk = new THREE.Vector3();
+  function survey(o) { avoid = true; lk.set(o.lx, o.ly, o.lz); eye.set(o.ex, o.ey, o.ez); dir.subVectors(lk, eye); const len = dir.length() || 1; dir.divideScalar(len); gather((o.lx + o.ex) / 2, (o.lz + o.ez) / 2, len / 2 + 1.5); return len; }
+  function scene(o) {
+    const len = survey(o); arm = o.free ? len : clear(lk, dir, len); now.p.copy(lk).addScaledVector(dir, -arm); if (!room() && !o.free) groundClamp(now.p);
+    dir.subVectors(lk, now.p).normalize(); now.yaw = Math.atan2(dir.x, -dir.z); now.pitch = Math.asin(clamp(dir.y, -1, 1)); now.roll = 0; now.fov = o.fov; if (o.cut) { snapNext = true; o.cut = false; }
+  }
+
   const S = {
+    direct(o) { if (!o && cine) snapNext = true; cine = o; }, // null gives the picture back to the player
+    // How well a set-up sees its subject: 1 all clear, less with something in front or a wall behind the lens.
+    sight(o) {
+      const len = survey(o); let s = clear(lk, dir, len) / len; if (inside(o.ex, o.ey, o.ez, 0.3)) s -= 0.5;
+      for (let i = 0; i < n; i++) if (!list[i].hard && enter(list[i], eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, len - 0.3, 0.05) >= 0) s -= 0.3;
+      return s;
+    },
     shake(a) { trauma = Math.min(1, trauma + (a || 0)); },
     setMode(m) { const auto = !m || m === 'chase' || m === 'foot' || m === 'aim'; forced = auto ? null : m; if (m === 'cinematic') orbit = yaw; },
     // Where the crosshair points: starts beside the player's head, so nothing behind them is hit.
@@ -256,10 +272,12 @@ export default function create(G) {
       was.p.copy(now.p); was.yaw = now.yaw; was.pitch = now.pitch; was.fov = now.fov; was.roll = now.roll || 0;
       const v = P.vehicle;
       const riding = P.mode === 'train';
-      if (I.pressed('camera')) { cycle = (cycle + 1) % 3; if (v) snapNext = cycle !== 1; }
+      if (!cine && I.pressed('camera')) { cycle = (cycle + 1) % 3; if (v) snapNext = cycle !== 1; }
       const lb = I.down('lookBack'); if (lb !== back) { back = lb; snapNext = true; }
+      if (cine) { mode = 'scene'; scene(cine); }
       const cut = snapNext;
-      if (forced === 'cinematic') { mode = 'cinematic'; cinematic(dt); }
+      if (cine) { /* above */ }
+      else if (forced === 'cinematic') { mode = 'cinematic'; cinematic(dt); }
       else if (forced === 'free') { mode = 'free'; }
       else if (riding) { if (!wasTrain) cycle = 0; mode = 'train'; trainCam(dt); }
       else if (v) { mode = 'chase'; if (cycle === 2) bonnet(dt, v); else chase(dt, v); }
@@ -276,12 +294,13 @@ export default function create(G) {
       let y = was.yaw + wrap(now.yaw - was.yaw) * a, p = was.pitch + (now.pitch - was.pitch) * a, r = was.roll + ((now.roll || 0) - was.roll) * a;
       const k = trauma * trauma, T = t + a / 60;
       if (k > 1e-4) { y += k * 0.035 * Math.sin(T * 47 + 1); p += k * 0.04 * Math.sin(T * 53 + 4); r += k * 0.05 * Math.sin(T * 41 + 2); cam.position.y += k * 0.09 * Math.sin(T * 61); }
-      const v = P.vehicle; if (v && v.speed > 25) { const j = (v.speed - 25) * 0.00006; p += j * Math.sin(T * 71); y += j * Math.sin(T * 59 + 2); }
+      const v = P.vehicle; if (v && v.speed > 25 && !cine) { const j = (v.speed - 25) * 0.00006; p += j * Math.sin(T * 71); y += j * Math.sin(T * 59 + 2); }
       cam.rotation.set(p, -y, -r, 'YXZ');
       const f = was.fov + (now.fov - was.fov) * a;
       const night = G.time?.night ?? G.telemetry?.time?.night ?? 0; G.characters?.setFill?.(P.character, G.debugCam ? 0 : (mode === 'aim' ? 0.038 : 0.02) * night);
       if (Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); }
-      want.set(P.pos.x, P.pos.y + (P.mode === 'dead' ? 0.4 : 1.2), P.pos.z); G.characters?.clearView?.(G.debugCam || cam.position, want, Math.min(0.1, frameDt || 1 / 60), !G.debugCam);
+      if (cine) want.copy(lk); else want.set(P.pos.x, P.pos.y + (P.mode === 'dead' ? 0.4 : 1.2), P.pos.z); G.characters?.clearView?.(G.debugCam || cam.position, want, Math.min(0.1, frameDt || 1 / 60), !G.debugCam);
+      if (cine) for (const c of cine.cast) G.characters.setFade(c, 0); // the actors themselves never fade
     },
     telemetry: () => ({ mode, cycle, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), arm: +arm.toFixed(2), swing: +offY.toFixed(2), rise: +lift.toFixed(2), fov: +now.fov.toFixed(1), x: +now.p.x.toFixed(2), y: +now.p.y.toFixed(2), z: +now.p.z.toFixed(2) }),
   };

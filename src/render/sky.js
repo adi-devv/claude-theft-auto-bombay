@@ -70,7 +70,7 @@ export function createSky(G, renderer) {
           if ( uNight > 0.5 && h > 0.05 ) {
             vec3 g = floor( d * 190.0 ); float r = hash( g );
             vec3 f = fract( d * 190.0 ) - 0.5;
-            col += vec3( 0.75, 0.85, 1.0 ) * step( 0.9965, r ) * smoothstep( 0.32, 0.05, length( f ) ) * ( uNight - 0.5 ) * 0.5 * smoothstep( 0.05, 0.5, h ) * ( 1.0 - uGrey ) * ( 0.3 + r * fract( r * 991.0 ) );
+            col += vec3( 0.75, 0.85, 1.0 ) * step( 0.9965 - 0.0080 * sbSeason.w, r ) * smoothstep( 0.32, 0.05, length( f ) ) * ( uNight - 0.5 ) * 0.5 * smoothstep( 0.05, 0.5, h ) * ( 1.0 - uGrey ) * ( 1.0 + 1.1 * sbSeason.w ) * ( 0.3 + r * fract( r * 991.0 ) );
           }
           // Moon.
           float mm = dot( d, uMoon );
@@ -99,7 +99,7 @@ export function createSky(G, renderer) {
           dark = mix( dark, vec3( dot( dark, vec3( 0.33 ) ) ) * vec3( 0.88, 0.95, 1.08 ), uGrey );
           vec3 cc = mix( dark, lit, edge * mix( 0.9, 0.35, uGrey ) );
           cc += vec3( 0.030, 0.019, 0.012 ) * uNight * ( 0.35 + 0.65 * exp( - h * 4.0 ) ); // sodium glow under the cloud base
-          col = mix( col, cc, c * mix( 0.72, 0.95, uCloud ) * smoothstep( 0.004, 0.10, h ) );
+          col = mix( col, cc, c * min( mix( 0.72, 0.95, uCloud ), 0.97 ) * smoothstep( 0.004, 0.10, h ) );
         }
         col *= 1.0 - 0.45 * uGrey * uDay; // rain cloud by day is dark cloud
         if ( uBolt.w > 0.001 && uEnv < 0.5 ) {
@@ -163,7 +163,7 @@ export function createSky(G, renderer) {
     update, bolt: dayUniforms.uBolt.value,
     // Rebuilds the environment map when the sky has changed enough to see. Returns true if it did.
     refreshEnv(force = false) {
-      const key = `${Math.round(G.time.hours * 6)}|${Math.round(G.weather.haze * 5)}|${Math.round(G.weather.rain * 4)}`;
+      const key = `${Math.round(G.time.hours * 6)}|${Math.round(G.weather.haze * 5)}|${Math.round(G.weather.rain * 4)}|${Math.round(G.weather.cloud * 5)}|${G.calendar.live ? G.calendar.doy : 0}`;
       if (!force && key === envKey) return false;
       envKey = key;
       const next = pmrem.fromScene(envScene, 0, 0.1, 100, { size: 256 });
@@ -185,35 +185,43 @@ export function createSky(G, renderer) {
   };
 
   const greyC = new THREE.Color();
+  // Summer dust: every sky colour slides towards a pale, warm grey of its own brightness.
+  const dusty = (c, k) => { const l = (c.r * 0.3 + c.g * 0.5 + c.b * 0.2) * 1.45; c.r = lerp(c.r, l * 1.08, k); c.g = lerp(c.g, l, k); c.b = lerp(c.b, l * 0.88, k); };
   function update() {
-    const h = G.time.hours, W = G.weather;
+    const h = G.time.solar, W = G.weather, cal = G.calendar, Y = cal.at; // Y: the season's numbers, all zero without one
     let i = 0;
     while (i < KEYS.length - 2 && h >= KEYS[i + 1][0]) i++;
     const A = KEYS[i], B = KEYS[i + 1], t = clamp01((h - A[0]) / (B[0] - A[0]));
     setCol(u.uZen.value, A[1], B[1], t); setCol(u.uMid.value, A[2], B[2], t);
     setCol(u.uHor.value, A[3], B[3], t); setCol(u.uGlow.value, A[4], B[4], t);
     sky.exposure = lerp(A[5], B[5], t);
-    // Up over the harbour at 06:15, high in the south at 12:30, down into the Back Bay at 18:45.
+    if (Y.dust) { dusty(u.uZen.value, Y.dust * 0.55); dusty(u.uMid.value, Y.dust * 0.85); dusty(u.uHor.value, Y.dust * 0.5); }
+    if (Y.gold) { u.uZen.value.multiplyScalar(1 - 0.16 * Y.gold); u.uMid.value.r *= 1 - 0.14 * Y.gold; u.uHor.value.r *= 1 + 0.05 * Y.gold; u.uHor.value.b *= 1 - 0.06 * Y.gold; }
+    // Up over the harbour at 06:15, high in the south at 12:30, down into the Back Bay at 18:45;
+    // in a season earlier or later, further round and higher or lower (core/season.js).
     const hn = h < 12 ? h + 24 : h; // night hours without the 29 -> 5 jump
-    const el0 = h < 6.25 ? (h - 6.25) * 13 : h > 18.75 ? (18.75 - h) * 13 : 66 * Math.max(0, Math.sin((Math.PI * (h - 6.25)) / 12.5)) ** 1.2;
-    setDir(sky.sunDir, 96 + (h - 6.25) * 13.44, Math.max(-60, el0));
-    setDir(sky.moonDir, 128 + (hn - 19) * 9, 34 + 14 * Math.sin((hn - 19) * 0.3));
+    setDir(sky.sunDir, Y.az + (h - 6.25) * ((360 - 2 * Y.az) / 12.5), Math.max(-60, cal.sunEl(h)));
+    // With the calendar running the moon rises over the harbour at dusk and sets in the bay at dawn.
+    if (cal.live) setDir(sky.moonDir, 100 + (hn - 18.2) * 13.2, 56 * Math.sin((Math.PI * (hn - 18.2)) / 12.2));
+    else setDir(sky.moonDir, 128 + (hn - 19) * 9, 34 + 14 * Math.sin((hn - 19) * 0.3));
     u.uSun.value.copy(sky.sunDir); u.uMoon.value.copy(sky.moonDir);
-    const grey = clamp01(W.rain * 0.95), cloud = clamp01(0.25 + W.haze * 0.35 + W.rain * 0.75);
+    const grey = clamp01(Math.max(W.rain * 0.95, W.cloud * 0.76)), cloud = Math.min(1.25, Math.max(clamp01(0.25 + W.haze * 0.35 + W.rain * 0.75), W.cloud ? 0.2 + W.cloud * 1.1 : 0));
     u.uGrey.value = grey * 0.85; u.uCloud.value = cloud;
     const el = sky.sunDir.y;
     const sunUp = smooth(-0.012, 0.10, el);
     const lo = smooth(0, 0.3, el), hi = smooth(0.25, 0.75, el);
     u.uSunCol.value.setRGB(1, lerp(lerp(0.34, 0.74, lo), 0.93, hi), lerp(lerp(0.07, 0.42, lo), 0.82, hi));
+    if (Y.dust) { const k = Y.dust * hi * 0.7, c = u.uSunCol.value; c.g = lerp(c.g, 0.98, k); c.b = lerp(c.b, 0.94, k); } // hard and white overhead
+    if (Y.gold) { u.uSunCol.value.g *= 1 - 0.07 * Y.gold; u.uSunCol.value.b *= 1 - 0.22 * Y.gold; }
     u.uDay.value = smooth(0.05, 0.4, el);
     // One shadowed light: the sun until it is down, then the moon.
     if (h > 6.1 && h < 18.95) {
       const s = sky.sunDir;
       sky.lightDir.set(s.x, Math.max(s.y, 0.085), s.z).normalize();
       sky.lightColor.copy(u.uSunCol.value);
-      sky.lightIntensity = 6.4 * sunUp * (1 - grey * 0.9) * (1 - W.haze * 0.25) * (1 + 0.30 * u.uDay.value);
+      sky.lightIntensity = 6.4 * sunUp * (1 - grey * 0.9) * (1 - W.haze * 0.25) * (1 + 0.30 * u.uDay.value) * (1 + 0.16 * Y.dust);
     } else {
-      sky.lightDir.copy(sky.moonDir);
+      sky.lightDir.copy(sky.moonDir); if (cal.live) { sky.lightDir.y = Math.max(sky.lightDir.y, 0.25); sky.lightDir.normalize(); }
       sky.lightColor.setRGB(0.50, 0.66, 1.0);
       sky.lightIntensity = 0.30 * smooth(19.0, 20.0, hn) * (1 - smooth(29.3, 30, hn)) * (1 - grey * 0.7);
     }
@@ -222,7 +230,9 @@ export function createSky(G, renderer) {
     if (grey > 0) { const l = (hor.r + hor.g + hor.b) / 3; hor.lerp(greyC.setRGB(l * 0.86, l * 0.95, l * 1.08), grey * 0.85); hor.multiplyScalar(1 - 0.4 * grey * u.uDay.value); }
     S.c[0] = u.uGlow.value.r * (1 - grey); S.c[1] = u.uGlow.value.g * (1 - grey); S.c[2] = u.uGlow.value.b * (1 - grey);
     S.c[3] = smooth(17.9, 19.4, hn) * (1 - 0.55 * smooth(24.5, 27, hn)) * (1 - smooth(29.6, 30.6, hn));
-    S.b[0] = 0.00022 + W.haze * W.haze * 0.0021 + W.rain * 0.0010;
+    const mist = cal.mist(h) * (1 - clamp01(W.rain * 2)); // lies low: denser, with a scale height of some 25 m instead of 170
+    S.b[0] = 0.00022 + W.haze * W.haze * 0.0021 + W.rain * 0.0010 + Y.dust * 0.00030 + W.cloud * 0.00025 + mist * 0.0034;
+    S.d[0] = Y.green; S.d[1] = Y.swell * (0.7 + 0.3 * W.cloud); S.d[2] = 1 / lerp(170, 24, mist); S.d[3] = Y.stars * (1 - W.haze * 0.6);
     S.b[2] = Math.max(smooth(18.15, 18.75, hn) * (1 - smooth(30.0, 30.5, hn)), h > 7 && h < 18 ? 0.55 * smooth(0.75, 1, W.rain) : 0); // storms trip the lamps by day
     S.b[3] = W.haze;
     sky.hemiSky.copy(u.uMid.value); sky.hemiGround.copy(u.uHor.value).multiplyScalar(0.35);

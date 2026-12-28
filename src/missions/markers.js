@@ -100,7 +100,7 @@ export function createMarkerVisuals(G) {
       const cam = G.camera.position;
       uniforms.uTime.value = G.time.t; uniforms.uNight.value = G.time.night;
       let n = 0, b = 0;
-      const hide = !G.params.hud;
+      const hide = !G.params.hud || !!G.scenes?.view.on;
       if (!hide) for (const m of G.markers) {
         if (m.world === false || n >= MAX) continue;
         const dx = m.x - cam.x, dz = m.z - cam.z, d2 = dx * dx + dz * dz;

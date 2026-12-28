@@ -18,11 +18,10 @@ export function buildJobs(G, kit) {
   const lap = doors.reduce((s, d, i) => s + roadDist(i ? doors[i - 1].p : dabbaStart, d.p), 0);
   const dabba = {
     id: 'j_dabba', kind: 'dabba', side: true, forgive: true, title: 'Dabba Dash', giver: R, reward: 1800, why: 'Raghu’s cycle has a puncture. Five people are waiting for lunch: deliver to all five, in any order.', start: { ...dabbaStart, radius: 2.2 },
-    brief: [[R, 'My cycle has a puncture and five people have no lunch. In this trade nobody is late. Nobody!']],
     stages: [
-      { goal: 'Get in any vehicle: press F beside one', step: (c) => c.riding() },
+      { kind: 'board', enter(c) { c.talk({ who: R, lines: [[R, 'Puncture! Five lunches! In this trade nobody is late. Nobody!']], choice: { prompt: 'Raghu’s round', options: [{ id: 'plain', text: 'Just the five tiffins' }, { id: 'race', text: 'Bet him ₹500 you beat his record' }] } }, 'dabba.bet'); }, goal: 'Get in any vehicle: press F beside one', step: (c) => c.riding() },
       {
-        goal: 'Deliver five tiffins, in any order', wheels: true, timer: () => 80 + lap / 6.5, late: 'You ran out of time with tiffins still in the car',
+        goal: 'Deliver five tiffins, in any order', wheels: true, timer: (c) => (80 + lap / 6.5) * (c.picks['dabba.bet'] === 'race' ? 0.85 : 1), late: 'You ran out of time with tiffins still in the car',
         enter(c) { c.data.left = doors.map((d) => ({ ...d, m: c.mark(d.p, { label: `Tiffin: ${d.who}`, radius: 3.5, beam: false, route: false }) })); c.data.near = null; },
         step(c) {
           let best = null, bd = Infinity;
@@ -34,7 +33,7 @@ export function buildJobs(G, kit) {
           if (bd < 9 && Math.abs(c.player.speed || 0) < 4) {
             c.unmark(best.m); c.data.left.splice(c.data.left.indexOf(best), 1);
             c.say(best.who[0].toUpperCase() + best.who.slice(1), best.line); G.audio?.play?.('checkpoint', {});
-            if (!c.data.left.length) { c.data.bonus = Math.round(c.timer / 5) * 50; return true; }
+            if (!c.data.left.length) { c.data.bonus = Math.round(c.timer / 5) * 50 + (c.picks['dabba.bet'] === 'race' ? 500 : 0); return true; }
           }
         },
       },
@@ -54,9 +53,8 @@ export function buildJobs(G, kit) {
   const plain = (n) => n.replace(/ \(.*\)/, '');
   const scenic = {
     id: 'j_sights', kind: 'sights', side: true, forgive: true, title: 'The Scenic Fare', giver: O, reward: 1500, why: 'Odile and Bruno have one evening in the city. Drive them past six sights, gently.', start: { ...kerb('csm', 0.45, 1), radius: 2.2 },
-    brief: [[O, 'Monsieur! We have one evening, two cameras and no guidebook. Show us everything. Bruno gets seasick, so, gently.']],
     stages: [
-      { goal: 'Get in a car for your guests (no two-wheelers)', step: (c) => c.riding() && !c.player.vehicle?.spec?.twoWheeler && !c.player.vehicle?.spec?.water },
+      { kind: 'board', enter(c) { c.talk({ who: O, lines: [[O, 'Monsieur! One evening, two cameras, no guidebook. Bruno gets seasick.']], choice: { prompt: 'The tour', options: [{ id: 'truth', text: 'Tell them the real history' }, { id: 'tall', text: 'Tell them the better stories' }] } }, 'sights.tale'); }, goal: 'Get in a car for your guests (no two-wheelers)', step: (c) => c.riding() && !c.player.vehicle?.spec?.twoWheeler && !c.player.vehicle?.spec?.water },
       {
         goal: 'Drive your guests past the sights', wheels: true,
         enter(c) { c.data.i = 0; c.data.mood = 1; c.data.seen = new Set(); c.data.t = 0; c.mark(sights[0].p, { label: sights[0].name, radius: 5 }); },
@@ -79,9 +77,9 @@ export function buildJobs(G, kit) {
             }
           }
           if (v && c.at(at.p, last ? 10 : 20) && (!last || c.slow)) {
-            c.say(i % 2 ? O : 'Kabir', i % 2 ? `Bruno, look! ${at.name}!` : at.line); if (i % 2) c.say('Kabir', at.line);
+            c.say(i % 2 ? O : 'Kabir', i % 2 ? `Bruno, look! ${at.name}!` : c.picks['sights.tale'] === 'tall' ? `${at.name}. Haunted. By a landlord.` : at.line); if (i % 2) c.say('Kabir', at.line);
             c.unmark(); c.data.i++; G.audio?.play?.('checkpoint', {});
-            if (last) { c.data.bonus = c.data.seen.size * 100 + Math.round(c.data.mood * 10) * 100; return true; }
+            if (last) { c.data.bonus = (c.picks['sights.tale'] === 'tall' ? 400 : 0) + c.data.seen.size * 100 + Math.round(c.data.mood * 10) * 100; return true; }
             c.mark(sights[i + 1].p, { label: sights[i + 1].name, radius: 5 });
           }
         },
@@ -98,11 +96,12 @@ export function buildJobs(G, kit) {
   const launch = {
     id: 'j_launch', kind: 'ferry', side: true, forgive: true, title: 'The Last Launch', giver: T, reward: 2600, why: 'Tony’s knee is bad. Take his boat out, collect two crews from the harbour and bring them back.', start: { ...kerb('pj1', 0.12, 1), radius: 2.2 },
     available: () => calls.every((p) => G.world.surface(p.x, p.z) === 'water') && !!G.vehicleSys?.types?.boat && (G.world.spawnPoints?.moorings || []).some((m) => Math.hypot(m.x - GATE.x, m.z - GATE.z) < 170),
-    brief: [[T, 'My knee says no more boats tonight. Two crews are still out there, and the last train will not wait for my knee.']],
     stages: [
       {
         goal: 'Get in the motor launch at the Gateway steps', quiet: true, // Tony’s own boat: no theft
+        kind: 'board',
         enter(c) {
+          c.talk({ who: T, lines: [[T, 'My knee says no boats tonight. Two crews are still out there.']], choice: { prompt: 'Tony’s fare', options: [{ id: 'fair', text: 'Charge the crews the usual' }, { id: 'free', text: 'Bring them home free: they talk well of you' }] } }, 'launch.fare');
           c.data.boat = berth();
           const m = (G.world.spawnPoints?.moorings || []).filter((q) => Math.hypot(q.x - GATE.x, q.z - GATE.z) < 170).sort((a, b) => c.dist(a) - c.dist(b))[0];
           if (!c.data.boat && m) c.data.boat = c.vehicle('boat', m, m.heading);
@@ -126,7 +125,7 @@ export function buildJobs(G, kit) {
           c.data.left = c.timer;
           const close = c.at(c.data.to, 24);
           c.objectiveText(!aboard ? 'Get back in the launch (F)' : close ? 'Slow down beside the marker' : p ? `Collect ${p.who}` : 'Bring everyone back to the Gateway');
-          if (aboard && close && Math.abs(b.speed) < 5) { if (p) c.say(p.who[0].toUpperCase() + p.who.slice(1), p.line); else c.data.bonus = Math.round(c.timer / 10) * 100; return true; }
+          if (aboard && close && Math.abs(b.speed) < 5) { if (p) c.say(p.who[0].toUpperCase() + p.who.slice(1), p.line); else c.data.bonus = Math.round(c.timer / 10) * 100 + (c.picks['launch.fare'] === 'free' ? 0 : 300); return true; }
         },
       })),
     ],

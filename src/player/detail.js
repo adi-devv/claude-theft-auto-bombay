@@ -12,7 +12,7 @@ const SHADOWS = () => ShaderChunk.shadowmap_pars_fragment.replace(/interleavedGr
 export const PRINT = { plain: 0, stripe: 1, check: 2, print: 3, denim: 4, drape: 5, band: 6, leather: 7 };
 
 const PARS = /* glsl */`#include <common>
-varying vec3 vBind; varying vec3 vAux; varying float vFill;
+varying vec3 vBind; varying vec3 vAux; varying float vFill; varying float vMouth;
 float cHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec4 cNd(vec3 p) { // value noise and its gradient
   vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
@@ -71,6 +71,8 @@ if (cSlot < 0.5) {
     float soft = max(aaB, 0.0011), lip = cSm(up + soft, up - soft, y) * cSm(lo - soft, lo + soft, y) * cSm(lw + 0.001, lw - 0.004, ax);
     cCol = mix(cCol, mix(cCol * vec3(0.92, 0.62, 0.58), vec3(0.27, 0.045, 0.05), wm * 0.45), lip * 0.8); cRough = mix(cRough, 0.36, lip); cG.x += lip * 0.12 * sin(vBind.x * 3800.0) * cSm(0.00036, 0.00018, aaB);
     cCol *= 1.0 - 0.6 * cBand(y - 1.5707 + 0.001 * cx, 0.0009, max(aaB, 0.0007)) * cSm(0.0265, 0.018, ax);
+    // Speaking: the lips part on the dark of the mouth, with a line of teeth at the top.
+    if (vMouth > 0.01) { float mh = 0.0062 * vMouth * sqrt(max(0.0, 1.0 - ax * ax / 0.00027)), mo = cSm(mh + 0.0008, mh - 0.0008, abs(y - 1.5695)) * step(0.0005, mh) * cSm(0.0165, 0.014, ax); cCol = mix(cCol, mix(vec3(0.05, 0.012, 0.012), vec3(0.62, 0.58, 0.5), cSm(1.5695 + mh * 0.25, 1.5695 + mh * 0.5, y) * cSm(0.0135, 0.0105, ax)), mo); }
     cCol *= 1.0 - 0.65 * cSm(0.0044, 0.0014, length(vec2(ax - 0.0085, (y - 1.5985) * 1.6)));
     // Eye opening: an almond between the lids. Close-up heads have eyeballs behind it.
     vec2 e = vec2(ax - 0.031, y - 1.6397); float u = clamp(e.x / 0.0148, -1.0, 1.0), k = 1.0 - u * u, bot = -0.0040 * k * (1.0 + 0.1 * u) + 0.0009 * u, top = mix((0.0050 + 0.0004 * wm) * k * (1.0 - 0.12 * u) + 0.0009 * u, bot + 0.0002, vAux.y);
@@ -182,7 +184,7 @@ const BUMP = /* glsl */`#include <normal_fragment_maps>
 // One set of meshes, many people: the aux bone also carries how this person's features and build
 // differ, and the bind position is moved by it. vBind stays put, so what is drawn follows.
 const MORPH = /* glsl */`#include <common>
-varying vec3 vBind; varying vec3 vAux; varying float vFill;
+varying vec3 vBind; varying vec3 vAux; varying float vFill; varying float vMouth;
 float mG(float x, float c, float r) { x = (x - c) / r; return exp(-x * x); }
 // Moves the bind position. A: jaw, nose width, nose length, brow. C: cheeks, lips, eyes, chin. D: belly, girth, shoulders. All about -1..1.
 vec3 cMorph(vec3 p, vec4 A, vec4 C, vec3 D) {
@@ -211,7 +213,7 @@ mat4 mX = getBoneMatrix(21.0); vec4 mA = mX[0], mC = mX[1]; vec3 mD = mX[2].yzw,
 { vec3 mT = normalize(abs(objectNormal.y) < 0.9 ? cross(objectNormal, vec3(0.0, 1.0, 0.0)) : cross(objectNormal, vec3(1.0, 0.0, 0.0))), mB = cross(objectNormal, mT); vec3 mN = cross(cMorph(position + mT * 0.0015, mA, mC, mD) - mP, cMorph(position + mB * 0.0015, mA, mC, mD) - mP); float mL = length(mN); if (mL > 1e-9) objectNormal = mN / mL * (dot(mN, objectNormal) < 0.0 ? -1.0 : 1.0); }`;
 
 export function characterDetail(sh) {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', MORPH).replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = mP; vBind = position; vAux = getBoneMatrix(21.0)[3].xyz; vFill = getBoneMatrix(21.0)[2].x;');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', MORPH).replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = mP; vBind = position; vAux = getBoneMatrix(21.0)[3].xyz; vFill = getBoneMatrix(21.0)[2].x; vMouth = getBoneMatrix(21.0)[3].w - 1.0;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', PARS).replace('#include <shadowmap_pars_fragment>', SHADOWS()).replace('#include <color_fragment>', COLOR)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = cRough;').replace('#include <normal_fragment_maps>', BUMP)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float cRim = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vFill * (cCol * (0.5 + 0.5 * max(0.0, dot(normal, viewMatrix[1].xyz))) + (cCol + 0.03) * cRim * cRim * 1.6); }'); // the player's own fill and rim light at night

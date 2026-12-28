@@ -99,6 +99,7 @@ export function createMap(G) {
   function target() {
     if (gps.waypoint) return gps.waypoint;
     // The step's own marker, or between jobs the next story meeting.
+    if (!G.mission.id) return null; // no route until a job starts, or the player drops a pin
     if (G.missions?.guide) return G.missions.guide.pick(true);
     let best = null, bd = Infinity;
     for (const m of G.markers) {

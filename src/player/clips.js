@@ -39,26 +39,30 @@ function ground(extra = 0) {
 }
 
 // Locomotion from standing to sprint. ph in cycles, v in m/s.
-export const strideLength = (v) => (v < 1.7 ? 1.345 * pow(max(v, 0.15) / 1.4, 0.42) : lerp(1.46, 3.65, ss(1.6, 7.2, v)));
+// Metres in a cycle (two steps): 1.8 steps a second at 1.4 m/s, 2.65 at a jog, 3.3 flat out.
+export const strideLength = (v) => (v < 1.9 ? 1.556 * pow(max(v, 0.15) / 1.4, 0.5) : v < 3.05 ? 1.813 + (v - 1.9) * 0.424 : v < 5.6 ? 2.3 + (v - 3.05) * 0.549 : 3.7 + (v - 5.6) * 0.37);
+// The least speed each clip is drawn at (characters.js turns the cycle at the same one).
+export const FLOOR = { walk: 0.5, run: 1.9, sprint: 3.6, flee: 2.6 };
 // Per way of walking (looks.js BUILD): step, arm swing, elbow, lean, sway, knee bend, feet apart, arms out.
-const STYLE = [[1.08, 1.3, 0.34, 0.045, 0.9, 0, 0.02, -0.055], [0.95, 0.85, 0.14, 0, 1.5, 0, 0.02, -0.06], [0.9, 0.75, 0.22, -0.035, 2.1, 0.05, 0.065, 0.0], [0.68, 0.45, 0.5, 0.17, 1.2, 0.16, 0.045, -0.04],
-  [1.12, 1.45, 0.5, 0.06, 0.8, 0, 0.0, -0.05], [0.82, 0.5, 0.3, 0.09, 1.7, 0.07, 0.05, 0.02]]; // 4 hurried, 5 loaded
-export const stepOf = (g, v) => lerp(STYLE[g || 0][0], 1, ss(1.7, 2.6, v));
+const STYLE = [[1.0, 1.05, 0.27, 0.03, 0.9, 0, 0.01, -0.05], [0.97, 0.88, 0.2, 0.015, 1.1, 0, 0.01, -0.055], [0.94, 0.75, 0.24, -0.01, 1.45, 0.03, 0.05, 0.0], [0.76, 0.5, 0.42, 0.13, 1.1, 0.12, 0.035, -0.04],
+  [1.0, 1.15, 0.38, 0.05, 0.8, 0, 0.0, -0.05], [0.86, 0.5, 0.3, 0.075, 1.25, 0.05, 0.04, 0.02]]; // 4 hurried, 5 loaded
+// s: the person (characters.js seedInfo): step length, left against right and posture differ a little.
+export const stepOf = (g, v, s) => lerp(STYLE[g || 0][0], 1, ss(1.7, 2.6, v)) * (s?.step || 1);
 function gait(ph, v, s, dir = 0) {
   const Y = STYLE[s.g || 0], sty = 1 - ss(1.7, 2.6, v), g1 = s.arm || 1;
-  const run = ss(1.9, 3.2, v), spr = ss(3.9, 5.7, v), wk = min(1.25, max(0.25, v / 1.45));
-  const w = ph * TAU, sw = sin(w), arm = lerp(0.36 * wk * Y[1] * g1, lerp(0.62, 0.95, spr), run), el = lerp(Y[2], lerp(1.35, 1.6, spr), run);
-  const out = lerp(s.female || s.wide ? max(Y[7], -0.02) : Y[7], 0.16, run); // the shoulders are wider than the hips: hanging arms come in a little
-  set(B.armR, -arm * sw - 0.02 * run + Y[3] * 0.8 * sty, 0, out); set(B.armL, arm * sw - 0.02 * run + Y[3] * 0.8 * sty, 0, -out);
-  const lag = sin(w - 0.55) * lerp(0.17 * min(1, wk), 0.28, run); // the elbow follows the shoulder
-  set(B.foreR, el - lag, 0, -0.12 * run); set(B.foreL, el + lag, 0, 0.12 * run);
-  set(B.handR, 0.05); set(B.handL, 0.05);
-  const lean = lerp(0.02 + Y[3], lerp(0.11, 0.24, spr), run);
-  set(B.hips, -lean * 0.4, 0.1 * sw * lerp(0.8, 1.4, run) * wk, -0.04 * cos(w - 0.35) * lerp(Y[4] * min(1, wk), 0.6, run)); // the hip drops on the side of the free leg
-  set(B.spine, -lean * 0.4, -0.07 * sw * wk, 0.03 * cos(w - 0.35) * lerp(Y[4] * min(1, wk), 0.6, run)); set(B.chest, -lean * 0.4 + 0.012 * cos(2 * w) * wk, -0.15 * sw * lerp(0.8, 1.4, run) * min(1, wk), 0.012 * cos(w - 0.35));
-  set(B.neck, lean * 0.4, 0.05 * sw); set(B.head, lean * 0.7 - 0.014 * cos(2 * w - 0.6) * lerp(1, 2, run), 0.06 * sw, 0);
-  if (s.female && run < 0.5) { P[B.hips * 3 + 2] *= 1.7; }
-  P[HX] = -0.02 * lerp(Y[4], 1, run) * cos(w - 0.35) * (1 - run); P[HZ] = 0;
+  const run = ss(1.9, 3.2, v), spr = ss(3.9, 5.7, v), wk = min(1.2, max(0.2, v / 1.4)), as = s.asym || 0;
+  const w = ph * TAU, sw = sin(w), arm = lerp(0.3 * wk * Y[1], lerp(0.4, 0.62, spr), run) * g1, el = lerp(Y[2], lerp(1.42, 1.52, spr), run);
+  const lean = lerp(0.028 + Y[3] + (s.post || 0), lerp(0.16, 0.265, spr) + (s.post || 0) * 0.5, run), mid = lean * 0.8 - lerp(0.035, 0.16, run); // the arms hang from a leaning back
+  const out = lerp(s.female || s.wide ? max(Y[7], -0.02) : Y[7], s.female || s.wide ? 0.085 : 0.06, run); // the shoulders are wider than the hips: hanging arms come in a little
+  set(B.armR, mid - arm * (1 + as) * sw, 0, out); set(B.armL, mid + arm * (1 - as) * sw, 0, -out);
+  const lag = sin(w - 0.6) * lerp(0.12 * min(1, wk), 0.15, run); // the elbow follows the shoulder, the hand the elbow
+  set(B.foreR, el * (1 + as * 0.5) - lag, 0, -0.2 * run); set(B.foreL, el * (1 - as * 0.5) + lag, 0, 0.2 * run);
+  const loose = 0.06 * sin(w - 1.2) * (1 - 0.6 * run); set(B.handR, 0.07 - loose); set(B.handL, 0.07 + loose);
+  const yaw = lerp(0.06 * min(1.1, wk), 0.09, run) * sw, roll = 0.035 * cos(w - 0.35) * lerp(Y[4] * min(1, wk) * (s.female ? 1.25 : 1), 0.6, run);
+  set(B.hips, -lean * 0.5, yaw, -roll); // the hip drops on the side of the free leg; the shoulders turn the other way
+  set(B.spine, -lean * 0.3, -0.9 * yaw, 0.75 * roll); set(B.chest, -lean * 0.2, -1.0 * yaw, 0.25 * roll);
+  set(B.neck, lean * 0.4, 0.4 * yaw); set(B.head, lean * 0.6 - 0.004 * cos(2 * w - 0.6), 0.5 * yaw, 0); // level, and straight ahead
+  P[HX] = -0.018 * Y[4] * min(1, wk) * cos(w - 0.35) * (1 - run); P[HZ] = 0;
   gaitLegs(P, ph, strideLength(v) * stepOf(s.g, v), wk, run, spr, Y[5] * sty, lerp(0.075 + Y[6] * 0.6, 0.05, run), dir);
 }
 // Standing on one hip, breathing, shifting weight now and then. People other than the player
@@ -77,8 +81,15 @@ function stand(t, s, br = 1) {
   set(B.thighR, fr, -0.1, 0.055 + 0.02 * mid); set(B.shinR, -fr * 1.9); set(B.footR, fr * 0.9); set(B.thighL, fl, 0.1, -0.055 - 0.02 * mid); set(B.shinL, -fl * 1.9); set(B.footL, fl * 0.9);
   ground();
 }
+// Standing passes into the first step, and the last step into standing, over a range of speed.
+const tS = new Float32Array(POSE_LEN);
+function onFeet(t, s, c, br) {
+  const w = ss(0.08, 0.6, c.speed); if (w < 1) stand(t, s, br); if (w <= 0) return;
+  if (w < 1) { tS.set(P); P.fill(0); } gait(c.phase, max(0.3, c.speed), s, c.dir || 0);
+  if (w < 1) for (let i = 0; i < POSE_LEN; i++) P[i] = lerp(tS[i], P[i], w);
+}
 // Legs for clips that can be played while moving.
-const base = (t, s, c) => { if (c.speed > 0.25) gait(c.phase, c.speed, s, c.dir || 0); else stand(t, s, 0.6); };
+const base = (t, s, c) => onFeet(t, s, c, 0.6);
 
 function sit(kind, t, s, c) {
   const b = sin(t * 1.6 + s.o) * 0.012;
@@ -136,11 +147,12 @@ function crouch(t, s, d = 1) {
 
 // name: { dur, loop, fn(u or t) } — u = normalised time for one-shots.
 export const CLIPS = {
-  idle: { loop: true, f: (t, s, c) => (c.speed > 0.25 ? gait(c.phase, c.speed, s, c.dir || 0) : stand(t, s)) },
-  walk: { loop: true, f: (t, s, c) => gait(c.phase, max(0.5, c.speed), s) },
-  run: { loop: true, f: (t, s, c) => gait(c.phase, max(2.6, c.speed), s) },
-  sprint: { loop: true, f: (t, s, c) => gait(c.phase, max(4.4, c.speed), s) },
-  flee: { loop: true, f: (t, s, c) => { gait(c.phase, max(3.4, c.speed), s); const w = 0.5 + 0.5 * sin(t * 7 + s.o); add(B.armR, 0.9 + 0.3 * w, 0, 0.35); add(B.armL, 1.0 - 0.3 * w, 0, -0.35); add(B.head, 0, 0.5 * sin(t * 2 + s.o)); } },
+  idle: { loop: true, f: (t, s, c) => onFeet(t, s, c, 1) },
+  walk: { loop: true, f: (t, s, c) => gait(c.phase, max(FLOOR.walk, c.speed), s) },
+  run: { loop: true, f: (t, s, c) => gait(c.phase, max(FLOOR.run, c.speed), s) },
+  sprint: { loop: true, f: (t, s, c) => gait(c.phase, max(FLOOR.sprint, c.speed), s) },
+  // Running for it: hunched a little, hands up nearer the chest, a glance over the shoulder now and then.
+  flee: { loop: true, f: (t, s, c) => { gait(c.phase, max(FLOOR.flee, c.speed), s); const q = ss(0.55, 0.95, sin(t * 1.3 + s.o)) * s.sg; add(B.armR, 0.14, 0, 0.03); add(B.armL, 0.14, 0, -0.03); add(B.foreR, 0.15); add(B.foreL, 0.15); add(B.chest, -0.05, 0.12 * q); add(B.neck, 0, 0.3 * q); add(B.head, 0.04, 0.5 * q); } },
   // Down into the knees, off the left foot with the right knee driving up and the arms thrown, then
   // both feet reaching for the ground. The feet leave it at JUMP_OFF; characters.js bends the knees after.
   jump: { dur: 0.8, f: (u, s) => { stand(0, s, 0); const c = k(u, [0, 0, 0.1, 1, 0.17, 0]), d = k(u, [0.11, 0, 0.32, 1, 0.55, 0.85, 0.86, 0.12, 1, 0.05]), t = k(u, [0.11, 0, 0.26, 1, 0.5, 0.75, 0.84, 0, 1, 0]), l = k(u, [0.55, 0, 0.88, 1, 1, 0.8]);
@@ -191,6 +203,8 @@ export const CLIPS = {
   sit: { loop: true, f: (t, s) => perch(t, s) },
   // Standing in a train, one hand on the rail overhead, giving with the coach.
   hang: { loop: true, f: (t, s, c) => { stand(t, s, 0); const w = 0.05 * sin(t * 2.1 + s.o) + 0.03 * sin(t * 3.3), v = 0.035 * sin(t * 1.3); set(B.hips, 0.02, 0.1, 0.05 + w); set(B.spine, -0.03, -0.05, -0.05 - w * 0.6); set(B.chest, -0.03, -0.12, -w * 0.5); set(B.head, -0.02, 0.3 * sin(t * 0.31 + s.o), -0.03); set(B.armR, 2.62 + v, 0, 0.12 - w); set(B.foreR, 0.5 - v); set(B.handR, -0.1); set(B.armL, -0.04 + w, 0, -0.1); set(B.foreL, 0.3); set(B.thighR, 0.07, -0.12, 0.13); set(B.shinR, -0.16); set(B.footR, 0.09); set(B.thighL, 0.02, 0.1, -0.15); set(B.shinL, -0.07); set(B.footL, 0.05); ground(); } },
+  // Back against a wall, arms folded, one foot up on it.
+  lean: { loop: true, f: (t, s) => { stand(t, s, 0); const b = 0.012 * sin(t * 1.6 + s.o); set(B.hips, 0.1); set(B.spine, 0.02 + b); set(B.chest, -0.04 + b); set(B.head, -0.04, 0.05 * sin(t * 0.6)); set(B.thighR, 0.75); set(B.shinR, -1.5); set(B.footR, 0.55); set(B.thighL, 0.06); set(B.shinL, -0.02); set(B.armR, 0.55, 0, -0.05); set(B.foreR, 1.55, 0, -1.1); set(B.armL, 0.6, 0, 0.05); set(B.foreL, 1.5, 0, 1.15); } },
   sitGround: { loop: true, f: (t, s) => floorSit(t, s) },
   eat: { dur: 2.8, f: (u, s, c) => { base(u * 2.8, s, c); const m = k(u, [0, 0, 0.14, 1, 0.24, 1, 0.38, 0.25, 0.52, 1, 0.62, 1, 0.78, 0.35, 1, 0]), chew = sin(u * 60) * (1 - m) * ss(0.2, 0.3, u) * (1 - ss(0.9, 1, u)), up = ss(0, 0.1, u) * (1 - ss(0.88, 1, u)); set(B.armR, 0.62 * up + 0.16 * m, 0, 0.1 + 0.16 * m); set(B.foreR, 0.2 + 1.05 * up + 0.92 * m, 0, -0.42 * m); set(B.handR, 0.25 * m); set(B.armL, 0.32 * up, 0, -0.05); set(B.foreL, 0.2 + 1.1 * up, 0, 0.3 * up); add(B.head, -0.16 * m + 0.015 * chew, 0.03 * chew); add(B.chest, -0.04 * m); } },
   openDoor: { dur: 0.45, f: (u, s) => { stand(0, s, 0); const a = k(u, [0, 0.1, 0.35, 1, 0.7, 0.9, 1, 0.3]); set(B.armR, 0.75 * a, 0, 0.05); set(B.foreR, 0.7 * a); set(B.chest, -0.08, -0.35 * a * (u > 0.4 ? -1 : 1)); set(B.spine, -0.08 * a); set(B.thighR, 0.25 * a); set(B.shinR, -0.3 * a); ground(); } },
@@ -234,7 +248,7 @@ Object.assign(CLIPS, {
   throwOver: { dur: 0.8, f: (u, s, c) => { base(0, s, c); const w = k(u, [0, 0, 0.34, 1, 0.5, 0, 1, 0]), h = k(u, [0, 0, 0.36, 0, 0.5, 1, 0.66, 0.8, 1, 0]); trunk(-0.8 * w + 0.8 * h, 0.22 * w - 0.4 * h);
     set(B.armR, 2.5 * w + 1.5 * h, 0, 0.5 * w - 0.1 * h); set(B.foreR, 0.3 + 1.5 * w + 0.05 * h); set(B.armL, 1.3 * w + 0.2 * h, 0, -0.15); set(B.foreL, 0.3 + 0.3 * w); plant(c); } },
   // The right leg is hurt: it is swung stiff, the body dips over it and a hand goes to the thigh.
-  limp: { loop: true, f: (t, s, c) => { gait(c.phase, Math.min(1.7, Math.max(0.7, c.speed)), s); const q = sin(c.phase * TAU); add(B.hips, -0.12, 0, 0.13 * q); add(B.spine, -0.2, 0, -0.1 * q); P[B.shinR * 3] *= 0.2; P[B.thighR * 3] *= 0.5; add(B.thighR, 0.1, 0, 0.12); set(B.armR, 0.32, 0, 0.02); set(B.foreR, 0.45); set(B.armL, -0.1 + 0.25 * q, 0, -0.5); add(B.head, 0.12); ground(-0.03 * max(0, q)); } },
+  limp: { loop: true, f: (t, s, c) => { gait(c.phase, Math.min(1.7, Math.max(0.7, c.speed)), s); const q = sin(c.phase * TAU); add(B.hips, -0.08, 0, 0.09 * q); add(B.spine, -0.14, 0, -0.07 * q); P[B.shinR * 3] *= 0.2; P[B.thighR * 3] *= 0.5; add(B.thighR, 0.1, 0, 0.12); set(B.armR, 0.32, 0, 0.02); set(B.foreR, 0.45); set(B.armL, -0.04 + 0.2 * q, 0, -0.16); add(B.head, 0.1); ground(-0.03 * max(0, q)); } },
   // Lifted off the feet and thrown.
   dieThrown: { dur: 0.9, hold: true, f: (u, s, c) => { stand(0, s, 0); const d = c.fall || 1, w = pow(min(1, u / 0.62), 1.4), a = sin(min(1, u / 0.62) * PI); set(B.spine, -0.5 * a * d); set(B.chest, -0.35 * a * d); set(B.head, -0.5 * a * d); arms(1.3 * a * d, 0.6 * a, 0.5 * a, 0.2); set(B.thighR, 0.8 * a, 0, 0.12); set(B.thighL, 0.45 * a, 0, -0.2); set(B.shinR, -0.7 * a); set(B.shinL, -0.3 * a); lie(w, d, s, s.sg); add(B.armR, 0, 0, 0.55 * w); add(B.armL, -0.2 * w, 0, -0.5 * w); add(B.foreR, -0.4 * w); add(B.foreL, -0.75 * w); P[HY] += 0.2 * a + 0.03 * sin(ss(0.66, 0.9, u) * PI); } },
   // Turned round by the hit, then down on the other side.

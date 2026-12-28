@@ -1,0 +1,705 @@
+{
+ "suite": "seasons8",
+ "scenarios": [
+  {
+   "name": "seasons8-day-strip",
+   "about": "One camera on Marine Drive through 24 hours of a new game's date.",
+   "params": {
+    "pos": "marine-drive",
+    "date": "06-10",
+    "weather": "clear",
+    "cam": "-484,5.5,-150,338,-3,64",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(()=>{__game.debug.setTime(5.4);__game.step(240)})()"
+    },
+    {
+     "shot": "0524-before-dawn"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl<-5&&__game.telemetry().systems.render.lamps>0.95&&__game.telemetry().time.night>0.8",
+     "msg": "before dawn: sun down, lamps on, night"
+    },
+    {
+     "eval": "(()=>{__game.debug.setTime(6.6);__game.step(240)})()"
+    },
+    {
+     "shot": "0636-sunrise"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>0&&__game.telemetry().systems.render.sunEl<15&&__game.telemetry().systems.render.lamps<0.05",
+     "msg": "after sunrise: low sun, lamps off"
+    },
+    {
+     "eval": "(()=>{__game.debug.setTime(9);__game.step(240)})()"
+    },
+    {
+     "shot": "0900-morning"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>25&&__game.telemetry().systems.render.sunEl<60&&__game.telemetry().time.night===0",
+     "msg": "morning"
+    },
+    {
+     "eval": "(()=>{__game.debug.setTime(12.7);__game.step(240)})()"
+    },
+    {
+     "shot": "1242-noon"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>80&&__game.telemetry().systems.render.lamps===0",
+     "msg": "noon: sun high, lamps off"
+    },
+    {
+     "eval": "(()=>{__game.debug.setTime(17);__game.step(240)})()"
+    },
+    {
+     "shot": "1700-afternoon"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>15&&__game.telemetry().systems.render.sunEl<40",
+     "msg": "late afternoon"
+    },
+    {
+     "eval": "(()=>{__game.debug.setTime(19);__game.step(240)})()"
+    },
+    {
+     "shot": "1900-sunset"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>0&&__game.telemetry().systems.render.sunEl<10&&__game.telemetry().systems.render.lamps>0.1",
+     "msg": "sun on the sea, lamps coming on"
+    },
+    {
+     "eval": "(()=>{__game.debug.setTime(20);__game.step(240)})()"
+    },
+    {
+     "shot": "2000-blue-hour"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl<0&&__game.telemetry().systems.render.lamps>0.95&&__game.telemetry().systems.render.windows>0.5&&__game.telemetry().time.night>0.6",
+     "msg": "blue hour: lamps and windows on"
+    },
+    {
+     "eval": "(()=>{__game.debug.setTime(1);__game.step(240)})()"
+    },
+    {
+     "shot": "0100-deep-night"
+    },
+    {
+     "assert": "__game.telemetry().time.night===1&&__game.telemetry().systems.render.lamps>0.95&&__game.G.vehicles.filter(v=>v.driver==='ai'&&Math.abs(v.speed)>2).every(v=>v.ctrl.lights)",
+     "msg": "deep night: headlights on"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-clock",
+   "about": "The clock runs a whole day from a new game by itself: length, sunrise, sunset, lamps, midnight, weather.",
+   "params": {
+    "manual": 1,
+    "peds": 0,
+    "traffic": 0
+   },
+   "steps": [
+    {
+     "assert": "__game.telemetry().time.date==='06-10'&&__game.telemetry().time.season==='monsoon'&&__game.telemetry().time.phase!=='night'&&__game.telemetry().weather.rain===0",
+     "msg": "a new game starts dry on an early-monsoon evening"
+    },
+    {
+     "step": 120
+    },
+    {
+     "shot": "start"
+    },
+    {
+     "eval": "(()=>{const g=__game,G=g.G;window.L=[];const t0=G.time.t,h0=G.time.hours;let wrapped=false,was=h0;\nfor(let k=0;k<3000;k++){g.step(60);const r=g.telemetry().systems.render,q={t:G.time.t-t0,h:G.time.clock,el:r.sunEl,lamp:r.lamps,win:r.windows,night:G.time.night,date:G.calendar.date.key,rain:G.weather.rain,cloud:G.weather.cloud,wet:G.weather.wetness,kind:G.weather.kind};L.push(q);\nif(G.time.hours<was)wrapped=true;was=G.time.hours;if(wrapped&&G.time.hours>=h0){window.DAY=q.t;break}}\nwindow.X=(f)=>{const o=[];for(let i=1;i<L.length;i++)if(f(L[i])&&!f(L[i-1]))o.push(+L[i].h.toFixed(2));return o};\nreturn {day:DAY,rise:X(q=>q.el>0),set:X(q=>q.el<0),lampOn:X(q=>q.lamp>.5),lampOff:X(q=>q.lamp<.5),winOn:X(q=>q.win>.5),winOff:X(q=>q.win<.3),date:X(q=>q.date!=='06-10'),log:L.filter((q,i)=>i%45===0).map(q=>q.h.toFixed(1)+q.kind[0]+q.rain.toFixed(1)+'/'+q.cloud.toFixed(1)+'/'+q.wet.toFixed(1)).join(' ')}})()",
+     "as": "day"
+    },
+    {
+     "assert": "DAY>=1200&&DAY<=2880",
+     "msg": "a day lasts between 20 and 48 real minutes"
+    },
+    {
+     "assert": "X(q=>q.el>0).length===1&&Math.abs(X(q=>q.el>0)[0]-6.1)<0.25",
+     "msg": "the sun rises once, about six"
+    },
+    {
+     "assert": "X(q=>q.el<0).length===1&&Math.abs(X(q=>q.el<0)[0]-19.28)<0.25",
+     "msg": "the sun sets once, about a quarter past seven"
+    },
+    {
+     "assert": "L.filter(q=>q.night===1).every(q=>q.lamp>.95)&&L.filter(q=>q.el>30&&q.rain<.7).every(q=>q.lamp===0)",
+     "msg": "street lamps burn all night and are off by day"
+    },
+    {
+     "assert": "X(q=>q.date==='06-25').length===1&&X(q=>q.date==='06-25')[0]<0.05",
+     "msg": "the date moves on once, at midnight"
+    },
+    {
+     "assert": "L.some(q=>q.rain>.5&&q.h>19.5&&q.h<21)&&L.every((q,i)=>!i||Math.abs(q.rain-L[i-1].rain)<.05&&Math.abs(q.cloud-L[i-1].cloud)<.06)",
+     "msg": "rain comes that first evening; weather only ever changes gradually"
+    },
+    {
+     "assert": "L.some(q=>q.rain===0&&q.wet>.4)",
+     "msg": "roads are still wet after the rain stops"
+    },
+    {
+     "shot": "a-day-later"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-summer-marine-noon",
+   "about": "summer at marine, noon.",
+   "params": {
+    "pos": "marine-drive",
+    "cam": "-484,5.5,-150,338,-3,64",
+    "season": "summer",
+    "weather": "clear",
+    "time": 12.67,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "summer-marine-noon"
+    },
+    {
+     "assert": "Math.abs(__game.telemetry().systems.render.sunEl-82)<1.5",
+     "msg": "noon sun stands at 82 degrees"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='summer'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-summer-marine-dusk",
+   "about": "summer at marine, dusk.",
+   "params": {
+    "pos": "marine-drive",
+    "cam": "-484,5.5,-150,338,-3,64",
+    "season": "summer",
+    "weather": "clear",
+    "time": 18.82,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "summer-marine-dusk"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>0&&__game.telemetry().systems.render.sunEl<9",
+     "msg": "the sun is low"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='summer'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-summer-oval-noon",
+   "about": "summer at oval, noon.",
+   "params": {
+    "pos": "oval",
+    "season": "summer",
+    "weather": "clear",
+    "time": 12.67,
+    "freeze": 1
+   },
+   "look": {
+    "landmark": "rajabai",
+    "bearing": 262,
+    "dist": 150,
+    "height": 6,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "summer-oval-noon"
+    },
+    {
+     "assert": "Math.abs(__game.telemetry().systems.render.sunEl-82)<1.5",
+     "msg": "noon sun stands at 82 degrees"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='summer'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-summer-oval-dusk",
+   "about": "summer at oval, dusk.",
+   "params": {
+    "pos": "oval",
+    "season": "summer",
+    "weather": "clear",
+    "time": 18.82,
+    "freeze": 1
+   },
+   "look": {
+    "landmark": "rajabai",
+    "bearing": 262,
+    "dist": 150,
+    "height": 6,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "summer-oval-dusk"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>0&&__game.telemetry().systems.render.sunEl<9",
+     "msg": "the sun is low"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='summer'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-monsoon-marine-noon",
+   "about": "monsoon at marine, noon.",
+   "params": {
+    "pos": "marine-drive",
+    "cam": "-484,5.5,-150,338,-3,64",
+    "season": "monsoon",
+    "weather": "rain",
+    "time": 12.71,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "monsoon-marine-noon"
+    },
+    {
+     "assert": "Math.abs(__game.telemetry().systems.render.sunEl-84)<1.5",
+     "msg": "noon sun stands at 84 degrees"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='monsoon'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-monsoon-marine-dusk",
+   "about": "monsoon at marine, dusk.",
+   "params": {
+    "pos": "marine-drive",
+    "cam": "-484,5.5,-150,338,-3,64",
+    "season": "monsoon",
+    "weather": "haze",
+    "time": 18.95,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "monsoon-marine-dusk"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>0&&__game.telemetry().systems.render.sunEl<9",
+     "msg": "the sun is low"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='monsoon'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-monsoon-oval-noon",
+   "about": "monsoon at oval, noon.",
+   "params": {
+    "pos": "oval",
+    "season": "monsoon",
+    "weather": "rain",
+    "time": 12.71,
+    "freeze": 1
+   },
+   "look": {
+    "landmark": "rajabai",
+    "bearing": 262,
+    "dist": 150,
+    "height": 6,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "monsoon-oval-noon"
+    },
+    {
+     "assert": "Math.abs(__game.telemetry().systems.render.sunEl-84)<1.5",
+     "msg": "noon sun stands at 84 degrees"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='monsoon'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-monsoon-oval-dusk",
+   "about": "monsoon at oval, dusk.",
+   "params": {
+    "pos": "oval",
+    "season": "monsoon",
+    "weather": "haze",
+    "time": 18.95,
+    "freeze": 1
+   },
+   "look": {
+    "landmark": "rajabai",
+    "bearing": 262,
+    "dist": 150,
+    "height": 6,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "monsoon-oval-dusk"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>0&&__game.telemetry().systems.render.sunEl<9",
+     "msg": "the sun is low"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='monsoon'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-winter-marine-noon",
+   "about": "winter at marine, noon.",
+   "params": {
+    "pos": "marine-drive",
+    "cam": "-484,5.5,-150,338,-3,64",
+    "season": "winter",
+    "weather": "clear",
+    "time": 12.62,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "winter-marine-noon"
+    },
+    {
+     "assert": "Math.abs(__game.telemetry().systems.render.sunEl-50)<1.5",
+     "msg": "noon sun stands at 50 degrees"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='winter'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-winter-marine-dusk",
+   "about": "winter at marine, dusk.",
+   "params": {
+    "pos": "marine-drive",
+    "cam": "-484,5.5,-150,338,-3,64",
+    "season": "winter",
+    "weather": "clear",
+    "time": 17.73,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "winter-marine-dusk"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>0&&__game.telemetry().systems.render.sunEl<9",
+     "msg": "the sun is low"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='winter'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-winter-oval-noon",
+   "about": "winter at oval, noon.",
+   "params": {
+    "pos": "oval",
+    "season": "winter",
+    "weather": "clear",
+    "time": 12.62,
+    "freeze": 1
+   },
+   "look": {
+    "landmark": "rajabai",
+    "bearing": 262,
+    "dist": 150,
+    "height": 6,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "winter-oval-noon"
+    },
+    {
+     "assert": "Math.abs(__game.telemetry().systems.render.sunEl-50)<1.5",
+     "msg": "noon sun stands at 50 degrees"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='winter'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-winter-oval-dusk",
+   "about": "winter at oval, dusk.",
+   "params": {
+    "pos": "oval",
+    "season": "winter",
+    "weather": "clear",
+    "time": 17.73,
+    "freeze": 1
+   },
+   "look": {
+    "landmark": "rajabai",
+    "bearing": 262,
+    "dist": 150,
+    "height": 6,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "winter-oval-dusk"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.sunEl>0&&__game.telemetry().systems.render.sunEl<9",
+     "msg": "the sun is low"
+    },
+    {
+     "assert": "__game.telemetry().time.season==='winter'&&__game.telemetry().draw.programs<=40&&__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "season set, budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-winter-mist",
+   "about": "Winter morning mist on the Oval, an hour after sunrise.",
+   "params": {
+    "pos": "oval",
+    "season": "winter",
+    "weather": "clear",
+    "time": 8,
+    "freeze": 1
+   },
+   "look": {
+    "landmark": "rajabai",
+    "bearing": 262,
+    "dist": 150,
+    "height": 6,
+    "fov": 58
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "winter-oval-mist"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-monsoon-surf",
+   "about": "Swell breaking on the Marine Drive tetrapods.",
+   "params": {
+    "pos": "marine-drive",
+    "season": "monsoon",
+    "weather": "storm",
+    "time": 10,
+    "cam": "-490,3.2,-150,350,-8,60",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "step": 600
+    },
+    {
+     "shot": "surf-a"
+    },
+    {
+     "step": 70
+    },
+    {
+     "shot": "surf-b"
+    },
+    {
+     "assert": "__game.telemetry().systems.render.particles>0",
+     "msg": "spray is flying"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-winter-stars",
+   "about": "A clear winter night over the bay.",
+   "params": {
+    "pos": "marine-drive",
+    "season": "winter",
+    "weather": "clear",
+    "time": 22.5,
+    "cam": "-484,5.5,-150,320,14,64",
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "wait": 1000
+    },
+    {
+     "shot": "winter-stars"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-calendar",
+   "about": "Sun times, rain odds, midnight and the save, measured.",
+   "params": {
+    "manual": 1,
+    "date": "12-24",
+    "time": 23.95,
+    "peds": 0,
+    "traffic": 0
+   },
+   "steps": [
+    {
+     "eval": "(()=>{const g=__game;window.SUN=(d)=>{g.debug.setDate(d);const el=(h)=>{g.debug.setTime(h);g.step(1);return g.telemetry().systems.render.sunEl};let rise=null,set=null,top=0;for(let h=5.5;h<20.5;h+=1/12){const e=el(h);if(rise===null&&e>0)rise=h;if(rise!==null&&set===null&&e<=0)set=h;top=Math.max(top,e)}return{rise,set,top}};\nwindow.Q={summer:SUN('04-20'),monsoon:SUN('07-10'),winter:SUN('12-25'),october:SUN('10-15')};const c=g.G.calendar;window.O={summer:c.rainShare('04-01','04-30'),lateMay:c.rainShare('05-20','05-31'),monsoon:c.rainShare('07-01','07-31'),october:c.rainShare('10-01','10-31'),winter:c.rainShare('12-01','12-31')};return{Q,O}})()",
+     "as": "sun-and-odds"
+    },
+    {
+     "assert": "Q.summer.top>78&&Q.monsoon.top>78&&Q.winter.top<52&&Q.october.top>58&&Q.october.top<66",
+     "msg": "noon sun: high in summer, low in winter"
+    },
+    {
+     "assert": "Math.abs(Q.summer.rise-6.17)<.12&&Math.abs(Q.summer.set-19.17)<.12",
+     "msg": "summer sunrise 6:10, sunset 7:10"
+    },
+    {
+     "assert": "Math.abs(Q.winter.rise-7.17)<.12&&Math.abs(Q.winter.set-18.08)<.12",
+     "msg": "winter sunrise 7:10, sunset 6:05"
+    },
+    {
+     "assert": "O.monsoon>.4&&O.monsoon<.6&&O.summer<.03&&O.winter<.03&&O.lateMay>O.summer&&O.october<.15",
+     "msg": "rain in about half of July's spells, next to none in April and December"
+    },
+    {
+     "eval": "(()=>{const g=__game;g.debug.setDate('12-24');g.debug.setTime(23.95);window.D0=g.G.calendar.date.key;g.step(240);window.D1=g.G.calendar.date.key;g.step(600);window.D2=g.G.calendar.date.key;return[D0,D1,D2]})()",
+     "as": "midnight"
+    },
+    {
+     "assert": "D0==='12-24'&&D1==='01-08'&&D2==='01-08'",
+     "msg": "the date advances at midnight, over the new year, once"
+    },
+    {
+     "eval": "(()=>{const G=__game.G,m={};G.save.storage={getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=v},removeItem:k=>{delete m[k]}};G.save.save(true);const a=[G.calendar.date.key,G.calendar.season];__game.debug.setDate('07-10');const b=G.calendar.season;G.save.load();__game.step(2);window.SV=[...a,b,G.calendar.date.key,G.calendar.season,__game.telemetry().time.season];return SV})()",
+     "as": "save"
+    },
+    {
+     "assert": "SV[1]==='winter'&&SV[2]==='monsoon'&&SV[3]===SV[0]&&SV[5]==='winter'",
+     "msg": "date and season survive save and load"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-classic",
+   "about": "A scene URL with only time and weather keeps the classic look.",
+   "params": {
+    "pos": "marine-drive",
+    "time": 12.5,
+    "weather": "clear",
+    "cam": "-484,5.5,-150,338,-3,64",
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "assert": "__game.telemetry().time.season===null&&Math.abs(__game.telemetry().systems.render.sunEl-66)<.2&&__game.G.weather.cloud===0&&__game.G.weather.pinned&&__game.G.time.solar===__game.G.time.hours",
+     "msg": "no season, clock time is sun time, weather pinned"
+    },
+    {
+     "shot": "classic-noon"
+    }
+   ]
+  },
+  {
+   "name": "seasons8-menu",
+   "about": "The pause menu shows the date and season.",
+   "params": {
+    "freeze": 1,
+    "date": "12-25",
+    "time": 20
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "key": "Escape"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "eval": "(()=>{const b=[...document.querySelectorAll('button')].find(q=>/tonight/i.test(q.textContent));b&&b.click();return document.body.innerText.slice(0,900)})()",
+     "as": "text"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "shot": "tonight"
+    },
+    {
+     "assert": "/25 December/.test(document.body.innerText)&&/Winter/i.test(document.body.innerText)",
+     "msg": "the date and season are in the Tonight pane"
+    }
+   ]
+  }
+ ]
+}

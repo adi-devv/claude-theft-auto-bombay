@@ -140,3 +140,96 @@ export function createDriver(G, vehicle, pts, { cruise = 14, start = 0, avoid = 
   };
   return d;
 }
+
+// ---------- the scripted player ----------
+// Test only: teaches the harness helper H (harness/scenarios) every kind of stage. `H.driven`
+// presses keys, `H.auto` moves the player there. Both go by `stage.kind`, never by number.
+export function installAutopilot(G, H) {
+  const I = G.input, P = G.player, run = () => H.run(), st = () => run()?.def.stages[run().i], ctx = () => run()?.c;
+  const mode = function* (want, n = 60) { for (let i = 0; i < n && P.mode !== want; i++) { H.s(6); yield; } };
+  const alight = function* () { if (!P.vehicle) return; yield* H.stopCar(); H.tap('enterExit'); yield* mode('foot'); };
+  const ride = () => ctx()?.kept.at(-1)?.v;
+  const walkTo = function* (get, near, s, o = {}) { yield* H.walk(get, near, { max: 900, done: () => H.stage() !== s, ...o }); };
+  const seat = function* (v) { for (let k = 0; k < 4 && run() && !P.vehicle && v; k++) { yield* H.board(v); H.s(6); yield; } };
+  const spot = () => H.goal();
+  const onFoot = { // one go at the stage; called again until it changes
+    *talk(s) { yield* walkTo(spot, 1.8, s); if (ctx()?.auto.ok) H.tap('interact'); H.s(6); yield; },
+    *walk(s) { yield* walkTo(spot, 1.5, s); },
+    *combo(s) { yield* walkTo(spot, 1.6, s, { run: true }); },
+    *hold(s) { yield* walkTo(spot, 1.6, s); I.inject('interact', true); for (let i = 0; i < 400 && H.stage() === s; i++) { H.s(3); yield; } I.inject('interact', false); H.s(3); },
+    *timing(s) { yield* walkTo(spot, 1.6, s); for (let i = 0; i < 900 && H.stage() === s; i++) { if (ctx().auto.ok) H.tap('interact'); H.s(2); yield; } },
+    *bid(s) { yield* onFoot.timing(s); },
+    *search(s) { yield* walkTo(spot, 1.4, s); I.inject('interact', true); for (let i = 0; i < 45 && H.stage() === s; i++) { H.s(3); yield; } I.inject('interact', false); H.s(3); },
+    *sneak(s) { for (let i = 0; i < 60 && H.stage() === s; i++) { yield* walkTo(spot, 1.2, s, { max: 40, run: true, done: () => H.stage() !== s || !ctx().auto.go }); for (let k = 0; k < 200 && H.stage() === s && !ctx().auto.go; k++) { H.s(3); yield; } } },
+    *bearing(s) {
+      yield* walkTo(spot, 1.6, s); const t = ctx()?.auto.look; if (!t) return; I.inject('interact', true);
+      for (let i = 0; i < 500 && H.stage() === s; i++) { const e = wrapAngle(Math.atan2(t.x - P.pos.x, -(t.z - P.pos.z)) - H.camYaw()); I.injectLook(clamp((e / 0.0023) * 0.3, -300, 300), 0); H.s(3); yield; }
+      I.inject('interact', false); H.s(3);
+    },
+    *footchase(s) { yield* walkTo(spot, 1.5, s, { run: true, max: 2500 }); },
+    *escort(s) { yield* seat(ride()); for (let i = 0; i < 60 && H.stage() === s && P.vehicle; i++) { H.s(6); yield; } },
+    *fight(s) { yield* H.fight(() => (H.stage() === s ? ctx().data.crew.alive : [])); H.s(6); yield; },
+    *photo(s) { yield* H.stopCar(); const far = () => Math.hypot(ctx().data.car.pos.x - P.pos.x, ctx().data.car.pos.z - P.pos.z); for (let i = 0; i < 1500 && H.stage() === s; i++) { H.s(3); yield; if (H.stage() === s && far() > 52) { yield* H.go(() => ctx()?.data.car.pos, { cruise: 6, ignore: ctx().data.car, done: () => H.stage() !== s || far() < 40 }); yield* H.stopCar(); } } },
+  };
+  const wheels = {
+    *board(s) { if (P.vehicle && P.vehicle !== ride()) yield* alight(); yield* seat(ride()); for (let i = 0; i < 30 && H.stage() === s && P.vehicle; i++) { H.s(6); yield; } },
+    *follow(s, back, k) { const { car, drv } = ctx().data, gap = () => Math.hypot(car.pos.x - P.pos.x, car.pos.z - P.pos.z); H.gap = []; yield* H.go(() => car.pos, { cruise: 24, run: true, ignore: car, pts: drv.pts, upto: () => drv.i, done: () => H.stage() !== s, speed: () => { const g = gap(); if (G.time.step % 120 < 3) H.gap.push(Math.round(g)); return Math.max(0, Math.abs(car.speed) + (g - back) * k); } }); },
+    *chase(s) { yield* wheels.follow(s, 9.5, 0.4); },
+    *tail(s) { yield* wheels.follow(s, 45, 0.35); },
+    *escape(s) { yield* seat(ctx().data.car); for (let i = 0; i < 20 && H.stage() === s; i++) { H.s(6); yield; } },
+    *police(s) { if (!P.vehicle) { for (const q of (ctx().data.way || []).filter((_, k) => k % 4 === 0)) if (!P.vehicle) yield* walkTo(() => q, 5, s, { run: true, max: 160 }); yield* seat(ride()); if (!P.vehicle) yield* H.remount(H.parked); H.s(6); } yield* H.driven.garage(s); },
+    *drive(s) { const hot = ctx().units.length > 0; yield* H.go(spot, { done: () => H.stage() !== s, run: true, cruise: hot ? 17 : 14.5 }); },
+  };
+  const play = function* () {
+    H.hurry = H.rush = true; H.left = []; H.seen = [];
+    for (let tries = 0, last = -1; run(); ) {
+      const s = H.stage(), k = st().kind || 'drive'; if (s !== last) { tries = 0; last = s; H.seen.push(k); } else if (++tries > 12) { H.log.notes.push(`gave up at stage ${s} (${k})`); break; }
+      if (ctx().held || run().over) { H.s(3); yield; tries--; H.idle = (H.idle || 0) + 1; if (H.idle > 4000) break; continue; }
+      if (onFoot[k]) {
+        const g = spot(); // too far to walk: bring the car
+        if (k !== 'fight' && k !== 'photo' && k !== 'escort' && k !== 'footchase' && g && Math.hypot(g.x - P.pos.x, g.z - P.pos.z) > (P.vehicle ? 14 : 70) && (P.vehicle || (ride() && Math.hypot(ride().pos.x - P.pos.x, ride().pos.z - P.pos.z) < 60))) { yield* seat(ride()); let jam = 0; yield* H.go(spot, { run: true, cruise: 13, done: () => H.stage() !== s || (Math.hypot(g.x - P.pos.x, g.z - P.pos.z) < 60 && (jam = Math.abs(P.speed) < 0.5 ? jam + 1 : 0) > 100) || Math.hypot(g.x - P.pos.x, g.z - P.pos.z) < 10 }); if (H.stage() !== s) continue; }
+        if (k === 'fight') { const f = ctx().data.field, near = () => Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 46; if (P.vehicle && !near()) { let jam = 0; yield* H.go(() => net(f), { cruise: 15, run: true, done: () => H.stage() !== s || near() || (jam = Math.abs(P.speed) < 0.5 ? jam + 1 : 0) > 200 }); H.parked = P.vehicle; } }
+        if (P.vehicle && k !== 'photo') { H.parked = P.vehicle; yield* alight(); }
+        yield* onFoot[k](s);
+      } else {
+        if (k !== 'board' && k !== 'police' && !P.vehicle) { const v = ride(); if (v && !v.destroyed && Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 120) yield* seat(v); if (!P.vehicle) yield* H.remount(H.parked); }
+        yield* (wheels[k] || wheels.drive)(s);
+      }
+      if (H.stage() !== s) H.left.push(+(ctx()?.timer || 0).toFixed(1));
+    }
+    H.spill = 0;
+  };
+  const net = (p) => { const n = G.world.roadnet.nearest(p.x, p.z, 200); return { x: n.x, z: n.z }; };
+  for (const id of ['m1_delivery', 'm2_chase', 'm3_tail', 'm4_heist', 'm5_finale', 'm6_maproom', 'm7_ice']) H.driven[id] = play;
+
+  // The same stages with the player put in place: quick, and blind to traffic.
+  const put = () => { const m = spot(); if (m && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) > 1) H.at(m.x, m.z, P.heading); };
+  const pull = (a) => { I.inject(a, true); H.s(2); I.inject(a, false); };
+  const quick = {
+    talk() { put(); H.s(2); if (ctx()?.auto.ok) pull('interact'); }, walk: put, combo: put, footchase: put,
+    hold() { put(); I.inject('interact', true); }, search() { put(); I.inject('interact', true); },
+    timing() { put(); if (ctx().auto.ok) pull('interact'); }, bid() { quick.timing(); },
+    sneak() { put(); },
+    bearing() { put(); const t = ctx().auto.look; I.injectLook(clamp((wrapAngle(Math.atan2(t.x - P.pos.x, -(t.z - P.pos.z)) - H.camYaw()) / 0.0023) * 0.3, -300, 300), 0); I.inject('interact', true); },
+    escort() { const v = ride(); H.at(v.pos.x + 2, v.pos.z + 2); H.s(30); H.enter(v); },
+    escape() { H.enter(ctx().data.car); },
+    board() { const v = ride(); if (v && P.vehicle !== v) { H.leave(); H.enter(v); } },
+    fight() { for (const q of ctx().data.crew.alive) q.damage(999, { by: 'player', weapon: 'shotgun', dirX: 0, dirZ: 1 }); },
+    chase() { const { car } = ctx().data; H.at(car.pos.x - Math.sin(car.heading) * 9, car.pos.z + Math.cos(car.heading) * 9, car.heading); },
+    tail() { const d = ctx().data.drv; let k = d.i; while (k > 0 && d.pts[d.i].s - d.pts[k].s < 45) k--; const q = d.pts[k], b = d.pts[2], a = d.pts[0], l = Math.hypot(b.x - a.x, b.z - a.z), e = k ? 0 : 45 - d.pts[d.i].s; H.at(q.x - ((b.x - a.x) / l) * e, q.z - ((b.z - a.z) / l) * e); },
+    photo() { const { car } = ctx().data; H.at(car.pos.x - Math.sin(car.heading) * 30, car.pos.z + Math.cos(car.heading) * 30, car.heading); },
+    police() { if (!P.vehicle) H.enter(ride()); if (ctx().data.hot) __game.debug.setWanted(0); },
+    drive() { if (!P.vehicle) { const v = ride(); if (v) H.enter(v); } put(); },
+  };
+  const FOOT = new Set(['talk', 'walk', 'combo', 'footchase', 'hold', 'search', 'timing', 'bid', 'sneak', 'bearing']);
+  H.auto.upTo = (n) => H.auto.rest(n);
+  H.auto.rest = (stop = Infinity) => {
+    H.seen = []; I.inject('interact', false);
+    while (run() && H.stage() < stop) {
+      const s = H.stage(), k = st().kind || 'drive'; H.seen.push(k); if (FOOT.has(k)) H.leave();
+      const ok = H.until(() => H.stage() !== s, k === 'tail' ? 14000 : 4500, () => { H.keep(); if (!ctx().held && !run().over) (quick[k] || quick.drive)(); });
+      I.inject('interact', false); if (!ok) return `stuck at ${s} ${k} ${JSON.stringify(ctx().bars)}`;
+    }
+  };
+  for (const id of ['m1_delivery', 'm2_chase', 'm3_tail', 'm4_heist', 'm5_finale', 'm6_maproom', 'm7_ice']) H.auto[id] = H.auto.rest;
+}

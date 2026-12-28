@@ -6,7 +6,7 @@ import { helmetGeometry, outfitGeometry, readyGeometry, buildInBackground, outfi
 import { SKIN, HAIR, TOPS, BOTTOMS, swatch, traits, BUILD } from './looks.js';
 import { characterDetail, PRINT } from './detail.js';
 import { weaponGeometry } from './guns.js';
-import { CLIPS, PUNCH_AT, POSE_LEN, evalClip, strideLength, stepOf } from './clips.js';
+import { CLIPS, PUNCH_AT, POSE_LEN, evalClip, strideLength, stepOf, FLOOR } from './clips.js';
 import { Footing, duckLegs } from './legs.js';
 import { eyeOf, zoomOf } from './standins.js';
 import { ACTS, evalAct, FIDGETS, FIDGETS_F, IDLY } from './acts.js';
@@ -36,7 +36,7 @@ const HOLDS = {
 };
 const HOLD_OF = { aimLong: 'long', fireLong: 'long', aimPistol: 'pistol', firePistol: 'pistol' }, CARRY = { idle: 1, walk: 1, run: 1, sprint: 1 };
 const WETS = { idle: 1, walk: 1, run: 1, sprint: 0.6, talk: 1, phone: 1, flee: 0.6 }, STAND_FOR = 6.5, STANCES = [0, 2, 0, 1, 3], sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const LOOKS = { idle: 1, walk: 1, run: 1, talk: 1, phone: 1, vend: 1, sit: 1, sitGround: 1, handsUp: 1, eat: 1 }, NOACT = /^(dead|die|still|fall|sitCar|sitBike|clutch|crawl|cower)/, wrapA = (a) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
+const LOOKS = { idle: 1, walk: 1, run: 1, talk: 1, phone: 1, vend: 1, sit: 1, sitGround: 1, handsUp: 1, eat: 1, lean: 1 }, NOACT = /^(dead|die|still|fall|sitCar|sitBike|clutch|crawl|cower)/, wrapA = (a) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
 const GRIP_AT = new THREE.Vector3(-0.027, -0.076, -0.036), PIVOT_Y = 1.4; // the weapon's origin in the right hand; the aim turns about shoulder height
 const dV = (a, b) => new THREE.Vector3(JOINT[b][0] - JOINT[a][0], JOINT[b][1] - JOINT[a][1], JOINT[b][2] - JOINT[a][2]);
 const UPPER = dV(B.armL, B.foreL), FORE = dV(B.foreL, B.handL), L1 = UPPER.length(), L2 = FORE.length(); UPPER.normalize(); FORE.normalize();
@@ -137,7 +137,7 @@ export function createCharacters(G) {
       this.from = new Float32Array(POSE_LEN); this.cur = new Float32Array(POSE_LEN); this.tgt = new Float32Array(POSE_LEN);
       const h = o.build?.height ?? (this.female ? r.range(0.9, 0.97) : r.range(0.95, 1.05)), w = o.build?.width ?? r.range(0.97, 1.05) * (o.gait === undefined ? 1 : (BUILD[o.gait] || BUILD[0]).w);
       this.mark = null; this.flex = 0; this.flexK = 1; this.jolt = 0; this.joltD = 1; this.bars = null; this.scale = h; this.root.scale.set(h * w, h, h * w);
-      this.seedInfo.arm = 0.8 + ((this.seedInfo.o * 7) % 1) * 0.45;
+      { const s = this.seedInfo, q = (k) => (s.o * k) % 1, me = o.role === 'player'; s.arm = 0.85 + q(7) * 0.3; s.step = me ? 1 : 0.95 + q(11) * 0.1; s.asym = (q(17) - 0.5) * 0.16; s.post = me ? 0 : (q(23) - 0.5) * 0.05; } // everybody walks a little differently (clips.js gait)
       this.feet = new Footing(); this.act = null; this.actT = 0; this.actD = 1; this.nextAct = 4 + ((this.seedInfo.o * 13) % 1) * 14; this.over = new Float32Array(POSE_LEN); this.place = null;
       this.gaze = { x: 0, y: 0, z: 0, want: 0, w: 0, yaw: 0, pitch: 0 }; this.sway = { v: 0, h: NaN, f: 0, s: 0 };
       this.wet = 0; this.wetHand = 0; this.dry = false; this.standT = 0; this.duck = { hip: 0, lean: 0, gun: 0, out: 0, bend: 0 }; this.coverTop = null; this.coverSide = 0; // cover: height of its top above the ground, or which way a wall ends
@@ -212,7 +212,7 @@ export function createCharacters(G) {
       }
       if (!this.near && dt > 0) { // the player's own lean is in player/index.js
         const q = this.sway; if (!(Math.abs(q.h) < 99)) q.h = H; const k = Math.min(1, dt * 6), turn = wrapA(H - q.h) / dt; q.h = H;
-        q.f += (Math.max(-0.16, Math.min(0.16, ((x.speed - q.v) / dt) * 0.035)) - q.f) * k; q.s += (Math.max(-0.14, Math.min(0.14, turn * x.speed * 0.03)) - q.s) * k; q.v = x.speed;
+        q.f += (Math.max(-0.1, Math.min(0.1, ((x.speed - q.v) / dt) * 0.02)) - q.f) * k; q.s += (Math.max(-0.09, Math.min(0.09, turn * x.speed * 0.018)) - q.s) * k; q.v = x.speed;
         cur[3] -= q.f * 0.6; cur[6] -= q.f * 0.4; cur[5] -= q.s * 0.6; cur[8] -= q.s * 0.4;
       }
       this.stoop(dt);
@@ -232,8 +232,9 @@ export function createCharacters(G) {
       if (!this.near && G.camera) this.lod();
       const x = this.ctx, c = CLIPS[this.clip];
       x.speed += (speed - x.speed) * Math.min(1, dt * 12 + (dt === 0 ? 1 : 0));
-      const v = Math.max(x.speed, this.clip === 'walk' ? 0.5 : this.clip === 'run' ? 2.6 : this.clip === 'sprint' ? 5.2 : this.clip === 'flee' ? 3.4 : 0);
-      x.phase = (x.phase + (v / (strideLength(v) * stepOf(this.seedInfo.g, v) * this.scale)) * dt) % 1;
+      const v = Math.max(x.speed, FLOOR[this.clip] || 0);
+      if (x.speed < 0.08 && this.clip === 'idle') x.phase = 0.52 + (this.seedInfo.sg > 0 ? 0 : 0.5); // from standing they set off with one foot under them
+      x.phase = (x.phase + (v / (strideLength(v) * stepOf(this.seedInfo.g, v, this.seedInfo) * this.scale)) * dt) % 1;
       this.t += dt * this.speedMul;
       if (!c.loop && this.t >= c.dur) { if (this.loopOverride) this.t %= c.dur; else { this.t = c.dur; this.finished = true; } }
       if (this.near) this.stances(dt);

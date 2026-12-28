@@ -1,6 +1,6 @@
 // Save and load. localStorage unless ?nosave=1; the harness may set G.save.storage to its own
 // in-memory object ({ getItem, setItem, removeItem }). Owner: PLAY.
-import { setTime, setWeather } from '../core/state.js';
+import { setTime, setWeather, setDate } from '../core/state.js';
 
 const KEY = 'sobo-nights.save.v1';
 
@@ -19,7 +19,7 @@ export function createSave(G, missions) {
       for (const [k, v] of Object.entries(G.stats)) stats[k] = typeof v === 'number' ? Math.round(v * 100) / 100 : v;
       return {
         v: 1, seed: G.params.seed, cash: p.cash, health: Math.round(p.health), armour: Math.round(p.armour), weapon: p.weapon, weapons: w,
-        done: missions.done(), stats, pos: [+p.pos.x.toFixed(2), +p.pos.z.toFixed(2), +p.heading.toFixed(3)], hours: +G.time.hours.toFixed(3), weather: G.weather.kind,
+        done: missions.done(), stats, pos: [+p.pos.x.toFixed(2), +p.pos.z.toFixed(2), +p.heading.toFixed(3)], hours: +G.time.hours.toFixed(3), weather: G.weather.kind, date: G.calendar.date.key,
       };
     },
     peek() {
@@ -46,6 +46,7 @@ export function createSave(G, missions) {
       if (G.playerSys?.teleport) G.playerSys.teleport(x, z, h);
       else { p.vehicle = null; p.mode = 'foot'; p.pos.set(x, G.world.groundY(x, z), z); p.heading = h; }
       if (G.wantedSys?.clear) G.wantedSys.clear(); else p.wanted = 0;
+      if (d.date) setDate(G, d.date);
       setTime(G, d.hours);
       setWeather(G, d.weather, true);
       G.events.emit('cash:changed', { cash: p.cash, delta: 0, reason: 'load' });

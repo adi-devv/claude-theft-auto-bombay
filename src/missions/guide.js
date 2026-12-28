@@ -37,17 +37,15 @@ export function createGuide(G, { story, jobs, yacht, side, next, done, retry }) 
   // The marker that matters most. `routed`: only one a road leads to.
   function pick(routed = false) {
     let best = null, bd = Infinity, any = null, ad = Infinity;
+    if (!G.mission.id) return null;
     for (const m of G.markers) {
       if (m.fixed || !m.blip || m.kind === 'waypoint') continue;
       if (m.first) return m;
       const d = straight(m);
       if (m.route !== false) { if (d < bd) { bd = d; best = m; } } else if (d < ad) { ad = d; any = m; }
     }
-    if (best || G.mission.id) return best || (routed ? null : any);
-    const m = next();
-    if (m) return G.markers.find((q) => q.fixed && q.mission === m.id) || null;
-    for (const q of G.markers) if (q.fixed && (q.mission || q.race)) { const d = straight(q); if (d < bd) { bd = d; best = q; } }
-    return best;
+    // Between jobs nothing is pointed out: the giver's marker and blip are all there is.
+    return best || (routed || !G.mission.id ? null : any);
   }
 
   function distance(t) {
@@ -57,18 +55,8 @@ export function createGuide(G, { story, jobs, yacht, side, next, done, retry }) 
   }
 
   function nextText() {
-    const m = next(), t = m ? null : pick(), d = m || (t?.mission && find(t.mission));
-    if (d) return { title: d.title, text: meet(d) };
-    if (t?.race) return { title: t.label, text: 'Drive to the pink flag to enter the race' };
-    return { title: 'A free night', text: 'Take a taxi and press T to carry fares' };
-  }
-
-  // How to live between jobs. Health first: it does not come back by itself.
-  function tip() {
-    if (P.health < 60) return 'Hurt? Buy food at a cup or bun sign on the map (M)';
-    if (P.vehicle && (P.vehicle.type === 'taxi' || P.vehicle.type === 'auto')) return 'Need cash? Press T to pick up a paying passenger';
-    if (P.cash < 3000 || (G.stats.missionsPassed || 0) < 2) return 'Need cash? Press T in a taxi or auto, or see Esc, Missions for side jobs';
-    return '';
+    const d = next();
+    return d ? { title: d.title, text: `${d.giver} has work for you` } : { title: 'A free night', text: 'The city is yours' };
   }
 
   function update() {
@@ -77,14 +65,13 @@ export function createGuide(G, { story, jobs, yacht, side, next, done, retry }) 
     if (G.mission.id) {
       Object.assign(view, { mode: 'job', title: G.mission.title || '', text: G.mission.objective || 'Go to the marker', target: pick() });
     } else if (P.wanted > 0) {
-      Object.assign(view, { mode: 'wanted', title: 'Wanted', text: 'Lose the police: stay out of sight until the beacons go dark', target: null });
+      Object.assign(view, { mode: 'wanted', title: '', text: '', target: null });
     } else if (r) {
       Object.assign(view, { mode: 'retry', title: `Job blown: ${r.def.title}`, text: 'Press E to try again', target: null });
     } else if (wp) {
-      Object.assign(view, { mode: 'pin', title: wp.track ? wp.label : 'Your map pin', text: wp.goal || 'Follow the purple route', tip: tip(), target: wp });
+      Object.assign(view, { mode: 'pin', title: wp.track ? wp.label : 'Your map pin', text: wp.goal || '', target: wp });
     } else {
-      const n = nextText();
-      Object.assign(view, { mode: 'idle', title: `Next: ${n.title}`, text: n.text, tip: tip(), target: pick() });
+      Object.assign(view, { mode: 'idle', title: '', text: '', target: null });
     }
     view.dist = distance(view.target);
   }
@@ -106,7 +93,6 @@ export function createGuide(G, { story, jobs, yacht, side, next, done, retry }) 
     const map = G.ui?.map; if (!map || G.mission.id) return false;
     const set = (p, label, goal) => { map.setWaypoint({ x: p.x, z: p.z, label, goal, track: true }); map.updateGps(); return true; };
     const d = find(id), r = side.routes.find((q) => `race:${q.id}` === id);
-    if (d && next() === d) { map.setWaypoint(null); map.updateGps(); return true; } // the idle route already leads there
     if (d) return set(d.start, d.title, meet(d));
     if (r) return set(r.start, r.name, 'Bring a vehicle to the pink flag');
     const v = id === 'cab' && cabs()[0];

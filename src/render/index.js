@@ -30,6 +30,7 @@ export default function create(G) {
   const fxLight = { sunV: new THREE.Vector3(), sunC: new THREE.Color(), fl: new THREE.Vector4(), w: 1, h: 1 };
   let warmed = false, loadMs = 0;
   const lastDir = new THREE.Vector3(0, 1, 0);
+  let wall = null, surfT = 1; // surf(): points along the sea wall, seconds to the next burst
   const bolt = { next: 3, t: 9, power: 0, az: 0, a: 0, lit: false };
   // The light that casts the shadows this frame: sun or moon, or a lightning strike.
   const key = { dir: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), power: 0 };
@@ -280,6 +281,7 @@ export default function create(G) {
     },
 
     update(dt) {
+      surf(dt);
       // Lightning is part of the simulation clock so a seed replays it.
       bolt.t += dt;
       if (G.weather.kind === 'storm' && G.weather.rain > 0.7) {
@@ -295,8 +297,25 @@ export default function create(G) {
       }
     },
 
-    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), gpuMs: +(gov.gpuMs ?? 0).toFixed(1), probeMs: +(gov.probeMs ?? 0).toFixed(1), weak, glows: glows.count, particles: particles.count, contacts: contacts.count, loadMs: Math.round(loadMs), exposure: +sky.exposure.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
+    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), gpuMs: +(gov.gpuMs ?? 0).toFixed(1), probeMs: +(gov.probeMs ?? 0).toFixed(1), weak, glows: glows.count, particles: particles.count, contacts: contacts.count, loadMs: Math.round(loadMs), exposure: +sky.exposure.toFixed(2), sunEl: +((Math.asin(sky.sunDir.y) * 180) / Math.PI).toFixed(1), lamps: +S.b[2].toFixed(2), windows: +S.c[3].toFixed(2), light: +sky.lightIntensity.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
   };
+
+  // Monsoon swell breaking on the Marine Drive tetrapods: a burst of spray every second or two
+  // somewhere along the stretch of wall near the viewer.
+  function surf(dt) {
+    const swell = S.d[1]; if (swell < 0.35 || (surfT -= dt) > 0 || G.world?.interiors?.inside) return;
+    const R = G.rng.stream('surf'), c = G.camera.position; surfT = R.range(0.5, 1.7) / swell;
+    if (!wall) { // points along the parapet, with the seaward normal
+      wall = []; const net = G.world.roadnet;
+      for (const r of net.roads) if (r.seaSide && r.id.startsWith('md')) { const l = net.offsetLine(r, -(r.half + r.footL), 0, r.length, 5); for (let i = 1; i < l.length; i++) { const dx = l[i].x - l[i - 1].x, dz = l[i].z - l[i - 1].z, k = Math.hypot(dx, dz) || 1; wall.push([l[i].x, l[i].z, dz / k, -dx / k]); } }
+    }
+    let best = null;
+    for (let i = 0; i < 14 && wall.length; i++) { const p = wall[Math.floor(R.next() * wall.length)], d = Math.hypot(p[0] - c.x, p[1] - c.z); if (d < 130 && (!best || d < best[4])) best = [...p, d]; }
+    if (!best) return;
+    let [x, z, ox, oz] = best; if (G.world.map.isLand(x + ox * 9, z + oz * 9)) { ox = -ox; oz = -oz; }
+    const k = swell * R.range(0.6, 1.15);
+    for (let i = 0; i < 4; i++) { const t = (i - 1.5) * 1.5; particles.emit('spray', x + ox * 4.5 - oz * t, -0.5, z + oz * 4.5 + ox * t, { count: 8, layer: 1, size: 3.2 * k, up: 5.2 * k, speed: 0.8, life: 2.3, alpha: 1.5, color: 0xc8d0d2, off: 1.4 }); }
+  }
 
   function render(frameDt) {
     const W = G.weather, cam = G.camera;

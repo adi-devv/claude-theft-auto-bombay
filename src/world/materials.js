@@ -255,6 +255,8 @@ export function groundMaterial(splat, rect) {
       float clump = smoothstep( 0.56, 0.66, n2.r * 0.6 + n1.g * 0.4 ); grass *= mix( vec3( 1.0 ), vec3( 0.66, 0.80, 0.62 ), clump * 0.75 );
       float bare = smoothstep( 0.52, 0.74, n1.g * 0.40 + m1.g * 0.42 + n2.g * 0.18 ); grass = mix( grass, vec3( 0.190, 0.122, 0.072 ) * ( 0.7 + 0.6 * n2.g ), bare * 0.55 );
       float gm = smoothstep( 0.35, 0.65, S.r + ( n2.g - 0.5 ) * 0.35 );
+      // The season: straw by May, thick and green in the rains.
+      grass = mix( grass, ( sbSeason.x < 0.0 ? vec3( 0.200, 0.156, 0.074 ) : vec3( 0.036, 0.112, 0.016 ) ) * ( 0.75 + 0.5 * n2.g ), abs( sbSeason.x ) * 0.6 );
       col = mix( col, grass, gm ); sbRough = mix( sbRough, 0.97, gm );
       // Sand and beaten pitches.
       vec3 sand = vec3( 0.36, 0.275, 0.175 ) * ( 0.78 + 0.3 * n1.r + 0.24 * ( n2.a - 0.5 ) * det );
@@ -323,17 +325,18 @@ export function seaMaterial(coast, rect) {
       // The swell bends round noise, so its crests are neither straight nor evenly spaced.
       vec2 bend = ( texture2D( uNoise, p * 0.0047 + uTime * 0.0004 ).rg - 0.5 ) * 30.0;
       float lx = length( dpx ), ly = length( dpy ), fw = sqrt( min( lx, ly ) * max( lx, ly ) );
-      vec2 w = sbSea( p, bend, uTime, fw, 0.45 + 0.8 * gust + uRain * 0.4 ) * mix( 0.55, 1.0, smoothstep( 0.0, 30.0, shore ) ) * ( 1.0 + uRain * 0.35 );
+      vec2 w = sbSea( p, bend, uTime, fw, 0.45 + 0.8 * gust + uRain * 0.4 + sbSeason.y * 0.5 ) * mix( 0.55, 1.0, smoothstep( 0.0, 30.0, shore ) ) * ( 1.0 + uRain * 0.35 + sbSeason.y * 0.55 );
       sbN = normalize( vec3( w.x, 1.0, w.y ) );
       vec3 deep = vec3( 0.010, 0.027, 0.031 ), shallow = vec3( 0.052, 0.072, 0.058 );
+      deep = mix( deep, vec3( 0.034, 0.038, 0.032 ), sbSeason.y * 0.6 ); // the monsoon stirs up the silt
       vec3 col = mix( shallow, deep, smoothstep( 0.0, 48.0, shore + ( gust - 0.5 ) * 16.0 ) );
       col *= 0.92 + 0.20 * gust + sbHgt * 0.42; // light comes through the crests, troughs are dark
       // Foam: lace left by breaking wavelets at the wall, the rocks and the jetties, thinning out seaward,
       // and here and there a crest that breaks in open water.
       vec2 fp = p; vec4 f1 = texture2D( uNoise, fp * 0.063 + uTime * 0.007 ), f2 = texture2D( uNoise, g2 * 0.21 - uTime * 0.013 );
-      float reach = 2.0 + 9.0 * f1.r * f1.r + 1.6 * sin( uTime * 0.8 + f1.g * 9.0 + p.y * 0.05 ), lace = smoothstep( 0.42, 0.06, f2.b * ( 0.55 + 0.9 * f1.g ) );
+      float reach = 2.0 + 9.0 * f1.r * f1.r + 1.6 * sin( uTime * 0.8 + f1.g * 9.0 + p.y * 0.05 ) + sbSeason.y * ( 5.0 + 12.0 * f1.r * f1.r ), lace = smoothstep( 0.42, 0.06, f2.b * ( 0.55 + 0.9 * f1.g ) );
       float foam = smoothstep( reach, reach * 0.15, shore ) * mix( lace, 1.0, 0.5 * smoothstep( 2.4, 0.2, shore ) ) * ( 0.35 + 0.65 * f2.g );
-      foam += smoothstep( 0.42, 0.75, sbHgt * ( 0.35 + 0.9 * gust ) ) * lace * f1.g * ( 0.25 + uRain ) * ( 1.0 - smoothstep( 0.12, 0.6, fw ) );
+      foam += smoothstep( 0.42, 0.75, sbHgt * ( 0.35 + 0.9 * gust ) ) * lace * f1.g * ( 0.25 + uRain + 0.9 * sbSeason.y ) * ( 1.0 - smoothstep( 0.12, 0.6, fw ) );
       foam = clamp( foam, 0.0, 0.9 );
       col = mix( col, vec3( 0.44, 0.48, 0.48 ), foam );
       diffuseColor.rgb = col;
@@ -610,6 +613,7 @@ export function foliageMaterial(tex) {
         vec3 gN = normalize( cross( dFdx( vWp ), dFdy( vWp ) ) );
         diffuseColor.a = min( 1.0, tx.a * ( 1.0 + 0.28 * lod ) ) * mix( smoothstep( 0.06, 0.26, abs( dot( gN, sbV ) ) ), 1.0, vMt.z ); }
       else { float n = texture2D( uNoise, vWp.xy * 0.6 + vWp.z ).g; diffuseColor.rgb = vColor.rgb * ( 0.6 + 0.8 * n ); }
+      if ( vMt.y > 0.5 ) diffuseColor.rgb = sbSeason.x < 0.0 ? mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.33 ) ) * vec3( 1.32, 1.12, 0.62 ), - sbSeason.x * 0.42 ) : diffuseColor.rgb * mix( vec3( 1.0 ), vec3( 0.80, 1.14, 0.72 ), sbSeason.x );
       sbRough = 0.82; sbN = vMt.y > 0.5 ? normalize( vGn ) : sbWn;`,
     end: /* glsl */`
       // Light through the leaves.

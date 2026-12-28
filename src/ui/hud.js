@@ -62,10 +62,12 @@ export function createHud(G, root, map) {
   const api = {
     el, toasts, callout, hints, bc, rects: [], hold: false,
     // Is anything using the one contextual slot (the poster at the top, the dial, or the foot of the screen)?
-    get context() { return api.hold || (dialT > 0 && !!G.player.vehicle) || !!sub || whoT > 0 || !!memo.get('prompt') || !!memo.get('plaque') || !!G.talk?.active; },
+    get context() { return api.hold || (dialT > 0 && !!G.player.vehicle) || !!sub || whoT > 0 || !!memo.get('prompt') || !!memo.get('plaque') || !!G.talk?.active || !!G.scenes?.talking; },
     get waiting() { return !!sub || !!subs.length || !!api.prompt(); }, get subtitle() { return sub; },
-    say(who, line, dur) { subs.push({ who, line, t: dur || Math.max(2.2, 1.3 + line.length * 0.052) }); if (subs.length > 9) subs.shift(); },
-    clearSubs() { subs.length = 0; sub = null; },
+    // The entry it returns is `done` once it has been read, cleared or dropped.
+    say(who, line, dur) { const e = { who, line, t: dur || Math.max(2.2, 1.3 + line.length * 0.052), done: false }; subs.push(e); if (subs.length > 9) subs.shift().done = true; return e; },
+    clearSubs() { for (const q of subs) q.done = true; if (sub) sub.done = true; subs.length = 0; sub = null; },
+    get panel() { return !!memo.get('jobOn'); },
     toast(msg, kind = 'info') {
       const old = toasts.find((q) => q.msg === msg);
       if (old) { old.t = 3.5; return; }
@@ -94,7 +96,7 @@ export function createHud(G, root, map) {
       hints.update(dt);
       // While a ticket or a job card is up the speech waits its turn: one thing to read at a time.
       const held = api.hold || (dialT > 0 && dialFull); cls(bc, 'bcHeld', 'held', api.hold || (dialT > 0 && !!G.player.vehicle));
-      if (sub) { if (!held) sub.t -= dt; if (sub.t <= 0) sub = null; }
+      if (sub) { if (!held) sub.t -= dt; if (sub.t <= 0) { sub.done = true; sub = null; } }
       if (!sub && subs.length) { sub = subs.shift(); introduce(sub.who); }
       if (whoT > 0) { if (!held) whoT -= dt; if (whoT <= 0) ui.whois.classList.remove('on'); } else if (cards.length) { const p = cards.shift(); whoT = 4.2; ui.whois.innerHTML = `<b>${esc(p.name)}</b><small>${esc(p.role)}</small>`; ui.whois.style.borderColor = p.color; ui.whois.classList.add('on'); }
       dialT = Math.max(0, dialT - dt); cls(ui.dial, 'dialOn', 'on', dialT > 0 && !!G.player.vehicle && !api.hold);
@@ -145,17 +147,16 @@ export function createHud(G, root, map) {
       cls(ui.heat, 'cool', 'cool', G.wantedSys?.searching || G.wantedSys?.cooling);
 
       // the job
-      // Always something to do: the job's step, or the way to the next one (missions/guide.js).
+      // Only while a job is on: before one starts the street is the player's own.
       const gd = G.missions?.guide?.view, busy = !!M.objective;
-      cls(ui.job, 'jobOn', 'on', busy || !!gd?.text || hints.up.length > 0 || toasts.length > 0);
-      if (busy || gd?.text) {
-        text(ui.name, 'jobName', busy ? M.title || '' : gd.title); text(ui.obj, 'jobObj', busy ? M.objective : gd.text);
-        text(ui.tip, 'jobTip', busy ? '' : gd?.tip || '');
+      cls(ui.job, 'jobOn', 'on', busy || hints.up.length > 0 || toasts.length > 0);
+      {
+        text(ui.name, 'jobName', busy ? M.title || '' : ''); text(ui.obj, 'jobObj', busy ? M.objective : '');
         const has = busy && M.state?.hasTimer;
         text(ui.clk, 'clk', has ? M.state.clock || 'Time left' : '');
         text(ui.timer, 'timer', has ? fmtTimer(M.timer) : '');
         cls(ui.timer, 'timerLow', 'low', has && M.timer < 10 && !String(M.id).startsWith('race'));
-        text(ui.far, 'far', gd?.target && gd.dist !== null ? `${metres(gd.dist)} away` : '');
+        text(ui.far, 'far', busy && gd?.target && gd.dist !== null ? `${metres(gd.dist)} away` : '');
         const bars = (busy && M.state?.bars) || [];
         put('bars', bars.map((b) => `${b.label}${Math.round(b.value * 100)}${b.tone}${b.note || ''}`).join('|'), () => { ui.bars.innerHTML = bars.map((b) => `<div class="bar"><span>${esc(b.label)}<em>${esc(b.note || `${Math.round(b.value * 100)}%`)}</em></span><i><b style="transform:scaleX(${b.value.toFixed(3)});background:${TONE[b.tone] || C.lamp}"></b></i></div>`).join(''); });
       }
@@ -176,7 +177,7 @@ export function createHud(G, root, map) {
 
 
       // subtitles and prompt
-      put('sub', sub ? `${sub.who}|${sub.line}` : '', () => { ui.sub.classList.toggle('on', !!sub); if (sub) ui.sub.innerHTML = `${sub.who ? `<b>${esc(sub.who)}</b>` : ''}${esc(sub.line)}`; });
+      put('sub', sub ? `${sub.who}|${sub.line}` : '', () => { ui.sub.classList.toggle('on', !!sub); if (sub) ui.sub.innerHTML = `${sub.who ? `<b style="color:${castOf(sub.who)?.color || ''}">${esc(sub.who)}</b>` : ''}${esc(sub.line)}`; });
       const pr = api.prompt();
       put('prompt', pr ? `${pr.key}|${pr.text}` : '', () => { ui.prompt.classList.toggle('on', !!pr); if (pr) { ui.pKey.textContent = pr.key; ui.pText.textContent = pr.text; } });
 
@@ -216,7 +217,7 @@ export function createHud(G, root, map) {
 
   // The layout: every panel has its slot, and where a small window makes two slots meet, the one
   // lower in this list gives way. What is left is what the world pointer must keep clear of.
-  const slotsOf = () => [...(api.posters || []), ui.dial, ui.job, mapbox, tr, ui.sub, ui.whois, ui.prompt, ui.plaque, api.sayEl, ui.fan, ui.gun, ui.road, ui.district];
+  const slotsOf = () => [...(api.posters || []), ui.dial, ui.job, mapbox, tr, ui.sub, ui.whois, ui.prompt, ui.plaque, api.sayEl, api.askEl, ui.fan, ui.gun, ui.road, ui.district];
   function fit() {
     const R = api.rects; R.length = 0; const seen = [];
     for (const e of slotsOf()) if (e) { const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) seen.push([e, r]); }

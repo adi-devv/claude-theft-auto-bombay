@@ -6,16 +6,18 @@
 //   Tuli Khemka           property shark who wants the café flattened
 // The jobs after the fifth are in story2.js; everybody's card is in cast.js. Owner: PLAY.
 import { buildChapterTwo } from './story2.js';
+import { createStages } from './engine.js';
 
 const F = 'Firoza', B = 'Bosco', N = 'Nalini', K = 'Kabir', T = 'Khemka';
 
 export function buildStory(kit) {
   const { kerb, lane, node, path, roadDist } = kit;
-  const cafe = kerb('vn1', 0.7, 1);
+  const cafe = kerb('vn1', 0.7, 1), S = createStages(kit), { along, scene } = kit;
+  const by = (p) => ({ ...kit.kerbBy(p), heading: p.heading || 0 });
 
   // Shared pieces.
   const arrive = (c, p, text, r = 9) => (c.dist(p) < r + 14 && !c.slow ? 'Brake (S) and stop on the marker' : text);
-  const getRide = (goal = 'Get a vehicle') => ({ goal, step: (c) => c.riding() });
+  const getRide = (goal = 'Get a vehicle') => ({ kind: 'board', goal, step: (c) => c.riding() });
   const wreckedOrGone = (v) => v && (v.destroyed || v.health <= 0);
   // The lane nearest a place, for putting a job's vehicle back on the road at a checkpoint.
   const inLane = (p) => { const [r, f] = kit.near(p); return lane(r, f, 1); };
@@ -23,10 +25,10 @@ export function buildStory(kit) {
 
   // Khemka's cars are on the player's tail: reach a place they will not follow to, or wreck them all.
   const pursuit = ({ goal, to, label, gang, lines = [], timer, late, check, enter, near = 14 }) => ({
-    goal, lax: true, timer, late, wheels: true,
+    kind: 'pursuit', goal, lax: true, timer, late, wheels: true,
     enter(c) {
       const p = typeof to === 'function' ? to(c) : to;
-      c.data.refuge = p; enter?.(c); c.data.gang = c.gang(gang); c.mark(p, { radius: 5, label });
+      c.data.refuge = p; enter?.(c); c.data.gang = c.gang(typeof gang === 'function' ? gang(c) : gang); c.mark(p, { radius: 5, label });
       for (const [who, text] of lines) c.say(who, text);
     },
     step(c, dt) {
@@ -38,7 +40,7 @@ export function buildStory(kit) {
   });
   // Gunmen to be dealt with; `next` text for the counter.
   const firefight = (goal, enter, o = {}) => ({
-    goal, ...o, enter,
+    kind: 'fight', goal, ...o, enter,
     step(c) {
       const left = c.data.crew.alive;
       c.objectiveText(`${goal}: ${left.length} left`);
@@ -72,18 +74,42 @@ export function buildStory(kit) {
     { p: lane('dn2', 0.55, 1), who: 'the arcade watchmen on D. N. Road', line: ['Watchman', 'You are early! Nobody is ever early.'] },
     { p: lane('bp1', 0.5, 1), who: 'the crane crew at Ballard Pier', line: ['Crane crew', 'Still steaming. Tell Firoza she is a national treasure.'] },
   ];
+  const dinner = (i) => ({
+    kind: 'fragile', goal: `Deliver to ${drops[i].who}`, wheels: 'taxi',
+    chat: i ? [[K, 'A policeman with a spoon. This city has everything.']] : [[F, 'Slow on the corners! That dal took six hours.'], [K, 'The road took sixty years and look at it.']],
+    // Enough for a queue, not for every red light as well.
+    timer: (c) => TUNE.m1.slack + roadDist(i ? drops[i - 1].p : cafe, drops[i].p) / TUNE.m1.drive + (c.data.left || 0) * TUNE.m1.carry,
+    late: 'You ran out of time and the dinner went cold',
+    enter(c) { c.mark(drops[i].p, { radius: 4, label: 'Delivery' }); c.data.wait = 0; },
+    step(c, dt) {
+      const v = c.player.vehicle;
+      if (v?.type === 'taxi') c.data.taxi = v;
+      if (wreckedOrGone(c.data.taxi)) return { fail: 'The taxi was wrecked with the dinners inside' };
+      c.objectiveText(c.riding('taxi') ? arrive(c, drops[i].p, `Deliver dinner ${i + 1} of 3 to ${drops[i].who}. Drive smoothly`) : 'Get back in a taxi');
+      c.bar('dal', 'Dal intact', 1 - c.data.spill, c.data.spill > 0.6 ? 'hibiscus' : 'leaf');
+      if (c.data.spill >= 1) return { fail: 'Too many knocks: all the dal was spilled' };
+      if (c.riding('taxi') && c.at(drops[i].p, 9) && c.slow) c.data.wait += dt; else c.data.wait = 0;
+      if (c.data.wait > 1) { c.say(...drops[i].line); c.data.left = c.timer; return true; }
+    },
+  });
   const m1 = {
     id: 'm1_delivery', forgive: true, title: 'Hot Tiffin, Cold Rain', giver: F, reward: 3000, start: cafe, place: 'Café Meherzad',
     why: 'Firoza’s delivery boy has quit. She needs three hot dinners across town before they go cold.',
     blurb: 'Three dinners, one kaali-peeli, and somebody in the mirror.',
-    brief: [
-      [F, 'Kabby! The delivery boy has eloped. Three dinners, and the rain is coming.'],
-      [K, 'I drive a taxi, Firoza aunty, not a kitchen.'],
-      [F, 'Tonight you drive my kitchen. Take the kaali-peeli outside. And do NOT spill the dal.'],
-    ],
+    opening: () => scene('m1-open', cafe, F, [
+      { cam: 'wide', lines: [[F, 'Kabby! My delivery boy has eloped. With my scooter.'], [K, 'Congratulations to the scooter.']] },
+      { cam: 'them', anim: 'point', lines: [[F, 'Kala Ghoda, the arcade, the crane crew. Hot, tonight, all three.'], [K, 'I drive a taxi, Firoza aunty. Not a kitchen.']] },
+      { cam: 'me', anim: 'handover', mine: 'shrug', lines: [[F, 'Tonight you drive my kitchen. And do NOT spill the dal.']] },
+    ]),
+    closing: (c) => scene('m1-close', cafe, F, [
+      { cam: 'wide', lines: [[F, 'All three? And plates I recognise? Sit. Eat.'], [K, c.data.combo > 3 ? 'The arcade watchmen want to adopt me.' : 'The arcade watchmen timed me. Harshly.']] },
+      { cam: 'them', anim: 'talk', lines: [c.picked('m1.havaldar') === 'share' ? [F, 'And you fed a policeman. Good. That comes back.'] : [F, 'And the havaldar? I hear everything, Kabby.'], [F, 'Now. I have a bigger problem than dinner.']] },
+    ]),
+    blown: [[F, 'Kabby. The dinner had one job. You had one job.'], [K, 'Tell them it is a deconstructed thali.']],
+    rider: K,
     stages: [
       {
-        goal: 'Get in the black and yellow taxi',
+        kind: 'board', chat: [[K, 'Dal on the back seat. Nobody brakes, nobody breathes.']], goal: 'Get in the black and yellow taxi',
         enter(c) { const p = lane('vn1', 0.76, 1); c.keep('taxi', 'taxi', p); c.data.spill = 0; if (c.real) c.mark(c.data.taxi, { kind: 'target', label: 'Taxi' }); },
         step(c) {
           if (wreckedOrGone(c.data.taxi)) return { fail: 'The taxi was wrecked' };
@@ -91,47 +117,49 @@ export function buildStory(kit) {
           return c.riding('taxi');
         },
       },
-      ...drops.map((d, i) => ({
-        goal: `Deliver to ${d.who}`, wheels: 'taxi',
-        // Enough for a queue, not for every red light as well.
-        timer: (c) => TUNE.m1.slack + roadDist(i ? drops[i - 1].p : cafe, d.p) / TUNE.m1.drive + (c.data.left || 0) * TUNE.m1.carry,
-        late: 'You ran out of time and the dinner went cold',
-        enter(c) { c.mark(d.p, { radius: 4, label: 'Delivery' }); c.data.wait = 0; },
-        step(c, dt) {
-          const v = c.player.vehicle;
-          if (v?.type === 'taxi') c.data.taxi = v;
-          if (wreckedOrGone(c.data.taxi)) return { fail: 'The taxi was wrecked with the dinners inside' };
-          c.objectiveText(c.riding('taxi') ? arrive(c, d.p, `Deliver dinner ${i + 1} of 3 to ${d.who}`) : 'Get back in a taxi');
-          c.bar('dal', 'Dal intact', 1 - c.data.spill, c.data.spill > 0.6 ? 'hibiscus' : 'leaf');
-          if (c.data.spill >= 1) return { fail: 'Too many knocks: all the dal was spilled' };
-          if (c.riding('taxi') && c.at(d.p, 9) && c.slow) c.data.wait += dt; else c.data.wait = 0;
-          if (c.data.wait > 1) { c.say(...d.line); c.data.left = c.timer; return true; }
+      dinner(0),
+      // The constable on the corner has smelled the food.
+      S.talk({
+        name: 'the hungry havaldar', who: 'Havaldar Pawar', key: 'm1.havaldar', at: by(drops[0].p), lax: true,
+        lines: [['Havaldar Pawar', 'No parking. Also, is that berry pulao?'], [K, 'It is evidence, sir.'], ['Havaldar Pawar', 'Then I must examine it. With a spoon.']],
+        choice: { prompt: 'The havaldar is hungry', options: [{ id: 'share', text: 'Give him the spare pulao' }, { id: 'pay', text: 'Slip him ₹200 for the parking' }, { id: 'bluff', text: 'Tell him it belongs to the Commissioner' }] },
+        then(c, id) {
+          if (id === 'pay') c.G.combat?.money?.(-Math.min(200, c.player.cash), 'bribe');
+          c.banter(id === 'share' ? [['Havaldar Pawar', 'You are a public servant. Anyone bothers you, call.']] : id === 'pay' ? [['Havaldar Pawar', 'Two hundred? In this economy? Go, go.']] : [['Havaldar Pawar', 'The Commissioner is my wife’s brother. He is vegetarian.'], [K, 'Then I should really hurry.']]);
         },
-      })),
+      }),
+      dinner(1),
+      S.combo({
+        goal: 'Run five hot boxes to the arcade watchmen', lax: true, beat: 9, timer: 100, late: 'You ran out of time and the boxes went cold',
+        stops: () => [[4, 'the bookstall', 'Hot! Who let you be on time?'], [15, 'the bank door', 'Is that mango pickle? I can guard you also.'], [26, 'the shoe shop', 'Nobody has run on this footpath since 1983.'], [37, 'the chemist', 'Kheema! The chemist says no. I say yes.'], [48, 'the corner gate', 'Tell Firoza I will marry her cook.']].map(([m, name, t]) => ({ ...along('dn2', 0.55, 1, m - 48), name, line: ['Watchman', t] })),
+        enter(c) { c.data.spill *= 0.7; c.banter([[K, 'Five watchmen, five boxes, two knees. Run.']]); },
+        leave(c) { c.data.runs = c.data.combo * 100; },
+      }),
       pursuit({
-        goal: 'Drive to the Azad Maidan police station to shake them off', label: 'Police station', to: lane('mg4', 0.8, 1), gang: TUNE.m1.gang,
-        lines: [['Khemka’s man', 'Tell the old lady Mr. Khemka is hungry too. Leave the taxi and walk.'], [K, 'It is a taxi, uncle. Leaving is what it does.'], [F, 'Kabby? Drive to the constables at Azad Maidan. Those boys will not follow you there.']],
-        timer: 210, late: 'You ran out of time and Khemka’s men boxed you in',
+        goal: 'Dinner 3 of 3: get it to the crane crew, they will block the road', label: 'Crane crew', to: drops[2].p,
+        gang: (c) => ({ ...TUNE.m1.gang, cars: c.picked('m1.havaldar') === 'share' ? 1 : 2 }),
+        lines: [['Khemka’s man', 'Mr. Khemka is hungry too. Leave the taxi and walk.'], [K, 'It is a taxi, uncle. Leaving is what it does.']],
+        timer: 300, late: 'You ran out of time and Khemka’s men boxed you in',
         check: (c) => (wreckedOrGone(c.data.taxi) ? 'They wrecked the taxi' : c.riding('taxi') ? (c.bar('dal', 'Tiffin box intact', 1 - c.data.spill, c.data.spill > 0.6 ? 'hibiscus' : 'leaf'), c.data.spill >= 1 && 'Too many knocks: every plate is broken') : c.dist(c.data.taxi) > 60 && 'You left the taxi and the tiffin box behind'),
-        enter: (c) => { c.data.spill *= 0.4; }, // the food is delivered; only the plates are left to break
+        enter: (c) => { c.data.spill *= 0.4; if (c.picked('m1.havaldar') === 'share') c.banter([['Havaldar Pawar', 'One black car stopped. Its papers are smudged. By me.']]); },
       }),
       {
         goal: 'Take the empty boxes back to Café Meherzad', lax: true, wheels: true, // the night's trouble is over
+        chat: [['Crane crew', 'Still steaming! We dropped a container behind you. Oops.'], [K, 'Who sends two cars after a tiffin?'], [F, 'A man who wants my street. Come home, Kabby.']],
         enter(c) { c.mark(home, { radius: 4, label: 'Café Meherzad' }); },
         step(c) {
           if (wreckedOrGone(c.data.taxi)) return { fail: 'The taxi was wrecked' };
           c.objectiveText(arrive(c, home, 'Take the empty boxes back to Café Meherzad', 10));
           c.bar('dal', 'Plates unbroken', 1 - c.data.spill, c.data.spill > 0.6 ? 'hibiscus' : 'leaf'); // only the bonus rides on these now
-          if (c.at(home, 10) && c.slow) { c.data.bonus = Math.round((1 - c.data.spill) * 20) * 50; return true; }
+          if (c.at(home, 10) && c.slow) { c.data.bonus = Math.round((1 - c.data.spill) * 20) * 50 + (c.data.runs || 0); return true; }
         },
       },
     ],
-    resume: Object.fromEntries([[2, drops[0].p], [3, drops[1].p], [4, drops[2].p], [5, lane('mg4', 0.8, 1)]].map(([k, p]) => [k, (c, old) => { c.ride('taxi', 'taxi', p); c.data.spill = Math.min(0.4, old.spill || 0); }])),
+    resume: Object.fromEntries([[2, drops[0].p], [3, drops[0].p], [4, drops[1].p], [5, drops[1].p], [6, drops[2].p]].map(([k, p]) => [k, (c, old) => { c.ride('taxi', 'taxi', p); c.data.spill = Math.min(0.4, old.spill || 0); }])),
     onCollision(c, impulse) {
       c.data.spill = Math.min(1, (c.data.spill || 0) + impulse);
-      if (c.data.spill > 0.6 && !c.data.warned) { c.data.warned = true; c.say(K, 'Easy. That was the dal.'); }
+      if (c.data.spill > 0.6 && !c.data.warned) { c.data.warned = true; c.banter([[K, 'Easy. That was the dal.']]); }
     },
-    outro: [[F, 'All three? And change from the till? Sit. Eat. I have a bigger problem than dinner.']],
   };
 
   // ------------------------------------------------------------------ m2
@@ -142,14 +170,19 @@ export function buildStory(kit) {
     id: 'm2_chase', forgive: true, title: 'Sparrow in a White Sedan', giver: B, reward: 8000, start: m2start,
     why: 'Khemka’s courier, Sparrow, has stolen the café’s lease. Bosco wants you to catch him and take it back.',
     blurb: 'A courier has the café’s stolen lease. Catch the sparrow.',
-    brief: [
-      [B, 'See the white sedan at the signal? That is Khemka’s courier. Everyone calls him Sparrow.'],
-      [K, 'What is he carrying?'],
-      [B, 'Firoza’s original lease. No lease, no café. Take my bike. Try to return it as one piece.'],
-    ],
+    opening: () => scene('m2-open', m2start, B, [
+      { cam: 'wide', anim: 'lean', lines: [[B, 'White sedan at the signal. Khemka’s courier. Everyone calls him Sparrow.'], [K, 'Because he is small?']] },
+      { cam: 'them', anim: 'point', lines: [[B, 'Because he leaves a mess everywhere. He has Firoza’s original lease.'], [K, 'No lease, no café.']] },
+      { cam: 'me', anim: 'handover', lines: [[B, 'Take my bike. Return it as one piece. One, Kabby.']] },
+    ]),
+    closing: (c) => scene('m2-close', cafe, F, [
+      { cam: 'wide', anim: 'handover', lines: [[F, 'Grandfather’s signature. And a chutney stain. Yes, the real one.'], [K, c.picked('m2.sparrow') === 'threat' ? 'Sparrow is upset with me.' : 'Sparrow sends his love. And a bill.']] },
+      { cam: 'them', lines: [[F, 'Khemka will try again. I want to know who he pays.'], [F, 'And Kabby? You smell of clutch.']] },
+    ]),
+    blown: [[B, 'My grandmother rides faster. She is dead, Kabby.'], [K, 'Do not say one word, Bosco.']],
     stages: [
       {
-        goal: 'Get on Bosco’s motorbike',
+        kind: 'board', goal: 'Get on Bosco’s motorbike',
         enter(c) {
           const p = lane('mc1', 0.42, -1), pts = m2path();
           c.keep('bike', 'bike', p);
@@ -161,7 +194,7 @@ export function buildStory(kit) {
         step: (c) => c.riding() || (c.dist(c.data.car) < 25),
       },
       {
-        goal: 'Chase the white sedan and stay within 30 m', wheels: true,
+        kind: 'chase', chat: [[B, 'Second gear sticks. Kick it. Kick it with love.'], ['Sparrow', 'Is that Bosco’s bike? You poor man!']], goal: 'Chase the white sedan and stay within 30 m', wheels: true,
         enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Sparrow', moving: true }); c.data.press = 0; c.data.lost = 0; c.say(K, 'Pull over, Sparrow! I only want the paperwork!'); },
         step(c, dt) {
           const { car, drv } = c.data, d = c.dist(car);
@@ -179,32 +212,37 @@ export function buildStory(kit) {
           if (c.data.press >= 1 || dmg >= 1) { drv.stopped = true; return true; }
         },
       },
-      {
-        goal: 'Pull up beside the white sedan to take the lease',
-        timer: 150, late: 'You ran out of time and Sparrow ran off with the lease',
-        enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'The lease' }); c.say('Sparrow', 'Okay, okay! Take it! I only do this for the travel allowance!'); },
-        step(c) {
-          const { car, drv } = c.data; drv.stopped = true;
-          c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
-          if (c.dist(car) < 5.5 && Math.abs(car.speed || 0) < 2) { c.toast('Got the lease', 'good'); c.data.drv.stopped = true; return true; }
+      S.footchase({
+        goal: 'Run and catch Sparrow', name: 'Sparrow', as: 'sparrow', lax: true, timer: 150, late: 'You ran out of time and Sparrow ran off with the lease',
+        path(c) { c.data.drv.stopped = true; const [id, f] = kit.near(c.data.car.pos), up = f < 0.5 ? 1 : -1; return [0, 11, 22, 33, 44, 33, 22, 11].map((m) => along(id, f, 1, 4 + up * m)); },
+        enter(c) { c.banter([['Sparrow', 'You cannot catch me! I did cross-country for St. Xavier’s!'], [K, 'He left the engine running. Such manners.']]); },
+      }),
+      S.talk({
+        name: 'Sparrow', keep: 'sparrow', key: 'm2.sparrow', lax: true, at: (c) => ({ x: c.data.sparrow?.pos.x ?? c.data.car.pos.x, z: c.data.sparrow?.pos.z ?? c.data.car.pos.z }),
+        lines: [['Sparrow', 'Stitch! Stitch! Okay, I surrender to your terrible fitness.'], [K, 'The lease.'], ['Sparrow', 'He pays me two thousand a week. You pay me with what?']],
+        choice: { prompt: 'Sparrow has the lease', options: [{ id: 'pay', text: 'Pay him ₹1,500 to change sides' }, { id: 'threat', text: 'Threaten to tell his mother' }, { id: 'free', text: 'Take it and let him run' }] },
+        then(c, id) {
+          c.toast('Got the lease', 'good');
+          if (id === 'pay') c.G.combat?.money?.(-Math.min(1500, c.player.cash), 'bribe');
+          c.banter(id === 'pay' ? [['Sparrow', 'Partner! Look behind the mangoes at Crawford. That is all I say.']] : id === 'threat' ? [['Sparrow', 'Not Mummy! Take it! But Khemka hears about this.']] : [['Sparrow', 'You are a strange thief, brother. I will remember.']]);
         },
-      },
+      }),
       pursuit({
-        goal: 'Drive the lease to the police post', label: 'Police post', gang: TUNE.m2.gang,
+        goal: 'Drive the lease to the police post', label: 'Police post', gang: (c) => ({ ...TUNE.m2.gang, cars: c.picked('m2.sparrow') === 'pay' ? 1 : 2 }),
         // The nearest one that is still a proper drive away.
         to: (c) => [lane('mg4', 0.8, 1), lane('sbs5', 0.5, 1), lane('md3', 0.75, 1), lane('cc2', 0.5, 1)].map((p) => [roadDist(c.player.pos, p), p]).sort((a, b) => Math.abs(a[0] - 900) - Math.abs(b[0] - 900))[0][1],
-        lines: [['Sparrow', 'Friend, a tip: those are not my friends behind you. They shoot.'], [B, 'Go where the constables drink their tea! Khemka does not like witnesses!']],
+        lines: [['Sparrow', 'A tip, friend. Those cars are not mine. They shoot.'], [B, 'Go where the constables drink tea! Khemka hates witnesses!']],
         timer: 200, late: 'You ran out of time and they took the lease back',
       }),
       {
         goal: 'Bring the lease to Café Meherzad', lax: true, wheels: true,
+        chat: [[B, 'I can hear my bike from here. She is crying.'], [K, 'That is the exhaust.'], [B, 'What have you done to the EXHAUST?']],
         timer: (c) => 420 + roadDist(c.player.pos, home) / 7, late: 'You ran out of time: the registrar has gone home',
         enter(c) { c.mark(home, { radius: 4, label: 'Café Meherzad' }); },
         step(c) { c.objectiveText(arrive(c, home, 'Bring the lease to Café Meherzad', 8)); return c.at(home, 8) && c.slow; },
       },
     ],
-    resume: { 3: (c, old) => c.ride('bike', 'bike', old.car ? inLane(old.car.pos) : lane('mc1', 0.42, -1)), 4: (c, old) => c.ride('bike', 'bike', inLane(old.refuge)) },
-    outro: [[F, 'My grandfather’s signature. And a chutney stain. Yes, this is the real one.'], [F, 'Khemka will try again. I want to know who he pays.']],
+    resume: { 3: (c, old) => { c.data.car = old.car; c.ride('bike', 'bike', old.car ? inLane(old.car.pos) : lane('mc1', 0.42, -1)); }, 4: (c, old) => { c.data.car = old.car; c.ride('bike', 'bike', old.car ? inLane(old.car.pos) : lane('mc1', 0.42, -1)); }, 5: (c, old) => c.ride('bike', 'bike', old.refuge ? inLane(old.refuge) : home) },
   };
 
   // ------------------------------------------------------------------ m3
@@ -216,11 +254,16 @@ export function buildStory(kit) {
     id: 'm3_tail', forgive: true, title: 'Three Cars Back', giver: F, reward: 15000, start: m3start,
     why: 'Firoza wants to know who Khemka pays. Follow his bagman to the meeting without being seen.',
     blurb: 'Follow the bagman. Not too close. Not too far.',
-    brief: [
-      [F, 'Khemka’s bagman buys mangoes at Crawford every night. In December. Think about that.'],
-      [K, 'So I follow the mangoes.'],
-      [F, 'Three cars back, Kabby. If he sees you, he goes home and we learn nothing.'],
-    ],
+    opening: (c) => scene('m3-open', m3start, F, [
+      { cam: 'wide', lines: [[F, 'Khemka’s bagman buys mangoes here every night. In December.'], [K, c.picked('m2.sparrow') === 'pay' ? 'Sparrow said to look behind the mangoes.' : 'So I follow the mangoes.']] },
+      { cam: 'them', anim: 'point', lines: [[F, 'Three cars back. If he sees you, we learn nothing.'], [K, 'He will see a taxi driver. Nobody sees taxi drivers.']] },
+    ]),
+    closing: (c) => scene('m3-close', by(gallery), N, [
+      { cam: 'wide', anim: 'look-around', lines: [[N, 'That is the Lamplight Necklace on his table.'], [N, 'He is pawning it to buy your street.']] },
+      { cam: 'them', lines: [[K, c.picked('m3.dutt') === 'books' ? 'And Dutt gave us both sets of books.' : 'Dutt will sleep behind a locked door tonight.'], [N, 'I built the lock it sleeps behind. I regret how good it is.']] },
+    ]),
+    blown: [[F, 'He saw you? You wore the yellow shirt, didn’t you.'], [K, 'He turned round. Who turns ROUND?']],
+    rider: K,
     stages: [
       {
         ...getRide('Get in the parked hatchback, or any vehicle'),
@@ -234,7 +277,7 @@ export function buildStory(kit) {
         },
       },
       {
-        goal: 'Follow the black SUV: keep 20 to 110 m back', wheels: true,
+        kind: 'tail', chat: [[K, 'Four dozen Alphonso. The man is a criminal and an optimist.'], [F, 'He indicates before turning. Definitely not from here.']], goal: 'Follow the black SUV: keep 20 to 110 m back', wheels: true,
         enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Bagman', beam: false, moving: true }); c.data.sus = 0; c.data.lost = 0; c.data.drv.cruise = TUNE.m3.cruise; },
         step(c, dt) {
           const { car, drv } = c.data, d = c.dist(car);
@@ -254,7 +297,7 @@ export function buildStory(kit) {
         },
       },
       {
-        goal: 'Stop 10 to 60 m from the SUV to photograph the meeting',
+        kind: 'photo', goal: 'Stop 10 to 60 m from the SUV to photograph the meeting',
         timer: 90, late: 'You ran out of time and the meeting ended',
         enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Handover', beam: false }); c.data.shots = 0; c.data.sus = 0; c.data.drv.stopped = true; c.say(T, 'The auction is Friday. By Saturday that café is a parking lot.'); },
         step(c, dt) {
@@ -267,25 +310,19 @@ export function buildStory(kit) {
           if (c.data.shots >= 1) return true;
         },
       },
-      {
-        goal: 'Pick up Mr. Dutt, Khemka’s clerk', lax: true, wheels: true,
-        timer: 110, late: 'You ran out of time and Khemka’s men found Mr. Dutt first',
-        enter(c) {
-          c.data.dutt = c.person('mission', { x: dutt.x, z: dutt.z, heading: dutt.heading }, {}); c.data.wait = 0;
-          c.mark(dutt.stop, { radius: 4, label: 'Mr. Dutt' });
-          c.say(N, 'Kabir, his clerk wants to talk. He is standing at the corner looking like a man who wants to talk.');
-        },
-        step(c, dt) {
-          const q = c.data.dutt;
-          if (q && !c.alive(q)) return { fail: 'Mr. Dutt was killed' };
-          c.objectiveText(c.player.vehicle ? arrive(c, dutt.stop, 'Pick up Mr. Dutt, Khemka’s clerk') : 'Mr. Dutt will not walk. Get a vehicle first (F)');
-          c.data.wait = c.riding() && c.at(dutt.stop, 9) && c.slow ? c.data.wait + dt : 0;
-          if (c.data.wait > 1.2) { const i = c.peds.indexOf(q); if (i >= 0) c.peds.splice(i, 1); q?.remove?.(); c.say('Mr. Dutt', 'Drive! I kept both sets of books. They know I kept both sets of books!'); return true; }
-        },
-      },
+      // The clerk is on the corner, on foot, and wants something for his trouble.
+      S.talk({
+        name: 'Mr. Dutt', as: 'dutt', key: 'm3.dutt', lax: true, at: dutt,
+        goal: (c) => (c.dist(dutt) > 45 ? 'Drive to Khemka’s clerk, Mr. Dutt, at the corner' : 'Walk to Mr. Dutt'),
+        enter(c) { c.banter([[N, 'Kabir, his clerk wants to talk. He looks like it.']]); },
+        lines: [['Mr. Dutt', 'I kept both sets of books. They KNOW I kept both sets.'], [K, 'Then we should walk. Briskly.'], ['Mr. Dutt', 'The second set is under that stall. Or shall we just go?']],
+        choice: { prompt: 'Mr. Dutt’s ledgers', options: [{ id: 'books', text: 'Fetch both sets of books (more money, more trouble)' }, { id: 'man', text: 'Forget the books. Save the man' }] },
+        then(c, id) { if (id === 'books') { c.data.bonus = 4000; c.banter([['Mr. Dutt', 'They weigh nine kilos. Crime is mostly stationery.']]); } else c.banter([['Mr. Dutt', 'Nobody ever chose me over a ledger before.']]); },
+      }),
+      S.escort({ goal: 'Walk Mr. Dutt to the car', name: 'Mr. Dutt', who: 'dutt', lax: true, enter(c) { c.banter([['Mr. Dutt', 'Not so fast. I have a desk job and a heart.'], [K, 'Pretend you are late for the 6:10 to Virar.']]); } }),
       pursuit({
-        goal: 'Drive Mr. Dutt to the police post alive', label: 'Police post', to: lane('mg4', 0.8, 1), gang: TUNE.m3.gang,
-        lines: [[T, 'That is my clerk in that car. Bring me back my clerk. Or the car. Either.']],
+        goal: 'Drive Mr. Dutt to the police post alive', label: 'Police post', to: lane('mg4', 0.8, 1), gang: (c) => ({ ...TUNE.m3.gang, cars: c.picked('m3.dutt') === 'books' ? 2 : 1 }),
+        lines: [[T, 'That is my clerk! Bring me the clerk. Or the car.'], ['Mr. Dutt', 'He said “or the car”. Did you hear? OR.']],
         timer: 210, late: 'You ran out of time and they cut you off',
         enter(c) { c.data.guest = 1; c.data.car0 = c.player.vehicle; c.data.hp0 = c.player.vehicle?.health ?? 1000; },
         check(c) {
@@ -299,33 +336,45 @@ export function buildStory(kit) {
       }),
       {
         goal: 'Take the film to Nalini at Kala Ghoda', lax: true, wheels: true,
-        enter(c) { c.mark(gallery, { radius: 4, label: 'Nalini' }); c.say('Mr. Dutt', 'I will be safe with the constables. Safer than the constables will be with me.'); },
+        enter(c) { c.mark(gallery, { radius: 4, label: 'Nalini' }); c.banter([['Mr. Dutt', 'I shall be safe here. I have audited worse.']]); },
         step(c) { c.objectiveText(arrive(c, gallery, 'Take the film to Nalini at Kala Ghoda', 8)); return c.at(gallery, 8) && c.slow; },
       },
     ],
-    resume: { 3: (c) => c.ride('hatch', 'hatch', meet), 4: (c) => c.ride('hatch', 'hatch', dutt.stop), 5: (c) => c.ride('hatch', 'hatch', lane('mg4', 0.8, 1)) },
-    outro: [[N, 'That is the Lamplight Necklace on his table. He is pawning it to buy your street.'], [N, 'I designed the lock it sleeps behind. I have always regretted how good it is.']],
+    resume: { 3: (c) => c.ride('hatch', 'hatch', meet), 4: (c) => { c.data.dutt = c.person('mission', dutt, {}); c.ride('hatch', 'hatch', lane('sv1', 0.75, -1)); }, 5: (c) => c.ride('hatch', 'hatch', dutt.stop), 6: (c) => c.ride('hatch', 'hatch', lane('mg4', 0.8, 1)) },
   };
 
   // ------------------------------------------------------------------ m4
-  const m4start = kerb('mg1', 0.78, 1), house = kerb('kd1', 0.5, -1, 1.2), safe = lane('pj2', 0.55, -1);
+  const m4start = kerb('mg1', 0.78, 1), house = kerb('kd1', 0.5, -1, 1.2), safe = lane('pj2', 0.55, -1), lurk = along('kd1', 0.5, -1, -13, 1.2);
   const m4 = {
     id: 'm4_heist', title: 'The Lamplight Necklace', giver: N, reward: 75000, start: m4start,
     why: 'Khemka will pawn the Lamplight Necklace to buy the café’s street. Nalini wants you to steal it first.',
     blurb: 'Eleven seconds of silence, then a great deal of noise.',
-    brief: [
-      [N, 'Dubash Auction Rooms, side door. The lock takes eleven seconds if your hands are steady.'],
-      [K, 'And after eleven seconds?'],
-      [N, 'After that it takes every constable in Fort. Bosco has left a fast car round the corner, with steel in the doors. Wear my raincoat. It is lined.'],
-    ],
+    openKey: 'm4.way',
+    opening: () => scene('m4-open', m4start, N, [
+      { cam: 'wide', anim: 'look-around', lines: [[N, 'Dubash Auction Rooms. My lock, my safe, his necklace.'], [K, 'You kept no key?'], [N, 'I kept a grudge. It is lighter.']] },
+      { cam: 'them', anim: 'point', lines: [[N, 'Bosco left a red car round the corner. Steel in the doors.'], [N, 'Two watchmen on the lane. How do you want it?']], choice: { prompt: 'How do you go in?', options: [{ id: 'quiet', text: 'The back way: past the watchmen when they look away' }, { id: 'loud', text: 'The front way: walk up like the night plumber' }] } },
+      { cam: 'me', anim: 'handover', lines: [[N, 'Wear my raincoat. It is lined.']] },
+    ]),
+    closing: (c) => scene('m4-close', by(safe), N, [
+      { cam: 'wide', lines: [[N, 'Look at it. A hundred and forty lamps.'], [K, 'Like the Drive after rain.']] },
+      { cam: 'them', anim: 'laugh', lines: [c.data.clean ? [N, 'Not one slip on the tumblers. I could adopt you.'] : [N, 'You scratched my safe. We will discuss it.'], [N, 'Khemka rang Bosco. He is not a poetry person.']] },
+    ]),
+    blown: [[N, 'Forty years of locks. Defeated by your elbow.'], [B, 'Prison food is not bad, Kabby. It is worse.']],
     stages: [
       {
-        goal: 'Walk to the side door of the Dubash Auction Rooms',
-        enter(c) { c.mark(house, { radius: 2, label: 'Side door' }); const p = lane('kd1', 0.72, 1); c.keep('car', 'sports', p, { color: 0x8c1d2f }); c.give('pistol', 36); c.player.armour = 100; },
-        step: (c) => c.at(house, 3) && c.player.mode !== 'driving',
+        kind: 'walk', goal: 'Walk to the lane behind the Dubash Auction Rooms',
+        enter(c) { c.mark(lurk, { radius: 2, label: 'The lane' }); const p = lane('kd1', 0.72, 1); c.keep('car', 'sports', p, { color: 0x8c1d2f }); c.give('pistol', 36); c.player.armour = 100; },
+        step: (c) => c.at(lurk, 3) && c.player.mode !== 'driving',
       },
+      S.sneak({
+        goal: 'Slip to the side door while the watchmen look away', label: 'Side door', to: house, caught: 'The watchman saw you and blew his whistle',
+        check: (c) => c.player.wanted >= 2 && 'The police reached the door before you had the necklace',
+        // Quiet: two men and more shadow. Loud: one bored man who has to be faced.
+        watch: (c) => (c.picked('m4.way') === 'loud' ? [{ ...along('kd1', 0.5, 1, -2), face: house.heading + Math.PI, period: 11 }] : [{ ...along('kd1', 0.5, 1, -7), face: house.heading + Math.PI, period: 8 }, { ...along('kd1', 0.5, -1, 6), face: house.heading, period: 9 }]),
+        enter(c) { c.banter(c.picked('m4.way') === 'loud' ? [[K, 'Plumber. Emergency. Do not ask which floor.'], ['Watchman', 'All the floors are an emergency.']] : [['Watchman', 'And then Gavaskar plays the last hour with a headache!'], [K, 'Keep talking about cricket, uncle.']]); },
+      }),
       {
-        goal: 'Stand at the door and hold E for 11 seconds',
+        kind: 'hold', goal: 'Stand at the door and hold E for 11 seconds',
         enter(c) { c.data.m = c.mark(house, { radius: 2, label: 'Side door' }); c.data.lock = 0; },
         step(c, dt) {
           const here = c.at(house, 3.4) && c.player.mode !== 'driving', on = here && c.G.input.down('interact');
@@ -333,16 +382,23 @@ export function buildStory(kit) {
           c.bar('lock', 'Lock opened', c.data.lock, 'lamp');
           c.objectiveText(here ? 'Keep holding E to open the lock' : 'Go back to the side door');
           if (c.player.wanted >= 2 && c.data.lock < 1) return { fail: 'The police reached the door before you had the necklace' };
-          if (c.data.lock >= 1) { c.say(N, 'That is my girl. Now run.'); return true; }
+          if (c.data.lock >= 1) { c.banter([[N, 'That is my girl. The lock, I mean.']]); return true; }
         },
       },
+      S.timing({
+        goal: 'The safe: press E each time the bar turns green', needle: 'The dial', done: 'Tumblers set', label: 'The safe', place: 'the safe', n: 5, at: house, timer: 100, late: 'You ran out of time and the morning shift arrived',
+        enter(c) { c.banter([[N, 'Five tumblers. Listen for the one that sighs.']]); },
+        hit(c, n) { if (n === 3) c.banter([[N, 'Third one is shy. I named her after my sister.']]); c.data.clean = !c.data.k.miss; },
+        slip(c, n) { c.data.clean = false; if (n < 3) c.banter([[N, n < 2 ? 'Gently! It is a safe, not a jar of pickle.' : 'I felt that from here.']]); },
+        leave(c) { if (c.data.clean) c.data.bonus = 10000; c.banter([[K, 'Hello, necklace.'], [N, 'Under the cushion there is a small alarm. Did I say?'], [K, 'You did NOT say.']]); },
+      }),
       {
-        goal: 'Run to Bosco’s red sports car and get in',
+        kind: 'escape', goal: 'Run to Bosco’s red sports car and get in',
         timer: 110, late: 'You ran out of time and the police sealed Fort',
         enter(c) {
           plate(c.data.car);
           c.G.audio?.play?.('alarm', { x: house.x, z: house.z });
-          c.data.guards = [[2.2, 5], [-3, 6]].map(([a, b]) => c.person('thug', { x: house.x + a, z: house.z + b, heading: 0 }, { hostile: true, armed: 'pistol' }));
+          c.data.guards = [[2.2, 5], [-3, 6], [5, 7]].slice(0, c.picked('m4.way') === 'loud' ? 3 : 2).map(([a, b]) => c.person('thug', { x: house.x + a, z: house.z + b, heading: 0 }, { hostile: true, armed: 'pistol' }));
           for (const q of c.data.guards) if (q) { q.skill = TUNE.m4.guards.skill; q.power = TUNE.m4.guards.power; }
           if (c.real) c.mark(c.data.car, { kind: 'target', label: 'Getaway car' });
         },
@@ -350,7 +406,7 @@ export function buildStory(kit) {
         step(c) { if (c.player.wanted < 2 && c.t > 25) c.wanted(2); if (wreckedOrGone(c.data.car) && !c.riding()) return { fail: 'The getaway car was wrecked' }; return c.riding(); },
       },
       {
-        goal: 'Lose the police: drive into the garage, or stay out of sight', wheels: true,
+        kind: 'police', goal: 'Lose the police: drive into the garage, or stay out of sight', wheels: true,
         enter(c) {
           c.data.cool = 0; c.data.full = c.data.hot = false; c.data.freeRespray = true; // Bosco has rung ahead
           let best = null, bd = Infinity;
@@ -372,7 +428,7 @@ export function buildStory(kit) {
       pursuit({
         goal: 'Drive past the Koli boats in Colaba to shake off Khemka’s men', label: 'The Koli boats', to: lane('cc2', 0.75, 1), gang: TUNE.m4.gang, near: 16,
         enter(c) { if (c.player.armour < TUNE.m4.vest) { c.player.armour = TUNE.m4.vest; c.toast('Bosco left a vest under the seat', 'good'); } },
-        lines: [[T, 'The police could not find the car. My people can. Fresh paint does not fool a painter.'], [B, 'Take them past the Koli boats at Colaba! My cousins will drop a net across the road!']],
+        lines: [[T, 'The police lost the car? My people found it.'], [B, 'Past the Koli boats! My cousins will drop a net!']],
         timer: 240, late: 'You ran out of time and they reached the safe house first',
       }),
       {
@@ -387,8 +443,7 @@ export function buildStory(kit) {
         },
       },
     ],
-    resume: Object.fromEntries([3, 4, 5].map((k) => [k, (c) => { plate(c.ride('car', 'sports', k === 5 ? lane('cc2', 0.75, 1) : lane('kd1', 0.72, 1), { color: 0x8c1d2f })); c.give('pistol', 24); }])),
-    outro: [[N, 'Look at it. A hundred and forty lamps, like the Drive after rain.'], [B, 'Khemka just rang me. He is not a poetry person.']],
+    resume: Object.fromEntries([3, 4, 5, 6, 7].map((k) => [k, (c) => { plate(c.ride('car', 'sports', k === 7 ? lane('cc2', 0.75, 1) : lane('kd1', 0.72, 1), { color: 0x8c1d2f })); c.give('pistol', 24); }])),
   };
 
   // ------------------------------------------------------------------ m5
@@ -402,14 +457,20 @@ export function buildStory(kit) {
     id: 'm5_finale', forgive: true, title: 'High Tide at Apollo Bunder', giver: B, reward: 250000, start: m5start,
     why: 'Khemka’s men stole the café’s ledger. Bosco needs it back before their boat leaves the Gateway.',
     blurb: 'Khemka has Firoza’s ledger and a launch waiting at the Gateway.',
-    brief: [
-      [B, 'Khemka’s men lifted the café ledger. Ninety years of debts, favours and recipes.'],
-      [K, 'Where?'],
-      [B, 'His shed at Ballard Pier. And his launch leaves the Gateway at high tide. So, you know. Hurry.'],
-    ],
+    opening: (c) => scene('m5-open', m5start, B, [
+      { cam: 'wide', anim: 'angry', lines: [[B, 'They took the café ledger. Ninety years of debts and recipes.'], [K, 'Where?']] },
+      { cam: 'them', anim: 'point', lines: [[B, 'His shed at Ballard Pier. His launch sails at high tide.'], c.picked('m2.sparrow') === 'pay' || c.picked('m2.sparrow') === 'free' ? ['Sparrow', 'I left the shed door open. We are even, brother.'] : [B, 'Sparrow told them you are coming. Thanks to his mother.']] },
+      { cam: 'me', anim: 'handover', lines: [[B, 'Shotgun, pistol, and a banana. Eat the banana.']] },
+    ]),
+    closing: (c) => scene('m5-close', cafe, F, [
+      { cam: 'wide', lines: [[F, 'Page forty. His grandfather’s unpaid bill, 1938.'], [F, 'With interest, we own his building.']] },
+      { cam: 'me', mine: 'laugh', lines: [[K, 'So who is flattening whom?'], [F, c.picked('m5.khemka') === 'law' ? 'The Inspector is flattening him. I sent bun maska.' : 'Nobody. It is a good building. Sit.']] },
+      { cam: 'two', anim: 'laugh', lines: [[F, 'Bun maska for everybody. Bosco pays.'], [B, 'Bosco WHAT?']] },
+    ]),
+    blown: [[T, 'Send the café flowers. Cheap ones.'], [B, 'Cover, Kabby! It is the thing you stand BEHIND!']],
     stages: [
       {
-        goal: 'Drive to Khemka’s shed at Ballard Pier', wheels: true,
+        chat: [[B, 'He has four men there. Maybe six. I count badly.'], [K, 'You count badly or they stand badly?']], goal: 'Drive to Khemka’s shed at Ballard Pier', wheels: true,
         timer: () => 90 + roadDist(m5start, shed) / 7, late: 'You ran out of time and they left the shed',
         enter(c) { c.give('shotgun', 24); c.give('pistol', 120); c.player.armour = Math.max(c.player.armour, TUNE.m5.armour); const p = lane('cc1', 0.52, 1); plate(c.keep('ride', 'sedan', p) || c.data.ride); c.clear(shed, 85); c.mark(shed, { radius: 4, label: 'The shed' }); },
         step: (c) => c.at(shed, 42), // far enough out to pick your cover
@@ -428,8 +489,14 @@ export function buildStory(kit) {
         c.data.crew = c.crew([{ ...kerb('bp1', 0.8, 1, 1.6), arm: 'pistol' }, { ...lane('bp1', 0.84, -1), arm: 'rifle', car: 'suv' }, { ...kerb('bp1', 0.9, -1, 1.6), arm: 'shotgun' }, { ...lane('bp1', 0.93, 1), arm: 'pistol', car: 'hatch' }], TUNE.m5.second);
         c.say(T, 'Night shift! Up! He is only one taxi!'); c.say(B, 'There is a tiffin on the shed step. Eat, then shoot.');
       }, { quiet: true, left: 'You walked away and left the ledger behind' }),
+      S.search({
+        goal: 'Search the crates by the shed for the ledger', quiet: true,
+        spots: () => [-14, -3, 9, 20].map((m, i) => ({ ...along('bp1', 0.62, 1, m), name: ['Mango crates', 'Office crates', 'Wet crates', 'Marked crates'][i] })),
+        nothing: [[K, 'Mangoes. In December. It was never about the mangoes.'], [K, 'Brochures. “Meherzad Heights”. Swimming pool. No.'], [K, 'Fish. Old fish. Very old fish.'], [K, 'Eleven left shoes. I have questions.']],
+        leave(c) { c.banter([[K, 'The ledger’s cover. Only the cover. He has the pages!'], [T, 'Looking for this, taxi? Come and read it on my boat!']]); },
+      }),
       {
-        goal: 'Chase Khemka’s gold SUV and stay within 30 m', lax: true, wheels: true,
+        kind: 'chase', goal: 'Chase Khemka’s gold SUV and stay within 30 m', lax: true, wheels: true,
         enter(c) {
           const pts = path([lane('bp1', 0.9, 1), node('be_se'), node('sbs_ballard'), node('horniman'), node('sbs_liongate'), node('regal'), node('apollo_n')], { lane: 0, vmax: 24 });
           c.data.car = c.vehicle('suv', pts[0], Math.atan2(pts[2].x - pts[0].x, -(pts[2].z - pts[0].z)), { driver: 'mission', color: 0xd8c27a });
@@ -456,14 +523,15 @@ export function buildStory(kit) {
         c.G.combat?.spawnPickup?.('health', jetty.x - 14, jetty.z - 12, { amount: 45, ttl: 200 });
         c.say(T, c.data.caught ? 'Keep the car! I still have the boat!' : 'Cast off! Cast off, you donkeys!');
       }, { quiet: true, left: 'You ran out of time and the boat sailed with the ledger', timer: (c) => 210 + roadDist(c.player.pos, jetty) / 7, late: 'You ran out of time and the boat sailed with the ledger' }),
+      S.talk({
+        name: 'Khemka', key: 'm5.khemka', lax: true, at: { ...jetty, heading: Math.PI }, goal: 'Run to Khemka at the end of the jetty',
+        timer: (c) => 120 + roadDist(c.player.pos, jetty) / 7, late: 'You ran out of time and the boat sailed with the ledger',
+        lines: [[T, 'Wait! The tide waits for me. I pay it to.'], [K, 'The ledger, Tuli. Then we discuss the tide.'], [T, 'Take it! And me? What happens to me?']],
+        choice: { prompt: 'Khemka has nowhere to go', options: [{ id: 'law', text: 'Keep him here for the Inspector' }, { id: 'sail', text: 'Let him sail, for ₹50,000' }] },
+        then(c, id) { if (id === 'sail') c.data.bonus = 50000; c.banter(id === 'law' ? [[T, 'I know people!'], [K, 'So does Firoza. Hers like her.']] : [[T, 'Fifty? For THIS boat? Fine. Robbery. Fine.']]); },
+      }),
       {
-        goal: 'Run to the boat at the end of the jetty', lax: true,
-        timer: (c) => 60 + roadDist(c.player.pos, jetty) / 7, late: 'You ran out of time and the boat sailed with the ledger',
-        enter(c) { c.mark(jetty, { radius: 3.5, label: 'The launch' }); },
-        step: (c) => c.at(jetty, 6),
-      },
-      {
-        goal: 'Lose the police: drive into the garage, or stay out of sight', law: true, // these three beacons are the job, not an accident
+        kind: 'police', goal: 'Lose the police: drive into the garage, or stay out of sight', law: true, // these three beacons are the job, not an accident
         enter(c) {
           c.open(); c.data.towed = false; c.data.freeRespray = true; c.data.hot = false;
           // The launch's own first-aid tin: the drive home is under police fire and nothing heals on its own.
@@ -481,7 +549,7 @@ export function buildStory(kit) {
           tow(c);
           // The sirens are still on the causeway: time to get back to a car.
           if (c.data.garage && c.player.vehicle) { const g = c.data.garage; c.data.garage = null; c.unmark(); c.mark(g, { kind: 'garage', label: g.name, radius: g.radius }); }
-          if (!c.data.hot) { c.objectiveText(c.player.vehicle ? 'Drive to the garage. The police are on their way' : 'Get in Bosco’s red sports car before the police come'); if (c.t < 40 && !(c.riding() && (c.data.away = (c.data.away || 0) + dt) > 10)) return false; c.data.hot = true; c.wanted(Math.max(c.player.wanted, TUNE.m5.stars)); c.objectiveText('Lose the police: drive into the garage, or stay out of sight'); return false; }
+          if (!c.data.hot) { c.objectiveText(c.player.vehicle ? 'Drive to the garage. The police are on their way' : 'Get in Bosco’s red sports car before the police come'); if (c.t < 40 && !(c.riding() && (c.data.away = (c.data.away || 0) + dt) > 10)) return false; c.data.hot = true; c.wanted(Math.max(c.player.wanted, c.picked('m5.khemka') === 'law' ? 1 : TUNE.m5.stars)); c.objectiveText('Lose the police: drive into the garage, or stay out of sight'); return false; }
           if (!c.G.wantedSys) { c.data.cool = (c.data.cool || 0) + dt; if (c.data.cool > 6) c.wanted(0); }
           return c.player.wanted === 0 && c.t > 1;
         },
@@ -492,13 +560,12 @@ export function buildStory(kit) {
         step(c) { tow(c); c.objectiveText(c.player.wanted ? 'Lose the police first: stay out of sight' : arrive(c, home, 'Take the ledger home to Café Meherzad', 8)); return c.at(home, 8) && c.slow && !c.player.wanted; },
       },
     ],
-    resume: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((k) => [k, (c) => {
-      plate(c.ride('ride', 'sedan', k < 4 ? lane('bp1', 0.3, 1) : lane('pj1', 0.45, 1)));
+    resume: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((k) => [k, (c) => {
+      plate(c.ride('ride', 'sedan', k < 5 ? lane('bp1', 0.3, 1) : lane('pj1', 0.45, 1)));
       c.give('shotgun', 24); c.give('pistol', 60); c.player.armour = Math.max(c.player.armour, TUNE.m5.armour);
-      if (k < 4) c.clear(shed, 85); else { c.data.drv = { stopped: true }; c.data.towed = true; }
+      if (k < 5) c.clear(shed, 85); else { c.data.drv = { stopped: true }; c.data.towed = true; }
     }])),
-    outro: [[F, 'Page forty. His grandfather’s unpaid bill, 1938. With interest, we own his building.'], [K, 'So who is flattening whom?'], [F, 'Nobody. It is a good building. Sit. Bun maska for everybody.']],
   };
 
-  return [m1, m2, m3, m4, m5, ...buildChapterTwo({ kit, cafe, home, pursuit, wrecked: wreckedOrGone })];
+  return [m1, m2, m3, m4, m5, ...buildChapterTwo({ kit, cafe, home, pursuit, wrecked: wreckedOrGone, S, by })];
 }

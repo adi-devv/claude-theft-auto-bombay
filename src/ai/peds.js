@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Crowd, POSE, createFootpaths, makeLook, KHAKI, ELITE, WHITES } from './crowd.js';
 import { Instances, clamp, wrap, approach, turnTo, headingTo, isPlayer, num, TAU } from './util.js';
 import { traitsOf } from '../player/looks.js';
+import { strideLength } from '../player/clips.js';
 import { pointInPoly } from '../world/mapdata.js';
 import { createTalk } from './talk.js';
 import { createManners } from './manners.js';
@@ -128,7 +129,7 @@ export function createPeds(G, nav, traffic) {
     const hex = (c) => new THREE.Color(c[0], c[1], c[2]).getHex(THREE.LinearSRGBColorSpace);
     try {
       const f = p.look.female, crowdRole = p.role === 'civilian' || p.role === 'driver';
-      p.character = G.characters.create({
+      p.character = G.characters.create((p.name && G.scenes?.lookOf(p.name)) || {
         build: { height: p.scale }, seed: p.seed, role: p.elite ? 'cop' : p.role,
         outfit: !crowdRole ? null : p.look.skirt ? 'sari' : f ? (p.seed % 2 ? 'salwar' : 'jeansW') : null,
         palette: p.elite ? { top: 0x14161a, bottom: 0x14161a, cap: 0x0a0b0d, belt: 0x050506, shoe: 0x0a0a0a, accent: 0x3a3f46 } : crowdRole ? { top: hex(p.look.top), bottom: hex(p.look.bottom) } : null,
@@ -1122,7 +1123,7 @@ export function createPeds(G, nav, traffic) {
     const sp = Math.hypot(p.vel.x, p.vel.z);
     p.speed = down ? 0 : sp;
     p.amp = approach(p.amp, down ? 0 : clamp(sp * 0.36, 0, 0.95), dt * 5);
-    p.phase += sp * dt * (sp > 3 ? 2.9 : 4.1);
+    if (sp > 0.05) p.phase += (sp * dt * TAU) / strideLength(sp);
     if (p.state === 'slot' && p.clip === 'talk') p.phase += dt * 3;
     const c = p.character;
     if (c) {

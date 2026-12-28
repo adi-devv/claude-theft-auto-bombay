@@ -8,13 +8,13 @@
 
 const F = 'Firoza', K = 'Kabir', D = 'Professor D’Mello', S = 'Savitri', V = 'Shroff', I = 'Inspector Kamat';
 
-export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked }) {
-  const { kerb, lane, roadDist } = kit;
+export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked, S: Do, by }) {
+  const { kerb, lane, roadDist, along, scene } = kit;
   const GANG = { cars: 1, type: 'suv', first: 8, rest: [4, 6], ram: 4, power: 0.3, life: 60 };
 
   const arrive = (c, p, text, r = 9) => (c.dist(p) < r + 14 && !c.slow ? 'Brake (S) and stop on the marker' : text);
   const board = (type, name, p) => ({
-    goal: `Get in the ${name}`,
+    kind: 'board', goal: `Get in the ${name}`,
     enter(c) { c.keep('car', type, p); if (c.real) c.mark(c.data.car, { kind: 'target', label: name }); },
     step(c) {
       if (wrecked(c.data.car)) return { fail: `The ${name} was wrecked` };
@@ -24,7 +24,7 @@ export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked }) {
   });
   // Drive somewhere, stop for a moment. The clock, where there is one, forgives a queue.
   const stop = (type, goal, from, p, o = {}) => ({
-    goal, late: o.late, lax: o.lax, wheels: type,
+    kind: o.kind || 'drive', chat: o.chat, goal, late: o.late, lax: o.lax, wheels: type,
     timer: o.late ? () => 110 + roadDist(from, p) / 6.5 : undefined,
     enter(c) {
       c.data.wait = 0; c.mark(p, { radius: 4, label: o.label || goal });
@@ -36,7 +36,7 @@ export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked }) {
       if (c.player.vehicle?.type === type) c.data.car = c.player.vehicle;
       if (wrecked(c.data.car)) return { fail: o.lost || 'The taxi was wrecked' };
       c.objectiveText(c.riding(type) ? (c.data.wait > 0 ? 'Hold still' : arrive(c, p, goal)) : `Get back in the ${type}`);
-      o.each?.(c, dt);
+      const bad = o.each?.(c, dt); if (bad) return { fail: bad };
       c.data.wait = c.riding(type) && c.at(p, 9) && c.slow ? c.data.wait + dt : 0;
       if (c.data.wait > (o.hold || 1)) {
         if (o.wait && c.data.rider) { try { (c.G.pedSys?.despawn || c.G.pedSys?.remove)?.call(c.G.pedSys, c.data.rider); } catch { /* cosmetic */ } c.peds = c.peds.filter((q) => q !== c.data.rider); c.data.rider = null; }
@@ -49,36 +49,65 @@ export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked }) {
 
   // ------------------------------------------------------------------ m6
   const hall = lane('sbs3', 0.25, 1), flora = lane('vn4', 0.35, -1), ghoda = lane('mg1', 0.6, 1), bunder = lane('csm', 0.7, 1), koli = lane('cc2', 0.45, 1);
+  const sheet = (c) => c.bar('map', 'Old map, drive smoothly', c.data.sheet ?? 1, (c.data.sheet ?? 1) < 0.4 ? 'hibiscus' : 'leaf');
   const m6 = {
     id: 'm6_maproom', forgive: true, title: 'The Man from the Map Room', giver: F, reward: 20000, start: cafe, place: 'Café Meherzad',
     why: 'The ledger mentions a lost wharf. Firoza wants you to drive the Professor around to find it on his map.',
     blurb: 'Page forty-one of the ledger, and a professor who has not seen a road since the trams.',
-    brief: [
-      [F, 'You turned to page forty, Kabby. You did not turn to page forty-one.'],
-      [K, 'What is on forty-one?'],
-      [F, 'My grandfather’s fish bill. And a wharf that nobody can find. The Professor at the Town Hall might. Be nice, he is shy of traffic.'],
-    ],
+    opening: () => scene('m6-open', cafe, F, [
+      { cam: 'wide', lines: [[F, 'You turned to page forty. You did not turn to forty-one.'], [K, 'I was busy being shot at.']] },
+      { cam: 'them', anim: 'point', lines: [[F, 'My grandfather’s fish bill. And a wharf nobody can find.'], [F, 'The Professor at the Town Hall might. Be nice. Traffic frightens him.']] },
+    ]),
+    closing: (c) => scene('m6-close', cafe, D, [
+      { cam: 'wide', lines: [[D, 'More bun maska, please. Is it always this loud outside?'], [K, 'This is the quiet part, Professor.']] },
+      { cam: 'them', lines: [c.picked('m6.map') === 'fake' ? [D, 'Shroff has my laundry list. In very good handwriting.'] : [D, 'He offered me a marina named after me. I get seasick.'], [K, 'Savitri is coming. Hide the good biscuits.']] },
+    ]),
+    blown: [[D, 'In 1911 this journey took nine minutes. By horse.'], [K, 'The horse did not have Shroff behind it.']],
+    rider: (c) => (c.data.prof ? D : K),
     stages: [
       board('taxi', 'taxi', lane('vn1', 0.76, 1)),
-      stop('taxi', 'Collect the Professor from the Town Hall', cafe, hall, { label: 'Town Hall', wait: true,
-        done: [[D, 'Is this the taxi? Good. The map is from 1911. Drive slowly, it has never been outdoors.'], [D, 'First, the fountain. If the goddess faces the wrong way, the whole sheet is upside down.']] }),
-      stop('taxi', 'Stop by Flora Fountain so he can take a bearing', hall, flora, { label: 'Flora Fountain',
-        done: [[D, 'She faces the way she should. So the wharf is south. Kala Ghoda next, please. I need a corner older than I am.']] }),
-      stop('taxi', 'Stop at Kala Ghoda for the second bearing', flora, ghoda, { label: 'Kala Ghoda',
-        done: [[D, 'The horse went to the zoo, the name stayed behind. That is how this city keeps its records.'], [K, 'And the third corner, Professor?'], [D, 'The Bunder. Before the arch, there was only a fishermen’s jetty.']] }),
-      stop('taxi', 'Take the last bearing at Apollo Bunder', ghoda, bunder, { label: 'Apollo Bunder',
-        done: [[D, 'There! A Koli wharf, granted for ever, with a seal. And it has the sea all to itself.'], [V, 'Good evening, Professor. That sheet belongs to people who can afford it. Drive on, taxi, and leave him here.']] }),
+      stop('taxi', 'Collect the Professor from the Town Hall', cafe, hall, { label: 'Town Hall', chat: [[F, 'Thirty steps up to that library. He counts them daily.'], [K, 'What does he do for excitement?'], [F, 'Counts them going down.']] }),
+      Do.talk({
+        name: 'the Professor', who: D, as: 'prof', key: 'm6.manner', at: () => by(hall),
+        lines: [[D, 'Is this the taxi? The map is from 1911. It is fragile.'], [K, 'So is the taxi, Professor.'], [D, 'I have not been outside in daylight since the trams stopped.']],
+        choice: { prompt: 'The Professor is nervous', options: [{ id: 'kind', text: 'Promise to drive like a grandmother' }, { id: 'quick', text: 'Tell him we are being watched. Hurry!' }] },
+        then(c, id) { c.data.sheet = id === 'quick' ? 0.8 : 1; c.banter(id === 'quick' ? [[D, 'Watched? By whom? Is it the Asiatic Society?']] : [[D, 'My grandmother raced tongas, Mr. Sawant.']]); },
+      }),
+      Do.escort({ name: 'the Professor', who: 'prof', enter(c) { c.banter([[D, 'That kerbstone is 1890. That one is a disgrace.']]); } }),
+      stop('taxi', 'Drive the old map gently to Flora Fountain', hall, flora, { kind: 'fragile', label: 'Flora Fountain',
+        chat: [[D, 'Must you use the horn?'], [K, 'It is how we say good evening.']],
+        each(c) { sheet(c); if (c.data.sheet <= 0) return 'Too many knocks: the map is in pieces'; } }),
+      Do.bearing({
+        goal: 'Sight Flora from the pavement', name: 'the goddess Flora', at: () => by(flora), look: { x: 0, z: 0 },
+        enter(c) { c.banter([[D, 'If she faces the wrong way, my sheet is upside down.']]); },
+        leave(c) { c.banter([[D, 'She does! So the wharf is south. Drive, drive!'], [K, 'Now who is in a hurry?']]); },
+      }),
+      stop('taxi', 'Take the last bearing at Apollo Bunder', flora, bunder, { kind: 'fragile', label: 'Apollo Bunder',
+        chat: [[D, 'Kala Ghoda. The horse went to the zoo. The name stayed.'], [K, 'My uncle also went to the zoo. They sent him back.']],
+        each(c) { sheet(c); if (c.data.sheet <= 0) return 'Too many knocks: the map is in pieces'; } }),
+      Do.bearing({
+        goal: 'Sight the Gateway', name: 'the great arch', at: () => by(bunder), look: { x: 232, z: 538 },
+        enter(c) { c.banter([[D, 'Before the arch, only a fishermen’s jetty stood here.']]); },
+        leave(c) { c.banter([[D, 'There! A Koli wharf, granted for ever. With a seal!']]); },
+      }),
+      Do.talk({
+        name: 'the man in the cream suit', who: V, key: 'm6.map', at: () => { const p = by(bunder), h = p.heading; return { x: p.x + Math.sin(h) * 5, z: p.z - Math.cos(h) * 5, heading: h + Math.PI }; },
+        lines: [[V, 'Good evening, Professor. That sheet belongs to people who can afford it.'], [K, 'And you are?'], [V, 'The reason your café still had a wall yesterday.']],
+        choice: { prompt: 'Shroff wants the map', options: [{ id: 'fake', text: 'Hand him the Professor’s laundry list, folded' }, { id: 'refuse', text: 'Tell him to buy a postcard' }] },
+        then(c, id) { if (id === 'refuse') c.data.bonus = 3000; c.banter(id === 'fake' ? [[V, 'Sensible. Good night.'], [D, 'He has my SHIRTS, Mr. Sawant.']] : [[V, 'A comedian. Boys? The taxi.']]); },
+      }),
       pursuit({
-        goal: 'Drive the Professor to Savitri’s lane in Colaba', label: 'Savitri’s lane', to: koli, gang: GANG, near: 16,
-        lines: [[K, 'Seat belt, Professor.'], [D, 'It is a 1964 taxi. There is no seat belt. There is barely a seat.'], [F, 'Go to Savitri on the Causeway! Nobody follows a stranger into a Koli lane twice.']],
+        goal: 'Drive the Professor to Savitri’s lane in Colaba', label: 'Savitri’s lane', to: koli, near: 16,
+        gang: (c) => ({ ...GANG, cars: c.picked('m6.map') === 'refuse' ? 2 : 1, first: c.picked('m6.map') === 'refuse' ? 8 : 16 }),
+        lines: [[K, 'Seat belt, Professor.'], [D, 'It is a 1964 taxi. There is barely a seat.'], [F, 'Go to Savitri! Nobody follows strangers into a Koli lane twice.']],
         timer: 240, late: 'You ran out of time and Shroff’s men closed the Causeway',
         check: (c) => (wrecked(c.data.car) ? 'They wrecked the taxi' : !c.riding('taxi') && c.dist(c.data.car) > 60 && 'You left the Professor behind'),
       }),
       stop('taxi', 'Bring the Professor to Café Meherzad', koli, home, { label: 'Café Meherzad', lax: true,
-        lines: [[S, 'Whose car was that? It has my cousin’s handcart on its bonnet now. Show me this map.'], [S, 'That is my grandmother’s wharf. Tell Firoza I am coming for tea, and for a fight.']] }),
+        chat: [[S, 'Whose car was that? It is wearing my cousin’s handcart.'], [S, 'That is my grandmother’s wharf. I am coming for tea. And war.']] }),
     ],
-    resume: Object.fromEntries([[2, hall], [3, flora], [4, ghoda], [5, bunder], [6, koli]].map(([k, p]) => [k, (c) => c.ride('car', 'taxi', p)])),
-    outro: [[D, 'I should like the bun maska again, please. Is it always this loud outside?'], [F, 'This is the quiet part of the evening, Professor.']],
+    resume: Object.fromEntries([[2, hall], [3, hall], [4, hall], [5, flora], [6, flora], [7, bunder], [8, bunder], [9, bunder], [10, koli]].map(([k, p]) => [k, (c) => { c.data.sheet = 1; if (k === 3) c.data.prof = c.person('mission', by(hall), {}); else if (k > 3) c.data.prof = {}; c.ride('car', 'taxi', p); }])),
+    onCollision(c, k) { if (c.data.sheet !== undefined) { c.data.sheet -= k * 0.7; if ((c.data.gasp = (c.data.gasp || 0) + 1) % 2) c.banter([[D, ['The fold! You have deepened the FOLD!', 'That was a bus, Mr. Sawant. They are quite visible.', 'I have catalogued that noise under “regret”.'][(c.data.gasp >> 1) % 3]]]); } },
   };
 
   // ------------------------------------------------------------------ m7
@@ -88,33 +117,56 @@ export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked }) {
     id: 'm7_ice', forgive: true, title: 'Eleven Blocks of Ice', giver: S, reward: 40000, start: auction,
     why: 'Savitri must sell fish tonight or lose her wharf. She needs her catch at Crawford Market before the ice melts.',
     blurb: 'If the catch does not sell tonight, the wharf is “abandoned” by morning.',
-    brief: [
-      [S, 'Shroff has told the port that nobody lands fish here any more. If my catch misses the market tonight, his paper becomes true.'],
-      [K, 'So we sell some fish.'],
-      [S, 'Four hundred kilos of it, on eleven blocks of ice, across the whole of Fort. Take the van. Do not take the scenic route.'],
-    ],
+    opening: () => scene('m7-open', auction, S, [
+      { cam: 'wide', anim: 'angry', lines: [[S, 'Shroff told the port nobody lands fish here any more.'], [S, 'If I sell nothing tonight, his paper becomes true.']] },
+      { cam: 'me', mine: 'shrug', lines: [[K, 'So we sell some fish.'], [S, 'Four hundred kilos. Eleven blocks of ice. Across all of Fort.']] },
+      { cam: 'them', anim: 'handover', lines: [[S, 'Take the van. Do not take the scenic route.']] },
+    ]),
+    closing: (c) => scene('m7-close', cafe, S, [
+      { cam: 'wide', anim: 'laugh', lines: [[S, 'First boat tomorrow is named after your taxi. It also leaks.'], [K, 'I only came in for change of five hundred.']] },
+      { cam: 'them', lines: [c.picked('m7.shroff') === 'name' ? [S, 'Shroff is being photographed. From the front and the side.'] : [S, 'Shroff is buying fish from me now. Double price.'], [S, 'Fish on the house. My fish. Firoza’s gravy.']] },
+    ]),
+    blown: [[S, 'You know who eats warm pomfret? Cats. Only cats.'], [K, 'The van smells of defeat. Also surmai.']],
+    rider: S,
     stages: [
       board('van', 'van', lane('cc2', 0.55, 1)),
-      stop('van', 'Load the catch at the harbour wall', auction, jetty, { label: 'The catch', hold: 2.5, lost: 'The van was wrecked',
-        enter(c) { c.data.ice = 1; }, done: [[S, 'Pomfret, surmai, one very angry crab. Crawford Market, Kabby. The ice is already crying.']] }),
-      stop('van', 'Get the catch to Crawford Market before the ice melts', jetty, crawford, { label: 'Crawford Market', hold: 2, late: 'You ran out of time and the ice melted', lost: 'The van was wrecked with the catch inside',
+      stop('van', 'Back the van up to the harbour wall', auction, jetty, { label: 'The catch', lost: 'The van was wrecked', enter(c) { c.data.ice = 1; },
+        chat: [[S, 'You drive like my third cousin.'], [K, 'Is that good?'], [S, 'He drives a boat.']] }),
+      Do.timing({
+        goal: 'Load the catch: press E when the bar turns green', needle: 'The winch', done: 'Crates aboard', label: 'The winch', place: 'the winch', n: 5, wide: 0.16, at: () => by(jetty), lax: true,
+        enter(c) { c.data.ice = 1; c.banter([[S, 'Wait for the swing. Then grab. Not before! NOT before!']]); },
+        hit(c, n) { if (n === 2) c.banter([[S, 'Pomfret, surmai. And one very angry crab.']]); if (n === 4) c.banter([[K, 'The crab is loose.'], [S, 'The crab is management.']]); },
+        slip(c, n) { c.data.knocks = Math.min(0.3, (c.data.knocks || 0) + 0.04); if (n < 3) c.banter([[S, 'In the CRATE, Kabby! Not in the harbour!']]); },
+      }),
+      stop('van', 'Get the catch to Crawford Market before the ice melts', jetty, crawford, { kind: 'fragile', label: 'Crawford Market', hold: 2, chat: [[S, 'Every bump is one fish I must apologise to.'], [K, 'What do you say to them?'], [S, 'Sorry. In Marathi. They understand.']], late: 'You ran out of time and the ice melted', lost: 'The van was wrecked with the catch inside',
         enter(c) { c.data.full = c.timer; },
         // Melting is the clock made visible; knocks cost the bonus, never the job.
         each(c) { c.data.ice = Math.max(0.02, c.timer / c.data.full - (c.data.knocks || 0)); iceBar(c); },
         leave(c) { c.data.bonus = Math.round(c.data.ice * 20) * 250; },
-        done: [[S, 'Sold! All of it! Even the crab, to a man who will regret it. Now I have a bill of sale with today’s date.'], [V, 'A bill of sale is one sheet of paper. Paper gets lost. Boys?']] }),
+      }),
+      Do.bid({
+        goal: 'Sell the catch at the auction', at: () => by(crawford), lax: true,
+        lots: [{ name: 'pomfret', from: 6000, yes: ['Auctioneer', 'Pomfret, gone! To the gentleman with no eyebrows.'], no: [S, 'They walked off! Greedy, Kabby. Greedy.'] }, { name: 'surmai', from: 4000, yes: ['Auctioneer', 'Surmai, sold! Do not smell it, madam, BUY it.'], no: [S, 'Half price? My grandmother is watching!'] }, { name: 'angry crab', from: 1500, yes: ['Auctioneer', 'One crab, sold! Sir, count your fingers.'], no: [K, 'Nobody wants the crab. The crab knows.'] }],
+        enter(c) { c.banter([['Auctioneer', 'Fresh from the Koli wharf! WHICH wharf? THE wharf!']]); },
+        leave(c) { c.data.bonus = (c.data.bonus || 0) + Math.round(c.data.takings / 10); c.banter([[S, 'A bill of sale! With today’s date!'], [V, 'Paper gets lost, madam. Boys?']]); },
+      }),
       pursuit({
         goal: 'Take the bill of sale to Inspector Kamat at Azad Maidan', label: 'Inspector Kamat', to: thana, gang: GANG, near: 14,
-        lines: [[S, 'There is an inspector at Azad Maidan who reads things. All the way to the end! Go to her.']],
+        lines: [[S, 'An inspector at Azad Maidan reads things. To the END!'], [K, 'An honest one? Does she know?']],
         timer: 240, late: 'You ran out of time and the Inspector went home',
         check: (c) => (wrecked(c.data.car) ? 'The van was wrecked with the bill of sale inside' : !c.riding('van') && c.dist(c.data.car) > 60 && 'You left the van and the bill of sale behind'),
       }),
+      Do.talk({
+        name: 'Inspector Kamat', who: I, key: 'm7.shroff', at: () => by(thana), lax: true,
+        lines: [[I, 'A grant from 1911. A sale from tonight. I enjoy a file.'], [I, 'Three gentlemen followed you into a police station. Whose are they?']],
+        choice: { prompt: 'The Inspector is waiting', options: [{ id: 'name', text: 'Give her Viren Shroff’s name' }, { id: 'deal', text: 'Keep it quiet: Shroff can owe you one' }] },
+        then(c, id) { if (id === 'deal') c.data.bonus = (c.data.bonus || 0) + 5000; c.banter(id === 'name' ? [[I, 'Finally. I bought a new pen for this.']] : [[I, 'I did not hear that. I heard you NOT say it.']]); },
+      }),
       stop('van', 'Take the good news to Café Meherzad', thana, home, { label: 'Café Meherzad', lax: true, lost: 'The van was wrecked',
-        lines: [[I, 'A grant from 1911, a sale from tonight, and three gentlemen who followed you into a police station. I do enjoy a complete file.'], [I, 'The wharf stays a wharf. And, Mr. Sawant? Amber is not a suggestion.']] }),
+        chat: [[I, 'And, Mr. Sawant? Amber is not a suggestion.'], [S, 'I like her. She frightens me.']] }),
     ],
-    resume: Object.fromEntries([[2, jetty], [3, crawford], [4, thana]].map(([k, p]) => [k, (c) => { c.ride('car', 'van', p); c.data.ice = 1; }])),
+    resume: Object.fromEntries([[2, jetty], [3, jetty], [4, crawford], [5, crawford], [6, thana], [7, thana]].map(([k, p]) => [k, (c) => { c.ride('car', 'van', p); c.data.ice = 1; }])),
     onCollision(c, k) { if (c.data.ice !== undefined) c.data.knocks = Math.min(0.5, (c.data.knocks || 0) + k * 0.4); },
-    outro: [[S, 'First boat back tomorrow is named after your taxi. It also leaks.'], [F, 'Sit, all of you. Fish on the house. Her house. My gravy.'], [K, 'I only came in for change of a five hundred.']],
   };
   return [m6, m7];
 }

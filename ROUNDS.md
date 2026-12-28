@@ -1337,3 +1337,8 @@ ofc hv traffic its bombay". Three more Opus 5.6 builders (five running, cap six)
 - SEASONS (time and weather code): confirm the 24-hour cycle in play; add a calendar and
   Bombay's summer, monsoon and winter. Decision: the user asked whether seasons exist; they
   did not, so they are being added in a light form (odds, light, sea, greenery).
+
+**Paused by the user ("pause all").** All five second-wave builders (SCENES, MISSIONS, GAIT,
+TRAFFIC, SEASONS) were stopped mid-work; none had reported. Their partial edits are in this
+commit, unverified: every changed file parses, nothing else is known about them. The scored
+capture, critic and final report for round 8 have not been done.

@@ -10,6 +10,7 @@ export const S = {
   a: new Float32Array(4), // time, night, wetness, rain
   b: new Float32Array([0.0006, 0, 0, 0]), // fog density, lightning flash, lamp level 0..1, haze
   c: new Float32Array(4), // sun in-scatter colour rgb, window-light level 0..1
+  d: new Float32Array([0, 0, 1 / 170, 0]), // season: foliage -1 parched .. 1 lush, swell, 1 / scale height of the haze (m), stars
   rect: new Float32Array(4), // lamp map: minX, minZ, 1/width, 1/depth
 };
 
@@ -20,7 +21,7 @@ lampMap.needsUpdate = true;
 lampMap.clone = () => lampMap;
 
 const GLOBAL = {
-  sbA: { value: S.a }, sbB: { value: S.b }, sbC: { value: S.c }, sbRect: { value: S.rect },
+  sbA: { value: S.a }, sbB: { value: S.b }, sbC: { value: S.c }, sbSeason: { value: S.d }, sbRect: { value: S.rect },
   sbLampMap: { value: lampMap },
 };
 export const globalUniforms = () => ({ ...GLOBAL });
@@ -28,7 +29,7 @@ Object.assign(THREE.ShaderLib.standard.uniforms, GLOBAL);
 Object.assign(THREE.ShaderLib.physical.uniforms, GLOBAL);
 
 export const GLOBAL_GLSL = /* glsl */`
-uniform vec4 sbA; uniform vec4 sbB; uniform vec4 sbC; uniform vec4 sbRect;
+uniform vec4 sbA; uniform vec4 sbB; uniform vec4 sbC; uniform vec4 sbSeason; uniform vec4 sbRect;
 uniform sampler2D sbLampMap;
 #define uTime sbA.x
 #define uNight sbA.y
@@ -195,7 +196,7 @@ C.fog_fragment = /* glsl */`
     float sbDist = length( vViewPosition );
     // Haze thins with height, so towers and high views stay clear.
     float sbYw = sbWorldPos( vViewPosition ).y, sbYa = max( min( cameraPosition.y, sbYw ), 0.0 ), sbYb = max( max( cameraPosition.y, sbYw ), sbYa + 1.0 );
-    float fogFactor = 1.0 - exp( - sbB.x * sbDist * ( exp( - sbYa / 170.0 ) - exp( - sbYb / 170.0 ) ) * 170.0 / ( sbYb - sbYa ) );
+    float fogFactor = 1.0 - exp( - sbB.x * sbDist * ( exp( - sbYa * sbSeason.z ) - exp( - sbYb * sbSeason.z ) ) / ( sbSeason.z * ( sbYb - sbYa ) ) );
     vec3 sbFogCol = fogColor;
     #if NUM_DIR_LIGHTS > 0
       float sbMu = max( dot( - vViewPosition / sbDist, directionalLights[ 0 ].direction ), 0.0 );

@@ -9,10 +9,11 @@ import { createSave } from './save.js';
 import { createMarkerVisuals } from './markers.js';
 import { createTrainService } from './trains.js';
 import { createGuide } from './guide.js';
+import { createScenes } from './scenes.js';
 import { KIND } from '../ui/glyphs.js';
 
 export default function create(G) {
-  let guide, doorsShown = -1, engine, story, jobs, side, shops, save, visuals, yacht, trains, yachtShown = false, jobsShown = '', knockT = -9;
+  let scenes, guide, doorsShown = -1, engine, story, jobs, side, shops, save, visuals, yacht, trains, yachtShown = false, jobsShown = '', knockT = -9;
   const heat = { t: -99, runT: -99, type: '', meant: false }; // crimes during the current job
   const done = new Set();
   let retry = null; // { def, t } — offer to restart after a failure
@@ -39,7 +40,7 @@ export default function create(G) {
       for (const d of openJobs()) out.push({ id: `mission:${d.id}`, kind: d.kind, x: d.start.x, z: d.start.z, label: d.title, blip: true, radius: d.start.radius, mission: d.id });
       for (const v of guide.cabs(2)) out.push({ id: `cab:${out.length}`, kind: 'cab', x: v.pos.x, z: v.pos.z, label: 'Taxi for hire work', blip: true, world: false, radius: 2, of: v });
       const m = next();
-      if (m) out.push({ id: `mission:${m.id}`, kind: 'mission', x: m.start.x, z: m.start.z, label: m.giver, blip: true, beam: true, radius: 2.4, mission: m.id });
+      if (m) out.push({ id: `mission:${m.id}`, kind: 'mission', x: m.start.x, z: m.start.z, label: m.giver, blip: true, radius: 2.4, mission: m.id });
     }
     for (const m of out) { m.fixed = true; G.markers.push(m); }
   }
@@ -130,6 +131,7 @@ export default function create(G) {
     if (room) return counterPrompt(room); // nothing on the street above can be reached from a room
     const slow = Math.abs(P.vehicle?.speed || 0) < 4;
     if (engine.active) {
+      if (engine.run?.c.auto.here) return; // E belongs to the job here, not to a shop door
       const shop = shops.at(P.pos.x, P.pos.z, 0.4);
       if (shop && slow && shopOk(shop)) { prompt.key = 'E'; prompt.text = shopText(shop); prompt.action = () => openShop(shop); }
       return;
@@ -170,6 +172,7 @@ export default function create(G) {
   return {
     name: 'missions',
     async init() {
+      scenes = createScenes(G);
       engine = createEngine(G, hooks);
       story = buildStory(engine.kit);
       jobs = buildJobs(G, engine.kit);
@@ -184,7 +187,7 @@ export default function create(G) {
       G.missions = {
         list: story.map(({ id, title, giver, reward, blurb, start }) => ({ id, title, giver, reward, blurb, start })),
         jobs: jobs.map(({ id, title, giver, reward, start, kind }) => ({ id, title, giver, reward, start, kind })),
-        start: begin, fail: (why) => engine.fail(why || 'Called off'), abort: () => { engine.abort(); side.cancel(); retry = null; refresh(); },
+        start: begin, fail: (why) => engine.fail(why || 'Called off'), abort: () => { scenes.clear(); engine.abort(); side.cancel(); retry = null; refresh(); },
         done: () => [...done], setDone(ids) { done.clear(); ids.forEach((i) => done.add(i)); refresh(); },
         get active() { return engine.active || (side.race ? `race_${side.race.r.id}` : side.fare ? 'fare' : null); },
         get next() { return next()?.id || null; },
@@ -231,6 +234,7 @@ export default function create(G) {
       if (retry) { if (G.combat?.down?.kind) retry.down = true; else { if (retry.down) { retry.down = false; retry.x = P.pos.x; retry.z = P.pos.z; retry.t = 30; } if ((retry.t -= dt) <= 0 || Math.hypot(P.pos.x - retry.x, P.pos.z - retry.z) > 120) retry = null; } }
       const wasBusy = side.busy;
       const act = engine.active;
+      scenes.update(dt);
       preferOurs();
       // No arrest at a stand-still in a mission firefight or while traffic has the car pinned.
       const stage = engine.run?.def.stages[engine.run.i], rule = !stage ? '' : stage.quiet || stage.lax ? 'combat' : 'job';
@@ -256,7 +260,7 @@ export default function create(G) {
     telemetry() {
       const r = engine.run;
       return {
-        stoodDown, report: engine.report, active: G.missions.active, stage: r?.i ?? null, stages: r?.def.stages.length ?? null, timer: r?.c.timer ?? null, bars: G.mission.state.bars?.map((b) => [b.id, +b.value.toFixed(2)]) || [],
+        stoodDown, scene: scenes.state, report: engine.report, active: G.missions.active, stage: r?.i ?? null, stages: r?.def.stages.length ?? null, timer: r?.c.timer ?? null, bars: G.mission.state.bars?.map((b) => [b.id, +b.value.toFixed(2)]) || [],
         done: [...done], next: next()?.id || null, prompt: prompt.text, guide: { mode: guide.view.mode, title: guide.view.title, text: guide.view.text, dist: guide.view.dist === null ? null : Math.round(guide.view.dist), target: guide.view.target?.id || null }, retry: !!retry, shops: shops.list.length, races: side.routes.map((q) => ({ id: q.id, length: Math.round(q.length), checkpoints: q.cps.length })),
         fare: side.fare?.stage || null, train: trains.ride.on ? { station: trains.ride.station?.id || null, speed: +trains.ride.speed.toFixed(1), paid: trains.ride.paid } : null, race: side.race ? { cp: side.race.cp, place: side.race.place } : null, save: save.enabled,
       };

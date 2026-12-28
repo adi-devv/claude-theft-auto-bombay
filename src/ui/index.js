@@ -7,10 +7,11 @@ import { createHud, rupees, vehicleName } from './hud.js';
 import { createMenus } from './menus.js';
 import { createPointer } from './pointer.js';
 import { createTalkList } from './talk.js';
+import { createSceneUI, SCENE_CSS } from './scene.js';
 
 export default function create(G) {
   const root = document.getElementById('ui');
-  let say, pointer, card, cardT = 0, cardE = null, map, hud, menus, ticket, down, fade;
+  let film, say, pointer, card, cardT = 0, cardE = null, map, hud, menus, ticket, down, fade;
   let visible = true, acc = 1, gpsT = 0, ticketT = 0, ticketOut = false, draws = 0;
   const banners = []; let lastBanner = null;
   const dir = new THREE.Vector3();
@@ -66,12 +67,12 @@ export default function create(G) {
   return {
     name: 'ui',
     async init() {
-      const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+      const st = document.createElement('style'); st.textContent = CSS + SCENE_CSS; document.head.appendChild(st);
       map = createMap(G); map.build();
       hud = createHud(G, root, map); hud.prompt = prompt; hud.camHeading = mapHeading;
       ticket = document.createElement('div'); ticket.className = 'ticket'; ticket.style.pointerEvents = 'none'; root.appendChild(ticket);
       card = document.createElement('div'); card.className = 'start'; root.appendChild(card);
-      pointer = createPointer(G, hud.el, hud); say = createTalkList(G, hud.bc); hud.sayEl = say.el; hud.posters = [ticket, card];
+      pointer = createPointer(G, hud.el, hud); say = createTalkList(G, hud.bc); film = createSceneUI(G, root, hud.bc); hud.sayEl = say.el; hud.askEl = film.chat; hud.posters = [ticket, card];
       down = document.createElement('div'); down.className = 'down'; root.appendChild(down);
       fade = document.createElement('div'); fade.className = 'fade'; root.appendChild(fade);
       menus = createMenus(G, root, map, hud);
@@ -95,11 +96,10 @@ export default function create(G) {
         else if (e.code === 'KeyN') hud.dialOpen ? hud.dialOff() : hud.dial(true);
       });
       const ev = G.events;
-      const nextLine = () => { const n = G.missions?.guide?.nextText(); return n ? `<b>Next:</b> ${esc(n.title)}. ${esc(n.text)}` : ''; };
       ev.on('vehicle:fire', ({ vehicle }) => { if (vehicle === G.player.vehicle) hud.toast('The engine is on fire. Get out!', 'bad'); });
       ev.on('cash:changed', ({ delta }) => hud.cashChanged(delta));
       ev.on('weapon:fired', ({ by }) => { if (by === 'player') hud.firedAt = G.time.t; });
-      ev.on('mission:passed', (e) => banner({ ok: true, head: e.side ? 'Paid out' : 'Job done', title: e.title, stamp: 'PAID', rows: [...(e.note ? [['Result', e.note]] : []), [e.side ? 'Prize' : 'Fee', `₹${rupees(e.reward)}`], ...(e.bonus ? [['Bonus', `₹${rupees(e.bonus)}`]] : [])], next: nextLine() }));
+      ev.on('mission:passed', (e) => banner({ ok: true, head: e.side ? 'Paid out' : 'Job done', title: e.title, stamp: 'PAID', rows: [...(e.note ? [['Result', e.note]] : []), [e.side ? 'Prize' : 'Fee', `₹${rupees(e.reward)}`], ...(e.bonus ? [['Bonus', `₹${rupees(e.bonus)}`]] : [])] }));
       // A new job on the board: the last one's ticket is put away.
       ev.on('mission:started', (e) => { if (map.gps.waypoint) map.setWaypoint(null); gpsT = 0; cardE = e; banners.length = 0; if (ticketT > 0) { ticketT = 0; ticket.className = 'ticket'; } });
       ev.on('mission:failed', (e) => banner({ ok: false, head: 'Job blown', title: e.title, text: e.reason, tip: e.tip, next: e.retry ? '<kbd>E</kbd> Try again' : '', stamp: 'VOID' }));
@@ -115,6 +115,7 @@ export default function create(G) {
       menus.update();
       say.update(visible && !menus.open);
       if (G.time.paused) return;
+      film.update(); if (film.on) return; // tickets, notices and queued lines wait for the scene to end
       hud.hold = cardT > 0 || !!cardE || ticketT > 0;
       hud.update(dt);
       // Read long enough, and something else is waiting: the poster comes down early.
@@ -138,14 +139,14 @@ export default function create(G) {
       }
       const f = (D?.kind ? D.fade : 0).toFixed(2);
       if (fade.dataset.o !== f) { fade.dataset.o = f; fade.style.opacity = f; }
-      if (!visible || menus.open) return;
+      if (!visible || menus.open || film.on) return;
       hud.fast(); pointer.frame();
       acc += frameDt;
       if (acc >= 1 / 15 || G.params.manual) { hud.draw(Math.min(acc, 0.5), mapHeading()); acc = acc >= 2 / 15 ? 0 : acc % (1 / 15); draws++; }
     },
     telemetry() {
       return {
-        hints: hud?.hints.up, pointer: pointer ? { ...pointer.state } : null, start: cardT > 0 ? card.textContent : null, line: G.mission.objective || G.missions?.guide?.view.text || '', card: hud?.card, place: hud?.place, dial: hud?.dialUp ? (hud.dialOpen ? 'full' : 'near') : null, slip: ticket?.classList.contains('slip') && ticketT > 0, visible, menu: menus?.open || null, tab: menus?.tab, draws, objective: G.mission.objective, subtitle: hud?.subtitle ? `${hud.subtitle.who}: ${hud.subtitle.line}` : null, toasts: hud?.toasts.filter((t) => t.up).map((t) => t.msg), district: hud?.callout.district, road: hud?.callout.road,
+        film: !!film?.on, panel: !!hud?.panel, hints: hud?.hints.up, pointer: pointer ? { ...pointer.state } : null, start: cardT > 0 ? card.textContent : null, line: G.mission.objective || G.missions?.guide?.view.text || '', card: hud?.card, place: hud?.place, dial: hud?.dialUp ? (hud.dialOpen ? 'full' : 'near') : null, slip: ticket?.classList.contains('slip') && ticketT > 0, visible, menu: menus?.open || null, tab: menus?.tab, draws, objective: G.mission.objective, subtitle: hud?.subtitle ? `${hud.subtitle.who}: ${hud.subtitle.line}` : null, toasts: hud?.toasts.filter((t) => t.up).map((t) => t.msg), district: hud?.callout.district, road: hud?.callout.road,
         gps: map?.gps.target ? { x: Math.round(map.gps.target.x), z: Math.round(map.gps.target.z), dist: Math.round(map.gps.dist), points: map.gps.pts?.length || 0 } : null, banner: lastBanner ? { head: lastBanner.head, title: lastBanner.title } : null, prompt: hud ? prompt()?.text || null : null,
       };
     },

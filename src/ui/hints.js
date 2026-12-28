@@ -49,7 +49,7 @@ export function createHints(G, el) {
     get up() { return up.filter((u) => !u.out).map((u) => u.h.id); },
     update(dt) {
       if (foot() || drive()) played += dt;
-      const quiet = !!G.combat?.down?.kind;
+      const quiet = !!G.combat?.down?.kind || !G.mission.id; // keys are taught on the job
       for (const h of LIST) {
         if (tally(h) >= DONE || !h.did()) continue;
         G.stats[key(h)] = DONE;
