@@ -1394,3 +1394,35 @@ used.
 - MANSION (Opus 5.6) started in the freed slot: three missions on Malabar Hill in
   `src/missions/story3.js` (a wedding, a night burglary, Aasmaan House). HILL and MISSIONS
   were told of the load error and the m2/m6/m7 findings.
+
+- HILL (interim): load error fixed in `src/world/lm-hero.js`; place data exported as
+  `ESTATES` from `src/world/mapdata.js` (`aasmaan`, `mansion_1`–`mansion_7`), passed to
+  MANSION.
+- GAIT reported: `gait8` 6/6, `smoke` 4/4, `social` 6/6, `people` 28/28. Player walk: hip
+  bounce 7.8 → 4.6 cm, arm swing ±29° → ±19°, 1.89 → 1.72 steps/s; jog lean 5°, elbows
+  80–95°; sprint lean 10.7°, lunge and high knees gone; stance-foot slip under 1 cm; speed
+  changes pop less (largest joint turn per frame 26° → 18.5°). Pedestrians vary; speeds
+  unchanged. Judged from still strips, not live play. Weak: skin shows through the sari
+  skirt mid-stride (smaller than before); long gun while moving not checked. Files:
+  `src/player/{legs,clips,index,characters}.js`, `src/ai/{peds,crowd}.js`.
+
+- Token count as notified: GAIT 347,292.
+- MAPUI reported: `mapui8` 9/9, `view7` hud7 4/4, `play` menus/responsive/hud-*/indoor-ui/
+  train-ride pass. "Those lights" were the glowing bulbs strung round the minimap (its
+  health meter): gone, with the wanted tint, pulsing rings and wave texture. Flat base, the
+  same day and night, one amber accent; exact square, heading-up at 30 Hz; thin health and
+  armour bars, road name and district beneath; edge arrows only with a job or pin; full
+  map drawn as vectors from the map data. Minimap draw 0.58 → 0.22 ms at 960×540. Failing:
+  `boot-default` 7–12 fps on the loaded machine; `guide` `missions-page` and
+  `follow-the-line` (retired idle guidance). Left over: the blue road plate above the
+  minimap repeats the name below it; the world pin pointer is purple, the map pin amber.
+  Files: `src/ui/{map,style,menus,hud,index}.js`, `src/missions/guide.js`.
+
+- Token count as notified: MAPUI 285,359.
+
+**Paused a third time by the user ("pause all, ill continue in a while").** Done and
+reported: SEASONS, SCENES, GAIT, MAPUI. Stopped mid-work, not reported: MISSIONS (was
+re-running the scenarios that had failed), TRAFFIC (was installing its patch into
+`src/ai/traffic.js` from a private copy: the file in the tree may hold only part of it),
+HILL (was waiting on its last test runs), MANSION (set-pieces seen; one scenario,
+`alt-m10-talk`, failing). Their partial edits are in this commit, unverified.

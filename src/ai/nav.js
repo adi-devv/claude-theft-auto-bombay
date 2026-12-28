@@ -37,6 +37,7 @@ export function createNav(G) {
       p = { id: pathSeq++, node, st: nodeState.get(node.id), from, fd, fl, to, td, tl, pts, len: Math.max(0.5, pts[pts.length - 1].s), ring: node.kind === 'roundabout', vmax: 0 };
       p.right = wrap(pts[pts.length - 1].heading - pts[0].heading) > 0.6;
       p.left = wrap(pts[pts.length - 1].heading - pts[0].heading) < -0.6;
+      if (from === to) { p.right = true; p.left = false; } // turning back: round to the right, whatever the rounding of 180 degrees says
       p.vmax = pathSpeed(pts, Math.min(from.speed, to.speed)) * (p.ring ? 1.18 : 1); // drivers take a circle briskly
       p.a0 = headingTo(pts[0].x - node.x, pts[0].z - node.z);
       p.a1 = headingTo(pts[pts.length - 1].x - node.x, pts[pts.length - 1].z - node.z);

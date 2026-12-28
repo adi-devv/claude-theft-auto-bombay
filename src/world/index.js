@@ -95,7 +95,7 @@ export default function create(G) {
   }
 
   let F, shore;
-  const out = { signs: [], shopGlow: [], beacons: [], masses: [], tetrapods: [], treeAt: [], yardTrees: [], shrubs: [], landmarkSigns: [], landmarkSigns0: [], jettyLamps: [], platforms: [], jets: null };
+  const out = { signs: [], shopGlow: [], beacons: [], masses: [], tetrapods: [], treeAt: [], yardTrees: [], shrubs: [], landmarkSigns: [], landmarkSigns0: [], jettyLamps: [], bollards: [], platforms: [], jets: null };
 
   return {
     name: 'world',

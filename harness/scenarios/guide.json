@@ -125,7 +125,7 @@
    },
    "steps": [
     {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([]); __game.debug.startMission('m1_delivery'); H.s(10); (H.auto.m1_delivery || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([]); __game.debug.startMission('m1_delivery'); H.s(10); (H.auto.m1_delivery || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
      "as": "lines"
     },
     {
@@ -158,7 +158,7 @@
    },
    "steps": [
     {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\"]); __game.debug.startMission('m2_chase'); H.s(10); (H.auto.m2_chase || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\"]); __game.debug.startMission('m2_chase'); H.s(10); (H.auto.m2_chase || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
      "as": "lines"
     },
     {
@@ -191,7 +191,7 @@
    },
    "steps": [
     {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\"]); __game.debug.startMission('m3_tail'); H.s(10); (H.auto.m3_tail || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\"]); __game.debug.startMission('m3_tail'); H.s(10); (H.auto.m3_tail || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
      "as": "lines"
     },
     {
@@ -224,7 +224,7 @@
    },
    "steps": [
     {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\"]); __game.debug.startMission('m4_heist'); H.s(10); (H.auto.m4_heist || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\"]); __game.debug.startMission('m4_heist'); H.s(10); (H.auto.m4_heist || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
      "as": "lines"
     },
     {
@@ -257,7 +257,7 @@
    },
    "steps": [
     {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\"]); __game.debug.startMission('m5_finale'); H.s(10); (H.auto.m5_finale || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\"]); __game.debug.startMission('m5_finale'); H.s(10); (H.auto.m5_finale || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
      "as": "lines"
     },
     {
@@ -290,7 +290,7 @@
    },
    "steps": [
     {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\"]); __game.debug.startMission('m6_maproom'); H.s(10); (H.auto.m6_maproom || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\"]); __game.debug.startMission('m6_maproom'); H.s(10); (H.auto.m6_maproom || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
      "as": "lines"
     },
     {
@@ -323,7 +323,7 @@
    },
    "steps": [
     {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\"]); __game.debug.startMission('m7_ice'); H.s(10); (H.auto.m7_ice || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\"]); __game.debug.startMission('m7_ice'); H.s(10); (H.auto.m7_ice || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
      "as": "lines"
     },
     {

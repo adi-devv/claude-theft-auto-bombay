@@ -186,11 +186,14 @@ export function createHud(G, root, map) {
       cls(ui.fan, 'fanOn', 'on', !!v);
       if (v) { text(ui.fanV, 'veh', vehicleName(v)); text(ui.fanR, 'radio', G.audio?.radio?.id ? G.audio.radio.name : ''); drawFan(v, em); }
 
-      const dpr = Math.min(2, window.devicePixelRatio || 1), c = ui.mini, cw = Math.round(18 * em * dpr), chh = Math.round(17.3 * em * dpr);
-      if (c.width !== cw || c.height !== chh) { c.width = cw; c.height = chh; }
-      map.drawMini(c.getContext('2d'), cw, chh, em * dpr, heading, dt);
+      // The map is as many pixels as its box, so one canvas pixel is one screen pixel.
+      const dpr = Math.min(2, window.devicePixelRatio || 1), side = mapbox.clientWidth, cw = Math.round(side * dpr);
+      if (cw && (ui.mini.width !== cw || ui.mini.height !== cw)) { ui.mini.width = ui.mini.height = cw; ui.mini.style.width = ui.mini.style.height = `${side}px`; }
       fit();
     },
+
+    // The minimap turns with the view, so the caller draws it more often than the panels.
+    mini(dt, heading) { const w = ui.mini.width; map.drawMini(ui.mini.getContext('2d'), w, w, w / 16, heading, dt); },
 
     // Fast-moving things, every rendered frame.
     fast() {

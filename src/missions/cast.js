@@ -20,6 +20,20 @@ export const CAST = [
     bio: 'Wants to pour a marina over the Koli wharf. Has never been on a boat. They make him sick.' },
   { id: 'Inspector Kamat', name: 'Vidya Kamat', role: 'Inspector, Azad Maidan', color: '#8fb4ff', after: 'm7_ice',
     bio: 'The only officer on the night roster who reads the whole file. Knows exactly how many red lights Kabir has met personally.' },
+  { id: 'Pinky', name: 'Pinky Lalwani', role: 'Wedding planner, all of Malabar Hill', color: '#ff8fc7', after: 'm8_wedding',
+    bio: 'Has married off eleven hundred couples and trusts none of their uncles. Carries four phones and a fire extinguisher.' },
+  { id: 'Dadi', name: 'Kamla Wadhwani', role: 'Grandmother of the bride, Firdaus Bagh', color: '#ffd27a', after: 'm8_wedding',
+    bio: 'Everybody calls her Dadi, including the police. Won her house at rummy and her husband at the same table.' },
+  { id: 'Mahesh Uncle', name: 'Mahesh Wadhwani', role: 'The other kind of uncle', color: '#c9a07a', after: 'm8_wedding',
+    bio: 'Owes money on every floor of a very tall building. Laughs loudest just before he borrows.' },
+  { id: 'Sparrow', name: 'Sparrow', role: 'Burglar, freelance', color: '#a9c6d8', after: 'm2_chase',
+    bio: 'Nobody has heard his real name, including the magistrate. Never breaks a window he can talk open.' },
+  { id: 'Colonel', name: 'Colonel Jal Sorabji', role: 'Retired. Repeatedly', color: '#b7c98a', after: 'm9_colonel',
+    bio: 'Asleep by ten, awake for burglars. Has told the same war story for forty years and is winning it now.' },
+  { id: 'Ira', name: 'Ira Rajvansh', role: 'Heiress to forty-one lifts', color: '#9fe0e6', after: 'm10_aasmaan',
+    bio: 'Twenty-six, two degrees, no front-door key. Reads other people’s contracts for something to do.' },
+  { id: 'Rajvansh', name: 'Devraj Rajvansh', role: 'Owner of Aasmaan House', color: '#d9b36c', after: 'm10_aasmaan',
+    bio: 'Bought the sky over Malabar Hill and then complained about the birds. Khemka and Shroff were his errands.' },
 ];
 export const castOf = (who) => CAST.find((p) => p.id === who) || null;
 

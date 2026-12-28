@@ -1,0 +1,2543 @@
+{
+ "suite": "traffic8",
+ "about": "Traffic in both directions, everywhere and at every hour. The helper in `before` counts moving and queued vehicles within 150 m of the player by street and direction, once a second. Long: use --only.",
+ "before": [
+  {
+   "eval": "(() => {\r\n  const g = __game, G = g.G, net = G.world.roadnet, B = window.B = {};\r\n  // Streets as people see them: segments that carry on into one another, each with the sign of its direction along the street.\r\n  const of = new Map();\r\n  for (const r0 of net.roads) {\r\n    if (of.has(r0.id)) continue;\r\n    const same = net.roads.filter((r) => r.name === r0.name), todo = [r0];\r\n    of.set(r0.id, [r0.name, 1]);\r\n    while (todo.length) { const p = todo.pop(), k = of.get(p.id)[1]; for (const r of same) if (!of.has(r.id)) { const s = r.a === p.b || r.b === p.a ? k : r.a === p.a || r.b === p.b ? -k : 0; if (s) { of.set(r.id, [r0.name, s]); todo.push(r); } } }\r\n  }\r\n  const MAIN = new Set(net.roads.filter((r) => r.lanes > 1).map((r) => of.get(r.id)[0]));\r\n  const R = 150, R2 = R * R;\r\n  // Metres of each street inside the circle.\r\n  function reach() {\r\n    const P = G.player.pos, m = {};\r\n    for (const r of net.roads) for (let s = r.sA + 2; s < r.sB; s += 4) { const p = net.sample(r, s); if ((p.x - P.x) ** 2 + (p.z - P.z) ** 2 < R2) { const k = of.get(r.id)[0]; m[k] = (m[k] || 0) + 4; } }\r\n    return m;\r\n  }\r\n  function count(o) { // [moving +, moving -, queued +, queued -] by street\r\n    const P = G.player.pos;\r\n    for (const a of G.traffic.agents) {\r\n      if (a.role !== 'traffic' || (a.x - P.x) ** 2 + (a.z - P.z) ** 2 > R2) continue;\r\n      const l = a.legs[0], r = l.road || l.path.to, d = l.road ? l.dir : l.path.td, [n, k] = of.get(r.id), c = o[n] || (o[n] = [0, 0, 0, 0]);\r\n      c[(d * k > 0 ? 0 : 1) + (a.v > 1 ? 0 : 2)]++;\r\n    }\r\n    return o;\r\n  }\r\n  const mix = (o) => { const P = G.player.pos; for (const a of G.traffic.agents) if (a.role === 'traffic' && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < R2) o[a.type] = (o[a.type] || 0) + 1; return o; };\r\n  // Sample every second for n seconds; `go` advances one.\r\n  B.watch = (label, n = 60, go = () => g.step(60)) => {\r\n    const sum = {}, rows = [], types = {}, len = {}, low = {}, dry = {}, run = {};\r\n    const first = count({}), t0 = performance.now();\r\n    let cap = 0, simMs = 0;\r\n    for (let i = 0; i < n; i++) {\r\n      go();\r\n      simMs += g.telemetry().systems.ai.stepParts.traffic / n;\r\n      cap = Math.max(cap, G.vehicles.length);\r\n      const L = reach(), c = count({}); mix(types);\r\n      for (const k in L) {\r\n        const q = c[k] || [0, 0, 0, 0], s = sum[k] || (sum[k] = [0, 0, 0, 0]);\r\n        for (let j = 0; j < 4; j++) s[j] += q[j] / n;\r\n        len[k] = (len[k] || 0) + L[k] / n;\r\n        const lo = low[k] || (low[k] = [99, 99]); lo[0] = Math.min(lo[0], q[0] + q[2]); lo[1] = Math.min(lo[1], q[1] + q[3]);\r\n        const rr = run[k] || (run[k] = [0, 0]), dd = dry[k] || (dry[k] = [0, 0]);\r\n        for (let j = 0; j < 2; j++) { rr[j] = q[j] + q[j + 2] ? 0 : rr[j] + 1; dd[j] = Math.max(dd[j], rr[j]); }\r\n      }\r\n    }\r\n    const wall = (performance.now() - t0) / n / 60;\r\n    for (const k in sum) {\r\n      if (len[k] < 100) continue;\r\n      const s = sum[k], a = s[0] + s[2], b = s[1] + s[3], f = first[k] || [0, 0, 0, 0];\r\n      rows.push({ at: label, st: k, main: MAIN.has(k), len: Math.round(len[k]), mv: [+s[0].toFixed(1), +s[1].toFixed(1)], all: [+a.toFixed(1), +b.toFixed(1)], ratio: +(Math.max(a, b) / Math.max(0.05, Math.min(a, b))).toFixed(1), low: low[k], dry: dry[k], first: [f[0] + f[2], f[1] + f[3]] });\r\n    }\r\n    const tot = Object.values(types).reduce((x, y) => x + y, 0) || 1, share = {};\r\n    for (const k in types) share[k] = +(types[k] / tot).toFixed(3);\r\n    const T = g.telemetry().systems.ai.traffic;\r\n    return { rows, share, near: +(tot / n).toFixed(1), cap, vcap: G.vehicleCap, wall: +wall.toFixed(3), simMs: +simMs.toFixed(3), agents: T.agents, stuck: T.maxStuck, resolved: T.jamsResolved, honks: T.honks };\r\n  };\r\n  // Somebody standing on the footpath beside a road, part of the way along it.\r\n  B.PLACES = { 'Marine Dr NCPA': ['md1', 0.5], 'Marine Dr mid': ['md2', 0.5], 'Marine Dr VN': ['md3', 0.12], 'Marine Dr north': ['md4', 0.4], 'Veer Nariman W': ['vn1', 0.5], 'Churchgate': ['vn2', 0.2], 'Oval west': ['mk1', 0.5], 'Oval east': ['kbp', 0.5], 'Flora Fountain': ['mg1', 0.2], 'Horniman Circle': ['vn5', 0.6], 'Kala Ghoda': ['mg2', 0.15], 'Nagindas lane': ['nm1', 0.5], 'Dubash lane': ['kd1', 0.5], 'DN Road': ['dn1', 0.6], 'DN Road north': ['dn2', 0.6], 'CST': ['dn2b', 0.8], 'GPO': ['wh1', 0.6], 'Crawford Market': ['dn3', 0.85], 'Metro': ['lt1', 0.7], 'Marine Lines': ['mk2', 0.8], 'Ballard Estate': ['bp1', 0.4], 'Ballard lane': ['rk1', 0.5], 'Lion Gate': ['sbs2', 0.2], 'Causeway north': ['cc1', 0.4], 'Causeway south': ['cc2', 0.5], 'Gateway': ['csm', 0.8], 'Taj': ['pj1', 0.5], 'Mandlik lane': ['ml1', 0.5], 'Nariman Point': ['np4', 0.5], 'NP back road': ['np2', 0.5], 'Mantralaya': ['mc1', 0.6], 'Wodehouse Rd': ['wd1', 0.5] };\r\n  for (const k in B.PLACES) if (!net.road(B.PLACES[k][0])) delete B.PLACES[k]; // a road the map no longer has\r\n  for (const r of net.roads) if (/walkeshwar|malabar|hill|ridge|gibbs|altamount|carmichael|cumballa|pedder/i.test(r.name)) B.PLACES['Hill ' + r.id] = [r.id, 0.5];\r\n  B.stand = (name) => {\r\n    const [id, f] = B.PLACES[name], r = net.road(id), s = r.sA + (r.sB - r.sA) * f, p = net.offsetPoint(r, s, r.half + Math.min(2, r.footR / 2));\r\n    g.debug.teleport(p.x, p.z, (p.heading * 180) / Math.PI);\r\n  };\r\n  B.out = [];\r\n  B.still = (names, hour) => {\r\n    G.player.god = true; g.debug.setTime(hour); g.step(60);\r\n    for (const n of names) { B.stand(n); g.step(180); B.out.push(B.watch(`${n} @${hour}`)); }\r\n    return B.out;\r\n  };\r\n  // At the wheel, along a list of junctions at 40 km/h.\r\n  B.drive = (nodes, hour, lane = 0, secs = 60) => {\r\n    G.player.god = true; g.debug.setTime(hour);\r\n    const N = nodes.map((i) => net.nodes.get(i)), pts = B.m.lanePath(net, N, { lane }), k = 6;\r\n    g.debug.teleport(pts[k].x, pts[k].z, (B.m.pathHeading(pts, k) * 180) / Math.PI);\r\n    g.debug.spawnVehicle('sedan', true);\r\n    const v = G.player.vehicle, raw = { ...v.ctrl }; let on = false;\r\n    v.ctrl = new Proxy(raw, { set(t, q, x) { if (on || !['throttle', 'brake', 'steer', 'handbrake'].includes(q)) t[q] = x; return true; } });\r\n    const D = B.m.createDriver(G, v, pts, { cruise: 11.1, start: k });\r\n    const go = () => { for (let i = 0; i < 60; i++) { on = true; D.update(1 / 60); on = false; g.step(1); v.health = Math.max(v.health, 900); } };\r\n    for (let i = 0; i < 3; i++) go();\r\n    const o = B.watch(`drive ${nodes[0]}>${nodes[nodes.length - 1]} @${hour}`, secs, go);\r\n    o.went = Math.round(D.progress); B.out.push(o);\r\n    return B.out;\r\n  };\r\n  B.rows = () => B.out.flatMap((o) => o.rows);\r\n  B.bad = (f) => B.rows().filter(f);\r\n  B.share = (type) => B.out.reduce((s, o) => s + (o.share[type] || 0) * o.near, 0) / B.out.reduce((s, o) => s + o.near, 0);\r\n  import('/src/missions/driver.js').then((m) => (B.m = m));\r\n  return 'ready';\r\n})()\r\n"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "traffic8-morning-1-1947",
+   "about": "Standing for a minute at each of sixteen places at 9 h, seed 1947: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 9,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 9) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-morning-2-1947",
+   "about": "Standing for a minute at each of sixteen places at 9 h, seed 1947: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 9,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 9) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-noon-1-1947",
+   "about": "Standing for a minute at each of sixteen places at 13 h, seed 1947: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 13) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-noon-2-1947",
+   "about": "Standing for a minute at each of sixteen places at 13 h, seed 1947: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 13) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-evening-1-1947",
+   "about": "Standing for a minute at each of sixteen places at 18.5 h, seed 1947: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 18.5) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-evening-2-1947",
+   "about": "Standing for a minute at each of sixteen places at 18.5 h, seed 1947: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 18.5) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-night-1-1947",
+   "about": "Standing for a minute at each of sixteen places at 3 h, seed 1947: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 3) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 2.7).length === 0",
+     "msg": "about three vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-night-2-1947",
+   "about": "Standing for a minute at each of sixteen places at 3 h, seed 1947: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 3) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 2.7).length === 0",
+     "msg": "about three vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-morning-1-7",
+   "about": "Standing for a minute at each of sixteen places at 9 h, seed 7: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 9,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 9) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-morning-2-7",
+   "about": "Standing for a minute at each of sixteen places at 9 h, seed 7: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 9,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 9) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-noon-1-7",
+   "about": "Standing for a minute at each of sixteen places at 13 h, seed 7: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 13) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-noon-2-7",
+   "about": "Standing for a minute at each of sixteen places at 13 h, seed 7: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 13) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-evening-1-7",
+   "about": "Standing for a minute at each of sixteen places at 18.5 h, seed 7: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 18.5) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-evening-2-7",
+   "about": "Standing for a minute at each of sixteen places at 18.5 h, seed 7: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 18.5) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-night-1-7",
+   "about": "Standing for a minute at each of sixteen places at 3 h, seed 7: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 3) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 2.7).length === 0",
+     "msg": "about three vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-night-2-7",
+   "about": "Standing for a minute at each of sixteen places at 3 h, seed 7: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 3) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 2.7).length === 0",
+     "msg": "about three vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-morning-1-2026",
+   "about": "Standing for a minute at each of sixteen places at 9 h, seed 2026: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 9,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 9) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-morning-2-2026",
+   "about": "Standing for a minute at each of sixteen places at 9 h, seed 2026: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 9,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 9) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 9) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-noon-1-2026",
+   "about": "Standing for a minute at each of sixteen places at 13 h, seed 2026: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 13) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-noon-2-2026",
+   "about": "Standing for a minute at each of sixteen places at 13 h, seed 2026: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 13) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 13) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-evening-1-2026",
+   "about": "Standing for a minute at each of sixteen places at 18.5 h, seed 2026: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 18.5) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-evening-2-2026",
+   "about": "Standing for a minute at each of sixteen places at 18.5 h, seed 2026: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 18.5) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 18.5) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 5.5).length === 0",
+     "msg": "about six vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-night-1-2026",
+   "about": "Standing for a minute at each of sixteen places at 3 h, seed 2026: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(0, 2), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(2, 4), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(4, 6), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(6, 8), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(8, 10), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(10, 12), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(12, 14), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(14, 16), 3) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 2.7).length === 0",
+     "msg": "about three vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Marine Dr mid'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-night-2-2026",
+   "about": "Standing for a minute at each of sixteen places at 3 h, seed 2026: traffic both ways on every street within 150 m.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(16, 18), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(18, 20), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(20, 22), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(22, 24), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(24, 26), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(26, 28), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(28, 30), 3) && 0"
+    },
+    {
+     "eval": "B.still(Object.keys(B.PLACES).slice(30, 99), 3) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.mv) < 2.7).length === 0",
+     "msg": "about three vehicles or more on the move each way on every main road"
+    },
+    {
+     "assert": "B.bad((r) => Math.max(...r.dry) >= 55).length === 0",
+     "msg": "no street, back lanes included, is empty one way for a whole minute"
+    },
+    {
+     "assert": "B.bad((r) => r.main && r.len > 200 && Math.min(...r.first) < 1).length === 0",
+     "msg": "both directions are there three seconds after arriving"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "(() => { B.stand('Causeway north'); __game.step(240); })()"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-marine-1947",
+   "about": "Driving at 40 km/h there and back at 18.5 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"md_ncpa\",\"md_airindia\",\"md_vn\",\"md_princess\"], 18.5, 1, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"md_princess\",\"md_vn\",\"md_airindia\",\"md_ncpa\"], 18.5, 1, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-fort-1947",
+   "about": "Driving at 40 km/h there and back at 18.5 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"flora\",\"dn_pm\",\"dn_hs\",\"cst\",\"crawford\"], 18.5, 0, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"crawford\",\"cst\",\"dn_hs\",\"dn_pm\",\"flora\"], 18.5, 0, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-causeway-1947",
+   "about": "Driving at 40 km/h there and back at 18.5 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"regal\",\"causeway_mid\",\"causeway_s\"], 18.5, 0, 25) && 0"
+    },
+    {
+     "eval": "B.drive([\"causeway_s\",\"causeway_mid\",\"regal\"], 18.5, 0, 25) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-karve-1947",
+   "about": "Driving at 40 km/h there and back at 18.5 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"mc_mk\",\"mk_churchgate\",\"mk_marinelines\"], 18.5, 0, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"mk_marinelines\",\"mk_churchgate\",\"mc_mk\"], 18.5, 0, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-marine-7",
+   "about": "Driving at 40 km/h there and back at 13 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"md_ncpa\",\"md_airindia\",\"md_vn\",\"md_princess\"], 13, 1, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"md_princess\",\"md_vn\",\"md_airindia\",\"md_ncpa\"], 13, 1, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-fort-7",
+   "about": "Driving at 40 km/h there and back at 13 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"flora\",\"dn_pm\",\"dn_hs\",\"cst\",\"crawford\"], 13, 0, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"crawford\",\"cst\",\"dn_hs\",\"dn_pm\",\"flora\"], 13, 0, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-causeway-7",
+   "about": "Driving at 40 km/h there and back at 13 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"regal\",\"causeway_mid\",\"causeway_s\"], 13, 0, 25) && 0"
+    },
+    {
+     "eval": "B.drive([\"causeway_s\",\"causeway_mid\",\"regal\"], 13, 0, 25) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-karve-7",
+   "about": "Driving at 40 km/h there and back at 13 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"mc_mk\",\"mk_churchgate\",\"mk_marinelines\"], 13, 0, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"mk_marinelines\",\"mk_churchgate\",\"mc_mk\"], 13, 0, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-marine-2026",
+   "about": "Driving at 40 km/h there and back at 3 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"md_ncpa\",\"md_airindia\",\"md_vn\",\"md_princess\"], 3, 1, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"md_princess\",\"md_vn\",\"md_airindia\",\"md_ncpa\"], 3, 1, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-fort-2026",
+   "about": "Driving at 40 km/h there and back at 3 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"flora\",\"dn_pm\",\"dn_hs\",\"cst\",\"crawford\"], 3, 0, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"crawford\",\"cst\",\"dn_hs\",\"dn_pm\",\"flora\"], 3, 0, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-causeway-2026",
+   "about": "Driving at 40 km/h there and back at 3 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"regal\",\"causeway_mid\",\"causeway_s\"], 3, 0, 25) && 0"
+    },
+    {
+     "eval": "B.drive([\"causeway_s\",\"causeway_mid\",\"regal\"], 3, 0, 25) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic8-drive-karve-2026",
+   "about": "Driving at 40 km/h there and back at 3 h: traffic goes along and comes the other way.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "B.drive([\"mc_mk\",\"mk_churchgate\",\"mk_marinelines\"], 3, 0, 45) && 0"
+    },
+    {
+     "eval": "B.drive([\"mk_marinelines\",\"mk_churchgate\",\"mc_mk\"], 3, 0, 45) && 0"
+    },
+    {
+     "eval": "B.out",
+     "as": "out"
+    },
+    {
+     "assert": "B.bad((r) => r.ratio > 2 && Math.abs(r.all[0] - r.all[1]) > 1).length === 0",
+     "msg": "the busier direction of every street carries at most twice the quieter (or one vehicle more, where there are only a few)"
+    },
+    {
+     "assert": "B.bad((r) => Math.min(...r.all) < 0.1).length === 0",
+     "msg": "no street is without traffic one way"
+    },
+    {
+     "assert": "B.out.every((o) => o.went > 100)",
+     "msg": "the car did drive along the road"
+    },
+    {
+     "assert": "B.share(\"auto\") <= 0.125 && B.share(\"taxi\") >= 0.2 && B.share(\"bike\") + B.share(\"scooter\") >= 0.08",
+     "msg": "taxis plenty, two-wheelers about, at most one autorickshaw in eight"
+    },
+    {
+     "assert": "B.out.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  }
+ ]
+}

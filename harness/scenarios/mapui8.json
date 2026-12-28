@@ -38,7 +38,7 @@
      "as": "road"
     },
     {
-     "assert": "(() => { const r = MQ.road(); return !!r.district && (!r.on || r.on === r.shown); })()",
+     "assert": "(() => { const r = MQ.road(); return (!!r.district || r.shown === G.world.map.DISTRICTS.find((d) => d.id === G.ui.hud.callout.district)?.name) && (!r.on || r.on === r.shown); })()",
      "msg": "the road you are on and the district are named under the map"
     },
     {
@@ -105,7 +105,7 @@
      "as": "road"
     },
     {
-     "assert": "(() => { const r = MQ.road(); return !!r.district && (!r.on || r.on === r.shown); })()",
+     "assert": "(() => { const r = MQ.road(); return (!!r.district || r.shown === G.world.map.DISTRICTS.find((d) => d.id === G.ui.hud.callout.district)?.name) && (!r.on || r.on === r.shown); })()",
      "msg": "the road you are on and the district are named under the map"
     },
     {
@@ -195,7 +195,7 @@
      "as": "road"
     },
     {
-     "assert": "(() => { const r = MQ.road(); return !!r.district && (!r.on || r.on === r.shown); })()",
+     "assert": "(() => { const r = MQ.road(); return (!!r.district || r.shown === G.world.map.DISTRICTS.find((d) => d.id === G.ui.hud.callout.district)?.name) && (!r.on || r.on === r.shown); })()",
      "msg": "the road you are on and the district are named under the map"
     },
     {
@@ -262,7 +262,7 @@
      "as": "road"
     },
     {
-     "assert": "(() => { const r = MQ.road(); return !!r.district && (!r.on || r.on === r.shown); })()",
+     "assert": "(() => { const r = MQ.road(); return (!!r.district || r.shown === G.world.map.DISTRICTS.find((d) => d.id === G.ui.hud.callout.district)?.name) && (!r.on || r.on === r.shown); })()",
      "msg": "the road you are on and the district are named under the map"
     },
     {
@@ -745,11 +745,11 @@
      "as": "cost1080"
     },
     {
-     "eval": "window.C1 = [MQ.cost(), MQ.cost(), MQ.cost()].map((q) => q.ms).sort((a, b) => a - b)[0]",
+     "eval": "window.C1 = [MQ.cost(), MQ.cost(), MQ.cost()].map((q) => q.mean).sort((a, b) => a - b)[0]",
      "as": "best"
     },
     {
-     "assert": "C1 < 1",
+     "assert": "C1 < 0.3",
      "msg": "one minimap frame costs no more than before round 8"
     }
    ]

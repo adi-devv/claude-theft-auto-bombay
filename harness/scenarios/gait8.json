@@ -579,6 +579,16 @@
      "step": 240
     },
     {
+     "eval": "window.W=[...__game.G.peds].filter(p=>p.speed>0.7&&!p.dead);window.PH=W.map(p=>[p.phase,p.pos.x,p.pos.z]);W.length"
+    },
+    {
+     "step": 60
+    },
+    {
+     "assert": "(()=>{const c=W.map((p,i)=>[(p.phase-PH[i][0])/Math.PI,p.speed,Math.hypot(p.pos.x-PH[i][1],p.pos.z-PH[i][2])]).filter(a=>a[1]>0.7&&a[1]<1.9&&a[2]>0.5);const m=c.reduce((s,a)=>s+a[0],0)/c.length;console.warn('[gait8] crowd steps/s '+m.toFixed(2)+' of '+c.length);return c.length>3&&m>1.3&&m<2.2})()",
+     "msg": "the crowd steps 1.3 to 2.2 times a second"
+    },
+    {
      "step": 1
     },
     {
@@ -603,7 +613,7 @@
      "shot": "street-3"
     },
     {
-     "eval": "(()=>{const G=__game.G,P=G.player.pos;const d=(p)=>Math.hypot(p.pos.x-P.x,p.pos.z-P.z);const L=[...G.peds].filter(p=>p.speed>0.7&&!p.dead).sort((a,b)=>d(a)-d(b));window.W=L;window.PH=W.map(p=>[p.phase,p.pos.x,p.pos.z]);const p=L.find(q=>d(q)>12)||L[0];if(p)__game.debug.cam(p.pos.x+Math.cos(p.heading)*17,p.pos.y+1.5,p.pos.z+Math.sin(p.heading)*17,(p.heading*180/Math.PI)-90,-1,14);return L.length})()"
+     "eval": "(()=>{const G=__game.G,P=G.player.pos;const d=(p)=>Math.hypot(p.pos.x-P.x,p.pos.z-P.z);const L=[...G.peds].filter(p=>p.speed>0.7&&!p.dead).sort((a,b)=>d(a)-d(b));const p=L.find(q=>d(q)>12)||L[0];if(p)__game.debug.cam(p.pos.x+Math.cos(p.heading)*17,p.pos.y+1.5,p.pos.z+Math.sin(p.heading)*17,(p.heading*180/Math.PI)-90,-1,14);return L.length})()"
     },
     {
      "step": 1
@@ -622,13 +632,6 @@
     },
     {
      "shot": "far-2"
-    },
-    {
-     "step": 43
-    },
-    {
-     "assert": "(()=>{const c=W.map((p,i)=>[(p.phase-PH[i][0])/Math.PI,p.speed,Math.hypot(p.pos.x-PH[i][1],p.pos.z-PH[i][2])]).filter(a=>a[1]>0.7&&a[1]<1.9&&a[2]>0.5);const m=c.reduce((s,a)=>s+a[0],0)/c.length;console.warn('[gait8] crowd steps/s '+m.toFixed(2)+' of '+c.length);return c.length>3&&m>1.3&&m<2.2})()",
-     "msg": "the crowd steps 1.3 to 2.2 times a second"
     }
    ]
   }

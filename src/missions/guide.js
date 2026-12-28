@@ -18,7 +18,7 @@ const ADVICE = [
   [/police reached/i, 'Stay calm until the lock is open: no shooting and no stolen cars before the door.'],
   [/left .* behind|drift|walked away|empty seat/i, 'Stay close: get back in the vehicle as soon as you can.'],
   [/killed/i, 'Keep people you are helping away from gunfire, and drive gently when they are near.'],
-  [/time/i, 'Follow the red route on the minimap and do not stop on the way. The clock is under the objective.'],
+  [/time/i, 'Follow the route on the minimap and do not stop on the way. The clock is under the objective.'],
 ];
 export const adviceFor = (reason) => ADVICE.find(([re]) => re.test(reason))?.[1] || 'Follow the line at the top left: it always names the next step.';
 

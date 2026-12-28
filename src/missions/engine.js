@@ -12,6 +12,7 @@ export function createEngine(G, hooks) {
 
   // ---------- places ----------
   const kit = {
+    G,
     // A point on the footpath (side +1 right of A→B, −1 left), facing the road; moved along
     // the kerb if a stall, a tree or a lamp post already stands there.
     kerb(roadId, f, side, inset = 1.3) {
@@ -400,7 +401,7 @@ export function createStages(kit) {
     bearing: (o) => base(o, 'bearing',
       (c, k) => { k.p = get(o.at, c); k.t = 0; k.to = get(o.look, c); c.auto.look = k.to; c.mark(k.p, { radius: 2, label: 'Stand here' }); },
       (c, dt, k) => {
-        const here = near(c, k.p, 3.5), e = c.G.camera.matrixWorld.elements, off = wrap(Math.atan2(k.to.x - c.player.pos.x, -(k.to.z - c.player.pos.z)) - Math.atan2(-e[8], e[10])), on = here && Math.abs(off) < 0.13;
+        const here = near(c, k.p, 3.5), e = c.G.camera.matrixWorld.elements, off = wrap(Math.atan2(k.to.x - c.player.pos.x, -(k.to.z - c.player.pos.z)) - Math.atan2(-e[8], e[10])), on = here && Math.abs(off) < 0.2;
         k.t = on && holdE(c) ? k.t + dt : Math.max(0, k.t - dt); c.auto.ok = on;
         c.bar('aim', `Compass: ${o.name}`, 1 - Math.abs(off) / Math.PI, on ? 'leaf' : 'lamp', on ? 'on it' : `${Math.round((Math.abs(off) * 180) / Math.PI)}° ${off > 0 ? 'right' : 'left'}`); c.bar('hold', 'Bearing taken', k.t / 2.5, 'sea');
         c.objectiveText(out(c, !here ? `Walk to the corner to sight ${o.name}` : on ? 'Hold E and keep it steady' : `Look at ${o.name} with the mouse`));
@@ -429,7 +430,7 @@ export function createStages(kit) {
         if (near(c, q, 2.6)) { q.goal = { x: q.pos.x, z: q.pos.z }; sfx(c, 'stage'); return true; }
       }),
     // Bring somebody on foot to the car; they lose their nerve when left alone.
-    escort: (o) => base(o, 'escort',
+    escort: (o) => base({ ...o, goal: o.goal || `Walk ${o.name} to the car`  }, 'escort',
       (c, k) => { k.q = c.data[o.who]; k.nerve = 1; k.v = c.kept.at(-1)?.v; if (k.v) c.mark(k.v, { kind: 'target', label: 'Your car' }); },
       (c, dt, k) => {
         const q = k.q, P = c.player; if (q && !c.alive(q)) return { fail: `${o.name} was killed` };

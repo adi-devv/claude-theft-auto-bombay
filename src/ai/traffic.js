@@ -8,7 +8,7 @@ import { DIMS, FarVehicles, learnTypes } from './bodies.js';
 import { clamp, wrap, approach, headingTo, isPlayer, TAU } from './util.js';
 
 const VIEW_FILL = 60; // vehicles put in clear view of the camera when a scene is first filled
-const R_BODY = 135, R_OUT = 330, R_FAR = 560, R_SPAWN = 215; // avenues are populated out to R_FAR
+const R_BODY = 135, R_OUT = 330, R_FAR = 560; // avenues are populated out to R_FAR
 const N_AHEAD = 13;
 
 const CAR_COLORS = [0xe8e8e6, 0xe8e8e6, 0xc9ccd0, 0x8c9196, 0x3a3d42, 0x1a1b1e, 0x7a1518, 0x1f3c78, 0x5b4636, 0xb8a06a, 0x2f5d4a];
@@ -156,7 +156,8 @@ export function createTraffic(G, nav, VS) {
     const a = {
       id: nextId++, type, hex, c, hz: d.length / 2, hx: d.width / 2, two: type === 'bike' || type === 'scooter',
       role: opts.role || 'traffic', siren: false, goal: null,
-      legs: [{ road, dir, lane, path: null, len: road.sB - road.sA }],
+      legs: [{ road, dir, lane, path: null, len: road.sB - road.sA }], bound: opts.bound ?? -1, // sent out to a street that is short of traffic
+     
       u, y: laneY(road, lane), res: 0, v: 0, a: 0, vt: 0,
       x: 0, z: 0, heading: 0, latErr: 0, lostT: 0, shuntT: 0, kEst: 0, lastH: 0,
       veh: null, grant: null, old: null, reqT: 0, grantT: 0, sig: 'green', why: 'free',
@@ -223,10 +224,13 @@ export function createTraffic(G, nav, VS) {
   }
 
   // ---------- planning ----------
+  // Four lanes that run into a single one carry less, or they only queue.
+  const narrows = new Set(net.roads.filter((r) => r.lanes > 2 && [r.a, r.b].some((id) => net.nodes.get(id).links.every((l) => l.road === r || l.road.lanes === 1))));
   const congestion = new Float32Array(net.roads.length * 2);
   function chooseExit(a, leg) {
     const node = nav.endNode(leg.road, leg.dir);
-    const ex = net.exits(node.id, leg.road);
+    let ex = net.exits(node.id, leg.road);
+    if (narrows.has(leg.road) && a.role === 'traffic' && a.type !== 'bus' && node.links.length === 2 && node.kind !== 'roundabout') ex = [...ex, { road: leg.road, dir: -leg.dir, turn: 'back', angle: Math.PI }];
     if (a.goal) {
       let best = null, bc = Infinity;
       for (const e of ex) { const c = nav.costVia(e.road, e.dir, a.goal); if (c < bc) { bc = c; best = e; } }
@@ -234,15 +238,25 @@ export function createTraffic(G, nav, VS) {
       if (back + 60 < bc) return { road: leg.road, dir: -leg.dir, turn: 'uturn', angle: Math.PI };
       return best;
     }
+    if (a.bound >= 0) {
+      const e = ex.find((q) => q.road.index * 2 + (q.dir > 0 ? 1 : 0) === a.bound);
+      a.bound = -1;
+      if (e && (a.type !== 'bus' || e.road.lanes > 1)) return e;
+    }
     let sum = 0;
     const D0 = Math.hypot(node.x - focus.x, node.z - focus.z), out = a.role === 'traffic' && D0 > 120;
     for (const e of ex) {
       let w = e.road.lanes >= 3 ? 3 : e.road.lanes === 2 ? 2 : e.road.kind === 'lane' ? 0.45 : 0.9;
       const abs = Math.abs(e.angle);
       w *= e.turn === 'straight' ? 2 : e.turn === 'right' && node.kind === 'signal' ? (leg.road.lanes > 2 ? 0.3 : 0.6) : e.turn === 'uturn' ? 0.02 : 1;
-      if (abs > 2.1) w *= 0.25; // very acute
+      if (abs > 2.1 && e.turn !== 'back') w *= 0.25; // very acute
       if (a.type === 'bus') w *= e.road.lanes < 2 ? 0.02 : abs > 1.9 ? 0.05 : 1;
-      if (congestion[e.road.index * 2 + (e.dir > 0 ? 1 : 0)] > 0.5) w *= 0.12;
+      const way = e.road.index * 2 + (e.dir > 0 ? 1 : 0);
+      if (congestion[way] > 0.5) w *= 0.12;
+      if (a.role === 'traffic' && aim[way] > 0) { // counting those already on their way there, or everybody makes for the same side street
+        const n = have[way] + due[way] * 0.7, most = e.road.lanes * 2 < leg.road.lanes ? 1 : 3;
+        w *= clamp((aim[way] + 0.5) / (n + 0.5), 0.12, most) ** 2 * clamp((have[way ^ 1] + 1) / (n + 1), 0.3, most);
+      }
       const far = nav.endNode(e.road, e.dir);
       if (out) w *= Math.hypot(far.x - focus.x, far.z - focus.z) < D0 ? 1.9 : 0.6; // the streets round the viewer are where the city is going
       if (far.kind === 'roundabout') {
@@ -264,9 +278,9 @@ export function createTraffic(G, nav, VS) {
       const n = leg.road.lanes, m = e.road.lanes;
       const want = a.type === 'bus' && e.turn === 'straight' ? 0
         : e.turn === 'left' ? 0
-        : e.turn === 'right' || e.turn === 'uturn' ? n - 1 : n >= 3 ? Math.min(leg.lane, n - 2) : leg.lane;
+        : e.turn === 'right' || e.turn === 'uturn' || e.turn === 'back' ? n - 1 : n >= 3 ? Math.min(leg.lane, n - 2) : leg.lane;
       const fl = want;
-      const tl = e.turn === 'left' || e.turn === 'straight' ? Math.min(fl, m - 1) : Math.max(0, m - 1 - (n - 1 - fl));
+      const tl = e.turn === 'back' ? 0 : e.turn === 'left' || e.turn === 'straight' ? Math.min(fl, m - 1) : Math.max(0, m - 1 - (n - 1 - fl));
       leg.want = want;
       if (leg !== a.legs[0]) { leg.lane = Math.min(leg.lane, n - 1); }
       const p = nav.path(leg.road, leg.dir, fl, e.road, e.dir, tl);
@@ -1269,19 +1283,66 @@ export function createTraffic(G, nav, VS) {
   }
 
   // ---------- population ----------
+  // Every road is six stretches, and every stretch has two directions. `tgt` is how many vehicles belong on
+  // each, `cnt` how many are there; `aim` and `have` are the same for whole roads by direction, or for as much of
+  // a road as lies round the viewer (band 1; band 2 is the streets after that, 0 the rest).
+  // Vehicles come in, turn off and are taken away so as to bring the two together.
+  const NR = net.roads.length, tgt = new Float32Array(NR * 12), cnt = new Float32Array(NR * 12), aim = new Float32Array(NR * 2), have = new Float32Array(NR * 2), due = new Float32Array(NR * 2), band = new Uint8Array(NR * 12), sums = new Uint8Array(NR * 12);
+  const NEAR_IN = 62; // nothing appears or disappears closer than this, even behind the viewer
+  const lacking = [], feeders = [], around = new Set(); // roads that come within reach of the viewer
+  let rays = 0;
+  function slotOf(a) {
+    const l = a.legs[0], r = l.road || l.path.to, fwd = (l.road ? l.dir : l.path.td) > 0, k = l.road ? clamp(Math.floor((a.u / l.len) * 6), 0, 5) : 0;
+    return (r.index * 6 + (fwd ? k : 5 - k)) * 2 + (fwd ? 1 : 0);
+  }
+  function ledger() {
+    cnt.fill(0); have.fill(0); due.fill(0);
+    for (const a of agents) {
+      if (a.role !== 'traffic') continue;
+      const s = slotOf(a);
+      cnt[s]++;
+      const nx = a.legs[0].road ? a.legs[2] : null;
+      if (nx) due[nx.road.index * 2 + (nx.dir > 0 ? 1 : 0)]++;
+      if (sums[s]) have[Math.floor(s / 12) * 2 + (s & 1)]++;
+    }
+  }
+  // Behind the viewer, out at the side, or with a building in between.
+  function unseen(x, z) {
+    if (Math.hypot(x - focus.cx, z - focus.cz) < NEAR_IN || Math.hypot(x - G.player.pos.x, z - G.player.pos.z) < NEAR_IN) return false;
+    if (!inView(x, z, 600, 14)) return true;
+    return rays-- > 0 && !seen(x, z, 600);
+  }
+  // Too many one way (a queue at a light, a popular turning): some of those nobody can see go, and come back where there are too few.
+  function thin(most, any) {
+    const n = agents.length, from = n ? rng.int(0, n - 1) : 0;
+    for (let i = 0; i < n && most > 0; i++) {
+      const a = agents[(from + i) % agents.length];
+      if (!a || a.role !== 'traffic' || a.dead) continue;
+      const s = slotOf(a);
+      const w = Math.floor(s / 12) * 2 + (s & 1);
+      const far = !any && !band[s], full = have[w] > aim[w] * 1.2 + 0.6 || (sums[s] && have[w] > have[w ^ 1] * 1.3 + 0.8);
+      if (far && !(full && aim[w] > 0 && around.has(w >> 1))) continue; // further off only what is on its way into a queue here
+      if (!(cnt[s] > tgt[s] * 1.3 + 0.9 || (full && (sums[s] || far))) || !(any || unseen(a.x, a.z) || Math.hypot(a.x - focus.x, a.z - focus.z) > 300)) continue;
+      cnt[s]--; if (sums[s]) have[w]--; most--; stats.thinned = (stats.thinned || 0) + 1;
+      removeAgent(a);
+    }
+  }
   function spawnRandom(rMin, rMax, allowVisible, set = pieces, sum = pieceSum, mustSee = false) {
-    for (let tries = 0; tries < 14; tries++) {
+    for (let tries = 0; tries < 22; tries++) {
       let pick = rng.next() * sum, k = 0;
       while (k < set.length - 1 && pick > set[k].w) { pick -= set[k].w; k++; }
       const road = set[k]?.road;
       if (!road) return null;
       const len = road.sB - road.sA;
-      if (len < 24) continue;
-      const u = clamp((len * (set[k].i + rng.next())) / 6, 6, len - 10), dir = rng.sign(), lane = rng.int(0, road.lanes - 1);
+      if (len < 24 || (set[k].way !== undefined && set[k].i * set[k].way > (set[k].way > 0 ? 4 : -1))) continue;
+      const at = (road.index * 6 + set[k].i) * 2, less = have[road.index * 2] - have[road.index * 2 + 1] || cnt[at] - cnt[at + 1];
+      const u0 = rng.next(), dir = set[k].way ?? (less < 0 ? -1  : less > 0 ? 1 : rng.sign()), lane = rng.int(0, road.lanes - 1), slot = at + (dir > 0 ? 1 : 0);
+      if (cnt[slot] + rng.next() - (set[k].way === undefined ? 0 : 1.5) > tgt[slot] * (mustSee ? 1.6 : 1.1) + 0.35 || (!allowVisible && set[k].way === undefined && have[road.index * 2 + (dir > 0 ? 1 : 0)] > aim[road.index * 2 + (dir > 0 ? 1 : 0)] * 1.2 + 1)) continue;
+      const s6 = (len * (set[k].i + u0)) / 6, u = clamp(dir > 0 ? s6 : len - s6, 6, len - 10);
       net.lane(road, dir, lane, dir > 0 ? road.sA + u : road.sB - u, sp);
       const d = Math.hypot(sp.x - focus.x, sp.z - focus.z);
       if (d < rMin || d > (road.kind === 'avenue' ? R_FAR : rMax)) continue;
-      if (!allowVisible && d < (road.kind === 'avenue' ? 420 : 265) && visible(sp.x, sp.z)) continue;
+      if (!allowVisible && d < (road.kind === 'avenue' ? 420 : 265) && !unseen(sp.x, sp.z)) continue;
       if (Math.hypot(sp.x - G.player.pos.x, sp.z - G.player.pos.z) < 13 || Math.hypot(sp.x - focus.cx, sp.z - focus.cz) < 11) continue;
       if (mustSee && !seen(sp.x, sp.z)) continue;
       const list = lists[road.index * 2 + (dir > 0 ? 1 : 0)], y = laneY(road, lane);
@@ -1292,9 +1353,9 @@ export function createTraffic(G, nav, VS) {
       for (const b of list) if (Math.abs(b.y - y) < 2.2 && Math.abs(b.u - u) < b.hz + hz + 4) { ok = false; break; }
       if (ok) for (const o of G.vehicles) if (Math.hypot(o.pos.x - sp.x, o.pos.z - sp.z) < o.radius + hz + 2) { ok = false; break; }
       if (!ok) continue;
-      const a = makeAgent(type, road, dir, lane, u);
+      const a = makeAgent(type, road, dir, lane, u, { bound: set[k].to });
       a.v = target(a, road) * 0.6; a.vt = a.v;
-      list.push(a);
+      list.push(a); cnt[slot]++; if (sums[slot]) have[road.index * 2 + (dir > 0 ? 1 : 0)]++;
       return a;
     }
     return null;
@@ -1365,7 +1426,7 @@ export function createTraffic(G, nav, VS) {
   }
 
   // How many vehicles the streets around here can hold and still flow.
-  let holds = 200, pieceSum = 0;
+  let holds = 200, pieceSum = 0, wanted = 100;
   const inFrame = () => { let n = 0; for (const a of agents) if (a.role === 'traffic' && seen(a.x, a.z)) n++; return n; };
   const pieces = []; // sixths of roads in range, weighted by lane metres
   function measure() {
@@ -1374,17 +1435,35 @@ export function createTraffic(G, nav, VS) {
       const p = r.pts[Math.floor(((i + 0.5) / 6) * r.pts.length)], d = Math.hypot(p.x - focus.x, p.z - focus.z), wide = r.kind === 'avenue';
       if (d > (wide ? R_FAR : R_OUT)) continue;
       let w = ((r.sB - r.sA) / 6) * r.lanes * 2 * (wide ? (d > R_OUT ? 0.9 : 2.1) : r.kind === 'lane' ? 0.7 : 1) * (d < 170 ? 1.8 : 1);
-      if (net.nodes.get(r.a).kind === 'roundabout' && i < 2 || net.nodes.get(r.b).kind === 'roundabout' && i > 3) w *= 0.12; // leave the circles room to turn
-      pieces.push({ road: r, i, w }); pieceSum += w;
+      let ring = false;
+      if (net.nodes.get(r.a).kind === 'roundabout' && i < 2 || net.nodes.get(r.b).kind === 'roundabout' && i > 3) { w *= 0.12; ring = true; } // leave the circles room to turn
+      if (narrows.has(r)) w *= 0.55; // four lanes that end in one carry less, or they only queue
+      pieces.push({ road: r, i, w, d, ring }); pieceSum += w;
     }
     holds = clamp(pieceSum / 58, 130, 310);
+    const hf = hourFactor(), late = clamp((0.62 - hf) / 0.3, 0, 1), all = holds * hf * clamp(hf / 0.6, 0.45, 1);
+    tgt.fill(0); aim.fill(0); band.fill(0); sums.fill(0); wanted = 0;
+    around.clear();
+    for (const p of pieces) if (p.d < 165) around.add(p.road.index);
+    for (const p of pieces) {
+      const r = p.road, len = (r.sB - r.sA) / 600, main = r.lanes > 1;
+      let q = (all * p.w) / (2 * pieceSum);
+      if (late) q *= p.d < 210 ? 1 : 1 - 0.7 * late; // what is left of the traffic by night is where the viewer is
+      if (p.d < 230 && !p.ring) q = Math.max(q, len * (main ? 3.6 - 1.2 * late : 2.2 - 1.1 * late)); // never a dead street
+      const at = (r.index * 6 + p.i) * 2;
+      tgt[at] = tgt[at + 1] = q; wanted += 2 * q;
+      band[at] = band[at + 1] = p.d < 165 ? 1 : p.d < 250 ? 2 : 0;
+      if (p.d < 165 || !around.has(r.index)) { sums[at] = sums[at + 1] = 1; aim[r.index * 2] += q; aim[r.index * 2 + 1] += q; }
+    }
     for (const n of net.nodes.values()) if (n.kind === 'roundabout' && Math.hypot(n.x - focus.x, n.z - focus.z) < 110) { holds *= 0.75; break; } // a circle passes fewer cars than a signal
   }
-  function populate(all) {
+  function populate(all, cut = false) {
     if (all || stepN % 120 === 1) measure();
-    const hf = hourFactor(), quiet = clamp(hf / 0.6, 0.45, 1); // the small hours stay empty
-    const want = Math.round(holds * density * hf * quiet * EMPTY[T.chase]); // and a manhunt keeps people off the roads
+    const hf = hourFactor();
+    const want = Math.round(wanted * density * EMPTY[T.chase]); // a manhunt keeps people off the roads
+    ledger();
     if (all) {
+      if (cut) thin(400, true); // somewhere else altogether: nobody saw what was here
       const vp = []; let vs = 0;
       for (const p of pieces) { const q = p.road.pts[Math.floor(((p.i + 0.5) / 6) * p.road.pts.length)]; if (inView(q.x, q.z, 230, 25)) { vp.push(p); vs += p.w; } }
       const fill = Math.round(VIEW_FILL * density * Math.min(1.15, hourFactor()));
@@ -1410,8 +1489,37 @@ export function createTraffic(G, nav, VS) {
       }
     }
     if (agents.length > want + 8) {
-      for (const a of agents) if (!a.veh && a.role === 'traffic' && !visible(a.x, a.z)) { removeAgent(a); break; }
-    } else for (let i = 0; i < 4 && agents.length < want; i++) spawnRandom(R_SPAWN, R_OUT, false);
+      for (const a of agents) if (!a.veh && a.role === 'traffic' && !visible(a.x, a.z)) { const l = a.legs[0], w = (l.road || l.path.to).index * 2 + ((l.road ? l.dir : l.path.td) > 0 ? 1 : 0); if (have[w] < aim[w]) continue; removeAgent(a); break; }
+    }
+    rays = 5;
+    if (T.chase < 3) {
+      thin(1, false);
+      for (let i = Math.floor(stepN / 12) % 12; i < agents.length; i += 12) { // the way ahead has filled up since they chose it: another turning
+        const a = agents[i], l = a.legs[0], nx = a.legs[2], w = l.road && nx ? nx.road.index * 2 + (nx.dir > 0 ? 1 : 0) : -1;
+        if (w >= 0 && a.role === 'traffic' && !a.grant && !a.goal && l.len - a.u > 45 && ((aim[w] > 0 && have[w] > aim[w] * 1.3 + 1) || (have[w] > aim[w] * 0.6 && net.exits(nav.endNode(l.road, l.dir).id, l.road).some((e) => { const q = e.road.index * 2 + (e.dir > 0 ? 1 : 0); return aim[q] > 0.8 && have[q] + due[q] < aim[q] * 0.5 && e.road.lanes * 2 >= l.road.lanes; })))) replan(a);
+      }
+    }
+    rays = 8;
+    lacking.length = 0; let ls = 0, fs = 0;
+    feeders.length = 0; // first the streets round the viewer that are short of traffic one way
+    if (T.chase < 3) for (const p of pieces) if (p.d < 165) {
+      const w = p.road.index * 2, lo = Math.min(have[w], have[w + 1]) + 0.3, f = Math.min(lo / (aim[w] + 0.3), lo / (Math.max(have[w], have[w + 1]) + 0.3) + 0.1);
+      if (f < 0.75) {
+        const q = { road: p.road, i: p.i, w: (1 - f) * (1 - f) }; lacking.push(q); ls += q.w;
+        if (feeders.done === p.road) continue;
+        feeders.done = p.road;
+        for (const dir of [1, -1]) { // and those that lead into them: whoever starts out there turns in here
+          const to = w + (dir > 0 ? 1 : 0);
+          if (have[to] > aim[to] * 0.75) continue;
+          for (const l of net.nodes.get(dir > 0 ? p.road.a : p.road.b).links) if (l.road !== p.road) for (let i = 0; i < 6; i++) {
+            const g = { road: l.road, i, way: l.end === 'b' ? 1 : -1, to, w: q.w * l.road.lanes }; feeders.push(g); fs += g.w;
+          }
+        }
+      }
+    }
+    for (let i = 0; i < 2 && ls > 0 && agents.length < want * 1.05 + 12; i++) spawnRandom(NEAR_IN, R_OUT, false, lacking, ls);
+    if (fs > 0 && agents.length < want * 1.05 + 12) spawnRandom(NEAR_IN, R_OUT, false, feeders, fs);
+    for (let i = 0; i < 3 && agents.length < want; i++) spawnRandom(NEAR_IN, R_OUT, false);
   }
 
   // ---------- parked vehicles ----------
@@ -1624,7 +1732,7 @@ export function createTraffic(G, nav, VS) {
     if (!populated || Math.hypot(focus.x - lastFx, focus.z - lastFz) > 40) { // first step, a teleport or a camera cut
       if (populated) for (const a of [...agents]) if (a.role === 'traffic' && Math.hypot(a.x - focus.x, a.z - focus.z) > 230) removeAgent(a);
       rebuildLists();
-      populate(true);
+      populate(true, !populated || Math.hypot(focus.x - lastFx, focus.z - lastFz) > 120);
       for (let i = 0; i < 8; i++) manageParked();
       populated = true;
     }

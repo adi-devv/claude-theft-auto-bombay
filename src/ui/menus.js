@@ -107,19 +107,12 @@ export function createMenus(G, root, map, hud) {
   pause.addEventListener('input', (e) => { const k = e.target.dataset?.set; if (k) { settings[k] = +e.target.value; applySettings(); } });
 
   // ---------- map ----------
-  full.innerHTML = `<div class="bg"></div><canvas class="fullmap"></canvas><div class="legend"><h2>South Bombay</h2>${[
-    ['mission', 'Story mission'], ['objective', 'Mission step'], ['chase', 'Moving target'], ['target', 'Vehicle or person'], ['checkpoint', 'Next race flag'], ['cab', 'Free taxi: carry fares'], ['fare', 'Passenger'], ['door', 'Building to enter'], ['race', 'Street race'], ['food', 'Food and chai'], ['vadapav', 'Vada pav, ₹20'], ['boat', 'Boat job'], ['dabba', 'Tiffin round'], ['sights', 'Sightseeing fare'], ['ferry', 'Harbour launch'], ['arms', 'Umbrella shop'], ['garage', 'Garage'], ['station', 'Local trains, ₹10'], ['hospital', 'Hospital'], ['police', 'Police station'], ['waypoint', 'Your pin or route'],
-  ].map(([k, n]) => `<div><img alt="" src="${map.iconUrl(k)}">${n}</div>`).join('')}</div><div class="keys"><kbd>Click</kbd>set or clear a waypoint<kbd>Drag</kbd>move<kbd>Wheel</kbd>zoom<kbd>M</kbd>close</div>`;
+  full.innerHTML = `<div class="bg"></div><canvas class="fullmap"></canvas><div class="legend"></div><div class="keys"><kbd>Click</kbd>set or lift a pin<kbd>Drag</kbd>move<kbd>Wheel</kbd>zoom<kbd>M</kbd>close</div>`;
   const cv = full.querySelector('canvas');
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
   const size = () => { const r = dpr(); cv.width = Math.round(root.clientWidth * r); cv.height = Math.round(root.clientHeight * r); };
-  function fitMap() { size(); map.fit(cv.width, cv.height); }
-  function limit() {
-    const v = map.view, hw = cv.width / 2 / v.zoom, hh = cv.height / 2 / v.zoom;
-    v.zoom = Math.min(3.5 * dpr(), Math.max(Math.min(cv.width / 1700, cv.height / 1880), v.zoom));
-    const cl = (x, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, x)));
-    v.x = cl(v.x, -860 + hw * 0.5, 520 - hw * 0.5); v.z = cl(v.z, -1040 + hh * 0.8, 830 - hh * 0.8);
-  }
+  function fitMap() { size(); map.fit(cv.width, cv.height); full.querySelector('.legend').innerHTML = `<h2>South Bombay</h2>${map.legend().map(([k, n, goal]) => `<div><img alt="" src="${map.iconUrl(k, goal)}">${n}</div>`).join('')}`; }
+  const limit = () => map.limit(cv.width, cv.height, 3.5 * dpr());
   function drawMap() { map.updateGps(); map.drawFull(cv.getContext('2d'), cv.width, cv.height, parseFloat(getComputedStyle(root).fontSize) * dpr()); }
   let drag = null;
   cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
@@ -129,7 +122,7 @@ export function createMenus(G, root, map, hud) {
       const w = map.toWorld(e.clientX * dpr(), e.clientY * dpr()), cur = map.gps.waypoint;
       const [sx, sy] = cur ? map.toScreen(cur.x, cur.z) : [-1e4, 0];
       if (cur && Math.hypot(sx - e.clientX * dpr(), sy - e.clientY * dpr()) < 22) map.setWaypoint(null);
-      else { const n = G.world.roadnet.nearest(w.x, w.z, 120); map.setWaypoint(n ? { x: n.x, z: n.z } : null); }
+      else { const n = G.world.roadnet.nearest(w.x, w.z, 260); map.setWaypoint(n ? { x: n.x, z: n.z } : null); }
       click(); drawMap();
     }
     drag = null;
@@ -195,7 +188,7 @@ export function createMenus(G, root, map, hud) {
   });
   // Esc leaves pointer lock before the page sees the key: treat that as "pause".
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !ourRelease && !open && document.hasFocus() && !G.debugCam) show('pause'); });
-  window.addEventListener('resize', () => { if (open === 'map') { size(); limit(); drawMap(); } });
+  window.addEventListener('resize', () => { if (open === 'map') { fitMap(); drawMap(); } });
 
   const api = {
     settings, applySettings, get open() { return open; }, get tab() { return tab; }, show, close, openShop, openTitle, act, buy, drawMap, sceneUrl, started: false, lastLink: null, cv,

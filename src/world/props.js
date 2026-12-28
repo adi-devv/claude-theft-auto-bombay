@@ -1,5 +1,6 @@
 // Street furniture, trees, signals and signboards. Everything is instanced; the CPU keeps only
 // the instances near the camera in each buffer.
+import { hillY } from './mapdata.js';
 import * as THREE from 'three';
 import { propMaterial, foliageMaterial, signMaterial } from './materials.js';
 import { PG } from './pg.js';
@@ -128,7 +129,7 @@ function tuft(R) {
 // ---------- instance pools with camera-distance compaction ----------
 class Pool {
   constructor(group, name, geo, mat, max, { shadow = true, color = false, attr = null, far = null, lodR = 0 } = {}) { Object.assign(this, { name, geo, mat, max, shadow, group, attr, color, far, lodR, list: [] }); }
-  add(x, y, z, heading = 0, s = 1, extra = null) { this.list.push({ x, y, z, heading, s, extra }); return this.list.length - 1; }
+  add(x, y, z, heading = 0, s = 1, extra = null) { this.list.push({ x, y: x < -765 ? y + hillY(x, z) : y, z, heading, s, extra }); return this.list.length - 1; }
   finish() {
     const n = this.list.length; this.n = n; if (!n) return;
     this.m = new Float32Array(n * 16); this.xz = new Float32Array(n * 2); const e = new THREE.Euler(), q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), p = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -210,6 +211,8 @@ export function createProps(G, F, group, out) {
   function build() {
     // The fountain, the horse, the Tilak statue and the station front keep their foreground.
     for (const [x, z, r] of [[32, 410, 4], [-302, -106, 9], [-316, -106, 9], [-288, -106, 9], ...(out.statue ? [[out.statue[0], out.statue[1], 9]] : []), ...CLEAR.slice(3).map((c) => [c[0], c[1], 7])]) for (let a = -r; a <= r; a += 4) for (let b = -r; b <= r; b += 4) take(x + a, z + b, 3);
+    // No tree, lamp or cart in front of a mansion's gateway.
+    for (const e of map.ESTATES) { const ux = (e.gate.x - e.drive.x) / 8, uz = (e.gate.z - e.drive.z) / 8; for (let o = -6; o <= 6; o += 2) for (const d of [1, 4]) take(e.gate.x + ux * d - uz * o, e.gate.z + uz * d + ux * o, 1.6); }
     // ---- signals first: they own their corners ----
     for (const nd of roadnet.nodes.values()) {
       if (nd.kind !== 'signal' || nd.phases.length < 2) continue;
@@ -311,6 +314,7 @@ export function createProps(G, F, group, out) {
     { const nd = roadnet.nodes.get('regal'), r = nd.island; for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.26, x = nd.x + Math.sin(a) * (r - 2.6), z = nd.z + Math.cos(a) * (r - 2.6); if (clash(x, z, 0.4)) continue; const ids = [['planter', pools.planter.add(x, 0.12, z, -a, [0.62, 1, 1])]]; for (const o of [-0.6, 0.6]) ids.push(['shrub', pools.shrub.add(x + Math.cos(a) * o, 0.5, z - Math.sin(a) * o, i + o, 0.75)]); colliders.addBox(x, z, 1.05, 0.5, -a, { y1: 0.9, tag: 'planter', low: true, breakable: true, ref: loose(...ids) }); } }
     for (const l of out.jettyLamps) { lamps.push({ x: l.x, z: l.z, c: 0xffdca4, p: 0.8, y: 3.2 }); glow(l.x, 3.25, l.z, 0xffdca4, 1.0, 0.9); }
     const bol = (x, z) => { if (!clash(x, z, 0.3)) { pools.bollard.add(x, 0.15, z, 0); post(x, z, 0.1, 0.86, 'bollard', { low: true }); } };
+    for (const [x, z] of out.bollards) { pools.bollard.add(x, 0.13, z, 0); post(x, z, 0.12, 0.9, 'bollard', { low: true }); take(x, z, 0.3); }
     for (let z = 496; z < 562; z += 1.9) { const e = roadnet.nearest(164, z, 40); if (e?.road.seaSide) { const p = roadnet.offsetPoint(e.road, e.s, -(e.road.half + 0.6)); if (F.roadDist(p.x, p.z) > 0.2) bol(p.x, p.z); } }
     for (const nd of roadnet.nodes.values()) if (nd.kind === 'roundabout') for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283; bol(nd.x + Math.sin(a) * (nd.island - 0.35), nd.z + Math.cos(a) * (nd.island - 0.35)); }
     for (let i = 0; i < 8; i++) { const R = G.rng.at('umb', i, 0), x = 180 + R.range(0, 34), z = 492 + R.range(0, 18); if (!clash(x, z, 1.4) && !colliders.blocked?.(x, z, 1)) { pools.umbrella.add(x, 0.15, z, i); take(x, z, 1.3); } }
@@ -321,7 +325,7 @@ export function createProps(G, F, group, out) {
       for (const side of [-1, 1]) for (let s = r.sA + 16; s < r.sB - 16; s += 6.4) { if (!R.chance(0.3)) continue; const foot = side < 0 ? r.footL : r.footR, p = roadnet.offsetPoint(r, s, side * (r.half + foot + 3.6)), z = F.zoneAt(p.x, p.z); if ((z && z.surface !== 'plaza') || F.outerDist(p.x, p.z) < 1.4 || !map.isLand(p.x, p.z) || clash(p.x, p.z, 1.6) || colliders.blocked?.(p.x, p.z, 2.4)) continue; const rl = F.railAt(p.x, p.z); if ((rl && rl.d < rl.half + 3) || F.inKeep(p.x, p.z) || Math.hypot(p.x + 262, p.z + 26) < 48) continue; spawnPoints.parking.push({ x: p.x, z: p.z, heading: p.heading + (side < 0 ? 0 : Math.PI) }); take(p.x, p.z, 2.6); }
     }
     // Forecourts take a few more, nose out.
-    for (const [x0, z0, dx, dz, n, h] of [[-420, 292, 3.1, 0, 14, 0], [-340, 292, 3.1, 0, 12, 0], [252, 90, 0, 3.2, 16, -1.57], [292, 90, 0, 3.2, 16, 1.57], [-420, -262, 3.1, 0, 10, 3.14]]) for (let i = 0; i < n; i++) { const x = x0 + dx * i, z = z0 + dz * i; if (F.outerDist(x, z) > 2.6 && map.isLand(x, z) && !colliders.blocked?.(x, z, 1.9) && !clash(x, z, 1.4)) { spawnPoints.parking.push({ x, z, heading: h }); take(x, z, 1.4); } }
+    for (const [x0, z0, dx, dz, n, h] of [[-420, 292, 3.1, 0, 14, 0], [-340, 292, 3.1, 0, 12, 0], [252, 90, 0, 3.2, 16, -1.57], [292, 90, 0, 3.2, 16, 1.57], [-402, -628, 3.1, 0, 8, 0], [-372, -592, 3.1, 0, 8, 0], [-348, -550, 3.1, 0, 8, 0], [-330, -508, 3.1, 0, 8, 0]]) for (let i = 0; i < n; i++) { const x = x0 + dx * i, z = z0 + dz * i; if (F.outerDist(x, z) > 2.6 && map.isLand(x, z) && !colliders.blocked?.(x, z, 1.9) && !clash(x, z, 1.4)) { spawnPoints.parking.push({ x, z, heading: h }); take(x, z, 1.4); } }
 
     // Railings keep the crowd on the footpath at the corners of the busiest junctions.
     for (const id of ['cst', 'mk_churchgate', 'crawford', 'metro', 'regal', 'flora']) { const nd = roadnet.nodes.get(id); for (const l of nd.links) { const r = l.road, d = l.end === 'b' ? -1 : 1, s0 = d > 0 ? r.sA + 10.5 : r.sB - 10.5; for (const side of [-1, 1]) for (let i = 0; i < 6; i++) { const p = roadnet.offsetPoint(r, s0 + d * i * 3, side * (r.half + 0.46)); if (F.roadDist(p.x, p.z) < 0.25 || clash(p.x, p.z, 0.2) || colliders.blocked?.(p.x, p.z, 0.25)) continue; const h = p.heading + Math.PI / 2, gid = pools.railing.add(p.x, 0.15, p.z, h); colliders.addBox(p.x, p.z, 1.5, 0.06, h, { y1: 1.1, tag: 'railing', low: true, breakable: true, ref: loose(['railing', gid]) }); } } }

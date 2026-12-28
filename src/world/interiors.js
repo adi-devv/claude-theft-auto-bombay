@@ -6,9 +6,10 @@ import LIBRARY from './rooms-library.js';
 import MUSEUM from './rooms-museum.js';
 import AQUARIUM from './rooms-aquarium.js';
 import { METRO, entranceSigns } from './rooms-metro.js';
+import PRIVATE from './rooms-private.js';
 import { roomMaterial } from './room-kit.js';
 
-const ROOMS = [CAFE_ROOM, LIBRARY, MUSEUM, AQUARIUM, ...METRO]; // `share`: rooms that are one place under several names
+const ROOMS = [CAFE_ROOM, LIBRARY, MUSEUM, AQUARIUM, ...METRO, ...PRIVATE]; // `share`: rooms that are one place under several names
 const FAR = 4000, GAP = 220, REACH = 2.1, OFF = FAR - GAP / 2;
 
 export function createInteriors(G, nearGeo) {
@@ -31,13 +32,13 @@ export function createInteriors(G, nearGeo) {
 
   function place() { // before the street's detail is built, once every collider is in
     ROOMS.forEach((r, i) => {
-      r.at = r.share ? ROOMS.findIndex((q) => q.share === r.share) : i; const d = r.site ? r.site(G) : door(r.door); if (!d) { console.warn(`interiors: no door for ${r.id}`); return; }
+      r.at = r.share ? ROOMS.findIndex((q) => q.share === r.share) : i; if (r.private) return; const d = r.site ? r.site(G) : door(r.door); if (!d) { console.warn(`interiors: no door for ${r.id}`); return; }
       api.list.push({ id: r.id, name: r.name, kind: r.kind, door: { x: +d.x.toFixed(2), z: +d.z.toFixed(2), heading: +d.heading.toFixed(4) } });
       r.front?.(nearGeo(d.wx, d.wz).at(d.wx, W.groundY(d.x, d.z), d.wz, d.heading).flood(0)); // merged into the street's own mesh
     });
   }
   function open() { // after the city has settled its ground
-    const gy = W.groundY, sf = W.surface; W.groundY = (x, z) => (x > OFF ? 0 : gy(x, z)); W.surface = (x, z) => (x > OFF ? 'plaza' : sf(x, z));
+    const gy = W.groundY, sf = W.surface; W.groundY = (x, z) => (x > OFF ? cur?.def.rise?.(x, z) ?? 0 : gy(x, z)); W.surface = (x, z) => (x > OFF ? 'plaza' : sf(x, z));
     veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;background:#050403;opacity:0;pointer-events:none;z-index:40;display:none'; document.body.appendChild(veil);
     entranceSigns(G); W.interiors = api; const q = new URLSearchParams(location.search).get('inside'); if (q && api.list.some((l) => l.id === q)) start = q;
   }

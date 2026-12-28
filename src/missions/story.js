@@ -6,6 +6,7 @@
 //   Tuli Khemka           property shark who wants the café flattened
 // The jobs after the fifth are in story2.js; everybody's card is in cast.js. Owner: PLAY.
 import { buildChapterTwo } from './story2.js';
+import { buildChapterThree } from './story3.js';
 import { createStages } from './engine.js';
 
 const F = 'Firoza', B = 'Bosco', N = 'Nalini', K = 'Kabir', T = 'Khemka';
@@ -220,7 +221,7 @@ export function buildStory(kit) {
       S.talk({
         name: 'Sparrow', keep: 'sparrow', key: 'm2.sparrow', lax: true, at: (c) => ({ x: c.data.sparrow?.pos.x ?? c.data.car.pos.x, z: c.data.sparrow?.pos.z ?? c.data.car.pos.z }),
         lines: [['Sparrow', 'Stitch! Stitch! Okay, I surrender to your terrible fitness.'], [K, 'The lease.'], ['Sparrow', 'He pays me two thousand a week. You pay me with what?']],
-        choice: { prompt: 'Sparrow has the lease', options: [{ id: 'pay', text: 'Pay him ₹1,500 to change sides' }, { id: 'threat', text: 'Threaten to tell his mother' }, { id: 'free', text: 'Take it and let him run' }] },
+        choice: { prompt: 'Sparrow has the lease', options: [{ id: 'free', text: 'Take it and let him run' }, { id: 'pay', text: 'Pay him ₹1,500 to change sides' }, { id: 'threat', text: 'Threaten to tell his mother' }] },
         then(c, id) {
           c.toast('Got the lease', 'good');
           if (id === 'pay') c.G.combat?.money?.(-Math.min(1500, c.player.cash), 'bribe');
@@ -567,5 +568,5 @@ export function buildStory(kit) {
     }])),
   };
 
-  return [m1, m2, m3, m4, m5, ...buildChapterTwo({ kit, cafe, home, pursuit, wrecked: wreckedOrGone, S, by })];
+  return [m1, m2, m3, m4, m5, ...buildChapterTwo({ kit, cafe, home, pursuit, wrecked: wreckedOrGone, S, by }), ...buildChapterThree({ G: kit.G, kit, home, pursuit, wrecked: wreckedOrGone, S, by })];
 }

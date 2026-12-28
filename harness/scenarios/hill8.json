@@ -35,6 +35,14 @@
     {
      "assert": "__hill.r.slots.length<200",
      "msg": "almost no slot off a street that a car can wedge into"
+    },
+    {
+     "eval": "(()=>{const P=__game.G.world.spawnPoints.parking,near=(p)=>{for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)if(__hill.r.seenAt(p.x+a,p.z+b))return true;return false},shut=P.filter(p=>p.x>-700&&!near(p));__hill.park={n:P.length,shut:shut.length,at:shut.slice(0,40).map(p=>[Math.round(p.x),Math.round(p.z)])};return __hill.park})()",
+     "as": "parking"
+    },
+    {
+     "assert": "__hill.park.n>50&&__hill.park.shut===0",
+     "msg": "over fifty parking bays, every one with a way out to the street"
     }
    ]
   },
@@ -334,7 +342,7 @@
     "pos": "malabar-hill",
     "time": 11,
     "weather": "clear",
-    "cam": "-1130.0,20,-993.6,187.79999999999995,26,78"
+    "cam": "-1132.3,19,-976.7,187.79999999999995,30,84"
    },
    "steps": [
     {
@@ -358,7 +366,7 @@
     "pos": "malabar-hill",
     "time": 21.5,
     "weather": "clear",
-    "cam": "-1130.0,20,-993.6,187.79999999999995,26,78"
+    "cam": "-1132.3,19,-976.7,187.79999999999995,30,84"
    },
    "steps": [
     {

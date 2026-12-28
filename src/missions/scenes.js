@@ -27,6 +27,13 @@ const LOOKS = {
   Savitri: { seed: 1367, outfit: 'sari', palette: { top: 0xc8452e, bottom: 0x127a72, accent: 0xe7c65a, skin: 0x7d4f34, hair: 0x15100d } },
   Shroff: { seed: 1571, outfit: 'office', palette: { top: 0xefeae0, bottom: 0xd8d0c0, skin: 0xc49470, hair: 0x2a2320 } },
   'Inspector Kamat': { seed: 1787, outfit: 'policeW', role: 'cop' },
+  Pinky: { seed: 1901, outfit: 'salwar', palette: { top: 0xd0337a, bottom: 0x2a2440, accent: 0xf2c14e, skin: 0xb27a55, hair: 0x120d0b } },
+  Dadi: { seed: 2017, outfit: 'sariB', palette: { top: 0x8c1f2f, bottom: 0xe9dcc0, accent: 0xe0b04a, skin: 0xa9754f, hair: 0xd8d4cc } },
+  'Mahesh Uncle': { seed: 2129, outfit: 'officeB', palette: { top: 0x3b2a5e, bottom: 0xe6dcc6, skin: 0xa87048, hair: 0x1a1512 }, build: { height: 0.98, width: 1.12 } },
+  Sparrow: { seed: 2237, outfit: 'shirtOld', palette: { top: 0x23282c, bottom: 0x1c1f24, skin: 0x7f5236, hair: 0x100c0a }, build: { height: 0.96, width: 0.92 } },
+  Colonel: { seed: 2341, outfit: 'shirtBald', palette: { top: 0x9fb4c8, bottom: 0x9fb4c8, skin: 0xb98a68, hair: 0xe6e2da } },
+  Ira: { seed: 2459, outfit: 'salwar', palette: { top: 0x14504f, bottom: 0x101a1c, accent: 0xcfd8d2, skin: 0xb98a66, hair: 0x0f0c0b } },
+  Rajvansh: { seed: 2579, outfit: 'office', palette: { top: 0x17191d, bottom: 0x17191d, skin: 0xb48560, hair: 0x6d6862 }, build: { height: 1.03, width: 1.02 } },
 };
 const ACT = { point: 'point', shrug: 'shrug', laugh: 'laugh', angry: 'scold', handover: 'give', 'look-around': 'lookAround' };
 const CLIP = { phone: 'phone', lean: 'lean' };

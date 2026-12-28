@@ -3,6 +3,7 @@
 // available, on a ghost it moves itself. Owner: PLAY.
 import * as THREE from 'three';
 import { wrapAngle, headingOf } from '../world/roadnet.js';
+import { extendAutopilot } from './driver3.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -202,15 +203,17 @@ export function installAutopilot(G, H) {
   const net = (p) => { const n = G.world.roadnet.nearest(p.x, p.z, 200); return { x: n.x, z: n.z }; };
   for (const id of ['m1_delivery', 'm2_chase', 'm3_tail', 'm4_heist', 'm5_finale', 'm6_maproom', 'm7_ice']) H.driven[id] = play;
 
+  extendAutopilot({ G, H, onFoot, wheels, walkTo, spot, play, ctx, wrapAngle }); // Malabar Hill
+
   // The same stages with the player put in place: quick, and blind to traffic.
-  const put = () => { const m = spot(); if (m && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) > 1) H.at(m.x, m.z, P.heading); };
+  const put = () => { const m = spot(); if (m && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) > 2) H.at(m.x, m.z, P.heading); };
   const pull = (a) => { I.inject(a, true); H.s(2); I.inject(a, false); };
   const quick = {
     talk() { put(); H.s(2); if (ctx()?.auto.ok) pull('interact'); }, walk: put, combo: put, footchase: put,
     hold() { put(); I.inject('interact', true); }, search() { put(); I.inject('interact', true); },
     timing() { put(); if (ctx().auto.ok) pull('interact'); }, bid() { quick.timing(); },
     sneak() { put(); },
-    bearing() { put(); const t = ctx().auto.look; I.injectLook(clamp((wrapAngle(Math.atan2(t.x - P.pos.x, -(t.z - P.pos.z)) - H.camYaw()) / 0.0023) * 0.3, -300, 300), 0); I.inject('interact', true); },
+    bearing() { put(); const t = ctx().auto.look; I.injectLook(clamp((wrapAngle(Math.atan2(t.x - P.pos.x, -(t.z - P.pos.z)) - H.camYaw()) / 0.0023) * 0.8, -400, 400), 0); I.inject('interact', true); },
     escort() { const q = ctx().data.k.q, v = ride(); if (P.vehicle !== v) H.enter(v); if (q) H.at(q.pos.x + 3, q.pos.z + 3); },
     escape() { H.enter(ctx().data.car); },
     board() { const v = ride(); if (v && P.vehicle !== v) { H.leave(); H.enter(v); } },
@@ -222,6 +225,7 @@ export function installAutopilot(G, H) {
     drive() { if (!P.vehicle) { const v = ride(); if (v) H.enter(v); } put(); },
   };
   const FOOT = new Set(['talk', 'walk', 'combo', 'footchase', 'hold', 'search', 'timing', 'bid', 'sneak', 'bearing']);
+  H.onFoot = () => FOOT.has(st()?.kind);
   H.auto.upTo = (n) => H.auto.rest(n);
   H.auto.rest = (stop = Infinity) => {
     H.seen = []; I.inject('interact', false);

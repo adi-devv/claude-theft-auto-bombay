@@ -175,5 +175,12 @@ export function buildHill(G, F, geo, tower, out) {
     if (!map.pointInPoly(x, z, zone.poly) || inLot(x, z, 1.6) || F.outerDist(x, z) < 2.2 || map.hillY(x, z) < 2 || (x > -1000 && z > -975 && u < 0.7)) continue;
     out.yardTrees.push([x, z, s, u < 0.45 ? 'rain' : u < 0.75 ? 'neem' : 'palm']);
   }
+  // The bank above the shore is thick with scrub: part of the hill's own mesh, so the slope reads green from across the bay.
+  const greens = ['#3f5f2b', '#4b6f33', '#36532a', '#445f2e'];
+  for (let i = 0, n = 0; i < 9000 && n < 520; i++) {
+    const x = R.range(-1328, -840), z = R.range(-1108, -731), y = map.hillY(x, z), top = map.hillY(x, -1021); if (y < 0.8 || y > top - 0.5 || z < -1052 || !map.pointInPoly(x, z, zone.poly) || inLot(x, z, 4) || F.outerDist(x, z) < 6) continue;
+    const r = R.range(2.4, 4.6), h = r * R.range(0.75, 1.1), t = R.range(0, 6); n++;
+    geo.at(x, -0.8, z, t).flood(0).mat('plain', R.pick(greens), { seed: i & 63 }).lathe(0, 0, [[r * 0.9, 0], [r, h * 0.45], [r * 0.62, h * 0.88], [0, h]], 7, 3);
+  }
   return cars;
 }

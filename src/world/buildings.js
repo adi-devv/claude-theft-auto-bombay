@@ -2,6 +2,7 @@
 // then back buildings behind them. Near detail goes to chunkGeo, plain massing to farGeo
 // (which is also the sun's shadow caster).
 
+import { RECT, CELL, NX, NZ } from './field.js';
 import { SIGN_KINDS } from './textures.js';
 import { ghostOf } from './geo.js';
 
@@ -511,6 +512,15 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
 
   // Slots a car could nose into and wedge in: any opening off the footpath narrower than 17 m that
   // is ordinary building ground is closed on the building line by a wall with shut gates.
+  // Wider plots and the edges of forecourts get bollards 1.5 m apart instead: people pass, cars do not.
+  function bollards() {
+    const { outer, buildable } = F, inner = new Uint8Array(NX * NZ), at = (n) => [RECT.x0 + (n % NX) * CELL, RECT.z0 + Math.floor(n / NX) * CELL], B = map.BOUNDS;
+    for (let n = 0; n < inner.length; n++) if (buildable[n] && outer[n] > 0.9) { const [x, z] = at(n); inner[n] = F.inKeep(x, z) ? 0 : 1; }
+    for (let n = NX + 1; n < inner.length - NX - 1; n++) {
+      if (!inner[n]) continue; let edge = false; for (const d of [-1, 1, -NX, NX, -NX - 1, -NX + 1, NX - 1, NX + 1]) { const m = n + d; if (!inner[m] && F.land[m] && (outer[m] <= 0.9 || buildable[m])) { edge = true; break; } }
+      if (!edge) continue; const [x, z] = at(n); if (x < B.minX || z < -1040 || z > B.maxZ || colliders.blocked(x, z, 0.42)) continue; out.bollards.push([x, z]);
+    }
+  }
   function seal() {
     let n = 0; const wallC = ['#c9bfa6', '#b5a88f', '#c2a98c', '#d2c8b4'];
     for (const r of roadnet.roads) for (const side of [-1, 1]) {
@@ -529,7 +539,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
         else if (from < 0) from = i;
       }
     }
-    return n;
+    bollards(); return n;
   }
 
   // Unreachable city beyond the north and south edges: massing only.

@@ -12,7 +12,7 @@ import { createSceneUI, SCENE_CSS } from './scene.js';
 export default function create(G) {
   const root = document.getElementById('ui');
   let film, say, pointer, card, cardT = 0, cardE = null, map, hud, menus, ticket, down, fade;
-  let visible = true, acc = 1, gpsT = 0, ticketT = 0, ticketOut = false, draws = 0;
+  let visible = true, acc = 1, gpsT = 0, mapT = 1, ticketT = 0, ticketOut = false, draws = 0;
   const banners = []; let lastBanner = null;
   const dir = new THREE.Vector3();
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -143,6 +143,7 @@ export default function create(G) {
       hud.fast(); pointer.frame();
       acc += frameDt;
       if (acc >= 1 / 15 || G.params.manual) { hud.draw(Math.min(acc, 0.5), mapHeading()); acc = acc >= 2 / 15 ? 0 : acc % (1 / 15); draws++; }
+      mapT += frameDt; if (mapT >= 1 / 32 || G.params.manual) { hud.mini(Math.min(mapT, 0.5), mapHeading()); mapT = 0; } // twice as often as the panels: it turns with the view
     },
     telemetry() {
       return {
