@@ -135,6 +135,7 @@ time. The title stays "SoBo Nights" unless the user picks an original one.
 | 3 | 4 | 5 | 4 | 6 | 6 | 6 | 5 | 5.1 |
 | 4 | 4 | 4 | 4 | 5 | 6 | 6 | 6 | 5.0 |
 | 5 | 3 | 4 | 3 | 5 | 5 | 5 | 4 | 4.1 |
+| 6 | 3 | 3 | 2 | 4 | 5 | 4 | 4 | 3.6 |
 
 Round 0 has no game to judge, so no critic ran.
 
@@ -148,6 +149,7 @@ Round 0 has no game to judge, so no critic ran.
 | 3 | 7 (169,078 + 343,052 + 240,698 + 213,653 + 466,834 + 299,850 + 121,367 = 1,854,532; see note) | 1 (275,453) | 2,129,985 | 5,908,881 |
 | 4 | 6 (281,711 + 317,907 + 310,342 + 125,940 + 351,903 + 285,160 = 1,672,963; VEHICLES' 125,940 probably understates it) | 1 (348,470) | 2,021,433 | 7,930,314 |
 | 5 | 6 (PEOPLE 326,867 + PLAY 545,574 + LOOK 332,026 + CITY 127,355 + VEHICLES 256,818 + LIFE 559,176 = 2,147,816; PLAY and LIFE include a second pass each, and resumed runs and CITY's figure probably understate it) | 1 (279,027) | 2,426,843 | 10,357,157 |
+| 6 | 16 (PEOPLE 251,626 + CITY 262,831 + 213,864 + 191,640 + LOOK 281,040 + PLAY 300,768 + VEHICLES 278,140 + LIFE 292,055 + 240,258 + SOUND 299,134 + TRANSIT 310,920 + CARS 254,790 + GUIDE 306,668 + ARMS 340,577 + SOCIAL 268,203 + BALANCE 293,931 = 4,386,445; ten of them built features the user asked for during the round) | 1 (290,474) | 4,676,919 | 15,034,076 |
 
 Subagent token counts are the figures each subagent run reports back. The orchestrator
 (Fable 5.2) is not a subagent; its own spend is not metered per round by any tool it can
@@ -900,3 +902,181 @@ Top 3 for round 6: (1) traffic that never gridlocks and recovers after a scare, 
 driven missions passing again; (2) night exposure, materials and vegetation; (3) the user's
 additions: lettering on iconic buildings, named characters and a longer original story with
 side missions, walk-in interiors, more radio stations.
+
+## Round 6 — the jam, lettering, story, interiors, music (27–28 Dec 2026)
+
+Brief: ARCHITECTURE.md §16. Six Opus 5.6 builders, one pass each (hard budget 230k tokens,
+no second pass), because weekly usage stood at 70% against the 80% stop. Decision: `src/ai/trains.js`
+moved to VEHICLES for this round. Decision: autorickshaws stay, at most one vehicle in eight.
+
+- PEOPLE: people 28/28 incl. `people-crowd-budget`; `combat-cover`, `combat-punch`, `busted`
+  pass. Seen: rebuilt head with forward-looking eyes (`people-faces`), separate fingers, left
+  hand wraps the rifle fore-end, cover kneels below the roofline, arrest with hands on head
+  and a constable holding the arm, looser hit and death poses. Weak: `combat-punch/contact`
+  is shot before the reaction peaks; indoor camera tested only against fake bounds; seated
+  patrons not seen seated. New: `src/player/extras.js`, clips `arrest`, `escort`; scenarios
+  `people-faces`, `people-poses`, `people-indoor`. Requests: CITY `inside.seats.y` = seat
+  top; PLAY take `contact` six frames later.
+- Tokens: PEOPLE 251,626.
+- CITY (first pass, 257,383 tokens): world 68/68. Three walk-in rooms built to the 16.2
+  contract: `cafe` (Café Daryush, door 69.6, −123.5 in the D. N. Road arcade; counter, seats),
+  `library` (Asiatic, door 266.9, 12 at the foot of the Town Hall steps; seats, one plaque),
+  `museum` (door 72.3, 300; six plaques). Scenarios cover prompt, refusal while wanted, E in,
+  walls, exit, `inside=`, noon, 3 am, storm. Rooms draw 16–28 calls, built on first entry.
+  Not done: aquarium, trees and grass, night filler windows, Flora slab, rail corridor, map
+  edges. Requests: LOOK keep indoor exposure at 1; PLAY put doors on the map; café has no
+  cashier. New: `interiors.js`, `room-kit.js`, `rooms.js`, `rooms-library.js`, `rooms-museum.js`.
+- Orchestrator: usage at 71% left room for a second CITY pass (fresh agent) on the critic's
+  defects 5 and 3 (trees, grass, night windows, Flora slab), then the aquarium.
+- LOOK (about 277,526 tokens): render 21/21, landmarks 67/67; 37 programs, 385 draw calls.
+  Seen: night exposure (no bleached road, lamps keep colour, maidan grass dark green);
+  lettering in English and Devanagari in new `src/world/lm-lettering.js` (one draw call) on
+  Town Hall/Asiatic, CST, BMC, Crawford Market, High Court, University, Gateway inscription,
+  museum, Jehangir gallery, GPO, Eros (16 `lm-*-lettering-*` shots); brighter necklace lamps
+  with light columns on the bay; brighter tracers; no `no plot` warnings. Changed but not
+  checked by eye: Town Hall roof, finer Ballard stone, softer explosions, Regal/Metro signs,
+  indoor lighting (no room existed to test). Not done: rain headroom unproven on the shared
+  laptop; University boards partly hidden by trees. Requests: CITY halve `rustic` stone scale
+  (`buildings.js` 224, 228), speckled lit windows, Flora slab; VEHICLES do not cut the road
+  pools again (LOOK halved them in `render/index.js`).
+- Tokens: LOOK 281,040; CITY first pass 262,831.
+- PLAY: 35 of 70 play scenarios run, all pass; smoke 4/4. Radio: ten stations (Radio
+  Necklace, Gully Dhol, Irani Café, Monsoon Static, Last Local, and new Baraat Brass, Mehfil,
+  Dub Depot, One Token, Chowpatty Surf); keys `,` `.` tune, `N` picker, `0` off; Radio page in
+  the pause menu. Story: Kabir is the only playable character; People page with nine cast
+  cards; title cards; two new main missions, "The Man from the Map Room" and "Eleven Blocks
+  of Ice", each passing its `mission-` scenario and one driven seed. Side jobs: Dabba Dash,
+  The Scenic Fare, The Last Launch (scenarios place the player at stops; none driven by
+  keys). Indoor UI tested only against a fake `inside`. HUD: no duplicate road plate, small
+  pay slip while driving, no district aboard trains. Not run: old driven missions, combat,
+  races, wasted/busted, yacht. `audio-offline` wait lengthened for ten stations (assertions
+  unchanged). Station differences measured, not listened to. API: `G.audio.radio.prev()`,
+  `.preview`; `G.ui.dial(full)`; `G.missions.jobs`; `kit.kerbBy`. Flag: about 635 draw calls
+  at first frame at Flora and Marine Drive.
+- Tokens: PLAY 300,768.
+- VEHICLES: drive 38/39 in the last full run (`street-props` failed from a change since
+  reverted; passes alone; full suite not rerun after that). Seen: train coaches in new
+  `src/vehicles/coach.js` (closed sides, barred windows, open doorways, benches, handles,
+  caged fans, racks, worn floor, tube lights); headlight pools with falloff (strength
+  restored after LOOK's cut made the road too dark); creased, scraped damage; felled lamps
+  go dark; braking from 60 km/h 11.8 m (sports) to 25.7 m (bus); `fromKmh` fixed. Weak:
+  cracked glass faint; a felled lamp's baked light stays on the ground; parked two-wheelers
+  are CITY's. New scenarios `coach-inside`, `damage-look`, `lamp-out`. API:
+  `vehicleSys.street.visible(shape, kind)`.
+- Tokens: VEHICLES 278,140.
+- LIFE (first pass, about 287,037 tokens; over budget): jam cause found and fixed (cars
+  changed lanes inside the junction and turned right from the wrong lanes); in
+  `soak-marine-vn` about 93 of 112 nearby cars move (was 41 of 100). Safety net added but
+  worst wait 24.4 s (limit 15). `soak-regal` passes (7.6 s). 61% moving 25 s after gunfire.
+  Marked cars and a roadblock at five stars, distant. Autos 8%, taxis 26%. CPU cost not
+  found. Suite about 36/40 pieced from several runs: failing `soak-marine-vn`, `soak-cst`
+  (8.7 s), `traffic-gunfire` (scenario setup: 2 moving cars before the shots), `wanted-3`
+  (no rams). `driven-m2` 1/3: Sparrow escapes now that traffic flows. API:
+  `G.traffic.sitters(r)`.
+- Orchestrator: second LIFE pass (fresh agent) to get the life suite green; mission 2's
+  courier slowed by the orchestrator at integration.
+- Tokens: LIFE first pass 292,055.
+- CITY second pass (about 209,859 tokens): world 68/68, no assertions changed. Seen: rebuilt
+  tree crowns without hatching or neon green; palms keep crowns; grass ripple gone and dark
+  green at night; the Flora "slab" was bare tar on unzoned ground, now stone flags (dock
+  aprons stay tar); near windows at night show walls, tube lights, fans and curtains,
+  speckle fixed; ground-floor doors, barred windows and plinths on blank side walls of the
+  Colaba/Girgaon-type and modern blocks; Ballard stone scale halved; rooms look right under
+  LOOK's indoor lighting. 38 programs; peak 452 draw calls, 1.33 M triangles. Load on the
+  shared laptop median 8.5 s (to recheck idle). Not done: aquarium, rail corridor, map edges.
+- Orchestrator: third CITY pass (fresh agent, 130k) for the aquarium only, the user's request.
+- Tokens: CITY second pass 213,864.
+- CITY third pass (aquarium): `aquarium` room, door about (−456.9, −556.7) on the land-side
+  pavement of Marine Drive; eight wall tanks and one large end tank, 13 species, 99 moving
+  animals, weed, bubbles, floor caustics, four benches; 11 plaques, 4 seats. `door-` 5/5,
+  `in-` 23/23. New `src/world/rooms-aquarium.js`.
+
+- CITY third pass (aquarium): 191,640 tokens. `aquarium` room on Marine Drive's land-side pavement; 8 wall tanks + 1 end tank, 13 species, 99 moving animals, 11 plaques, 4 seats. `door-` 5/5, `in-` 23/23.
+- LIFE second pass: 240,258 tokens. Life suite 40/40 in one full run; `driven-m2` 3/3. Only `src/ai/traffic.js` changed. Safety net now covers queued cars; drivers leave a blocked lane up to 95 m back; roundabout cars yield to long waiters; more drivers react to gunfire. Still weak: the 15 s wait limit is not guaranteed on other seeds (15.2 s on seeds 3 and 7); `chase-5.png` shows no police or roadblock in frame at five stars.
+- Orchestrator (user request, 27 Dec): minimap frame changed from an arch to a square with the health lamps round three sides (`src/ui/map.js`, `hud.js`, `style.js`). Seen in the running game at Flora Fountain.
+- Orchestrator: mission 2 courier slowed and escape limit widened (`src/missions/story.js`) after traffic began to flow.
+- User reports (27 Dec): "mission guidance is poor idk wht to do, taj hotel is glitchy model black"; "hv better sound effects for diff cars/vehicles".
+  - Taj: viewed from eight bearings, street level and above, at 13:00, 19:00, 22:00 and 03:00 in rain, near and from 260 m. Not reproduced; only the ground-floor arch openings are flat black. The user was playing while a harness run shared the GPU, which may have starved textures. Open.
+  - Two more Opus builders launched: GUIDE (`src/missions/*`, `src/ui/*`, `guide.json`) and SOUND (`src/audio/*`, `sound.json`).
+- Orchestrator: `mission-m2_chase-fail` failed with the 45 s escape timer; set to 34 s (scenario allows 40 s).
+- Partial combined check before the builders started (stopped at 38 of 98): 37 pass, 1 fail (`mission-m2_chase-fail`, fixed above). `driven-m1` 3/3, `driven-m2` first seed passed.
+- User (27 Dec): Taj glitch is at its sea-side gate. Cause: the ground-floor arcade and the central porch arch were backed by a flat black `void` wall. Orchestrator fix in `src/world/landmarks.js` (`B.taj`): arches now open onto glazed, lit fronts and lobby doors. Seen by day in the running game; night to be checked in the capture (`lm-taj-night`).
+- User requests (27 Dec), each given to a fresh Opus builder with its own scenario file:
+  - ARMS (`src/combat/*`, `src/player/*`, `crowd.js`, `police.js`, `shops.js`, `arms.json`): more weapons, hidden pickups, NPC weapon and cash drops, physical deaths, bought-and-eaten food, no free health or cash, police fire only on foot.
+  - TRANSIT (`trains.js`, `coach.js`, `missions/trains.js`, `rooms-metro.js`, `transit.json`): riding local trains by keys, usable stations, an underground metro.
+  - CARS (`src/vehicles/*`, traffic mix, beach collision, `cars.json`): more sports cars, supercars, driving onto Chowpatty sand, unstick and reset.
+  - Queued after ARMS (same files): more natural player and pedestrian animation, talking to NPCs and other interactions.
+- SOUND reported (about 297,000 tokens at last count). `sound,smoke` 12/12, `play --only audio` 1/1. All 17 vehicle types have their own engine, horn and starter (full-rev brightness: bus 567 Hz, sedan 1127, hatch 1699, scooter 2918, sports 2940; horns 148 Hz bus to 880 Hz scooter). Also skid, wet roll, wind, wall scrape, brake squeal, air hiss, doors, weighted impacts, misfire, pre-explosion whistle, Doppler, passing trains. Unknown vehicle ids get a voice from their spec; weapons fall back by class. Six fixed voices. New files `src/audio/engines.js`, `vehicle.js`, `traffic.js`, `shots.js`, `measure.js`. Weak: nobody has listened to it; engines drop 58% under the radio but bus rumble below 175 Hz may still compete; reverse whine faint; scrape covers walls only; cost about 0.45 ms per audio update, frame-time effect unproven on the loaded machine; its skid pitch check was changed to measure the tyre alone.
+- TRANSIT reported (tokens: see usage table; it ran over budget). `transit,smoke` 9/9, world `in-` 23/23, `train` 9/9, `coach` 1/1; 38 programs, at most 374 draw calls in its shots. Local: Churchgate hall with ticket window (E, Rs 15 return), walk in at an open doorway or E (Rs 10 without a ticket, Rs 250 fine risk), WASD inside, C window seat, E off, Space jumps from a doorway (hurts above about 4.5 m/s); new stops Marine Lines and Charni Road. Metro: glass entrances at "Cuffe Parade" (placed in Colaba), Vidhan Bhavan, Churchgate, Hutatma Chowk, CSMT; E enters, taps in and out (Rs 10 + Rs 10 per stop). Weak: CST has no concourse and its trains no second stop; Charni Road stairs untested; a planter stands in Churchgate's hall; one metro train shuttles both ways; no line names on the map; no pedestrian subways; load time and p95 not measured. Events `train:arrive|doors|depart|jumped|ticket|fined|fare`; API `G.trains.due(id)`, `G.metro`, `G.missions.trains.offer()`. Also edited station parts of `ground.js`, `lm-hero.js`, `landmarks.js`.
+- TRANSIT final token count: 310,920. SOUND final: 299,134.
+- CARS reported (about 253,000 tokens at last count). `cars,drive,smoke` 60/61 then the one failure (`drive-sports6` cornering 0.59 g vs 0.6) fixed by a longer steering hold in its own test. Jam: the player's exact spot not reproduced; a random-driver test wedged 19 of 54 vehicles on stalls, lamps, tree rings and walls, buses could not reverse on sand, shallow water killed engines. Fixes: leaning on street props topples them, sand has its own surface, shallows drivable, 2 s of throttle while stuck slides the car clear (2 of 54 wedged after), hold U returns the car to a lane (refused when moving, on fire or at 3+ stars). New models: sports4 Varuna Kite, sports5 Malhar Spyder (open), sports6 Toofan 500, super1 Garuda V10, super2 Naag Rosso, super3 Vajra Hyper (0-100 in 2.6-5.2 s, top 241-364 km/h). Fast cars 11.4% of Marine Drive night traffic, autos 4%. Supercars parked near the Taj (tested) and NCPA (untested). Weak: life soak 4/6 with the new mix (`soak-marine-vn` 16.4 s vs 15, `soak-noon-ballard` 8.4 s vs 8), unresolved; no scissor doors; triangle peak 926k at night on Marine Drive; also edited colour and parking code in `traffic.js`.
+- CARS final token count: 254,790.
+- GUIDE reported (about 301,000 tokens at last count). Final run `play,guide,smoke` 85/93 while other builders were editing. Works: always-on objective line with route and distance, idle "Next:" line with earn/heal tips, rewritten objectives and failure reasons, taller light column (about 270 m, day and night), distance label, edge arrow, moving-target blip, key hints saved in stats, title card, failure reason with advice and E retry, "Next:" on the pass ticket, labelled meters, Pause > Missions with "Set route", fuller map legend. `mission-m2_chase-fail` passes. Failures: `driven-m1`, `driven-m4`, `driven-m5` (all three seeds), `driven-m6` — the player is knocked out, likely because health no longer regenerates (ARMS); `vada-pav` (stall price/heal check, likely ARMS's shop change); `armed-hints` (its own bug, fixed mid-run). Weak: column thin by day; failed races have no retry; missions restart from the beginning; hidden weapons, dropped cash and metro get no guidance unless their builders add markers; side jobs only lightly checked. No assertions changed in `play.json`. New files `src/missions/guide.js`, `src/ui/hints.js`, `src/ui/pointer.js`, `guide.json`. API `G.missions.guide`, `.board()`, `.track(id)`, `.retry`.
+- GUIDE final token count: 305,485.
+- ARMS reported (about 340,000 tokens at last count). `arms,people,smoke` 45/45, `play --only combat` 6/6, `life --only wanted` 7/9 (`wanted-5` and `wanted-chase`: no police rams; both also fail with its police changes reverted, cause unproven). In: eight new weapons with models and animations (bat, lathi, knife, katta, revolver, SMG, sniper with scope, petrol bomb with fire), 13 hidden finds, three back-lane gangs, armed NPCs drop weapon and notes (E takes a new weapon), falls by hit location, limping, blood marks, witness calls; new game starts with fists and Rs 60; no health regeneration; vada pav bought and eaten by key; police never fire while seated. Weak: vada pav not visible in the hand; café counter tested only with a mocked room; cover not checked; bench rest still heals to 65 (required by `people-bench`); 39 of 40 shader programs; smoke p95 23-136 ms on the shared machine, cause not isolated; `src/ai/peds.js` can give a walker a NaN position (repaired downstream in `combat/people.js`, source unfixed). `play.json`: `vada-pav` now waits for the meal, assertions unchanged. Save key `sobo-nights.arms.v1`.
+- ARMS final token count: 340,577.
+- Two last builders launched (weekly usage 75%): SOCIAL (`src/player/*`, `crowd.js`, `peds.js`, `talk.js`, `social.json`: more natural movement, talking to NPCs, NPC interactions, the NaN source) and BALANCE (`src/missions/*`, `src/ui/*`, `traffic.js`, `police.js`: driven missions under no-regeneration, soak waits with the new mix, police rams, guidance for the new features).
+- GUIDE final token count: 306,668.
+- SOCIAL reported (about 267,000 tokens at last count). `social,people,arms,smoke` 51/51. Movement: planted feet (under 3 cm slip per frame), heel-to-toe roll, counter-swinging arms, knees never bend backwards, stepping turns, pace and turn lean, fidgets, head-turning, seeded gaits. Talking: within 2.3 m press G; choose with 1-6 or arrows and Enter/E; small talk, directions (sets route), rumour (map marker), compliment, insult, threaten; vendor haggle/buy; constable bribe Rs 400 per star (can backfire); beggar Rs 10; tourist photo tip; gang hostile; insults remembered; refused in combat. Street life: chats, hailing, selfies, horn jumps, shove scolding, hands up, umbrellas. NaN source fixed in `peds.js`. Weak: stop/idle/turn/sari/sprint strips and the vada pav prop not viewed; no frame-time comparison; tests force the chatting pair and the bribe; memory lost when a walker despawns. Not done: taxi rides, porters, children, musicians, bench newspapers, awnings, new vehicle entry/exit or sit/stand animation. New files `src/player/legs.js`, `acts.js`, `src/ai/talk.js`, `manners.js`, `src/ui/talk.js`. API `G.talk`.
+
+### BALANCE (Opus, 293,931 tokens)
+Final run of `play,guide,life,arms,smoke`: 147/152. `balance.json` 6/6. `vada-pav` passes.
+- Missions: the new "witness phones police" crime had switched off accident forgiveness; fixed. Car-gang damage in m2-m4 lowered. m1 passes on all seeds without money or gun.
+- Retry: missions restart from checkpoints at full health; failed races offer a retry for another fee.
+- Traffic: fast cars cruise slower, waiting drivers act sooner, queueing at reds no longer counts as stuck. `soak-marine-vn` 9.8 s, `soak-regal` 6.7 s.
+- Police: press attacks longer; `wanted-5` passes.
+- Guidance: dropped cash and weapons glint, rumours put hidden finds on the map, daytime column reads at 250 m.
+- Still failing: `driven-m4-seed7` (died at 3 stars, last stage), `driven-m5` and `driven-m5-seed7` (died), `soak-noon-ballard` (bike stuck 14.3 s against the standing player, worse than before), `wanted-chase` (no ram).
+- Weak: m5 firefights need easing; thin health margins (m2 seed 2026 bottomed at 28); rumours only follow completed jobs; ARCHITECTURE.md not updated.
+
+### Round 6 result
+
+Combined check on the GTX before the capture: 303 of 303 on the suites outside play, guide,
+life and arms; the final mission (`driven-m5`) eased by the orchestrator (weaker gunmen, more
+armour, a first-aid tin before the police stage) and then 3 of 3. Taj sea-side arcade seen lit
+and glazed by day and by night.
+
+Scored capture on the integrated GPU: 445 scenarios, 442 pass (`captures/round-6/NOTES.md`).
+Failures: `soak-noon-ballard` (a vehicle waits over 8 s), `wanted-chase` (patrol cars never
+ram), `driven-m4-seed7` (player killed; 20 of 21 driven mission runs pass, 13 of 15 last
+round). Peak 535 draw calls, 38 programs. **Triangles over budget in seven scenarios, peak
+1.56 M.** Load: median 6.4 s (5.6 s last round), first boot 14.8 s. 7 of 234 real-time rows
+miss the frame target (23 of 189 last round); resolution scaling ended at 0.8 in rain.
+
+Critic (Fable 5.2, fresh, 151 screenshots, 290,474 tokens; full report in
+`captures/round-6/CRITIC.md`):
+
+| | Graphics | Driving | On-foot | City life | Authenticity | Performance | Bugs | Mean |
+|---|---|---|---|---|---|---|---|---|
+| Round 5 | 3 | 4 | 3 | 5 | 5 | 5 | 4 | 4.1 |
+| Round 6 | 3 | 3 | 2 | 4 | 5 | 4 | 4 | 3.6 |
+
+**The mean fell by 0.5. This round did not close the gap, for the second round running.**
+The round was spent on breadth the user asked for (weapons and looting, talking to people,
+metro, supercars, vehicle sounds, mission guidance, rooms, radio, two more missions), most of
+which a critic reading stills cannot credit, and it added surface for defects: the camera
+near walls and indoors is now the worst item, and a new metro entrance appears to sit on the
+`on-foot` scenario's start point. The measurable gains are in the gates: 20 of 21 driven
+missions (13 of 15), 7 late real-time rows (23), no Marine Drive gridlock.
+
+Critic's top 10, worst first: (1) third-person camera inside walls, counters and pillars;
+(2) characters: blank faces on some people and drivers within 5 m; (3) placeholder materials,
+black doorways, crude trees, boxy Girgaon backdrop; (4) 60 fps shown only at 960×540 and not
+in rain, triangles over budget; (5) wanted system: no rams, five stars with no police in
+frame; (6) traffic sticks at Ballard; (7) mission 4 fails on one seed; (8) weak punch, jump,
+door and bail-out animation, void sprint evidence; (9) HUD elements overlap and crowd the
+frame; (10) rain, wet reflections and headlights are shortcuts.
+
+Decisions: autorickshaws and four lanes each way on Marine Drive stay (the user asked for
+both by name) although the critic counts them against authenticity. The game keeps the title
+"SoBo Nights". NOTES.md wrongly said the display ran at 60 Hz; it ran at about 120 Hz (see
+the orchestrator's note in CRITIC.md).
+
+Usage: 16 builders (4,386,445 tokens) and one critic (290,474) = 4,676,919; project total
+15,034,076. Weekly limit at 75% after the critic (stop point 80%). A full round costs about
+7–8% of the weekly limit, so a full round 7 does not fit.
+
+Top 3 for round 7: (1) a camera that never ends up inside geometry, outdoors or in rooms,
+trains and stations; (2) faces on every person and driver within 5 m, and punch, jump, door
+and bail-out animation that reads; (3) police that ram and show up in frame at four and five
+stars, mission 4 passing on every seed, nothing stuck at Ballard, triangles back under 1.5 M.

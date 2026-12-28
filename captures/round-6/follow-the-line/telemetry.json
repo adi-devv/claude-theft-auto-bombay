@@ -1,0 +1,635 @@
+{
+ "telemetry": [
+  {
+   "label": "walk",
+   "value": {
+    "at": "Talk to Firoza: start “Hot Tiffin, Cold Rain”",
+    "hops": 37,
+    "from": 304.61472326965094,
+    "card": "Hot Tiffin, Cold RainFiroza’s delivery boy has quit. She needs three hot dinners across town before they go cold.First Get in the black and yellow taxi"
+   }
+  },
+  {
+   "label": "drive",
+   "value": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.016,
+    "hints": [
+     "gas",
+     "steer",
+     "brake"
+    ],
+    "pointer": {
+     "on": true,
+     "edge": false,
+     "x": 610,
+     "y": 209,
+     "text": "Delivery · 410 m"
+    },
+    "start": null,
+    "line": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda",
+    "card": "Kabir “Kabby” SawantYou. Night taxi, badge 4471",
+    "place": null,
+    "dial": null,
+    "slip": false,
+    "visible": true,
+    "menu": null,
+    "tab": "night",
+    "draws": 43,
+    "objective": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda",
+    "subtitle": "Kabir: I drive a taxi, Firoza aunty, not a kitchen.",
+    "toasts": [],
+    "district": "churchgate",
+    "road": "Veer Nariman Road",
+    "gps": {
+     "x": 24,
+     "z": 97,
+     "dist": 408,
+     "points": 74
+    },
+    "banner": null,
+    "prompt": null
+   }
+  },
+  {
+   "label": "out",
+   "value": "Get back in the taxi: press F beside it"
+  }
+ ],
+ "final": {
+  "ready": true,
+  "fps": 61.7,
+  "frameMs": {
+   "p50": 16.2,
+   "p95": 77.6,
+   "max": 121.8,
+   "late": 29.5
+  },
+  "cpuMs": {
+   "p50": 16.2,
+   "p95": 77.6
+  },
+  "stepMs": 0.236,
+  "draw": {
+   "calls": 197,
+   "triangles": 749697,
+   "lines": 0,
+   "points": 0,
+   "geometries": 407,
+   "textures": 38,
+   "programs": 38,
+   "maxCalls": 357,
+   "warmCalls": 635
+  },
+  "gl": {
+   "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (AMD)",
+   "software": false
+  },
+  "heapMB": 242.9,
+  "player": {
+   "mode": "foot",
+   "x": -298.03,
+   "y": 0,
+   "z": -80.62,
+   "heading": 1.818,
+   "speed": 0,
+   "speedKmh": 0,
+   "health": 100,
+   "armour": 0,
+   "cash": 60,
+   "wanted": 0,
+   "weapon": "fist",
+   "vehicle": null,
+   "surface": "road",
+   "road": "Veer Nariman Road"
+  },
+  "counts": {
+   "vehicles": 8,
+   "peds": 0,
+   "pickups": 17,
+   "markers": 34,
+   "police": 0,
+   "colliders": 17921
+  },
+  "time": {
+   "t": 39.97,
+   "step": 2398,
+   "frame": 45,
+   "clock": 20,
+   "hours": 20,
+   "night": 1,
+   "phase": "night",
+   "paused": false
+  },
+  "weather": {
+   "kind": "haze",
+   "rain": 0,
+   "wetness": 0,
+   "haze": 0.6
+  },
+  "mission": {
+   "id": "m1_delivery",
+   "stage": 1,
+   "objective": "Get back in the taxi: press F beside it"
+  },
+  "systems": {
+   "render": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0,
+    "quality": "high",
+    "scale": 1,
+    "glows": 2060,
+    "particles": 0,
+    "contacts": 2,
+    "loadMs": 646,
+    "exposure": 2.52,
+    "reversedDepth": true,
+    "size": [
+     960,
+     540
+    ]
+   },
+   "world": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": {
+     "field": 175,
+     "textures": 3,
+     "roads": 155,
+     "land": 228,
+     "edges": 122,
+     "landmarks": 267,
+     "streets": 279,
+     "blocks": 500,
+     "mesh": 13,
+     "props": 531,
+     "bake": 6,
+     "tiles": 9
+    },
+    "buildings": 3183,
+    "landmarks": 35,
+    "nearTris": 548707,
+    "farTris": 72886,
+    "shore": {
+     "rocks": 286,
+     "bushes": 82
+    },
+    "count": {
+     "lamps": 1802,
+     "signs": 2311,
+     "vendors": 516,
+     "parking": 105,
+     "trees": 1970,
+     "dressed": 5991
+    },
+    "detailMs": 14.8,
+    "detailSum": 129.8,
+    "interiors": {
+     "rooms": 9,
+     "inside": null,
+     "built": 0
+    }
+   },
+   "vehicles": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.047,
+    "live": 8,
+    "awake": 1,
+    "drawCalls": 4,
+    "drawn": 1,
+    "near": 1,
+    "mid": 0,
+    "cap": 71,
+    "tris": 16316,
+    "spawned": 8,
+    "collisions": 0,
+    "crashes": 0,
+    "playerHits": 0,
+    "knocked": 0,
+    "explosions": 0,
+    "runovers": 0
+   },
+   "player": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.038,
+    "mode": "foot",
+    "phase": null,
+    "clip": "idle",
+    "down": false,
+    "airborne": false,
+    "y": 0,
+    "aiming": false,
+    "inCover": false,
+    "sitting": false,
+    "characters": 1,
+    "enters": 1,
+    "exits": 1,
+    "pullOuts": 0,
+    "bails": 0
+   },
+   "camera": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.047,
+    "mode": "foot",
+    "cycle": 0,
+    "yaw": 1.818,
+    "pitch": -0.14,
+    "arm": 3.3,
+    "fov": 55.2,
+    "x": -301.27,
+    "y": 1.96,
+    "z": -81.16
+   },
+   "ai": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.044,
+    "stepParts": {
+     "traffic": 0.017,
+     "peds": 0.006,
+     "police": 0,
+     "ambient": 0.016
+    },
+    "traffic": {
+     "view": {
+      "vehicles": 0,
+      "moving": 0,
+      "clear": 0,
+      "clearMoving": 0,
+      "parked": 0
+     },
+     "agents": 0,
+     "live": 8,
+     "held": {},
+     "hour": 1.13,
+     "bodies": 0,
+     "bodiesMoving": 0,
+     "meanSpeed": 0,
+     "allMoving": 0,
+     "allMeanSpeed": 0,
+     "dangers": 0,
+     "afraid": 0,
+     "stoppedAtRed": 0,
+     "givingWay": 0,
+     "stoppedInBox": 0,
+     "zones": 0,
+     "offRoad": 0,
+     "offList": [],
+     "wrongWay": 0,
+     "capacity": 310,
+     "stuck": 0,
+     "maxStuck": 0,
+     "latErrMax": 0,
+     "parkedLive": 0,
+     "parkedSlots": 56,
+     "byType": {},
+     "spawned": 0,
+     "removed": 0,
+     "jamsResolved": 0,
+     "collisions": 0,
+     "playerHits": 0,
+     "redRuns": 0,
+     "overtakes": 0,
+     "laneChanges": 0,
+     "honks": 0,
+     "bailed": 0,
+     "panics": 0,
+     "backedOff": 0,
+     "reacquired": 0,
+     "filters": 0,
+     "pedYields": 0,
+     "maxStuckEver": 0,
+     "vehicleService": "drive"
+    },
+    "peds": {
+     "view": {
+      "people": 0,
+      "clear": 0
+     },
+     "crowding": {
+      "pairs": 0,
+      "most": 0
+     },
+     "nearest": 99,
+     "total": 0,
+     "characters": 0,
+     "crowd": 0,
+     "moving": 0,
+     "byState": {},
+     "byRole": {},
+     "atWall": 0,
+     "strayOnRoad": 0,
+     "inWall": 0,
+     "water": 0,
+     "bad": [],
+     "slots": 1803,
+     "slotR": 34,
+     "matches": [
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      }
+     ],
+     "spawned": 0,
+     "killed": 0,
+     "hit": 0,
+     "fled": 0,
+     "fights": 0,
+     "crossings": 0,
+     "punches": 0,
+     "returned": 0,
+     "unstuck": 0,
+     "chats": 0,
+     "hands": 0,
+     "shoved": 0,
+     "startled": 0,
+     "greets": 0
+    },
+    "police": {
+     "stars": 0,
+     "heat": 0,
+     "searching": false,
+     "arrestBlocked": "",
+     "arrestRule": {
+      "pinnedGraceS": 10,
+      "gunfireGraceS": 5,
+      "missionCombat": false
+     },
+     "unseen": 0,
+     "cars": 0,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 0,
+     "officerClips": {},
+     "roadblocks": 0,
+     "nearestCar": 999,
+     "nearestOfficer": 999,
+     "carTypes": [],
+     "total": {
+      "spawnedCars": 0,
+      "spawnedOfficers": 0,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 0,
+      "rams": 0,
+      "pits": 0,
+      "ramSpeed": 0,
+      "longestPursuit": 0,
+      "seen": false,
+      "maxStars": 0,
+      "crimes": 0,
+      "now": 39.96666666666568
+     }
+    },
+    "ambient": {
+     "boats": 22,
+     "launches": 3,
+     "trains": 9,
+     "trainHorns": 1,
+     "trainsAtPlatform": 2,
+     "coaches": 0,
+     "aboard": null,
+     "flocks": 26,
+     "scattered": 0
+    }
+   },
+   "combat": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.008,
+    "shots": 0,
+    "hits": 0,
+    "kills": 0,
+    "melee": 0,
+    "explosions": 0,
+    "damageTaken": 0,
+    "npcShots": 0,
+    "weapon": "fist",
+    "clip": null,
+    "ammo": null,
+    "reloading": false,
+    "down": null,
+    "downs": 0,
+    "pickups": 17,
+    "collected": 0,
+    "dummies": 0,
+    "people": {
+     "legs": 0,
+     "arms": 0,
+     "heads": 0,
+     "disarmed": 0,
+     "dying": 0,
+     "calls": 0,
+     "drops": 0,
+     "stained": 0,
+     "mended": 0
+    },
+    "thrown": {
+     "thrown": 0,
+     "fires": 0,
+     "burnt": 0
+    },
+    "found": 0,
+    "hidden": 13
+   },
+   "missions": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.022,
+    "stoodDown": 0,
+    "report": null,
+    "active": "m1_delivery",
+    "stage": 1,
+    "stages": 6,
+    "timer": 104.05612810772071,
+    "bars": [
+     [
+      "dal",
+      1
+     ]
+    ],
+    "done": [],
+    "next": "m1_delivery",
+    "prompt": "",
+    "guide": {
+     "mode": "job",
+     "title": "Hot Tiffin, Cold Rain",
+     "text": "Get back in the taxi: press F beside it",
+     "dist": 1,
+     "target": "obj:3"
+    },
+    "retry": false,
+    "shops": 23,
+    "races": [
+     {
+      "id": "necklace",
+      "length": 1344,
+      "checkpoints": 10
+     },
+     {
+      "id": "fort",
+      "length": 1272,
+      "checkpoints": 10
+     },
+     {
+      "id": "colaba",
+      "length": 860,
+      "checkpoints": 7
+     }
+    ],
+    "fare": null,
+    "train": null,
+    "race": null,
+    "save": false
+   },
+   "audio": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.001,
+    "muted": true,
+    "context": "none",
+    "played": 4,
+    "plays": {
+     "train": 1,
+     "start_oldpetrol": 1,
+     "stage": 1,
+     "engine_off": 1
+    },
+    "impacts": {
+     "crash": 0,
+     "bump": 0,
+     "tap": 0
+    },
+    "radio": "Chowpatty Surf 96.6",
+    "stations": 10,
+    "bustle": 0.87,
+    "voices": 0,
+    "pool": 0,
+    "coast": 999,
+    "quiet": 1
+   },
+   "ui": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.022,
+    "hints": [],
+    "pointer": {
+     "on": false,
+     "edge": false,
+     "x": 610,
+     "y": 209,
+     "text": "Delivery · 410 m"
+    },
+    "start": null,
+    "line": "Get back in the taxi: press F beside it",
+    "card": "Kabir “Kabby” SawantYou. Night taxi, badge 4471",
+    "place": null,
+    "dial": null,
+    "slip": false,
+    "visible": true,
+    "menu": null,
+    "tab": "night",
+    "draws": 45,
+    "objective": "Get back in the taxi: press F beside it",
+    "subtitle": "Firoza: Tonight you drive my kitchen. Take the kaali-peeli outside. And do NOT spill the dal.",
+    "toasts": [],
+    "district": "churchgate",
+    "road": "Veer Nariman Road",
+    "gps": {
+     "x": -298,
+     "z": -82,
+     "dist": 1,
+     "points": 0
+    },
+    "banner": null,
+    "prompt": "Enter kaali-peeli"
+   }
+  },
+  "events": [
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "train:depart",
+   "train:departed",
+   "train:arrive",
+   "train:doors",
+   "train:depart",
+   "train:depart",
+   "train:horn",
+   "train:depart",
+   "train:departed",
+   "train:arrive",
+   "train:doors",
+   "train:arrived",
+   "train:depart",
+   "train:depart",
+   "train:departed",
+   "train:depart",
+   "train:departed",
+   "train:depart",
+   "mission:started",
+   "vehicle:spawn",
+   "mission:stage",
+   "player:enterVehicle",
+   "mission:stage",
+   "train:arrive",
+   "train:doors",
+   "train:arrived",
+   "player:exitVehicle"
+  ],
+  "errors": [],
+  "params": {
+   "seed": 1947,
+   "q": "high",
+   "manual": true
+  }
+ }
+}

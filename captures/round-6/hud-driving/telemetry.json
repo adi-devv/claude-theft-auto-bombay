@@ -1,0 +1,1295 @@
+{
+ "telemetry": [
+  {
+   "label": "perf",
+   "ready": true,
+   "fps": 62.5,
+   "frameMs": {
+    "p50": 16,
+    "p95": 16.4,
+    "max": 24.1,
+    "late": 2.9
+   },
+   "cpuMs": {
+    "p50": 9.8,
+    "p95": 11.5
+   },
+   "stepMs": 3.251,
+   "draw": {
+    "calls": 303,
+    "triangles": 1357852,
+    "lines": 0,
+    "points": 0,
+    "geometries": 575,
+    "textures": 67,
+    "programs": 38,
+    "maxCalls": 307,
+    "warmCalls": 665
+   },
+   "gl": {
+    "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "vendor": "Google Inc. (AMD)",
+    "software": false
+   },
+   "heapMB": 392.8,
+   "player": {
+    "mode": "driving",
+    "x": 0.03,
+    "y": 0.15,
+    "z": -9.93,
+    "heading": 1.222,
+    "speed": 2.63,
+    "speedKmh": 9.5,
+    "health": 72,
+    "armour": 65,
+    "cash": 125000,
+    "wanted": 0,
+    "weapon": "pistol",
+    "vehicle": {
+     "type": "taxi",
+     "health": 999.1267703848052,
+     "speed": 2.63,
+     "steer": 0,
+     "roll": 0
+    },
+    "surface": "plaza",
+    "road": "Mahatma Gandhi Road"
+   },
+   "counts": {
+    "vehicles": 51,
+    "peds": 157,
+    "pickups": 17,
+    "markers": 33,
+    "police": 3,
+    "colliders": 17920
+   },
+   "time": {
+    "t": 8.93,
+    "step": 536,
+    "frame": 652,
+    "clock": 20.6,
+    "hours": 20.6,
+    "night": 1,
+    "phase": "night",
+    "paused": false
+   },
+   "weather": {
+    "kind": "clear",
+    "rain": 0,
+    "wetness": 0,
+    "haze": 0.15
+   },
+   "mission": {
+    "id": "m1_delivery",
+    "stage": 1,
+    "objective": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda"
+   },
+   "systems": {
+    "render": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 0.005,
+     "quality": "high",
+     "scale": 1,
+     "glows": 2060,
+     "particles": 912,
+     "contacts": 120,
+     "loadMs": 640,
+     "exposure": 2.65,
+     "reversedDepth": true,
+     "size": [
+      960,
+      540
+     ]
+    },
+    "world": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": {
+      "field": 176,
+      "textures": 3,
+      "roads": 159,
+      "land": 231,
+      "edges": 152,
+      "landmarks": 275,
+      "streets": 156,
+      "blocks": 503,
+      "mesh": 13,
+      "props": 530,
+      "bake": 5,
+      "tiles": 9
+     },
+     "buildings": 3183,
+     "landmarks": 35,
+     "nearTris": 1633126,
+     "farTris": 72886,
+     "shore": {
+      "rocks": 286,
+      "bushes": 82
+     },
+     "count": {
+      "lamps": 1802,
+      "signs": 2311,
+      "vendors": 516,
+      "parking": 105,
+      "trees": 1970,
+      "dressed": 5991
+     },
+     "detailMs": 12,
+     "detailSum": 452.3,
+     "interiors": {
+      "rooms": 9,
+      "inside": null,
+      "built": 0
+     }
+    },
+    "vehicles": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 0.916,
+     "live": 51,
+     "awake": 42,
+     "drawCalls": 30,
+     "drawn": 34,
+     "near": 7,
+     "mid": 18,
+     "cap": 71,
+     "tris": 131934,
+     "spawned": 64,
+     "collisions": 0,
+     "crashes": 0,
+     "playerHits": 0,
+     "knocked": 1,
+     "explosions": 0,
+     "runovers": 0,
+     "player": {
+      "type": "taxi",
+      "speedKmh": 9.5,
+      "rpm": 0.37,
+      "gear": 1,
+      "slip": 0,
+      "rollDeg": 0,
+      "pitchDeg": -0.3,
+      "yawRateDeg": 0,
+      "driftDeg": 0,
+      "health": 999,
+      "tipped": false,
+      "surf": "plaza",
+      "dent": [
+       0,
+       0,
+       0.02,
+       0
+      ]
+     }
+    },
+    "player": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 0.032,
+     "mode": "driving",
+     "phase": null,
+     "clip": "sitCar",
+     "down": false,
+     "airborne": false,
+     "y": 0.15,
+     "aiming": false,
+     "inCover": false,
+     "sitting": false,
+     "characters": 25,
+     "enters": 1,
+     "exits": 0,
+     "pullOuts": 0,
+     "bails": 0
+    },
+    "camera": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 0.079,
+     "mode": "chase",
+     "cycle": 0,
+     "yaw": 1.222,
+     "pitch": -0.12,
+     "arm": 6.07,
+     "fov": 59,
+     "x": -5.61,
+     "y": 2.82,
+     "z": -7.88
+    },
+    "ai": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 2.039,
+     "stepParts": {
+      "traffic": 1.045,
+      "peds": 0.967,
+      "police": 0.004,
+      "ambient": 0.043
+     },
+     "traffic": {
+      "view": {
+       "vehicles": 42,
+       "moving": 31,
+       "clear": 39,
+       "clearMoving": 28,
+       "parked": 10
+      },
+      "agents": 110,
+      "live": 51,
+      "held": {
+       "blocked": 1,
+       "person": 6,
+       "full": 2
+      },
+      "hour": 1.05,
+      "bodies": 41,
+      "bodiesMoving": 32,
+      "meanSpeed": 5.19,
+      "allMoving": 97,
+      "allMeanSpeed": 7.02,
+      "dangers": 0,
+      "afraid": 0,
+      "stoppedAtRed": 0,
+      "givingWay": 9,
+      "stoppedInBox": 0,
+      "zones": 1,
+      "offRoad": 0,
+      "offList": [],
+      "wrongWay": 0,
+      "capacity": 174,
+      "stuck": 0,
+      "maxStuck": 1.8,
+      "latErrMax": 1.57,
+      "parkedLive": 1,
+      "parkedSlots": 56,
+      "byType": {
+       "taxi": 29,
+       "hatch": 18,
+       "sports4": 2,
+       "sedan": 7,
+       "bike": 14,
+       "scooter": 12,
+       "auto": 5,
+       "sedan2": 6,
+       "sports": 1,
+       "sports5": 1,
+       "suv": 7,
+       "sedan3": 6,
+       "van": 2
+      },
+      "spawned": 117,
+      "removed": 7,
+      "jamsResolved": 0,
+      "collisions": 0,
+      "playerHits": 0,
+      "redRuns": 0,
+      "overtakes": 9,
+      "laneChanges": 32,
+      "honks": 2,
+      "bailed": 0,
+      "panics": 0,
+      "backedOff": 0,
+      "reacquired": 0,
+      "filters": 5,
+      "pedYields": 11,
+      "maxStuckEver": 3.1,
+      "missedTurns": 3,
+      "cleared": 1,
+      "vehicleService": "drive"
+     },
+     "peds": {
+      "view": {
+       "people": 45,
+       "clear": 44
+      },
+      "crowding": {
+       "pairs": 1,
+       "most": 2
+      },
+      "nearest": 1.35,
+      "total": 157,
+      "characters": 24,
+      "crowd": 133,
+      "moving": 101,
+      "byState": {
+       "vend": 32,
+       "talk": 2,
+       "sitGround": 6,
+       "walk": 67,
+       "stroll": 43,
+       "chat": 4,
+       "idle": 3
+      },
+      "byRole": {
+       "vendor": 32,
+       "civilian": 122,
+       "cop": 3
+      },
+      "atWall": 0,
+      "strayOnRoad": 0,
+      "inWall": 0,
+      "water": 0,
+      "bad": [],
+      "slots": 1803,
+      "slotR": 100,
+      "matches": [
+       {
+        "live": false,
+        "players": 0,
+        "balls": 0
+       },
+       {
+        "live": false,
+        "players": 0,
+        "balls": 0
+       },
+       {
+        "live": false,
+        "players": 0,
+        "balls": 0
+       },
+       {
+        "live": false,
+        "players": 0,
+        "balls": 0
+       },
+       {
+        "live": false,
+        "players": 0,
+        "balls": 0
+       },
+       {
+        "live": false,
+        "players": 0,
+        "balls": 0
+       }
+      ],
+      "spawned": 196,
+      "killed": 0,
+      "hit": 0,
+      "fled": 0,
+      "fights": 0,
+      "crossings": 3,
+      "punches": 0,
+      "returned": 0,
+      "unstuck": 1,
+      "chats": 2,
+      "hands": 0,
+      "shoved": 0,
+      "startled": 0,
+      "greets": 2
+     },
+     "police": {
+      "stars": 0,
+      "heat": 0,
+      "searching": false,
+      "arrestBlocked": "",
+      "arrestRule": {
+       "pinnedGraceS": 10,
+       "gunfireGraceS": 5,
+       "missionCombat": false
+      },
+      "unseen": 0,
+      "cars": 0,
+      "carsDriving": 0,
+      "carsDirect": 0,
+      "officers": 0,
+      "officerClips": {},
+      "roadblocks": 0,
+      "nearestCar": 999,
+      "nearestOfficer": 999,
+      "carTypes": [],
+      "total": {
+       "spawnedCars": 0,
+       "spawnedOfficers": 0,
+       "roadblocks": 0,
+       "busts": 0,
+       "escapes": 0,
+       "dismounts": 0,
+       "rams": 0,
+       "pits": 0,
+       "ramSpeed": 0,
+       "longestPursuit": 0,
+       "seen": false,
+       "maxStars": 3,
+       "crimes": 0,
+       "now": 8.933333333333357
+      }
+     },
+     "ambient": {
+      "boats": 22,
+      "launches": 3,
+      "trains": 9,
+      "trainHorns": 0,
+      "trainsAtPlatform": 4,
+      "coaches": 12,
+      "aboard": null,
+      "flocks": 26,
+      "scattered": 0
+     }
+    },
+    "combat": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 0.045,
+     "shots": 0,
+     "hits": 0,
+     "kills": 0,
+     "melee": 0,
+     "explosions": 0,
+     "damageTaken": 0,
+     "npcShots": 0,
+     "weapon": "pistol",
+     "clip": 30,
+     "ammo": 999,
+     "reloading": false,
+     "down": null,
+     "downs": 0,
+     "pickups": 17,
+     "collected": 0,
+     "dummies": 0,
+     "people": {
+      "legs": 0,
+      "arms": 0,
+      "heads": 0,
+      "disarmed": 0,
+      "dying": 0,
+      "calls": 0,
+      "drops": 0,
+      "stained": 0,
+      "mended": 0
+     },
+     "thrown": {
+      "thrown": 0,
+      "fires": 0,
+      "burnt": 0
+     },
+     "found": 0,
+     "hidden": 13
+    },
+    "missions": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 0.087,
+     "stoodDown": 0,
+     "report": null,
+     "active": "m1_delivery",
+     "stage": 1,
+     "stages": 6,
+     "timer": 105.60612810772062,
+     "bars": [
+      [
+       "dal",
+       1
+      ]
+     ],
+     "done": [],
+     "next": "m1_delivery",
+     "prompt": "",
+     "guide": {
+      "mode": "job",
+      "title": "Hot Tiffin, Cold Rain",
+      "text": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda",
+      "dist": 109,
+      "target": "obj:2"
+     },
+     "retry": false,
+     "shops": 23,
+     "races": [
+      {
+       "id": "necklace",
+       "length": 1344,
+       "checkpoints": 10
+      },
+      {
+       "id": "fort",
+       "length": 1272,
+       "checkpoints": 10
+      },
+      {
+       "id": "colaba",
+       "length": 860,
+       "checkpoints": 7
+      }
+     ],
+     "fare": null,
+     "train": null,
+     "race": null,
+     "save": false
+    },
+    "audio": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 0,
+     "muted": true,
+     "context": "none",
+     "played": 7,
+     "plays": {
+      "horn_taxi": 1,
+      "switch": 1,
+      "start_oldpetrol": 1,
+      "stage": 1,
+      "horn_sedan2": 1,
+      "bump": 1,
+      "clang": 1
+     },
+     "impacts": {
+      "crash": 0,
+      "bump": 1,
+      "tap": 0
+     },
+     "radio": "Chowpatty Surf 96.6",
+     "stations": 10,
+     "bustle": 0.79,
+     "voices": 0,
+     "pool": 0,
+     "coast": 999,
+     "quiet": 1
+    },
+    "ui": {
+     "ok": true,
+     "stub": false,
+     "error": null,
+     "ms": 0.034,
+     "hints": [
+      "steer",
+      "brake",
+      "hand"
+     ],
+     "pointer": {
+      "on": true,
+      "edge": true,
+      "x": 796,
+      "y": 265,
+      "text": "Delivery · 110 m"
+     },
+     "start": "Hot Tiffin, Cold RainFiroza’s delivery boy has quit. She needs three hot dinners across town before they go cold.First Deliver to the night desk at Kala Ghoda",
+     "line": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda",
+     "card": "Kabir “Kabby” SawantYou. Night taxi, badge 4471",
+     "place": null,
+     "dial": null,
+     "slip": false,
+     "visible": true,
+     "menu": null,
+     "tab": "night",
+     "draws": 135,
+     "objective": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda",
+     "subtitle": "Kabir: I drive a taxi, Firoza aunty, not a kitchen.",
+     "toasts": [],
+     "district": "fort",
+     "road": "Mahatma Gandhi Road",
+     "gps": {
+      "x": 24,
+      "z": 97,
+      "dist": 109,
+      "points": 21
+     },
+     "banner": null,
+     "prompt": null
+    }
+   },
+   "events": [
+    "vehicle:spawn",
+    "player:enterVehicle",
+    "wanted:changed",
+    "mission:started",
+    "vehicle:spawn",
+    "mission:stage",
+    "mission:stage",
+    "wanted:changed",
+    "wanted:changed",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "train:depart",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:horn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:collision",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "train:depart",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn",
+    "vehicle:despawn",
+    "vehicle:spawn"
+   ],
+   "errors": [],
+   "params": {
+    "seed": 1947,
+    "q": "high",
+    "manual": false
+   }
+  }
+ ],
+ "final": {
+  "ready": true,
+  "fps": 62.5,
+  "frameMs": {
+   "p50": 16,
+   "p95": 16.4,
+   "max": 24.1,
+   "late": 2.8
+  },
+  "cpuMs": {
+   "p50": 9.8,
+   "p95": 11.5
+  },
+  "stepMs": 3.207,
+  "draw": {
+   "calls": 303,
+   "triangles": 1357848,
+   "lines": 0,
+   "points": 0,
+   "geometries": 575,
+   "textures": 67,
+   "programs": 38,
+   "maxCalls": 307,
+   "warmCalls": 665
+  },
+  "gl": {
+   "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (AMD)",
+   "software": false
+  },
+  "heapMB": 392.8,
+  "player": {
+   "mode": "driving",
+   "x": 0.11,
+   "y": 0.15,
+   "z": -9.96,
+   "heading": 1.222,
+   "speed": 2.61,
+   "speedKmh": 9.4,
+   "health": 72,
+   "armour": 65,
+   "cash": 125000,
+   "wanted": 0,
+   "weapon": "pistol",
+   "vehicle": {
+    "type": "taxi",
+    "health": 999.1267703848052,
+    "speed": 2.61,
+    "steer": 0,
+    "roll": 0
+   },
+   "surface": "plaza",
+   "road": "Mahatma Gandhi Road"
+  },
+  "counts": {
+   "vehicles": 51,
+   "peds": 157,
+   "pickups": 17,
+   "markers": 33,
+   "police": 3,
+   "colliders": 17920
+  },
+  "time": {
+   "t": 8.97,
+   "step": 538,
+   "frame": 654,
+   "clock": 20.6,
+   "hours": 20.6,
+   "night": 1,
+   "phase": "night",
+   "paused": false
+  },
+  "weather": {
+   "kind": "clear",
+   "rain": 0,
+   "wetness": 0,
+   "haze": 0.15
+  },
+  "mission": {
+   "id": "m1_delivery",
+   "stage": 1,
+   "objective": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda"
+  },
+  "systems": {
+   "render": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.004,
+    "quality": "high",
+    "scale": 1,
+    "glows": 2060,
+    "particles": 909,
+    "contacts": 120,
+    "loadMs": 640,
+    "exposure": 2.65,
+    "reversedDepth": true,
+    "size": [
+     960,
+     540
+    ]
+   },
+   "world": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": {
+     "field": 176,
+     "textures": 3,
+     "roads": 159,
+     "land": 231,
+     "edges": 152,
+     "landmarks": 275,
+     "streets": 156,
+     "blocks": 503,
+     "mesh": 13,
+     "props": 530,
+     "bake": 5,
+     "tiles": 9
+    },
+    "buildings": 3183,
+    "landmarks": 35,
+    "nearTris": 1633126,
+    "farTris": 72886,
+    "shore": {
+     "rocks": 286,
+     "bushes": 82
+    },
+    "count": {
+     "lamps": 1802,
+     "signs": 2311,
+     "vendors": 516,
+     "parking": 105,
+     "trees": 1970,
+     "dressed": 5991
+    },
+    "detailMs": 12,
+    "detailSum": 452.3,
+    "interiors": {
+     "rooms": 9,
+     "inside": null,
+     "built": 0
+    }
+   },
+   "vehicles": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.905,
+    "live": 51,
+    "awake": 42,
+    "drawCalls": 30,
+    "drawn": 34,
+    "near": 7,
+    "mid": 18,
+    "cap": 71,
+    "tris": 131934,
+    "spawned": 64,
+    "collisions": 0,
+    "crashes": 0,
+    "playerHits": 0,
+    "knocked": 1,
+    "explosions": 0,
+    "runovers": 0,
+    "player": {
+     "type": "taxi",
+     "speedKmh": 9.4,
+     "rpm": 0.36,
+     "gear": 1,
+     "slip": 0,
+     "rollDeg": 0,
+     "pitchDeg": -0.3,
+     "yawRateDeg": 0,
+     "driftDeg": 0,
+     "health": 999,
+     "tipped": false,
+     "surf": "plaza",
+     "dent": [
+      0,
+      0,
+      0.02,
+      0
+     ]
+    }
+   },
+   "player": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.034,
+    "mode": "driving",
+    "phase": null,
+    "clip": "sitCar",
+    "down": false,
+    "airborne": false,
+    "y": 0.15,
+    "aiming": false,
+    "inCover": false,
+    "sitting": false,
+    "characters": 25,
+    "enters": 1,
+    "exits": 0,
+    "pullOuts": 0,
+    "bails": 0
+   },
+   "camera": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.081,
+    "mode": "chase",
+    "cycle": 0,
+    "yaw": 1.222,
+    "pitch": -0.12,
+    "arm": 6.07,
+    "fov": 59,
+    "x": -5.52,
+    "y": 2.82,
+    "z": -7.91
+   },
+   "ai": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 2.006,
+    "stepParts": {
+     "traffic": 1.03,
+     "peds": 0.957,
+     "police": 0.007,
+     "ambient": 0.044
+    },
+    "traffic": {
+     "view": {
+      "vehicles": 42,
+      "moving": 31,
+      "clear": 39,
+      "clearMoving": 28,
+      "parked": 10
+     },
+     "agents": 110,
+     "live": 51,
+     "held": {
+      "blocked": 1,
+      "person": 6,
+      "full": 2
+     },
+     "hour": 1.05,
+     "bodies": 41,
+     "bodiesMoving": 32,
+     "meanSpeed": 5.17,
+     "allMoving": 97,
+     "allMeanSpeed": 7.01,
+     "dangers": 0,
+     "afraid": 0,
+     "stoppedAtRed": 0,
+     "givingWay": 9,
+     "stoppedInBox": 0,
+     "zones": 1,
+     "offRoad": 0,
+     "offList": [],
+     "wrongWay": 0,
+     "capacity": 174,
+     "stuck": 0,
+     "maxStuck": 1.8,
+     "latErrMax": 1.54,
+     "parkedLive": 1,
+     "parkedSlots": 56,
+     "byType": {
+      "taxi": 29,
+      "hatch": 18,
+      "sports4": 2,
+      "sedan": 7,
+      "bike": 14,
+      "scooter": 12,
+      "auto": 5,
+      "sedan2": 6,
+      "sports": 1,
+      "sports5": 1,
+      "suv": 7,
+      "sedan3": 6,
+      "van": 2
+     },
+     "spawned": 117,
+     "removed": 7,
+     "jamsResolved": 0,
+     "collisions": 0,
+     "playerHits": 0,
+     "redRuns": 0,
+     "overtakes": 9,
+     "laneChanges": 32,
+     "honks": 2,
+     "bailed": 0,
+     "panics": 0,
+     "backedOff": 0,
+     "reacquired": 0,
+     "filters": 5,
+     "pedYields": 11,
+     "maxStuckEver": 3.1,
+     "missedTurns": 3,
+     "cleared": 1,
+     "vehicleService": "drive"
+    },
+    "peds": {
+     "view": {
+      "people": 44,
+      "clear": 43
+     },
+     "crowding": {
+      "pairs": 1,
+      "most": 2
+     },
+     "nearest": 1.4,
+     "total": 157,
+     "characters": 24,
+     "crowd": 133,
+     "moving": 101,
+     "byState": {
+      "vend": 32,
+      "talk": 2,
+      "sitGround": 6,
+      "walk": 67,
+      "stroll": 43,
+      "chat": 4,
+      "idle": 3
+     },
+     "byRole": {
+      "vendor": 32,
+      "civilian": 122,
+      "cop": 3
+     },
+     "atWall": 0,
+     "strayOnRoad": 0,
+     "inWall": 0,
+     "water": 0,
+     "bad": [],
+     "slots": 1803,
+     "slotR": 100,
+     "matches": [
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      }
+     ],
+     "spawned": 196,
+     "killed": 0,
+     "hit": 0,
+     "fled": 0,
+     "fights": 0,
+     "crossings": 3,
+     "punches": 0,
+     "returned": 0,
+     "unstuck": 1,
+     "chats": 2,
+     "hands": 0,
+     "shoved": 0,
+     "startled": 0,
+     "greets": 2
+    },
+    "police": {
+     "stars": 0,
+     "heat": 0,
+     "searching": false,
+     "arrestBlocked": "",
+     "arrestRule": {
+      "pinnedGraceS": 10,
+      "gunfireGraceS": 5,
+      "missionCombat": false
+     },
+     "unseen": 0,
+     "cars": 0,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 0,
+     "officerClips": {},
+     "roadblocks": 0,
+     "nearestCar": 999,
+     "nearestOfficer": 999,
+     "carTypes": [],
+     "total": {
+      "spawnedCars": 0,
+      "spawnedOfficers": 0,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 0,
+      "rams": 0,
+      "pits": 0,
+      "ramSpeed": 0,
+      "longestPursuit": 0,
+      "seen": false,
+      "maxStars": 3,
+      "crimes": 0,
+      "now": 8.966666666666692
+     }
+    },
+    "ambient": {
+     "boats": 22,
+     "launches": 3,
+     "trains": 9,
+     "trainHorns": 0,
+     "trainsAtPlatform": 4,
+     "coaches": 12,
+     "aboard": null,
+     "flocks": 26,
+     "scattered": 0
+    }
+   },
+   "combat": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.045,
+    "shots": 0,
+    "hits": 0,
+    "kills": 0,
+    "melee": 0,
+    "explosions": 0,
+    "damageTaken": 0,
+    "npcShots": 0,
+    "weapon": "pistol",
+    "clip": 30,
+    "ammo": 999,
+    "reloading": false,
+    "down": null,
+    "downs": 0,
+    "pickups": 17,
+    "collected": 0,
+    "dummies": 0,
+    "people": {
+     "legs": 0,
+     "arms": 0,
+     "heads": 0,
+     "disarmed": 0,
+     "dying": 0,
+     "calls": 0,
+     "drops": 0,
+     "stained": 0,
+     "mended": 0
+    },
+    "thrown": {
+     "thrown": 0,
+     "fires": 0,
+     "burnt": 0
+    },
+    "found": 0,
+    "hidden": 13
+   },
+   "missions": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.089,
+    "stoodDown": 0,
+    "report": null,
+    "active": "m1_delivery",
+    "stage": 1,
+    "stages": 6,
+    "timer": 105.57279477438729,
+    "bars": [
+     [
+      "dal",
+      1
+     ]
+    ],
+    "done": [],
+    "next": "m1_delivery",
+    "prompt": "",
+    "guide": {
+     "mode": "job",
+     "title": "Hot Tiffin, Cold Rain",
+     "text": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda",
+     "dist": 109,
+     "target": "obj:2"
+    },
+    "retry": false,
+    "shops": 23,
+    "races": [
+     {
+      "id": "necklace",
+      "length": 1344,
+      "checkpoints": 10
+     },
+     {
+      "id": "fort",
+      "length": 1272,
+      "checkpoints": 10
+     },
+     {
+      "id": "colaba",
+      "length": 860,
+      "checkpoints": 7
+     }
+    ],
+    "fare": null,
+    "train": null,
+    "race": null,
+    "save": false
+   },
+   "audio": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0,
+    "muted": true,
+    "context": "none",
+    "played": 7,
+    "plays": {
+     "horn_taxi": 1,
+     "switch": 1,
+     "start_oldpetrol": 1,
+     "stage": 1,
+     "horn_sedan2": 1,
+     "bump": 1,
+     "clang": 1
+    },
+    "impacts": {
+     "crash": 0,
+     "bump": 1,
+     "tap": 0
+    },
+    "radio": "Chowpatty Surf 96.6",
+    "stations": 10,
+    "bustle": 0.79,
+    "voices": 0,
+    "pool": 0,
+    "coast": 999,
+    "quiet": 1
+   },
+   "ui": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.03,
+    "hints": [
+     "steer",
+     "brake",
+     "hand"
+    ],
+    "pointer": {
+     "on": true,
+     "edge": true,
+     "x": 796,
+     "y": 265,
+     "text": "Delivery · 110 m"
+    },
+    "start": "Hot Tiffin, Cold RainFiroza’s delivery boy has quit. She needs three hot dinners across town before they go cold.First Deliver to the night desk at Kala Ghoda",
+    "line": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda",
+    "card": "Kabir “Kabby” SawantYou. Night taxi, badge 4471",
+    "place": null,
+    "dial": null,
+    "slip": false,
+    "visible": true,
+    "menu": null,
+    "tab": "night",
+    "draws": 135,
+    "objective": "Deliver dinner 1 of 3 to the night desk at Kala Ghoda",
+    "subtitle": "Kabir: I drive a taxi, Firoza aunty, not a kitchen.",
+    "toasts": [],
+    "district": "fort",
+    "road": "Mahatma Gandhi Road",
+    "gps": {
+     "x": 24,
+     "z": 97,
+     "dist": 109,
+     "points": 21
+    },
+    "banner": null,
+    "prompt": null
+   }
+  },
+  "events": [
+   "vehicle:spawn",
+   "player:enterVehicle",
+   "wanted:changed",
+   "mission:started",
+   "vehicle:spawn",
+   "mission:stage",
+   "mission:stage",
+   "wanted:changed",
+   "wanted:changed",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:depart",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:horn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:collision",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:depart",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn"
+  ],
+  "errors": [],
+  "params": {
+   "seed": 1947,
+   "q": "high",
+   "manual": false
+  }
+ }
+}
