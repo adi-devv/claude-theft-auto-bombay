@@ -1,0 +1,440 @@
+{
+ "suite": "people8",
+ "about": "Round 8: faces, hands, idles, rain, cover and stopping.",
+ "scenarios": [
+  {
+   "name": "p8-faces",
+   "about": "Ten civilians and four police as the game makes them, then faces at 1 m.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "wait": 9000
+    },
+    {
+     "eval": "window.row=(specs,gap=0.72,D=5,turn=Math.PI)=>{(window.L||[]).forEach(c=>c.dispose());const P=G.player.pos;window.L=specs.map((o,i)=>{const c=G.characters.create(o);const x=P.x+(i-(specs.length-1)/2)*gap,z=P.z-D;c.setPose(x,G.world.groundY(x,z),z,turn);c.play('idle',{fade:0});c.seedInfo.v=0;c.update(0.1,0);return c});return L.map(c=>c.outfit)};window.cam=(d,h,f=45,p=0,dx=0)=>{const P=G.player.pos;__game.debug.cam(P.x+dx,P.y+h,P.z-5+d,0,p,f)};1;1"
+    },
+    {
+     "eval": "C.root.visible=false;1"
+    },
+    {
+     "eval": "row(Array.from({length:10},(_,i)=>({seed:300+i*37,palette:{},build:{height:0.93+((i*37)%14)/100}})),0.62);cam(5.6,1.05,58);__game.step(20);1"
+    },
+    {
+     "shot": "ten",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{const f=L.map(c=>{const m=c.rig.bones[21].matrixWorld.elements;return [...m.slice(0,8),...m.slice(9,12)]});let m=9;for(let i=0;i<10;i++)for(let j=0;j<i;j++)m=Math.min(m,Math.hypot(...f[i].map((v,k)=>v-f[j][k])));return window.R={min:+m.toFixed(2),outfits:new Set(L.map(c=>c.outfit)).size,heights:new Set(L.map(c=>c.scale.toFixed(2))).size}})()",
+     "as": "spread"
+    },
+    {
+     "assert": "R.min>0.6&&R.outfits>=6&&R.heights>=6",
+     "msg": "no two of ten share a face and build; six or more outfits and heights"
+    },
+    {
+     "eval": "(()=>{const seen={},out=[];for(let i=0;i<60&&out.length<4;i++){const c=G.characters.create({role:'cop',seed:500+i*13});if(!seen[c.outfit]){seen[c.outfit]=1;out.push({role:'cop',seed:500+i*13})}c.dispose()}return window.R=row(out,0.62)})()",
+     "as": "police"
+    },
+    {
+     "eval": "cam(2.7,1.35,45);__game.step(20);1"
+    },
+    {
+     "shot": "police",
+     "settle": 0
+    },
+    {
+     "assert": "new Set(R).size>=4",
+     "msg": "four kinds of police"
+    },
+    {
+     "eval": "cam(1.15,1.62,45,-2,-0.62);__game.step(4);1"
+    },
+    {
+     "shot": "police-close-a",
+     "settle": 0
+    },
+    {
+     "eval": "cam(1.15,1.62,45,-2,0.62);__game.step(4);1"
+    },
+    {
+     "shot": "police-close-b",
+     "settle": 0
+    },
+    {
+     "eval": "row([\"shirtTurban\",\"salwarScarf\"].map((o,i)=>({outfit:o,seed:77+i*31+0})),0.5,5,Math.PI*0.9);cam(1.0,1.58,42);__game.step(20);1"
+    },
+    {
+     "shot": "close-0",
+     "settle": 0
+    },
+    {
+     "eval": "row([\"shirtBald\",\"jeansBob\"].map((o,i)=>({outfit:o,seed:77+i*31+1})),0.5,5,Math.PI*0.9);cam(1.0,1.58,42);__game.step(20);1"
+    },
+    {
+     "shot": "close-1",
+     "settle": 0
+    },
+    {
+     "eval": "row([\"teeCurl\",\"officeW\"].map((o,i)=>({outfit:o,seed:77+i*31+2})),0.5,5,Math.PI*0.9);cam(1.0,1.58,42);__game.step(20);1"
+    },
+    {
+     "shot": "close-2",
+     "settle": 0
+    },
+    {
+     "eval": "row([\"shirtQuiff\",\"jeansW\"].map((o,i)=>({outfit:o,seed:77+i*31+3})),0.5,5,Math.PI*0.9);cam(1.0,1.58,42);__game.step(20);1"
+    },
+    {
+     "shot": "close-3",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "p8-hands",
+   "about": "Hands round a rifle and a pistol.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "wait": 9000
+    },
+    {
+     "eval": "window.at=(g,dx,dy,dz,f=30)=>{const p=C.hand(g).getWorldPosition(new V3()),x=p.x+dx,y=p.y+dy,z=p.z+dz;__game.debug.cam(x,y,z,Math.atan2(p.x-x,-(p.z-z))*180/Math.PI,Math.atan2(p.y-y,Math.hypot(p.x-x,p.z-z))*180/Math.PI,f);__game.step(2)};__game.debug.giveAll();G.combat.select('rifle');__game.step(20);G.input.inject('aim',true);__game.step(50);at('left',-0.75,-0.05,0.1);1"
+    },
+    {
+     "shot": "rifle-left",
+     "settle": 0
+    },
+    {
+     "eval": "at('right',0.75,-0.05,0.0);1"
+    },
+    {
+     "shot": "rifle-right",
+     "settle": 0
+    },
+    {
+     "eval": "G.combat.select('pistol');__game.step(50);at('right',0.6,0.1,-0.25);1"
+    },
+    {
+     "shot": "pistol",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "p8-idle",
+   "about": "Half a minute of standing still: the pose changes by itself.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "side(3.2,1.05,150);window.P0=[];for(let i=0;i<60;i++){__game.step(30);P0.push((()=>{C.root.updateMatrixWorld(true);const o=[],q=C.root.quaternion.clone().invert();for(const n of ['handL','handR','head']){const b=bone(n).sub(C.root.position).applyQuaternion(q);o.push(b.x,b.y,b.z)}return o})())};1"
+    },
+    {
+     "eval": "(()=>{const dist=(a,b)=>{let m=0;for(let i=0;i<9;i+=3)m=Math.max(m,Math.hypot(a[i]-b[i],a[i+1]-b[i+1],a[i+2]-b[i+2]));return m};const still=P0.filter((p,i)=>i&&dist(p,P0[i-1])<0.06),kinds=[];for(const p of still)if(!kinds.some(k=>dist(k,p)<0.12))kinds.push(p);return window.R={poses:kinds.length,held:still.length}})()",
+     "as": "idle"
+    },
+    {
+     "assert": "R.poses>=3",
+     "msg": "at least three idle poses held within 30 s, a hand or the head 12 cm apart"
+    },
+    {
+     "eval": "key('KeyW',true);__game.step(20);key('KeyW',false);__game.step(30);1"
+    },
+    {
+     "eval": "__game.step(120);side(3.2,1.05,150);__game.step(1);1"
+    },
+    {
+     "shot": "t0",
+     "settle": 0
+    },
+    {
+     "eval": "__game.step(480);side(3.2,1.05,150);__game.step(1);1"
+    },
+    {
+     "shot": "t1",
+     "settle": 0
+    },
+    {
+     "eval": "__game.step(420);side(3.2,1.05,150);__game.step(1);1"
+    },
+    {
+     "shot": "t2",
+     "settle": 0
+    },
+    {
+     "eval": "__game.step(420);side(3.2,1.05,150);__game.step(1);1"
+    },
+    {
+     "shot": "t3",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "p8-rain",
+   "about": "The player and passers-by in a storm, against dry.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 1,
+    "time": 15,
+    "weather": "clear",
+    "pos": "causeway",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "window.pitch=(ch=C)=>{ch.root.updateMatrixWorld(true);const a=bone('hips',ch),b=bone('neck',ch),d=b.clone().sub(a).applyQuaternion(ch.root.quaternion.clone().invert());return Math.atan2(-d.z,d.y)*180/Math.PI};window.crown=()=>{C.root.updateMatrixWorld(true);return +(C.rig.bones[4].localToWorld(new V3(0,0.19,0)).y-G.world.groundY(G.player.pos.x,G.player.pos.z)).toFixed(3)};1"
+    },
+    {
+     "eval": "__game.step(120);window.dry=pitch();key('KeyW',true);__game.step(60);window.dryW=pitch();key('KeyW',false);__game.debug.setWeather('storm');__game.step(900);window.wets=[];for(let i=0;i<12;i++){__game.step(30);wets.push(pitch())}side(3,1.1,150);__game.step(1);1"
+    },
+    {
+     "shot": "stand",
+     "settle": 0
+    },
+    {
+     "eval": "key('KeyW',true);__game.step(60);window.wetW=pitch();side(3.2,1.1,60);__game.step(1);1"
+    },
+    {
+     "shot": "run",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{key('KeyW',false);__game.step(60);const d=(p)=>p.pos.distanceTo(G.player.pos);window.near=G.peds.filter(p=>p.character&&!p.dead&&!p.vehicle).sort((a,b)=>d(a)-d(b));return window.R={dry:+dry.toFixed(1),wet:+Math.min(...wets).toFixed(1),dryRun:+dryW.toFixed(1),wetRun:+wetW.toFixed(1),rain:G.weather.rain,peds:near.length,brollies:near.filter(p=>p.brolly).length,hand:near.filter(p=>p.character.wetHand>0.5||p.character.act==='shield').length}})()",
+     "as": "rain"
+    },
+    {
+     "eval": "(()=>{const p=near.find(q=>q.character.wetHand>0.5)||near[0];if(!p)return;const f=p.character.face(new V3()),h=p.heading+0.7,x=f.x+Math.sin(h)*3,z=f.z-Math.cos(h)*3;__game.debug.cam(x,1.6,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-6,50);__game.step(1)})();1"
+    },
+    {
+     "shot": "people",
+     "settle": 0
+    },
+    {
+     "assert": "R.wet-R.dry>6",
+     "msg": "the player stoops at least 6 degrees more in rain"
+    },
+    {
+     "assert": "R.wetRun-R.dryRun>4",
+     "msg": "and when running"
+    },
+    {
+     "assert": "R.brollies+R.hand>0",
+     "msg": "some have an umbrella or a hand up"
+    }
+   ]
+  },
+  {
+   "name": "p8-cover-low",
+   "about": "Behind the bonnet and the cabin of a parked car: down, up to fire, down again.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "window.pitch=(ch=C)=>{ch.root.updateMatrixWorld(true);const a=bone('hips',ch),b=bone('neck',ch),d=b.clone().sub(a).applyQuaternion(ch.root.quaternion.clone().invert());return Math.atan2(-d.z,d.y)*180/Math.PI};window.crown=()=>{C.root.updateMatrixWorld(true);return +(C.rig.bones[4].localToWorld(new V3(0,0.19,0)).y-G.world.groundY(G.player.pos.x,G.player.pos.z)).toFixed(3)};1"
+    },
+    {
+     "eval": "window.tap=(k)=>{G.input.inject(k,true);__game.step(3);G.input.inject(k,false)};window.go=(x,z,h)=>{__game.debug.teleport(x,z,h);__game.step(10);G.combat.select('pistol');__game.step(20);tap('cover');__game.step(60);return G.player.inCover};window.see=(x,z,yaw,h=1.2)=>{__game.debug.cam(x,h,z,yaw,-5,45);__game.step(2)};window.aim=(on)=>{G.input.inject('aim',on);__game.step(45)};__game.debug.giveAll();1"
+    },
+    {
+     "eval": "(()=>{window.V=G.vehicleSys.spawn('sedan',-476,-130,0,{parked:true});__game.step(10);window.R={H:V.spec.height,L:V.hz};R.in=go(V.pos.x-V.hx-0.45,V.pos.z-V.hz*0.72,90);R.top=C.coverTop;R.low=crown();see(V.pos.x-V.hx-0.7,V.pos.z+1.4,0);return R})()",
+     "as": "bonnet"
+    },
+    {
+     "shot": "bonnet-down",
+     "settle": 0
+    },
+    {
+     "eval": "aim(true);R.up=crown();tap('fire');see(V.pos.x-V.hx-0.9,V.pos.z+1.4,0);1"
+    },
+    {
+     "shot": "bonnet-fire",
+     "settle": 0
+    },
+    {
+     "eval": "aim(false);__game.step(60);R.back=crown();1"
+    },
+    {
+     "eval": "(()=>{tap('cover');__game.step(20);R.in2=go(V.pos.x-V.hx-0.45,V.pos.z+0.2,90);R.low2=crown();aim(true);R.up2=crown();tap('fire');see(V.pos.x-V.hx-0.7,V.pos.z+3.6,0);return R})()",
+     "as": "cabin"
+    },
+    {
+     "shot": "cabin-fire",
+     "settle": 0
+    },
+    {
+     "assert": "R.in&&R.in2",
+     "msg": "in cover"
+    },
+    {
+     "assert": "R.low<R.top&&R.back<R.top&&R.low2<R.H",
+     "msg": "the crown of the head is below the cover top while down, before and after firing"
+    },
+    {
+     "assert": "R.up<R.top+0.4&&R.up2<R.H+0.22",
+     "msg": "firing shows little more than the head over the top"
+    }
+   ]
+  },
+  {
+   "name": "p8-cover-high",
+   "about": "Against a real wall corner: upright and tucked in, a lean out to fire.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "window.pitch=(ch=C)=>{ch.root.updateMatrixWorld(true);const a=bone('hips',ch),b=bone('neck',ch),d=b.clone().sub(a).applyQuaternion(ch.root.quaternion.clone().invert());return Math.atan2(-d.z,d.y)*180/Math.PI};window.crown=()=>{C.root.updateMatrixWorld(true);return +(C.rig.bones[4].localToWorld(new V3(0,0.19,0)).y-G.world.groundY(G.player.pos.x,G.player.pos.z)).toFixed(3)};1"
+    },
+    {
+     "eval": "window.tap=(k)=>{G.input.inject(k,true);__game.step(3);G.input.inject(k,false)};window.go=(x,z,h)=>{__game.debug.teleport(x,z,h);__game.step(10);G.combat.select('pistol');__game.step(20);tap('cover');__game.step(60);return G.player.inCover};window.see=(x,z,yaw,h=1.2)=>{__game.debug.cam(x,h,z,yaw,-5,45);__game.step(2)};window.aim=(on)=>{G.input.inject('aim',on);__game.step(45)};__game.debug.giveAll();1"
+    },
+    {
+     "eval": "(()=>{const W=G.world.colliders,P=G.player.pos,A=[];W.query(P.x,P.z,160,A);window.AA=A;const free=(x,z)=>!W.blocked(x,z,0.4)&&G.world.surface(x,z)!=='water';let best=null;for(const s of A){if(s.low||!s.hx||s.y1-(s.y0||0)<2.5||(s.y0||0)>0.6||s.hx<1.2||s.hz<1.2)continue;const c=Math.cos(s.rot||0),n=Math.sin(s.rot||0);const w=(lx,lz)=>[s.x+lx*c-lz*n,s.z+lx*n+lz*c];const a=w(-s.hx+0.4,s.hz+0.62),b=w(-s.hx-1.1,s.hz+0.62),d=w(-s.hx-1.1,s.hz-1.5),e=w(-s.hx-1.1,s.hz+4);if(free(...a)&&free(...b)&&free(...d)&&free(...e)){const m=Math.hypot(a[0]-P.x,a[1]-P.z);if(!best||m<best.m)best={m,a,rot:(s.rot||0),see:w(-s.hx-1.2,s.hz+3.6)}}}window.R={found:!!best};if(!best)return R;window.W0=best;R.in=go(best.a[0],best.a[1],best.rot*180/Math.PI);R.clip=C.clip;window.lat=()=>{const d=bone('head').sub(G.player.pos);return +(d.x*Math.cos(best.rot)+d.z*Math.sin(best.rot)).toFixed(3)};R.x0=lat();see(best.see[0],best.see[1],best.rot*180/Math.PI+12);return R})()",
+     "as": "wall"
+    },
+    {
+     "shot": "tucked",
+     "settle": 0
+    },
+    {
+     "eval": "G.cameraSys.yaw=W0.rot;aim(true);R.x1=lat();see(W0.see[0],W0.see[1],W0.rot*180/Math.PI+12);1"
+    },
+    {
+     "shot": "lean-out",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{aim(false);__game.step(40);R.x2=lat();return R})()",
+     "as": "after"
+    },
+    {
+     "assert": "R.in&&R.clip==='coverHigh'",
+     "msg": "standing cover"
+    },
+    {
+     "assert": "R.x1<R.x0-0.12&&Math.abs(R.x2-R.x0)<0.06",
+     "msg": "the head goes at least 12 cm out past the corner to fire and comes back"
+    }
+   ]
+  },
+  {
+   "name": "p8-turn-stop",
+   "about": "Lean into a running turn; feet planted after stopping.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "key('KeyW',true);__game.step(70);key('KeyW',false);key('KeyD',true);window.R={lean:0};for(let i=0;i<30;i++){__game.step(1);const u=new V3(0,1,0).applyQuaternion(C.root.quaternion),h=G.player.heading;R.lean=Math.max(R.lean,u.x*Math.cos(h)+u.z*Math.sin(h));if(i===9){side(3.4,1.1,180);__game.step(1)}};1"
+    },
+    {
+     "shot": "turn",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{key('KeyD',false);let n=0;while(G.player.speed>0.05&&n++<120)__game.step(1);__game.step(35);let s=0,a=[bone('footL'),bone('footR')];for(let i=0;i<60;i++){__game.step(1);const c=[bone('footL'),bone('footR')];c.forEach((q,k)=>{if(q.y<0.13+G.world.groundY(q.x,q.z))s+=Math.hypot(a[k].x-q.x,a[k].z-q.z)});a=c}R.slide=+s.toFixed(3);R.lean=+(R.lean*57.3).toFixed(1);side(3.2,1.1,120);__game.step(1);return R})()",
+     "as": "stop"
+    },
+    {
+     "shot": "stopped",
+     "settle": 0
+    },
+    {
+     "assert": "R.lean>4",
+     "msg": "leans at least 4 degrees into the turn"
+    },
+    {
+     "assert": "R.slide<0.1",
+     "msg": "feet move under 10 cm in the second after settling"
+    }
+   ]
+  }
+ ]
+}

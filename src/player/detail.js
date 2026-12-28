@@ -65,7 +65,7 @@ if (cSlot < 0.5) {
       vec4 gr = cNd(vec3(vBind.x * 700.0 + (y - 1.58) * 500.0 * sign(vBind.x), y * 130.0, 3.0));
       float stache = hairy * cSm(mw + 0.0012, mw - 0.0022, abs(y - mc) + (gr.x - 0.5) * 0.0035 * fm) * cSm(0.034, 0.028, ax);
       cCol = mix(cCol, vec3(0.022, 0.016, 0.013) * (0.6 + gr.x), stache * 0.93); cG.x += stache * (gr.x - 0.5) * 0.8 * fm; cRough = mix(cRough, 0.62, stache); }
-    cCol = mix(cCol, cCol * vec3(0.55, 0.57, 0.6), st * (hairy > 0.5 ? 3.0 : cPat) / 7.0 * 0.7 * (0.75 + 0.5 * mix(0.5, pore.x, fp)));
+    cCol = mix(cCol, cCol * vec3(0.55, 0.57, 0.6), st * (hairy > 0.5 ? 3.0 : cPat * (1.0 - wm)) / 7.0 * 0.7 * (0.75 + 0.5 * mix(0.5, pore.x, fp)));
     // Lips and the line between them.
     float lw = 0.0235 - wm * 0.0015, cx = clamp(ax / lw, 0.0, 1.0), up = 1.5706 + 0.0074 * (1.0 - cx * cx) - 0.0014 * cSm(0.004, 0.0, ax), lo = 1.5706 - (0.0092 + wm * 0.001) * sqrt(max(0.0, 1.0 - cx * cx));
     float soft = max(aaB, 0.0011), lip = cSm(up + soft, up - soft, y) * cSm(lo - soft, lo + soft, y) * cSm(lw + 0.001, lw - 0.004, ax);
@@ -90,7 +90,7 @@ if (cSlot < 0.5) {
     float bu = clamp((ax - 0.0125) / 0.037, 0.0, 1.0), by = 1.6578 + 0.0062 * sin(bu * 2.1) - 0.0015 * bu, bw = (0.0040 - wm * 0.0015) * (1.0 - 0.6 * bu * bu), fb = cSm(0.0006, 0.00025, aaB);
     float bh = cNoise(vec3((ax - (y - by) * 1.3) * 900.0, y * 90.0, 7.0)), brow = cSm(bw + 0.0018, bw - 0.0016, abs(y - by) + (bh - 0.5) * 0.003 * fb) * cSm(0.0085, 0.0165, ax) * cSm(0.0525, 0.044, ax);
     cCol = mix(cCol, vec3(0.022, 0.016, 0.013), brow *  mix(0.72, 0.5 + 0.55 * bh, fb));
-    if (wm > 0.5) cCol = mix(cCol, vec3(0.42, 0.012, 0.02), cSm(0.0034, 0.0026, length(vec2(vBind.x, y - 1.668))));
+    if (wm > 0.5 && cPat < 0.5) cCol = mix(cCol, vec3(0.42, 0.012, 0.02), cSm(0.0034, 0.0026, length(vec2(vBind.x, y - 1.668))));
   }
 } else if (cSlot > 10.5 && cSlot < 11.5) { // eyeball
   vec2 e = vec2(ax - 0.031, vBind.y - 1.6397); float sg = sign(vBind.x), r = length(vec2(e.x - vAux.z * 0.0036 * sg, e.y - 0.0003)), an = atan(e.y, e.x);
@@ -179,8 +179,39 @@ const BUMP = /* glsl */`#include <normal_fragment_maps>
   normal = normalize(abs(det) * normal - sign(det) * (clamp(dot(cG, dFdx(vBind)), -lim, lim) * r1 + clamp(dot(cG, dFdy(vBind)), -lim, lim) * r2) + normal * 1e-9);
   if (cSlot < 0.5) normal = normalize(normal + viewMatrix[1].xyz * 0.16 - normalize(-vViewPosition) * 0.06); } // light bleeds round skin`;
 
+// One set of meshes, many people: the aux bone also carries how this person's features and build
+// differ, and the bind position is moved by it. vBind stays put, so what is drawn follows.
+const MORPH = /* glsl */`#include <common>
+varying vec3 vBind; varying vec3 vAux; varying float vFill;
+float mG(float x, float c, float r) { x = (x - c) / r; return exp(-x * x); }
+// Moves the bind position. A: jaw, nose width, nose length, brow. C: cheeks, lips, eyes, chin. D: belly, girth, shoulders. All about -1..1.
+vec3 cMorph(vec3 p, vec4 A, vec4 C, vec3 D) {
+  float a = abs(p.x), s = p.x < 0.0 ? -1.0 : 1.0; vec3 q = p;
+  if (p.y > 1.5) {
+    float f = 1.0 - smoothstep(-0.06, -0.02, p.z), up = smoothstep(1.5, 1.54, p.y);
+    q.x *= 1.0 + 0.15 * A.x * up * (1.0 - smoothstep(1.565, 1.625, p.y));
+    q.y -= 0.0085 * C.w * up * (1.0 - smoothstep(1.538, 1.585, p.y)) * f; q.z -= 0.005 * C.w * mG(p.y, 1.535, 0.016) * f;
+    float n = mG(p.x, 0.0, 0.021) * (1.0 - smoothstep(-0.084, -0.066, p.z)), nb = mG(p.y, 1.604, 0.017), nr = mG(p.y, 1.628, 0.017);
+    q.x *= 1.0 + 0.32 * A.y * n * nb; q.z -= n * (0.0065 * A.z * nb + 0.0045 * (A.z * 0.6 + A.w * 0.5) * nr); q.y -= 0.004 * A.z * n * nb;
+    q.z -= 0.0042 * A.w * mG(p.y, 1.661, 0.0085) * f * (1.0 - smoothstep(0.045, 0.062, a)); q.y -= 0.0022 * A.w * mG(p.y, 1.659, 0.008) * f;
+    float k = mG(a, 0.047, 0.02) * mG(p.y, 1.607, 0.022) * f; q.x += s * 0.0052 * C.x * k; q.z -= 0.005 * C.x * k;
+    float l = mG(a, 0.0, 0.022) * mG(p.y, 1.5705, 0.0095) * f; q.z -= 0.0032 * C.y * l; q.y += (p.y - 1.5707) * 0.5 * C.y * l; q.x *= 1.0 + 0.12 * C.y * l;
+    float e = mG(a, 0.031, 0.02) * mG(p.y, 1.6395, 0.014) * f; q.x += s * (a - 0.031) * 0.16 * C.z * e; q.y += (p.y - 1.6395) * 0.2 * C.z * e + (a - 0.031) * 0.13 * A.y * e;
+    float w = smoothstep(1.5, 1.58, p.y); q.x *= 1.0 + 0.055 * D.y * w; q.y += (q.y - 1.56) * 0.06 * C.w * w;
+  } else {
+    float b = mG(p.y, 1.09, 0.13) * (1.0 - smoothstep(0.16, 0.185, a)); q.z -= 0.075 * D.x * b * (1.0 - smoothstep(-0.07, 0.03, p.z)); q.x *= 1.0 + 0.14 * D.x * b;
+    float arm = smoothstep(0.16, 0.178, a) * smoothstep(0.9, 1.0, p.y); q.x += s * (a - 0.205) * 0.2 * D.y * arm; q.z += (p.z - 0.008) * 0.2 * D.y * arm;
+    q.x += s * 0.02 * D.z * max(arm * smoothstep(0.9, 1.2, p.y), smoothstep(1.24, 1.4, p.y) * smoothstep(0.05, 0.16, a)) * (1.0 - smoothstep(1.44, 1.5, p.y));
+    float leg = (1.0 - smoothstep(0.8, 0.9, p.y)) * smoothstep(0.1, 0.2, p.y); q.x += s * (a - 0.095) * 0.16 * D.y * leg; q.z += p.z * 0.14 * D.y * leg;
+  }
+  return q;
+}`;
+const NORMAL = /* glsl */`#include <beginnormal_vertex>
+mat4 mX = getBoneMatrix(21.0); vec4 mA = mX[0], mC = mX[1]; vec3 mD = mX[2].yzw, mP = cMorph(position, mA, mC, mD);
+{ vec3 mT = normalize(abs(objectNormal.y) < 0.9 ? cross(objectNormal, vec3(0.0, 1.0, 0.0)) : cross(objectNormal, vec3(1.0, 0.0, 0.0))), mB = cross(objectNormal, mT); vec3 mN = cross(cMorph(position + mT * 0.0015, mA, mC, mD) - mP, cMorph(position + mB * 0.0015, mA, mC, mD) - mP); float mL = length(mN); if (mL > 1e-9) objectNormal = mN / mL * (dot(mN, objectNormal) < 0.0 ? -1.0 : 1.0); }`;
+
 export function characterDetail(sh) {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind; varying vec3 vAux; varying float vFill;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position; vAux = getBoneMatrix(21.0)[3].xyz; vFill = getBoneMatrix(21.0)[2].x;');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', MORPH).replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = mP; vBind = position; vAux = getBoneMatrix(21.0)[3].xyz; vFill = getBoneMatrix(21.0)[2].x;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', PARS).replace('#include <shadowmap_pars_fragment>', SHADOWS()).replace('#include <color_fragment>', COLOR)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = cRough;').replace('#include <normal_fragment_maps>', BUMP)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float cRim = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vFill * (cCol * (0.5 + 0.5 * max(0.0, dot(normal, viewMatrix[1].xyz))) + (cCol + 0.03) * cRim * cRim * 1.6); }'); // the player's own fill and rim light at night

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GeoBuilder, Instances, clamp, headingTo } from './util.js';
 import { POSE, makeLook } from './crowd.js';
 import { HALTS, ISLANDS, along } from '../world/transit-halts.js';
-import { DIM, BAYS, BENCHES, nearCoach, coachMaterial } from '../vehicles/coach.js';
+import { DIM, BAYS, BENCHES, nearCoach, coachMaterial, cabFront } from '../vehicles/coach.js';
 
 const { L, FLOOR, HALF, DOORS, DOOR_W } = DIM, CAR_L = 19.6;
 const HEAD = 10, DWELL = 24, STOP = 22, TURN = 10, ACC = 0.75, VMAX = 19; // m, s, s, m/s², m/s
@@ -28,20 +28,8 @@ function farCoach(p) {
   return b.build();
 }
 
-// Driving end, facing −z: raked nose, two windscreens, lamps, destination box, coupler.
-function cab(p) {
-  const b = new GeoBuilder();
-  b.box(3.2, 0.72, 0.42, 0, 0.98, -0.2, p.b, { tz: 1 }); b.box(3.2, 2.2, 0.42, 0, 2.44, -0.16, p.a, { tz: 0.6, sz: 0.1, tx: 0.97 });
-  for (const x of [-0.78, 0.78]) { b.box(1.22, 0.92, 0.06, x, 2.5, -0.36, DARK, { sz: 0.05 }); b.box(0.03, 0.7, 0.03, x + 0.2, 2.45, -0.42, 0x2a2a2a); }
-  b.box(0.12, 1.0, 0.08, 0, 2.5, -0.36, p.a);
-  b.box(3.0, 0.16, 0.05, 0, 1.52, -0.42, p.c);
-  for (let i = 0; i < 9; i++) b.box(0.17, 0.42, 0.03, -1.36 + i * 0.34, 0.92, -0.425, 0xe8b818); // yellow visibility stripes
-  b.box(1.5, 0.3, 0.06, 0, 3.24, -0.28, 0x141414); b.box(1.36, 0.2, 0.03, 0, 3.24, -0.32, 0xffa020);
-  for (const x of [-1.1, 1.1]) { b.cyl(0.15, 0.08, x, 1.78, -0.4, 0xfff6dc, { axis: 'z', seg: 10 }); b.cyl(0.09, 0.08, x * 0.76, 1.78, -0.4, 0xc01810, { axis: 'z', seg: 8 }); }
-  b.box(2.6, 0.5, 0.2, 0, 0.42, -0.1, 0x202224); b.box(0.34, 0.3, 0.5, 0, 0.42, -0.42, 0x3a3c3e);
-  for (const x of [-0.95, 0.95]) b.cyl(0.18, 0.4, x, 0.5, -0.4, 0x505458, { axis: 'z', seg: 10 });
-  return b.build();
-}
+// Driving end, facing −z: modelled in src/vehicles/coach.js.
+function cab(p) { return cabFront(new GeoBuilder(), p, p.station === 'cst' ? 'ST F' : 'C F').build(); }
 
 function pantograph() {
   const b = new GeoBuilder(), rod = (y0, z0, y1, z1) => { const l = Math.hypot(y1 - y0, z1 - z0), n = 5; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; b.box(0.05, Math.abs(y1 - y0) / n + 0.03, l / n * 0.75, 0, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t, 0x6a3030); } };

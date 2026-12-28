@@ -27,12 +27,15 @@ const FX_VS = GLOBAL_GLSL + /* glsl */`
       vec4 mv = viewMatrix * vec4( aPos.xyz, 1.0 );
       float dist = length( mv.xyz );
       if ( aCol.a > 2.5 ) {
-        // A promenade lamp's reflection in the bay: a broken column of light lying on the water,
-        // from the shore towards the eye. aCol.a - 3 = which way the sea is, aPos.w = how far off.
+        // A promenade lamp's reflection in the bay: glints on the wave faces from the shore towards the
+        // eye, gathered round the mirror point. aCol.a - 3 = which way the sea is, aPos.w = how far off.
         float an = ( aCol.a - 3.0 ) * 6.2832; vec2 to = cameraPosition.xz - aPos.xz; float D = length( to ); to /= max( D, 0.1 );
         float face = dot( to, vec2( cos( an ), sin( an ) ) ), s0 = aPos.w / max( face, 0.12 );
-        float len = min( 26.0 + D * 0.42, D * 0.86 - s0 ), k = position.y * 0.5 + 0.5, wid = max( 0.9 + D * 0.0035, D * uPx * 3.2 ) * ( 0.7 + 0.9 * k );
+        float mir = D * 6.2 / ( 6.2 + max( cameraPosition.y + 1.5, 1.0 ) );
+        float len = min( mix( D * 0.55, min( 16.0 + D * 0.15, 80.0 ), smoothstep( 5.0, 35.0, cameraPosition.y ) ), max( mir * 1.5 - s0, 16.0 ) ), k = position.y * 0.5 + 0.5, wid = max( 1.0 + D * 0.0032, D * uPx * 3.4 ) * ( 0.75 + 0.75 * k );
+        len = min( len, D * 0.80 - s0 );
         vec2 g = aPos.xz + to * ( s0 + len * k ) + vec2( - to.y, to.x ) * position.x * wid;
+        vR = vec4( g, max( 0.7, D * 0.0052 ), 0.0 );
         vP = vec2( position.x, k ); vM = vec4( 1.0, len * k, aPos.x + aPos.z, 0.0 );
         vC.rgb = aCol.rgb * uLamp * smoothstep( 0.10, 0.35, face ) * exp( - sbB.x * D * 0.75 );
         gl_Position = len < 4.0 || face < 0.10 || uLamp <= 0.0 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( g.x, aPos.y, g.y, 1.0 );
@@ -117,9 +120,11 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
   varying vec2 vP; varying vec4 vC; varying vec4 vM; varying vec4 vR; varying float vFog;
   void main() {
     if ( uFx < 0.5 && vM.x > 0.5 ) {
-      float b = 0.5 + 0.5 * sin( vM.y * 1.3 + vM.z - uTime * 1.7 ), b2 = 0.5 + 0.5 * sin( vM.y * 0.47 - vM.z * 0.7 + uTime * 1.1 );
-      float e = 1.0 - abs( vP.x + ( b2 - 0.5 ) * 0.12 );
-      gl_FragColor = vec4( vC.rgb * max( e, 0.0 ) * ( 0.40 + 0.35 * b * b2 ) * smoothstep( 0.0, 0.04, vP.y ) * ( 1.0 - vP.y ) * ( 1.0 - vP.y ), 1.0 );
+      // Broken by the waves: patches of the water's own noise, sized to stay a few pixels tall.
+      vec2 q = vR.xy / vR.z; float n1 = texture2D( uNoise, q * 0.037 + uTime * vec2( 0.031, -0.022 ) ).g, n2 = texture2D( uNoise, q.yx * 0.083 - uTime * vec2( 0.043, 0.029 ) ).g;
+      float e = 1.0 - abs( vP.x + ( n1 - 0.5 ) * 1.5 * ( 0.35 + vP.y ) ), cut = 0.37 + 0.18 * vP.y;
+      float gl = smoothstep( cut, cut + 0.13, n1 * 0.5 + n2 * 0.5 );
+      gl_FragColor = vec4( vC.rgb * smoothstep( 0.0, 0.7, e ) * gl * 0.80 * smoothstep( 0.0, 0.05, vP.y ) * pow( 1.0 - vP.y, 1.6 ), 1.0 );
     } else if ( uFx < 0.5 ) {
       float r = length( vP );
       if ( r > 1.0 ) discard;
@@ -484,12 +489,15 @@ export function createContacts(G, capacity = 160) {
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 985; mesh.matrixAutoUpdate = false;
   G.scene.add(mesh);
-  let n = 0;
+  let n = 0; const under = new WeakMap();
   const put = (c, p, heading, hx, hz, k, soft, far) => {
     if (n >= capacity) return;
     const d = Math.hypot(p.x - c.x, p.z - c.z);
     if (d > far) return;
-    const y = G.world?.groundY?.(p.x, p.z) ?? 0;
+    // The ground under a thing is looked up again only once it has moved a hand's width.
+    let e = under.get(p); if (!e) under.set(p, (e = { x: 1e9, z: 0, y: 0 }));
+    if (Math.abs(p.x - e.x) + Math.abs(p.z - e.z) > 0.12) { e.x = p.x; e.z = p.z; e.y = G.world?.groundY?.(p.x, p.z) ?? 0; }
+    const y = e.y;
     k *= Math.min(1, (1 - d / far) * 3) * Math.max(0, 1 - Math.max(0, p.y - y) / 1.2);
     if (k < 0.02) return;
     const i = n++ * 4;

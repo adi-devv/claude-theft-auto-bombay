@@ -249,7 +249,11 @@ export function groundMaterial(splat, rect) {
       vec4 n3 = texture2D( uNoise, q2 * 2.3 ); float gdet = smoothstep( 40.0, 6.0, sbD );
       vec3 grass = mix( vec3( 0.040, 0.092, 0.016 ), vec3( 0.092, 0.132, 0.030 ), smoothstep( 0.25, 0.8, n1.g * 0.35 + m1.g * 0.35 + m0.r * 0.3 ) ) * ( 1.0 + ( ( n2.g - 0.5 ) * 0.26 + ( n3.a - 0.5 ) * 0.34 ) * gdet + ( texture2D( uNoise, q1 * 6.1 ).g - 0.5 ) * 0.8 * smoothstep( 16.0, 3.0, sbD ) + ( texture2D( uNoise, vec2( q1.x * 15.0, q1.y * 5.0 ) ).a - 0.5 ) * 0.9 * smoothstep( 9.0, 2.0, sbD ) );
       grass = mix( grass, vec3( 0.150, 0.138, 0.045 ), smoothstep( 0.45, 0.75, m0.g * 0.35 + m1.r * 0.6 ) * 0.4 ); // drier swathes
-      grass = mix( grass, vec3( 0.205, 0.130, 0.076 ) * ( 0.8 + 0.35 * n2.r ), worn * 0.6 );
+      grass = mix( grass, vec3( 0.205, 0.130, 0.076 ) * ( 0.8 + 0.35 * n2.r ), worn * 0.82 );
+      // The mower's last passes, clover and coarse clumps, and earth showing where the outfield is thin.
+      float mow = sin( ( p.x * 0.94 + p.y * 0.34 ) * 0.78 + ( m1.r - 0.5 ) * 1.2 ); grass *= 1.0 + 0.13 * smoothstep( -0.35, 0.35, mow ) * smoothstep( 0.35, 0.6, m0.r + 0.1 ) * ( 1.0 - worn );
+      float clump = smoothstep( 0.56, 0.66, n2.r * 0.6 + n1.g * 0.4 ); grass *= mix( vec3( 1.0 ), vec3( 0.66, 0.80, 0.62 ), clump * 0.75 );
+      float bare = smoothstep( 0.52, 0.74, n1.g * 0.40 + m1.g * 0.42 + n2.g * 0.18 ); grass = mix( grass, vec3( 0.190, 0.122, 0.072 ) * ( 0.7 + 0.6 * n2.g ), bare * 0.55 );
       float gm = smoothstep( 0.35, 0.65, S.r + ( n2.g - 0.5 ) * 0.35 );
       col = mix( col, grass, gm ); sbRough = mix( sbRough, 0.97, gm );
       // Sand and beaten pitches.
@@ -282,61 +286,99 @@ export function seaMaterial(coast, rect) {
   return std('sb-sea', {
     uniforms: { ...ssr, uCoast: { value: coast }, uCoastRect: { value: rect } }, defines: SSR_DEF,
     pars: `uniform sampler2D uCoast; uniform vec4 uCoastRect; ${REFLECT_GLSL}
-      // Wind sea: a handful of swells whose crests are bent and broken into groups by noise, and
-      // chop read from the noise at turned, unrelated scales, so no cell ever repeats.
-      vec2 sbSea( vec2 p, float t, float d ) {
-        vec2 wp = p + ( texture2D( uNoise, p * 0.0043 + t * 0.0006 ).rg - 0.5 ) * 34.0 + ( texture2D( uNoise, p.yx * 0.0171 - t * 0.0011 ).rg - 0.5 ) * 9.0;
-        vec4 grp = texture2D( uNoise, mat2( 0.62, 0.78, -0.78, 0.62 ) * p * 0.0067 - t * 0.0016 );
-        vec2 s = vec2( 0.0 ); float a = 0.35, L = 23.0;
-        for ( int i = 0; i < 5; i ++ ) {
-          float k = 6.2832 / L, g = i == 0 || i == 3 ? grp.r : i == 1 || i == 4 ? grp.g : 1.0 - grp.r; vec2 dir = vec2( cos( a ), sin( a ) );
-          s += dir * cos( dot( dir, wp ) * k + t * sqrt( 9.8 * k ) + float( i ) * 2.3 ) * 0.062 * smoothstep( 0.30, 0.68, g ) * smoothstep( 1.0, 0.15, d * 0.004 / L );
-          a += i == 1 ? 1.1 : -0.47; L *= 0.57;
+      float sbLost, sbHgt;
+      // One wind sea from 74 m swell down to hand-wide ripples: sharp crests, flat troughs, each wave
+      // dragged along by the longer ones under it, so no two crests match. A wave fades out before
+      // it is finer than a pixel and its slope goes into sbLost, which widens the reflection.
+      // fw = metres a pixel covers. sbHgt = height of the swell, about -1..1.
+      vec2 sbSea( vec2 p, vec2 bend, float t, float fw, float gust ) {
+        vec2 p0 = p; p += bend;
+        vec2 s = vec2( 0.0 ); float L = 74.0; sbLost = 0.0; sbHgt = 0.0;
+        float grp = 0.55 + 0.9 * clamp( bend.x / 24.0 + 0.5, 0.0, 1.0 ); // swell comes in sets
+        for ( int i = 0; i < 12; i ++ ) {
+          if ( i == 4 ) p = p0 + ( p - p0 - bend ) * 0.5 + bend * 0.12;
+          float fi = float( i ), an = 0.62 + ( i < 3 ? 0.34 : 1.35 ) * sin( fi * 2.39996 + 0.9 ), k = 6.2832 / L;
+          float st = i < 3 ? 0.072 : i < 7 ? 0.105 : 0.120 * gust, keep = 1.0 - smoothstep( 0.16, 0.55, fw / L );
+          sbLost += st * st * ( 1.0 - keep * keep );
+          if ( keep > 0.0 ) {
+            vec2 dir = vec2( cos( an ), sin( an ) ); float x = dot( dir, p ) * k + t * sqrt( 9.8 * k ) + fi * 1.7, w = exp( sin( x ) - 1.0 ), d = w * cos( x );
+            s += dir * d * st * ( i < 4 ? grp : 1.0 ) * 1.9 * keep; p += dir * d * L * 0.022;
+            if ( i < 4 ) sbHgt += ( w - 0.47 ) * keep * ( i < 2 ? 0.6 : 0.35 );
+          }
+          L *= 0.633;
         }
-        vec2 q1 = mat2( 0.829, 0.559, -0.559, 0.829 ) * p, q2 = mat2( 0.358, -0.934, 0.934, 0.358 ) * p;
-        s += ( texture2D( uNoise, q1 * 0.047 + vec2( t * 0.011, t * 0.004 ) ).rg - 0.5 ) * 0.20 * smoothstep( 420.0, 60.0, d );
-        s += ( texture2D( uNoise, q2 * 0.131 - vec2( t * 0.019, - t * 0.008 ) ).gr - 0.5 ) * 0.22 * smoothstep( 160.0, 20.0, d );
-        s += ( texture2D( uNoise, q1.yx * 0.39 + vec2( - t * 0.03, t * 0.041 ) ).rg - 0.5 ) * 0.20 * smoothstep( 60.0, 6.0, d );
         return s;
       }`,
     color: /* glsl */`
-      vec2 p = vWp.xz;
+      vec2 p = vWp.xz, dpx = dFdx( p ), dpy = dFdy( p );
       vec2 coastRG = texture2D( uCoast, ( p - uCoastRect.xy ) * uCoastRect.zw ).rg;
       if ( coastRG.g > 0.75 ) discard; // well inland: nothing of the sea shows in the rail cutting
       vec2 cr = abs( ( p - uCoastRect.xy ) * uCoastRect.zw - 0.5 );
       float shore = mix( coastRG.r * 60.0, 60.0, smoothstep( 0.44, 0.50, max( cr.x, cr.y ) ) ); // metres from land; open sea beyond the raster
       float far = smoothstep( 40.0, 900.0, sbD );
-      // From above, swells a few pixels wide print a corduroy: let them sink into the roughness
-      // with height, and let broad gusts, sampled at turned and unrelated scales, take over.
-      float up = smoothstep( 0.10, 0.45, - sbV.y ) * smoothstep( 60.0, 320.0, sbD );
+      // Cat's paws: patches of ruffled and smooth water some hundred metres across.
       vec2 g1 = mat2( 0.788, 0.616, -0.616, 0.788 ) * p, g2 = mat2( 0.391, -0.920, 0.920, 0.391 ) * p;
-      float gust = texture2D( uNoise, g1 * 0.00061 + uTime * 0.0004 ).r * 0.55 + texture2D( uNoise, g2 * 0.00173 - uTime * 0.0007 ).r * 0.45;
-      float calm = mix( 1.0, 0.6, far ) * ( 0.8 + uRain * 0.7 * ( 1.0 - up ) ) * mix( 0.72, 1.25, smoothstep( 0.35, 0.65, gust ) ) * ( 1.0 - 0.985 * up );
-      vec2 w = sbSea( p, uTime, sbD ) * calm;
+      float gust = texture2D( uNoise, g1 * vec2( 0.0011, 0.0026 ) + uTime * 0.0006 ).r * 0.6 + texture2D( uNoise, g2 * 0.0061 - uTime * 0.0011 ).r * 0.4;
+      gust = smoothstep( 0.30, 0.66, gust );
+      // The swell bends round noise, so its crests are neither straight nor evenly spaced.
+      vec2 bend = ( texture2D( uNoise, p * 0.0047 + uTime * 0.0004 ).rg - 0.5 ) * 30.0;
+      float lx = length( dpx ), ly = length( dpy ), fw = sqrt( min( lx, ly ) * max( lx, ly ) );
+      vec2 w = sbSea( p, bend, uTime, fw, 0.45 + 0.8 * gust + uRain * 0.4 ) * mix( 0.55, 1.0, smoothstep( 0.0, 30.0, shore ) ) * ( 1.0 + uRain * 0.35 );
       sbN = normalize( vec3( w.x, 1.0, w.y ) );
-      vec3 deep = vec3( 0.010, 0.024, 0.026 ), shallow = vec3( 0.060, 0.074, 0.056 );
-      vec3 col = mix( shallow, deep, smoothstep( 0.0, 45.0, shore ) ) * mix( 1.0, 0.70 + 0.60 * gust, max( up, 0.5 ) );
-      // Silt drifting in the bays, seen from above.
-      col = mix( col, vec3( 0.050, 0.058, 0.044 ), up * smoothstep( 0.46, 0.70, gust ) * 0.45 );
-      // Foam: lapping bands at the wall and the beach.
-      float fn = texture2D( uNoise, p * 0.11 + uTime * 0.012 ).r * 0.65 + texture2D( uNoise, p * 0.42 - uTime * 0.02 ).g * 0.5;
-      float lap = 3.2 + 2.0 * sin( uTime * 0.7 + p.x * 0.07 + p.y * 0.05 );
-      float foam = smoothstep( lap + 2.5, 0.0, shore ) * smoothstep( 0.42, 0.72, fn );
-      foam += smoothstep( 0.80, 0.93, fn ) * 0.18 * ( 1.0 - far ) * ( 0.4 + uRain );
-      col = mix( col, vec3( 0.52, 0.55, 0.54 ), clamp( foam, 0.0, 0.85 ) );
+      vec3 deep = vec3( 0.010, 0.027, 0.031 ), shallow = vec3( 0.052, 0.072, 0.058 );
+      vec3 col = mix( shallow, deep, smoothstep( 0.0, 48.0, shore + ( gust - 0.5 ) * 16.0 ) );
+      col *= 0.92 + 0.20 * gust + sbHgt * 0.42; // light comes through the crests, troughs are dark
+      // Foam: lace left by breaking wavelets at the wall, the rocks and the jetties, thinning out seaward,
+      // and here and there a crest that breaks in open water.
+      vec2 fp = p; vec4 f1 = texture2D( uNoise, fp * 0.063 + uTime * 0.007 ), f2 = texture2D( uNoise, g2 * 0.21 - uTime * 0.013 );
+      float reach = 2.0 + 9.0 * f1.r * f1.r + 1.6 * sin( uTime * 0.8 + f1.g * 9.0 + p.y * 0.05 ), lace = smoothstep( 0.42, 0.06, f2.b * ( 0.55 + 0.9 * f1.g ) );
+      float foam = smoothstep( reach, reach * 0.15, shore ) * mix( lace, 1.0, 0.5 * smoothstep( 2.4, 0.2, shore ) ) * ( 0.35 + 0.65 * f2.g );
+      foam += smoothstep( 0.42, 0.75, sbHgt * ( 0.35 + 0.9 * gust ) ) * lace * f1.g * ( 0.25 + uRain ) * ( 1.0 - smoothstep( 0.12, 0.6, fw ) );
+      foam = clamp( foam, 0.0, 0.9 );
+      col = mix( col, vec3( 0.44, 0.48, 0.48 ), foam );
       diffuseColor.rgb = col;
-      sbRough = mix( mix( 0.10, 0.26, far ), 0.42, up ) + foam * 0.5;`,
+      sbRough = clamp( 0.07 + sqrt( sbLost ) * 0.85, 0.07, 0.42 ) + foam * 0.5;`,
     end: /* glsl */`
       {
-        float ndv = clamp( dot( - sbV, sbN ), 0.0, 1.0 ), F = 0.02 + 0.98 * pow( 1.0 - ndv, 5.0 );
-        F = min( F, 0.72 );
-        vec3 st = sbLampStreak( vWp, sbV, normalize( sbN + vec3( 0.0, 1.2, 0.0 ) ), mix( 0.16, 0.10, far ) );
-        outgoingLight += st * F * 1.25;
-        if ( sbD < 260.0 ) {
-          vec3 R = reflect( sbV, normalize( sbN + vec3( 0.0, 1.6, 0.0 ) ) ); R.y = max( R.y, 0.02 );
-          vec4 hit = sbTrace( vWp + vec3( 0.0, 0.1, 0.0 ), R, 0.12 );
-          outgoingLight = mix( outgoingLight, outgoingLight - reflectedLight.indirectSpecular * 0.9 + hit.rgb * F, hit.a * smoothstep( 260.0, 120.0, sbD ) );
+        // Mean Fresnel of a rough sea: waves too small to see still turn their faces to the eye, so
+        // the far water never becomes a flat mirror and meets the sky softly.
+        float ndv = clamp( dot( - sbV, sbN ), 0.0, 1.0 ), sg = sqrt( sbLost ) * 0.32;
+        float F = ( 0.02 + 0.98 * pow( 1.0 - ndv, 5.0 * exp( - 2.69 * sg ) ) / ( 1.0 + 22.7 * pow( sg + 1e-4, 1.5 ) ) ) * ( 1.0 - foam );
+        #ifdef USE_ENVMAP
+          // The sky it mirrors, taken above the roof line that the shared map draws round the horizon.
+          vec3 Rs = reflect( sbV, sbN ); Rs.y = abs( Rs.y ) * 0.85 + 0.20 + sg * 0.4;
+          vec3 sky = textureLod( envMap, envMapRotation * normalize( Rs ), roughnessToMip( 0.12 + sbRough * 0.7 ) ).rgb * envMapIntensity;
+          // Whatever stands beyond the bay - skyline, its lights, the glow of the sun - is mirrored from
+          // last frame's picture with one look-up: at that range only the direction matters.
+          if ( uSSR > 0.5 ) {
+            vec3 Rf = reflect( sbV, normalize( vec3( w.x * 0.30, 1.0, w.y * 0.30 ) ) ); Rf.y = max( Rf.y, 0.004 );
+            vec4 fc = uPrevVP * vec4( vWp + Rf * 900.0, 1.0 );
+            if ( fc.w > 1.0 ) {
+              vec2 fu = fc.xy / fc.w * 0.5 + 0.5, fe = smoothstep( vec2( 0.0 ), vec2( 0.10 ), fu ) * smoothstep( vec2( 0.0 ), vec2( 0.10 ), 1.0 - fu );
+              vec4 fs = textureLod( uPrev, fu, 1.6 );
+              sky = mix( sky, min( fs.rgb, vec3( 5.0 ) ), fe.x * fe.y * smoothstep( 140.0, 320.0, fs.a ) );
+            }
+          }
+          sky *= clamp( 1.0 + sbHgt * 0.32, 0.7, 1.4 ); outgoingLight += sky * F * 0.92 - reflectedLight.indirectSpecular;
+        #endif
+        // Lamps: the look-up gives a smooth streak; only the wave faces that lean the right way carry
+        // it, which breaks it into glints, and it dies away from the shore.
+        if ( uLamp > 0.01 ) {
+          vec2 vh = normalize( sbV.xz + 1e-5 ); float lean = dot( w, vh ), cross_ = dot( w, vec2( - vh.y, vh.x ) );
+          float glint = smoothstep( 0.015, 0.11, abs( lean + 0.03 ) ) * smoothstep( 0.17, 0.03, abs( cross_ ) );
+          glint = mix( glint * 1.7, 0.42, smoothstep( 0.6, 6.0, fw ) ) * ( 0.7 + 0.5 * f2.g );
+          if ( glint > 0.03 ) outgoingLight += sbLampStreak( vWp, sbV, normalize( sbN + vec3( 0.0, 1.2, 0.0 ) ), 0.10 ) * F * glint * mix( 1.15, 0.45, smoothstep( 8.0, 60.0, shore ) );
         }
+        if ( sbD < 170.0 ) {
+          vec3 R = reflect( sbV, normalize( sbN + vec3( 0.0, 1.1, 0.0 ) ) ); R.y = max( R.y, 0.02 );
+          vec4 hit = sbTrace( vWp + vec3( w.x, 0.1, w.y ), R, 0.12 );
+          float k = hit.a * smoothstep( 170.0, 90.0, sbD ) * ( 0.62 + 0.38 * smoothstep( -0.10, 0.10, w.x + w.y ) );
+          #ifdef USE_ENVMAP
+          outgoingLight = mix( outgoingLight, outgoingLight + ( hit.rgb - sky * 0.92 ) * F, k );
+          #endif
+        }
+        // The float target keeps six bits a channel: a grain of one step hides the edges of a slow gradient.
+        outgoingLight *= 1.0 + ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) * 0.045;
       }`,
   });
 }
@@ -344,12 +386,23 @@ export function seaMaterial(coast, rect) {
 // ---------- buildings and landmarks ----------
 // uv = bays × floors. aData = layer, seed, lit chance (0-255), flood (colour 3 bits | level 5 bits)
 export const shopOpen = { value: 1 }; // share of shops with their lights on: 1 in the evening, a few after midnight
+// The window opening of each facade tile, in tile units: x0, y0, x1, y1, then the arch (spring, radius,
+// centre offset; radius 0 = square head) and how many metres the glass sits behind the wall face.
+const OPENINGS = {
+  deco: [0.12, 0.30, 0.88, 0.78, 0, 0, 0, 0.34], decobalcony: [0.16, 0.02, 0.84, 0.80, 0, 0, 0, 0.30], shutter: [0.34, 0.20, 0.66, 0.78, 0, 0, 0, 0.26], sash: [0.29, 0.20, 0.71, 0.80, 0, 0, 0, 0.42],
+  archwin: [0.27, 0.16, 0.73, 0.83, 0.60, 0.23, 0, 0.38], gothic: [0.19, 0.12, 0.81, 1, 0.56, 0.558, 0.248, 0.40], verandah: [0.14, 0.25, 0.86, 1, 0.52, 0.612, 0.252, 1.1],
+  ribbon: [0.008, 0.36, 0.992, 0.80, 0, 0, 0, 0.36], grid: [0.11, 0.13, 0.89, 0.89, 0, 0, 0, 0.55], office: [0.14, 0.32, 0.86, 0.80, 0, 0, 0, 0.32], modern: [0.10, 0.26, 0.62, 0.80, 0, 0, 0, 0.30],
+  chawl: [0.05, 0.31, 0.95, 0.86, 0, 0, 0, 0.9], grille: [0.20, 0.28, 0.80, 0.78, 0, 0, 0, 0.24],
+};
+const f3 = (v) => v.toFixed(3);
+const openingGlsl = Object.entries(OPENINGS).map(([k, o]) => `if ( layer == ${LAYERS[k]}.0 ) { oR = vec4( ${o.slice(0, 4).map(f3)} ); oA = vec3( ${o.slice(4, 7).map(f3)} ); oD = ${f3(o[7])}; }`).join('\n      else ');
 export function cityMaterial(facA, facB) {
   return std('sb-city', {
     uniforms: { uFacA: { value: facA }, uFacB: { value: facB }, uShopOpen: shopOpen }, vertexColors: true, defines: { L_PANEL: `${LAYERS.panel}.0`, L_CLOCK: `${LAYERS.clock}.0`, L_SHOP: `${LAYERS.shop}.0`, L_ASHLAR: `${LAYERS.ashlar}.0`, L_RUSTIC: `${LAYERS.rustic}.0`, L_BANDED: `${LAYERS.banded}.0`, L_BRICK: `${LAYERS.brick}.0`, L_ROOF: `${LAYERS.roof}.0` },
     vPars: 'attribute vec2 uv2f; attribute vec4 aData; varying vec2 vFu; varying vec4 vDt;', vMain: 'vFu = uv2f; vDt = aData;',
     pars: /* glsl */`
       uniform highp sampler2DArray uFacA, uFacB; uniform float uShopOpen; varying vec2 vFu; varying vec4 vDt;
+      bool sbIn( vec2 p, vec4 r, vec3 a ) { return p.x > r.x && p.x < r.z && p.y > r.y && ( a.y > 0.0 ? ( p.y < a.x || length( vec2( abs( p.x - ( r.x + r.z ) * 0.5 ) + a.z, p.y - a.x ) ) < a.y ) : p.y < r.w ); }
       float h21( vec2 p, float s ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) + s * 0.0713 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
       vec3 sbFlood( float id ) {
         return id < 0.5 ? vec3( 1.0, 0.60, 0.26 ) : id < 1.5 ? vec3( 1.0, 0.86, 0.66 ) : id < 2.5 ? vec3( 1.0, 0.42, 0.16 ) : id < 3.5 ? vec3( 0.36, 0.52, 1.0 ) : id < 4.5 ? vec3( 0.95, 0.30, 0.62 ) : id < 5.5 ? vec3( 0.30, 0.95, 0.62 ) : id < 6.5 ? vec3( 1.0, 0.82, 0.56 ) : vec3( 0.85, 0.92, 1.0 );
@@ -361,8 +414,39 @@ export function cityMaterial(facA, facB) {
       // at its own height, so the sheet never lines up from one front to the next.
       bool masonry = layer >= L_ASHLAR && layer <= L_BANDED; vec2 fu = vFu;
       if ( masonry ) fu = vFu * ( 0.82 + 0.46 * h21( vec2( seed, 7.0 ), 1.0 ) ) + vec2( h21( vec2( seed, 11.0 ), 1.0 ), h21( vec2( seed, 13.0 ), 1.0 ) ) * 4.0;
-      vec4 ta = texture( uFacA, vec3( fu, layer ) ), tb = texture( uFacB, vec3( fu, layer ) );
-      float glass = tb.a;
+      // Windows are holes: the eye's ray goes through the opening to the frame set back in the wall, or
+      // stops on a jamb, the sill or the head. The sun is traced back out the same way for its shadow.
+      vec4 oR = vec4( 0.0 ); vec3 oA = vec3( 0.0 ), rvN = vec3( 0.0 ); float oD = 0.0, rv = 0.0, sunOut = 0.0;
+      ${openingGlsl}
+      vec2 gx = dFdx( fu ), gy = dFdy( fu ); float fwf = max( abs( gx.x ) + abs( gy.x ), abs( gx.y ) + abs( gy.y ) );
+      vec3 fT = abs( sbWn.y ) > 0.97 ? vec3( 1.0, 0.0, 0.0 ) : normalize( cross( vec3( 0.0, 1.0, 0.0 ), sbWn ) ), fB = cross( sbWn, fT );
+      vec2 pw = vec2( dot( vWp, fT ), dot( vWp, fB ) ), px = dFdx( pw ), py = dFdy( pw );
+      vec2 perM = clamp( vec2( length( vec2( gx.x, gy.x ) ) / max( length( vec2( px.x, py.x ) ), 1e-5 ), length( vec2( gx.y, gy.y ) ) / max( length( vec2( px.y, py.y ) ), 1e-5 ) ), 0.05, 2.0 );
+      float dp = oD * ( 1.0 - smoothstep( 0.07, 0.20, fwf ) );
+      if ( dp > 0.01 && sbIn( fract( fu ), oR, oA ) ) {
+        vec2 c0 = fract( fu ), go = vec2( dot( sbV, fT ), dot( sbV, fB ) ) * perM * dp / max( - dot( sbV, sbWn ), 0.04 ), at = c0 + go; float tz = 1.0;
+        if ( ! sbIn( at, oR, oA ) ) {
+          float lo = 0.0, hi = 1.0; for ( int i = 0; i < 7; i ++ ) { float m = ( lo + hi ) * 0.5; if ( sbIn( c0 + go * m, oR, oA ) ) lo = m; else hi = m; }
+          tz = lo; at = c0 + go * lo; rv = 1.0; vec2 ed = c0 + go * hi;
+          rvN = ed.y <= oR.y ? fB : ed.x <= oR.x ? fT : ed.x >= oR.z ? - fT : oA.y > 0.0 ? normalize( - fB * ( ed.y - oA.x ) - fT * ( ed.x - 0.5 * ( oR.x + oR.z ) ) ) : - fB;
+        }
+        fu += at - c0;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 sl = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ); float sn = dot( sl, sbWn );
+          if ( sn > 0.02 && ! sbIn( at + vec2( dot( sl, fT ), dot( sl, fB ) ) * perM * dp * tz / sn, oR, oA ) ) sunOut = 1.0;
+        #endif
+      }
+      vec4 ta = textureGrad( uFacA, vec3( fu, layer ), gx, gy ), tb = textureGrad( uFacB, vec3( fu, layer ), gx, gy );
+      if ( rv > 0.5 ) { ta = vec4( 0.80, 0.80, 0.79, 0.0 ); tb = vec4( 0.5, 0.5, 0.88, 0.0 ); }
+      vec2 wc = floor( fu ); float leaf = h21( wc + 71.0, seed );
+      if ( oD > 0.0 && oD < 0.8 && tb.a > 0.5 && fwf < 0.5 ) {
+        // Tenants differ: some leaves are shut, some blinds are half down.
+        vec2 q = ( fract( fu ) - oR.xy ) / ( oR.zw - oR.xy ); float hc = h21( wc + 83.0, seed ), fine2 = smoothstep( 0.05, 0.012, fwf ); bool tall = layer != ${LAYERS.ribbon}.0 && layer != ${LAYERS.grid}.0; vec3 cover = vec3( -1.0 );
+        if ( tall && leaf < 0.15 ) cover = ( hc < 0.35 ? vec3( 0.10, 0.17, 0.12 ) : hc < 0.6 ? vec3( 0.16, 0.095, 0.055 ) : hc < 0.8 ? vec3( 0.11, 0.17, 0.21 ) : vec3( 0.36, 0.33, 0.27 ) ) * mix( 1.0, 0.55 + 0.6 * fract( q.y * 26.0 ), fine2 );
+        else if ( leaf < 0.42 && q.y > 0.30 + 0.55 * hc ) cover = mix( vec3( 0.42, 0.37, 0.27 ), vec3( 0.46, 0.45, 0.41 ), step( 0.5, fract( hc * 7.0 ) ) ) * ( 0.8 + 0.2 * fine2 * cos( q.y * 90.0 ) );
+        if ( cover.x >= 0.0 ) { ta = vec4( cover, 1.0 ); tb = vec4( 0.5, 0.5, 0.75, 0.0 ); }
+      }
+      float glass = tb.a, age = h21( vec2( seed, 23.0 ), 1.0 );
       vec3 tint = vColor.rgb;
       // Fifty monsoons: soot streaks from ledges, damp at the base, sun-bleached patches.
       float wall = 1.0 - smoothstep( 0.55, 0.85, abs( sbWn.y ) );
@@ -371,11 +455,24 @@ export function cityMaterial(facA, facB) {
       float bl = texture2D( uNoise, wu * 0.021 + seed * 0.071 ).r, fi = texture2D( uNoise, wu * 0.23 ).r;
       float dirt = wall * ( smoothstep( 0.47, 0.77, st ) * 0.48 + smoothstep( 0.52, 0.82, bl ) * 0.30 );
       dirt += wall * exp( - max( vWp.y, 0.0 ) * 0.75 ) * 0.42 * ( 0.5 + fi );
-      dirt *= ( 1.0 - ta.a ) * ( 1.0 - 0.55 * step( 0.72, max( max( tint.r, tint.g ), tint.b ) * 0.98 ) + 0.25 );
+      dirt *= ( 0.45 + 1.0 * age ) * ( 1.0 - ta.a ) * ( 1.0 - 0.55 * step( 0.72, max( max( tint.r, tint.g ), tint.b ) * 0.98 ) + 0.25 );
       // Repainted, sun-bleached and damp patches: a wall is several tints, not one.
       float pa = texture2D( uNoise, wu * vec2( 0.047, 0.031 ) + seed * 0.37 ).g, pb = texture2D( uNoise, wu * 0.0095 + seed * 0.19 ).r;
       vec3 patches = mix( vec3( 1.0 ), vec3( 1.13, 1.06, 0.94 ), smoothstep( 0.50, 0.56, pa ) ) * mix( vec3( 1.0 ), vec3( 0.84, 0.86, 0.84 ), smoothstep( 0.50, 0.66, pb ) );
       vec3 col = ta.rgb * mix( tint * mix( vec3( 1.0 ), patches, wall ), vec3( 1.0 ), ta.a );
+      if ( wall > 0.5 && ta.a < 0.5 && ( oD > 0.0 || layer < 0.5 ) && flLv <= 0.0 ) {
+        // One man's paint does not match the last man's: squared-off repairs, and render fallen to the brick on old fronts.
+        vec2 rp = vec2( dot( vWp, fT ), vWp.y ) / vec2( 4.7, 3.1 ) + seed * 0.317, rc = floor( rp ), rf = fract( rp ); float ra = h21( rc, seed + 5.0 ), rb = h21( rc + 9.0, seed + 5.0 );
+        vec2 r0 = vec2( 0.05 + 0.35 * rb, 0.08 + 0.3 * ra ), r1 = r0 + vec2( 0.25 + 0.3 * ra, 0.2 + 0.4 * rb ), wob = ( texture2D( uNoise, wu * 0.9 ).rg - 0.5 ) * 0.03;
+        float inR = step( 0.70, ra ) * step( 0.25, age ) * step( r0.x, rf.x + wob.x ) * step( rf.x + wob.x, r1.x ) * step( r0.y, rf.y + wob.y ) * step( rf.y + wob.y, r1.y );
+        col *= mix( vec3( 1.0 ), rb < 0.5 ? vec3( 1.16, 1.14, 1.10 ) : vec3( 0.80, 0.81, 0.84 ), inR * 0.8 * ( 1.0 - smoothstep( 0.2, 0.7, fwf ) ) );
+        bool stucco = layer == ${LAYERS.shutter}.0 || layer == ${LAYERS.chawl}.0 || layer == ${LAYERS.grille}.0 || layer == ${LAYERS.modern}.0;
+        float fall = ! stucco ? 0.0 : smoothstep( 0.685, 0.70, texture2D( uNoise, wu * vec2( 0.055, 0.07 ) + seed * 0.53 ).g + ( fi - 0.5 ) * 0.04 ) * step( 0.55, age ) * ( 1.0 - rv );
+        vec2 bq = vec2( dot( vWp, fT ) / 0.24, vWp.y / 0.085 ); bq.x += 0.5 * mod( floor( bq.y ), 2.0 ); vec2 bf = fract( bq );
+        float bj = mix( step( 0.08, bf.x ) * step( 0.16, bf.y ), 0.8, smoothstep( 0.3, 1.0, fwidth( bq.y ) ) );
+        col = mix( col, mix( vec3( 0.33, 0.29, 0.24 ), vec3( 0.30, 0.125, 0.075 ) * ( 0.75 + 0.5 * h21( floor( bq ), 2.0 ) ), bj ), fall );
+      }
+      if ( rv > 0.5 ) col *= 0.80;
       float det = smoothstep( 26.0, 3.0, sbD ), stone = 0.0;
       if ( masonry ) {
         // Every block gets its own shade and grain, keyed to the wall and not to the tile.
@@ -407,7 +504,9 @@ export function cityMaterial(facA, facB) {
       vec3 Bt = cross( sbWn, T );
       vec2 nx = tb.xy * 2.0 - 1.0;
       sbN = normalize( T * nx.x + Bt * nx.y + sbWn * sqrt( max( 0.05, 1.0 - dot( nx, nx ) ) ) );
-      vec2 cell = floor( vFu ), cf = fract( vFu );
+      if ( rv > 0.5 ) sbN = normalize( rvN + sbWn * 0.15 );
+      col *= 1.0 - 0.52 * sunOut * ( 1.0 - uLamp );
+      vec2 cell = floor( oD > 0.0 ? fu : vFu ), cf = fract( oD > 0.0 ? fu : vFu );
       float fwu = max( fwidth( vFu.x ), fwidth( vFu.y ) );
       if ( glass > 0.02 ) {
         float on, id = h21( cell, seed );
@@ -452,7 +551,7 @@ export function cityMaterial(facA, facB) {
             rc = mix( rc, cloth * ( 0.42 + 0.20 * sin( cf.x * 70.0 ) ) * ( 0.7 + 0.5 * cf.y ), cur );
             shade = mix( shade, rc, near );
             // Curtains and a dim room show in an unlit window too, so a dark pane is not a black hole.
-            col = mix( col, mix( paint * 0.035 * room, cloth * ( 0.10 + 0.03 * sin( cf.x * 70.0 ) ), cur ), near * ( 1.0 - on ) * step( 0.5, glass ) );
+            col = mix( col, mix( paint * 0.05 * room, cloth * ( 0.15 + 0.03 * sin( cf.x * 70.0 ) ), cur ), near * ( 1.0 - on ) * step( 0.5, glass ) );
           }
           vec3 em = lc * bright * shade * on;
           // Past the point where rooms resolve, use the average so towers do not sparkle.

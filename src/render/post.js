@@ -119,7 +119,7 @@ export function createPost(renderer, quality) {
   const Q = { low: { samples: 0, ao: false, mips: 4 }, med: { samples: 2, ao: true, mips: 5 }, high: { samples: 4, ao: true, mips: 5 } }[quality] || {};
   const reversed = renderer.state.buffers.depth.getReversed();
   let w = 0, h = 0, main, half, aoRT, chain = [];
-  let first = true;
+  let first = true, wantSamples = null;
 
   const FS = fs(reversed), v2 = () => ({ value: new THREE.Vector2() });
   // uPass: 0 half-res copy, 1 occlusion, 2 bloom threshold, 3 bloom down, 4 bloom up, 5 composite.
@@ -142,11 +142,12 @@ export function createPost(renderer, quality) {
   };
   const hdr = (W, H, o = {}) => new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o });
 
-  function resize(W, H) {
-    if (W === w && H === h) return;
+  function resize(W, H, samples = null) {
+    if (W === w && H === h && samples === wantSamples) return;
+    wantSamples = samples;
     w = W; h = H;
     for (const t of [main, half, aoRT, ...chain]) t?.dispose();
-    main = hdr(w, h, { depthBuffer: true, samples: Q.samples });
+    main = hdr(w, h, { depthBuffer: true, samples: samples === null ? Q.samples : Math.min(samples, Q.samples) });
     main.depthTexture = new THREE.DepthTexture(w, h, reversed ? THREE.FloatType : THREE.UnsignedIntType);
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
     half = new THREE.WebGLRenderTarget(hw, hh, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false });
@@ -160,6 +161,19 @@ export function createPost(renderer, quality) {
   return {
     resize,
     get target() { return main; },
+    // Milliseconds for a fixed job: the occlusion pass with 48 taps over 960 x 540, eight times (few
+    // heavy passes, so that it is the GPU that is timed and not the calls).
+    probe() {
+      const t = [0, 1].map(() => new THREE.WebGLRenderTarget(960, 540, { type: THREE.UnsignedByteType, depthBuffer: false })), px = new Uint8Array(4);
+      const run = (n) => { const t0 = performance.now(); for (let i = 0; i < n; i++) pass(aoM, t[i & 1]); renderer.readRenderTargetPixels(t[(n - 1) & 1], 0, 0, 1, 1, px); return performance.now() - t0; };
+      renderer.setRenderTarget(half); renderer.clear();
+      aoM.uniforms.uAmt.value = 48; aoM.uniforms.tHalf.value = half.texture; aoM.uniforms.uTexel.value.set(1 / 960, 1 / 540); aoM.uniforms.uProj.value.set(1, 0.56);
+      const ac = renderer.getClearColor(new THREE.Color()), aa = renderer.getClearAlpha();
+      renderer.setClearColor(0x000000, 12); renderer.setRenderTarget(half); renderer.clear(); renderer.setClearColor(ac, aa); // a flat wall twelve metres off
+      run(2); const ms = Math.min(run(8), run(8));
+      for (const x of t) x.dispose(); renderer.setRenderTarget(null); first = true;
+      return ms;
+    },
     render(scene, camera, { exposure, wet, night, time, ssrOn, aoTaps = 8 }) {
       ssr.uSSR.value = ssrOn && !first ? 1 : 0;
       renderer.setRenderTarget(main);

@@ -7,7 +7,7 @@ import { SKIN, HAIR, TOPS, BOTTOMS, swatch, traits, BUILD } from './looks.js';
 import { characterDetail, PRINT } from './detail.js';
 import { weaponGeometry } from './guns.js';
 import { CLIPS, PUNCH_AT, POSE_LEN, evalClip, strideLength, stepOf } from './clips.js';
-import { Footing } from './legs.js';
+import { Footing, duckLegs } from './legs.js';
 import { eyeOf, zoomOf } from './standins.js';
 import { ACTS, evalAct, FIDGETS, FIDGETS_F, IDLY } from './acts.js';
 
@@ -19,7 +19,7 @@ const LIDS = [0xb8241f, 0x1b3f7a, 0xe4e1d8, 0x24272c, 0xd9912b, 0x2c6b4a];
 const c0 = new THREE.Color(), AUX = B.aux;
 // How far the fingers close, [knuckles, middle joints] for the right hand then the left.
 const REST = [0.2, 0.28, 0.24, 0.34], CURL = {
-  walk: [0.35, 0.5, 0.35, 0.5], run: [0.95, 1.1, 0.95, 1.1], sprint: [0.6, 0.8, 0.6, 0.8], flee: [0.1, 0.2, 0.1, 0.2], punch: [1.45, 1.6, 1.45, 1.6], cover: [0.6, 0.8, 0.6, 0.8],
+  walk: [0.35, 0.5, 0.35, 0.5], run: [0.95, 1.1, 0.95, 1.1], sprint: [0.6, 0.8, 0.6, 0.8], flee: [0.1, 0.2, 0.1, 0.2], punch: [1.45, 1.6, 1.45, 1.6], cover: [0.6, 0.8, 0.6, 0.8], coverHigh: [0.7, 0.9, 0.7, 0.9],
   aimPistol: [1.2, 1.35, 1.0, 1.1], firePistol: [1.2, 1.35, 1.0, 1.1], aimLong: [1.2, 1.35, 1.0, 1.2], fireLong: [1.2, 1.35, 1.0, 1.2], reload: [1.2, 1.35, 0.8, 0.9], sitCar: [1.1, 1.3, 1.1, 1.3], sitBike: [1.2, 1.4, 1.2, 1.4], bat: [1.25, 1.5, 1.25, 1.5], bowl: [0.7, 0.8, 0.3, 0.4],
   handsUp: [0.02, 0.05, 0.02, 0.05], arrest: [0.3, 0.35, 0.3, 0.35], escort: [0.75, 0.85, 0.75, 0.85], hit: [0.15, 0.3, 0.15, 0.3], cower: [0.3, 0.4, 0.3, 0.4], phone: [0.9, 1.1, 0.3, 0.4], eat: [0.95, 0.9, 0.3, 0.4], talk: [0.12, 0.25, 0.2, 0.35], vend: [0.6, 0.7, 0.5, 0.6], pullOut: [1.0, 1.2, 1.0, 1.2], openDoor: [0.9, 1.1, 0.3, 0.4], hang: [1.35, 1.5, 0.25, 0.35], dead: [0.45, 0.6, 0.45, 0.6], swing: [1.35, 1.55, 1.35, 1.55], stab: [1.35, 1.55, 0.9, 1.1], throwOver: [1.1, 1.2, 0.3, 0.4], fall: [0.1, 0.2, 0.1, 0.2],
 };
@@ -31,9 +31,11 @@ const HOLDS = {
   long: { at: [0.105, 1.43, -0.30], yaw: 0, pitch: 0, l: [0.004, 0.042, -0.25], f: [0.9, 0.16, -0.42], n: [0.12, 0.97, 0.2], poleR: [0.9, -1, 0.2], poleL: [-0.35, -1, 0.1] },
   carry: { at: [0.17, 1.06, -0.19], yaw: 0.85, pitch: -0.42, l: [0.004, 0.042, -0.245], f: [0.9, 0.16, -0.42], n: [0.12, 0.97, 0.2], poleR: [0.8, -0.6, 0.9], poleL: [-0.8, -0.8, 0.3] },
   cover: { at: [0.04, 0.84, -0.44], yaw: 0, pitch: 0.85, short: 1, l: [-0.02, -0.052, -0.012], f: [0.42, -0.3, -0.86], n: [0.86, 0.12, 0.4], poleR: [0.9, -1, 0.2], poleL: [-0.9, -1, 0.2] },
+  ready: { at: [0.07, 1.3, -0.25], yaw: 0.2, pitch: 1.1, short: 1, l: [-0.02, -0.052, -0.012], f: [0.42, -0.3, -0.86], n: [0.86, 0.12, 0.4], poleR: [0.7, -1, 0.3], poleL: [-0.7, -1, 0.3] },
   coverLong: { at: [0.16, 0.74, -0.32], yaw: 0.5, pitch: 0.75, l: [0.004, 0.042, -0.25], f: [0.9, 0.16, -0.42], n: [0.12, 0.97, 0.2], poleR: [0.9, -0.8, 0.5], poleL: [-0.8, -0.8, 0.2] },
 };
 const HOLD_OF = { aimLong: 'long', fireLong: 'long', aimPistol: 'pistol', firePistol: 'pistol' }, CARRY = { idle: 1, walk: 1, run: 1, sprint: 1 };
+const WETS = { idle: 1, walk: 1, run: 1, sprint: 0.6, talk: 1, phone: 1, flee: 0.6 }, STAND_FOR = 6.5, STANCES = [0, 2, 0, 1, 3], sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const LOOKS = { idle: 1, walk: 1, run: 1, talk: 1, phone: 1, vend: 1, sit: 1, sitGround: 1, handsUp: 1, eat: 1 }, NOACT = /^(dead|die|still|fall|sitCar|sitBike|clutch|crawl|cower)/, wrapA = (a) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
 const GRIP_AT = new THREE.Vector3(-0.027, -0.076, -0.036), PIVOT_Y = 1.4; // the weapon's origin in the right hand; the aim turns about shoulder height
 const dV = (a, b) => new THREE.Vector3(JOINT[b][0] - JOINT[a][0], JOINT[b][1] - JOINT[a][1], JOINT[b][2] - JOINT[a][2]);
@@ -54,7 +56,7 @@ export function createCharacters(G) {
   function lookFor(role, r) {
     const female = r.chance(0.42);
     switch (role) {
-      case 'cop': case 'police': return 'police';
+      case 'cop': case 'police': return r.pick(['police', 'policeB', 'policeC', 'police', 'policeB', 'policeW']);
       case 'cricketer': return 'cricket';
       case 'vendor': return r.pick(['vendor', 'vendorB', 'kurtaB', 'sariB', 'vendor', 'shirtOld']);
       case 'driver': return r.pick(['shirt', 'shirtOld', 'teeB', 'kurtaB', 'officeB']);
@@ -69,9 +71,11 @@ export function createCharacters(G) {
     if (/office/.test(outfit)) { c.top = r.pick([0xe8e6df, 0xc9d6e4, 0xdfe3e8, 0xb7c6d8, 0xe6d7d2]); c.bottom = r.pick([0x23262d, 0x33343a, 0x3b3530]); c.accent = 0xb8b4a8; }
     if (/kurta/.test(outfit)) { c.top = r.pick(KURTAS); c.bottom = 0xe6e2d8; c.shoe = 0x21130b; c.accent = 0xb99b55; }
     if (/^sari/.test(outfit)) { const s = r.pick(SARIS); c.bottom = s[0]; c.accent = s[1]; c.top = r.pick([s[1], s[0], 0x2a1d2c]); }
-    if (outfit === 'salwar') { c.top = r.pick(BRIGHT); c.accent = r.pick(BRIGHT); c.bottom = r.pick([0xe8e2d4, 0x2b2933, c.accent]); }
-    if (outfit === 'jeansW') { c.top = r.pick(BRIGHT); c.bottom = r.pick([0x2f4666, 0x1f2836, 0x55688a]); }
-    if (outfit === 'police') { c.top = c.bottom = 0x9a7f4e; c.belt = 0x4a2717; c.cap = 0x1c2a52; c.shoe = 0x3a1d12; c.accent = 0xd9b13c; }
+    if (/^salwar/.test(outfit)) { c.top = r.pick(BRIGHT); c.accent = r.pick(BRIGHT); c.bottom = r.pick([0xe8e2d4, 0x2b2933, c.accent]); }
+    if (outfit === 'salwarScarf') c.accent = r.pick([0x1d2a3a, 0x5b2333, 0x2d5a50, 0x8a6f8f, 0x2a2528, 0xb7906a]);
+    if (outfit === 'shirtTurban') c.cap = r.pick([0xc4581f, 0x1d2f5c, 0x7a1626, 0xd8a63a, 0x26282c]);
+    if (/^jeans/.test(outfit)) { c.top = r.pick(BRIGHT); c.bottom = r.pick([0x2f4666, 0x1f2836, 0x55688a]); }
+    if (/^police/.test(outfit)) { c.top = c.bottom = 0x9a7f4e; c.belt = 0x4a2717; c.cap = 0x1c2a52; c.shoe = 0x3a1d12; c.accent = 0xd9b13c; if (outfit === 'policeC') { c.cap = 0x8f7546; c.top = c.bottom = 0xa68a57; c.belt = 0x5a2a16; } else if (outfit !== 'police') c.cap = outfit === 'policeW' ? 0x1c2a52 : 0x5a1f22; }
     if (outfit === 'cricket') { c.top = 0xf0eee6; c.bottom = 0xeceae1; c.cap = r.pick([0x1c3f7c, 0x7c1f2c, 0x1f5a3c]); c.shoe = 0xe9e7e0; }
     if (/vendor/.test(outfit)) { c.accent = r.pick([0xb8322a, 0xd8d2c0, 0x3f7a4c]); if (outfit === 'vendorB') c.bottom = r.pick([0x3f5f7a, 0x7a3b32, 0xd9d2bf, 0x4c6b46]); c.shoe = 0x1c120c; c.sole = 0x120d0a; }
     if (outfit === 'thug') { c.top = r.pick([0x15161a, 0x5a1616, 0x2a2f3a, 0xd9d9d6]); c.bottom = r.pick([0x1d2330, 0x24211e]); }
@@ -91,9 +95,9 @@ export function createCharacters(G) {
   // Print and grooming for each slot (detail.js).
   function details(outfit, r) {
     const o = outfitInfo(outfit), shirt = r.pick(['plain', 'plain', 'stripe', 'check', 'check', 'print']);
-    const top = o.jacket ? 'leather' : /^office/.test(outfit) ? r.pick(['plain', 'plain', 'stripe']) : /police|cricket|vendorB|kurta|sari/.test(outfit) ? 'plain' : /salwar|jeansW/.test(outfit) ? r.pick(['print', 'plain', 'print']) : /^tee|thug/.test(outfit) ? r.pick(['plain', 'band', 'plain']) : outfit === 'vendor' ? r.pick(['check', 'plain', 'stripe']) : shirt;
+    const top = o.jacket ? 'leather' : /^office/.test(outfit) ? r.pick(['plain', 'plain', 'stripe']) : /police|cricket|vendorB|kurta|sari/.test(outfit) ? 'plain' : /salwar|jeans/.test(outfit) ? r.pick(['print', 'plain', 'print']) : /^tee|thug/.test(outfit) ? r.pick(['plain', 'band', 'plain']) : outfit === 'vendor' ? r.pick(['check', 'plain', 'stripe']) : shirt;
     return {
-      hair: Math.round((o.recede || 0) * 3) + (o.female ? 8 : 0), skin: o.female ? 8 : o.moustache ? 6 : Math.floor(r.range(o.beard ? 3 : 1, 6)), top: PRINT[top] + (o.collar && !o.jacket ? 8 : 0),
+      hair: Math.round((o.recede || 0) * 3) + (o.female ? 8 : 0), skin: o.female ? (o.scarf || o.police ? 9 : 8) : o.moustache ? 6 : Math.floor(r.range(o.beard ? 3 : 1, 6)), top: PRINT[top] + (o.collar && !o.jacket ? 8 : 0),
       bottom: PRINT[o.sari ? 'drape' : o.lungi ? 'check' : /jeans|tee|thug|hero|Quiff/.test(outfit) ? 'denim' : 'plain'], accent: outfit === 'vendor' ? PRINT.check : o.dupatta ? PRINT.print : 0,
     };
   }
@@ -136,6 +140,7 @@ export function createCharacters(G) {
       this.seedInfo.arm = 0.8 + ((this.seedInfo.o * 7) % 1) * 0.45;
       this.feet = new Footing(); this.act = null; this.actT = 0; this.actD = 1; this.nextAct = 4 + ((this.seedInfo.o * 13) % 1) * 14; this.over = new Float32Array(POSE_LEN); this.place = null;
       this.gaze = { x: 0, y: 0, z: 0, want: 0, w: 0, yaw: 0, pitch: 0 }; this.sway = { v: 0, h: NaN, f: 0, s: 0 };
+      this.wet = 0; this.wetHand = 0; this.dry = false; this.standT = 0; this.duck = { hip: 0, lean: 0, gun: 0, out: 0, bend: 0 }; this.coverTop = null; this.coverSide = 0; // cover: height of its top above the ground, or which way a wall ends
       this.disposed = false; this.near = !!o.near;
       this.update(0, 0);
     }
@@ -159,10 +164,40 @@ export function createCharacters(G) {
     // Turns the head (and a little of the chest) to a point in the world; lookAt(null) lets go.
     lookAt(px, py, pz) { const g = this.gaze; if (px === null || px === undefined) { g.want = 0; return; } g.x = px; g.y = py; g.z = pz; g.want = 1; }
     // What lies over the clip: acts, the gaze, leaning into a change of pace or a bend, the feet.
+    // The player's stance changes every few seconds of standing about; others have theirs from clips.js.
+    stances(dt) {
+      const s = this.seedInfo, idle = this.clip === 'idle' && this.ctx.speed < 0.3 && !this.carry && !this.gripped && !this.rig.grips.right.children.some((q) => q.visible) && this.wet < 0.4;
+      this.standT = idle ? this.standT + dt : 0; const u = this.standT / STAND_FOR, n = Math.floor(u), f = u - n;
+      s.v = STANCES[n % 5]; s.vw = sm(0, 0.13, f) * (1 - sm(0.87, 1, f)); s.sw = (s.sw ?? 1) + ((n % 2 ? -1 : 1) - (s.sw ?? 1)) * Math.min(1, dt * 2.2);
+    }
+    // Rain on the shoulders, and getting down behind whatever they shelter behind.
+    stoop(dt) {
+      const cur = this.cur, x = this.ctx, W = WETS[this.clip] || 0, still = x.speed < 0.3, armed = this.carry || this.gripped || HOLD_OF[this.clip];
+      const rain = this.dry || G.world?.interiors?.inside ? 0 : sm(0.2, 0.6, G.weather?.rain || 0) * W; this.wet += (rain - this.wet) * Math.min(1, dt * 2.5);
+      const hand = this.wet > 0.3 && !armed && !this.act && this.clip !== 'phone' && this.clip !== 'talk' && x.speed < 4.5 && (this.near ? Math.sin(this.eyeT * 0.55) > -0.2 : (this.seedInfo.o * 3.7) % 1 < 0.45) ? 1 : 0; this.wetHand += (hand - this.wetHand) * Math.min(1, dt * 4);
+      if (this.wet > 0.01) {
+        const w = this.wet * (this.act === 'umbrella' ? 0.35 : 1), h = this.wetHand * this.wet, a = armed ? 0 : w * (1 - h);
+        cur[3] -= 0.15 * w; cur[6] -= 0.13 * w; cur[9] -= 0.06 * w; cur[12] -= 0.12 * w;
+        const to = (b, X, z, e, ez, k) => { b *= 3; cur[b] += (X - cur[b]) * k; cur[b + 2] += (z - cur[b + 2]) * k; b += 3; cur[b] += (e - cur[b]) * k; cur[b + 2] += (ez - cur[b + 2]) * k; };
+        if (still && this.clip === 'idle' && this.act !== 'umbrella') { to(B.armL, 0.42, 0.02, 1.5, 0.95, a * 0.9 + h * 0.7); to(B.armR, 0.36, -0.02, 1.62, -0.9, a * 0.9); } // arms held close
+        else { cur[B.foreR * 3] += 0.35 * a; cur[B.foreL * 3] += 0.35 * a; }
+        if (h > 0.01) to(B.armR, 2.25, 0.3, 1.5, -0.95, h);
+      }
+      const D = this.duck, aimed = HOLD_OF[this.clip], top = this.coverTop, k = Math.min(1, dt * 8); let hip = 0, lean = 0, gun = 0, bend = 0;
+      if (top !== null && aimed) { // up only as far as the sights clear the top
+        const at = HOLDS[aimed].at[1], y = Math.max(0.78, Math.min(at, top / this.scale - 0.02)), e = 1.63 - y - 0.045; lean = Math.max(0, Math.min(0.5, e * 0.9)); hip = Math.max(0, Math.min(0.5, e - 0.67 * (1 - Math.cos(lean)))); gun = at - y;
+      } else if (top !== null && this.clip === 'cover') bend = Math.max(0, Math.min(1.05, (1.26 - top / this.scale) * 3.1));
+      else if (this.coverSide && (aimed || this.clip === 'coverHigh')) hip = 0.07;
+      D.hip += (hip - D.hip) * k; D.lean += (lean - D.lean) * k; D.gun += (gun - D.gun) * k; D.bend += (bend - D.bend) * k; D.out += ((this.coverSide && aimed ? this.coverSide : 0) - D.out) * k; x.side = this.coverSide || 1;
+      if (D.bend > 0.005) { cur[3] -= 0.45 * D.bend; cur[6] -= 0.45 * D.bend; cur[12] += 0.35 * D.bend; }
+      if (D.lean > 0.005) { cur[3] -= 0.5 * D.lean; cur[6] -= 0.5 * D.lean; cur[9] += 0.35 * D.lean; cur[12] += 0.45 * D.lean; }
+      const o = D.out; if (Math.abs(o) > 0.005) { cur[5] -= 0.2 * o; cur[8] -= 0.16 * o; cur[14] += 0.24 * o; }
+      if (D.hip > 0.005 || Math.abs(o) > 0.005) duckLegs(cur, D.hip, 0.15 * o, still ? 1 : 0);
+    }
     layers(dt) {
       const x = this.ctx, cur = this.cur, stand = x.speed < 0.3, at = this.place || this.root.position, H = this.place ? this.place.h : -this.root.rotation.y, armed = this.carry || this.gripped || HOLD_OF[this.clip];
       if (this.clip === 'idle' && stand && !armed) {
-        if ((this.nextAct -= dt) <= 0 && !this.act) { const o = this.seedInfo.o * 10 + this.ctx.count + this.eyeT; this.gesture((this.female ? FIDGETS_F : FIDGETS)[Math.floor(((o * 7.31) % 1) * 6)]); this.nextAct = 9 + ((o * 3.7) % 1) * 16; }
+        if ((this.nextAct -= dt) <= 0 && !this.act) { const o = this.seedInfo.o * 10 + this.ctx.count + this.eyeT; this.gesture((this.female ? FIDGETS_F : FIDGETS)[Math.floor(((o * 7.31) % 1) * 6)]); this.nextAct = this.near ? 6 + ((o * 3.7) % 1) * 6 : 9 + ((o * 3.7) % 1) * 16; }
       } else if (this.act && IDLY[this.act]) this.actT = Math.max(this.actT, this.actD - 0.25); // off again: put it away
       if (this.act) {
         this.actT += dt; const u = this.actT / this.actD, w = Math.max(0, Math.min(1, this.actT / 0.28, (this.actD - this.actT) / 0.32));
@@ -180,6 +215,7 @@ export function createCharacters(G) {
         q.f += (Math.max(-0.16, Math.min(0.16, ((x.speed - q.v) / dt) * 0.035)) - q.f) * k; q.s += (Math.max(-0.14, Math.min(0.14, turn * x.speed * 0.03)) - q.s) * k; q.v = x.speed;
         cur[3] -= q.f * 0.6; cur[6] -= q.f * 0.4; cur[5] -= q.s * 0.6; cur[8] -= q.s * 0.4;
       }
+      this.stoop(dt);
       if (this.flex > 0) { this.flex = Math.max(0, this.flex - dt / 0.34); const f = Math.sin(Math.PI * Math.min(1, (1 - this.flex) * 0.75 + 0.25)) * this.flexK; for (const [t, s, q] of [[B.thighR, B.shinR, B.footR], [B.thighL, B.shinL, B.footL]]) { cur[t * 3] += 0.7 * f; cur[s * 3] -= 1.35 * f; cur[q * 3] += 0.65 * f; } cur[3] -= 0.22 * f; cur[6] -= 0.12 * f; cur[12] += 0.2 * f; cur[52] -= 0.2 * f; cur[B.armR * 3] += 0.3 * f; cur[B.armL * 3] += 0.3 * f; } // knees give as the feet land
       if (dt > 0) this.feet.apply(cur, this.clip, x.speed, dt, this.scale, at.x, at.z, H);
     }
@@ -200,6 +236,7 @@ export function createCharacters(G) {
       x.phase = (x.phase + (v / (strideLength(v) * stepOf(this.seedInfo.g, v) * this.scale)) * dt) % 1;
       this.t += dt * this.speedMul;
       if (!c.loop && this.t >= c.dur) { if (this.loopOverride) this.t %= c.dur; else { this.t = c.dur; this.finished = true; } }
+      if (this.near) this.stances(dt);
       evalClip(this.clip, this.t, this.seedInfo, x, this.tgt);
       let w = 1;
       if (this.fadeT < this.fadeD) { this.fadeT += dt; const u = Math.min(1, this.fadeT / this.fadeD); w = u * u * (3 - 2 * u); }
@@ -218,7 +255,7 @@ export function createCharacters(G) {
       bones[B.indR].rotation.z = trig < 0 ? -cu[0] : -0.62 * trig - 0.1; bones[B.indTipR].rotation.z = trig < 0 ? -cu[1] : -1.1 * trig; bones[B.tipL].rotation.z = cu[3];
       // `carry: 'long'` keeps a long gun across the body in both hands while standing and moving.
       if ((this.clip === 'sitBike') !== !!this.lid?.visible) this.helmet(this.clip === 'sitBike');
-      const hold = HOLD_OF[this.clip] || (this.clip === 'cover' && this.rig.grips.right.children.some((q) => q.visible) ? (this.carry === 'long' ? 'coverLong' : 'cover') : this.carry === 'long' && CARRY[this.clip] ? 'carry' : null); this.grab += ((hold ? 1 : 0) - this.grab) * Math.min(1, dt * (hold ? 13 : 9) + (dt === 0 ? 1 : 0));
+      const hold = HOLD_OF[this.clip] || ((this.clip === 'cover' || this.clip === 'coverHigh') && this.rig.grips.right.children.some((q) => q.visible) ? (this.clip === 'coverHigh' ? (this.carry === 'long' ? 'carry' : 'ready') : this.carry === 'long' ? 'coverLong' : 'cover') : this.carry === 'long' && CARRY[this.clip] ? 'carry' : null); this.grab += ((hold ? 1 : 0) - this.grab) * Math.min(1, dt * (hold ? 13 : 9) + (dt === 0 ? 1 : 0));
       if (hold) this.lastHold = hold;
       if (this.lastHold && this.grab > 0.02) this.holdGun(HOLDS[this.lastHold], dt);
       if (this.bars && this.clip === 'sitBike') this.holdBars(Math.min(1, this.fadeT / this.fadeD));
@@ -236,7 +273,7 @@ export function createCharacters(G) {
       at[3] += (H.yaw - at[3]) * u; at[4] += (H.pitch - at[4]) * u;
       const p = aimed ? Math.max(-0.9, Math.min(0.9, x.aimPitch || 0)) : 0, firing = this.clip.startsWith('fire') ? Math.max(0, 1 - this.t / 0.2) : 0, kick = firing * firing, w = this.grab * this.grab * (3 - 2 * this.grab);
       root.updateMatrixWorld(true);
-      const y = at[1] - PIVOT_Y, long = H !== HOLDS.pistol && !H.short, z = at[2] + (long ? 0.06 : 0.045) * kick, bob = aimed ? 0 : 0.012 * Math.sin(x.phase * 12.566) * Math.min(1, x.speed / 2), W = root.localToWorld(hG.set(at[0], PIVOT_Y + bob + y * Math.cos(p) - z * Math.sin(p), y * Math.sin(p) + z * Math.cos(p)));
+      const y = at[1] - PIVOT_Y, long = H !== HOLDS.pistol && !H.short, z = at[2] + (long ? 0.06 : 0.045) * kick, bob = aimed ? 0 : 0.012 * Math.sin(x.phase * 12.566) * Math.min(1, x.speed / 2), W = root.localToWorld(hG.set(at[0] + 0.3 * this.duck.out, PIVOT_Y - this.duck.gun + bob + y * Math.cos(p) - z * Math.sin(p), y * Math.sin(p) + z * Math.cos(p)));
       hQ.copy(root.quaternion).multiply(qa.setFromEuler(eul.set(p + at[4] + (long ? 0.085 : 0.24) * kick, at[3], 0, 'YXZ'))); eul.order = 'XYZ';
       // Right: fingers along the barrel, thumb up.
       hR.copy(hQ).multiply(TURN_R); hT.copy(GRIP_AT).multiplyScalar(-k).applyQuaternion(hR).add(W); this.reach(ARM_R, hT, hR, H.poleR, w);
@@ -330,6 +367,7 @@ export function createCharacters(G) {
       const t = traits(swatch(palette.top), swatch(palette.bottom)); gait = t.gait;
       if (!outfitInfo(name).female) name = t.kurta ? r.pick(['kurta', 'kurtaB']) : /kurta/.test(name) ? 'shirt' : name; else if (outfit === 'sari' && r.chance(0.5)) name = 'sariB';
     }
+    if (palette && role === 'civilian' && r.next() < 0.34) name = { salwar: 'salwarScarf', jeansW: 'jeansBob', shirt: 'shirtTurban', shirtOld: 'shirtBald', tee: 'teeCurl', teeB: 'teeCurl' }[name] || name; // another head on the same clothes
     if (gait === 0 && role === 'civilian' && /office/i.test(name)) gait = 4; // late for something
     const det = details(name, r), col = colours(name, role, r, palette);
     const rig = pool.get(name)?.pop() || buildMesh(name);
@@ -341,8 +379,14 @@ export function createCharacters(G) {
     rig.mesh.visible = true; rig.mesh.position.set(0, 0, 0); rig.mesh.quaternion.identity(); rig.mesh.name = `person-${name}`;
     stats.live++; stats.created++;
     const ch = new Character(rig, { build, still: role === 'player', gait, near: role === 'player' }, r);
-    G.scene.add(ch.root); people.add(ch); aux(ch)[12] = aux(ch)[8] = 0;
+    G.scene.add(ch.root); people.add(ch); aux(ch)[12] = aux(ch)[8] = 0; features(ch, name, role === 'player', r);
     return ch;
+  }
+  // Their own face and build: numbers the vertex shader moves the shared meshes by (detail.js).
+  function features(ch, name, hero, r) {
+    const e = aux(ch), g = () => (hero ? 0 : Math.max(-1, Math.min(1, (r.next() + r.next() - 1) * 1.7))), f = ch.female;
+    for (let i = 0; i < 8; i++) e[i] = g();
+    e[9] = hero ? 0 : Math.max(-0.25, g() * (f ? 0.45 : 0.8)); e[10] = g() * (f ? 0.8 : 1); e[11] = hero ? 0.25 : g() - (f ? 0.3 : 0); if (name === 'policeC') e[9] = Math.max(0.3, e[9]);
   }
   // Fades people who stand between the eye and the player (dithered in the shader).
   function clearView(eye, focus, dt, on = true) {

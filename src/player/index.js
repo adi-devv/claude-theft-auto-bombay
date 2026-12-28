@@ -113,8 +113,8 @@ export default function create(G) {
     // Clip selection; one-shots run to their end.
     const one = windT > 0 || punchT > 0 || reloadT > 0 || airborne || (ch.clip === 'hit' && !ch.finished) || (ch.clip.startsWith('fire') && !ch.finished) || (eating.active && ch.clip === 'eat');
     if (!one) {
-      if (P.aiming) ch.play(LONG[P.weapon] ? 'aimLong' : 'aimPistol', { fade: 0.14 });
-      else if (P.inCover) ch.play('cover', { fade: 0.2 });
+      if (P.aiming) ch.play(LONG[P.weapon] ? 'aimLong' : 'aimPistol', { fade: P.inCover ? 0.26 : 0.14 });
+      else if (P.inCover) ch.play(coverEnd ? 'coverHigh' : 'cover', { fade: 0.28 });
       else ch.play(v < 0.3 ? 'idle' : v < 2.1 ? 'walk' : v < 4.2 ? 'run' : 'sprint', { fade: v < 0.3 ? 0.28 : 0.22 });
     }
     if (I.pressed('enterExit') && !airborne) tryEnter();
@@ -205,11 +205,36 @@ export default function create(G) {
   }
 
   const COVER_GAP = 0.68;
-  // Cover: crouch behind a `low` collider within reach.
+  let coverEnd = 0;
+  // A wall or pillar taller than a person, close by and near one of its ends: which way that end is
+  // (−1 left, 1 right, for somebody facing where the camera does); 0 when there is none.
+  function corner() {
+    const C = G.world.colliders; if (!C) return 0; C.query(P.pos.x, P.pos.z, 0.8, found);
+    for (const s of found) {
+      if (s.low || !s.hx || !s.hz || s.y1 < P.pos.y + 1.7 || (s.y0 || 0) > P.pos.y + 0.8) continue;
+      const c = Math.cos(s.rot || 0), n = Math.sin(s.rot || 0), dx = P.pos.x - s.x, dz = P.pos.z - s.z, lx = dx * c + dz * n, lz = -dx * n + dz * c, ex = Math.abs(lx) - s.hx, ez = Math.abs(lz) - s.hz;
+      const along = ez > ex, l = along ? lx : lz, h = along ? s.hx : s.hz; if (h - Math.abs(l) > 1.1 || Math.min(ex, ez) > 0 || Math.max(ex, ez) > 0.85) continue;
+      const e = Math.sign(l) || 1, wx = along ? c * e : -n * e, wz = along ? n * e : c * e, yaw = camYaw(), d = wx * Math.cos(yaw) + wz * Math.sin(yaw);
+      if (Math.abs(d) > 0.3 && !C.blocked?.(P.pos.x + wx * 1.4, P.pos.z + wz * 1.4, 0.2)) return Math.sign(d);
+    }
+    return 0;
+  }
+  // How high the shelter is where the player is: a car is lower at its bonnet and boot.
+  function coverTop(s, v) {
+    if (s) return s.y1 - P.pos.y; if (!v) return null;
+    const c = Math.cos(v.heading), n = Math.sin(v.heading), lz = -(P.pos.x - v.pos.x) * n + (P.pos.z - v.pos.z) * c, H = v.spec.height || 1.45;
+    return (v.y || 0) - P.pos.y + (H < 1.75 && Math.abs(lz) > v.hz * 0.52 ? H * 0.66 : H);
+  }
+  // Cover: crouch behind a `low` collider within reach, or stand in behind the corner of a tall one.
   function cover() {
-    const near = () => { const C = G.world.colliders; if (!C) return null; C.query(P.pos.x, P.pos.z, 1.0, found); return found.find((s) => s.low && s.y1 > P.pos.y + 0.4) || null; };
-    if (I.pressed('cover')) { if (P.inCover) P.inCover = false; else { coverShape = near() || nearVehicle(); P.inCover = !!coverShape; } }
-    else if (P.inCover && (P.sprinting || I.pressed('jump') || !(near() || nearVehicle()))) P.inCover = false;
+    ch.coverTop = null; ch.coverSide = coverEnd = 0; coverStep(); if (!P.inCover) return;
+    const s = lowBy(), v = s ? null : nearVehicle(); ch.coverTop = coverTop(s, v); if (ch.coverTop === null || ch.coverTop > 1.75) { coverEnd = ch.coverSide = corner(); if (coverEnd) ch.coverTop = null; }
+  }
+  const lowBy = () => { const C = G.world.colliders; if (!C) return null; C.query(P.pos.x, P.pos.z, 1.0, found); return found.find((s) => s.low && s.y1 > P.pos.y + 0.4) || null; };
+  function coverStep() {
+    const near = () => lowBy() || nearVehicle() || corner() || null;
+    if (I.pressed('cover')) { if (P.inCover) P.inCover = false; else { coverShape = near(); P.inCover = !!coverShape; } }
+    else if (P.inCover && (P.sprinting || I.pressed('jump') || !near())) P.inCover = false;
     if (!P.inCover) return; // knees, elbows and a leaning trunk need more room than somebody walking past
     const v = nearVehicle(); if (!v) return;
     const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = P.pos.x - v.pos.x, dz = P.pos.z - v.pos.z, lx = dx * c + dz * s, lz = -dx * s + dz * c, ox = v.hx + COVER_GAP - Math.abs(lx), oz = v.hz + COVER_GAP - Math.abs(lz);

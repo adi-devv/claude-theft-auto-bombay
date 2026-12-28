@@ -64,11 +64,11 @@ function gait(ph, v, s, dir = 0) {
 // Standing on one hip, breathing, shifting weight now and then. People other than the player
 // (seeded variety `s.v`) also fold their arms, put a hand on the hip or clasp them behind.
 function stand(t, s, br = 1) {
-  const b = sin(t * 1.5 + s.o), side = ss(-0.35, 0.35, sin(t * 0.21 + s.o * 2)), sw = side * 2 - 1, mid = 1 - abs(sw), l = br > 0 ? 1 : 0;
+  const b = sin(t * 1.5 + s.o), sw = s.sw ?? ss(-0.35, 0.35, sin(t * 0.21 + s.o * 2)) * 2 - 1, mid = 1 - abs(sw), l = br > 0 ? 1 : 0;
   set(B.hips, 0, 0.05 * sw * l, 0.055 * sw * l); set(B.spine, 0.012 * b * br - 0.01, 0, -0.05 * sw * l); set(B.chest, 0.02 * b * br - 0.012, 0.04 * sin(t * 0.23 + s.o) * l, -0.012 * sw * l);
   set(B.neck, -0.02); set(B.head, 0.02 * b - 0.02, 0.35 * sin(t * 0.31 + s.o * 3) * sin(t * 0.17) * l, 0.02 * sw * l);
   arms(0.0 + 0.012 * b, l ? (s.wide ? -0.02 : -0.085) : 0.035, l ? 0.16 : 0.26); add(B.armR, 0.04 * sw, -0.12); add(B.armL, -0.04 * sw, 0.12); set(B.handR, 0.1); set(B.handL, 0.1);
-  const v = l ? s.v || 0 : 0, w = v ? ss(-0.2, 0.15, sin(t * 0.16 + s.o * 5)) : 0, g = (bn, x, y, z) => { P[bn * 3] = lerp(P[bn * 3], x, w); P[bn * 3 + 1] = lerp(P[bn * 3 + 1], y, w); P[bn * 3 + 2] = lerp(P[bn * 3 + 2], z, w); };
+  const v = l ? s.v || 0 : 0, w = v ? s.vw ?? ss(-0.2, 0.15, sin(t * 0.16 + s.o * 5)) : 0, g = (bn, x, y, z) => { P[bn * 3] = lerp(P[bn * 3], x, w); P[bn * 3 + 1] = lerp(P[bn * 3 + 1], y, w); P[bn * 3 + 2] = lerp(P[bn * 3 + 2], z, w); };
   if (v === 1) { g(B.armR, 0.42, 0, 0.05); g(B.foreR, 1.55, 0, -1.05); g(B.armL, 0.34, 0, -0.05); g(B.foreL, 1.42, 0, 1.05); }
   else if (v === 2) { g(B.armR, -0.28, 0, 0.62); g(B.foreR, 0.5, 0, -1.25); }
   else if (v === 3) { g(B.armR, -0.42, 0, 0.14); g(B.foreR, 0.35, 0, -0.75); g(B.armL, -0.42, 0, -0.14); g(B.foreL, 0.35, 0, 0.75); }
@@ -173,6 +173,8 @@ export const CLIPS = {
     if (c.speed > 0.25) { crouch(t, s, 0.8); const w = c.phase * TAU, a = 0.42 * sin(w); set(B.thighR, 1.55 + a, 0, 0.14); set(B.shinR, -1.75 - 0.35 * max(0, cos(w))); set(B.thighL, 1.55 - a, 0, -0.14); set(B.shinL, -1.75 - 0.35 * max(0, -cos(w))); set(B.footR, 0.3); set(B.footL, 0.3); set(B.head, 0.42, 0); ground(); return; }
     const b = 0.014 * sin(t * 1.7 + s.o), hp = -0.2; set(B.hips, hp); set(B.spine, -0.3 + b); set(B.chest, -0.22 + b); set(B.neck, 0.22); set(B.head, 0.36, 0.28 * sin(t * 0.8 + s.o)); arms(0.75, 0.06, 1.45);
     set(B.thighR, 1.62 - hp, 0, 0.16); set(B.shinR, -2.08); set(B.footR, 0.46); set(B.thighL, 0.42 - hp, 0, -0.12); set(B.shinL, -1.9); set(B.footL, -0.75); P[HY] = 0.475 - HIP_Y; } },
+  // Behind a wall or a pillar: up straight, close in, elbows tucked, looking to the open side.
+  coverHigh: { loop: true, f: (t, s, c) => { base(t, s, c); const b = 0.014 * sin(t * 1.7 + s.o), q = c.side || 1; arms(0.45, -0.06, 1.95); add(B.spine, -0.05 + b); add(B.chest, -0.04 + b, -0.1 * q); set(B.head, 0.03, -0.4 * q + 0.12 * sin(t * 0.8 + s.o)); } },
   // Under arrest: fingers laced on the head (the arms are solved in characters.js), head bowed.
   arrest: { loop: true, f: (t, s, c) => { base(t, s, c); const b = 0.012 * sin(t * 1.6 + s.o); arms(1.9, 0.75, 2.1); set(B.spine, -0.03 + b); set(B.chest, -0.02 + b); set(B.neck, -0.08); set(B.head, -0.16, 0.1 * sin(t * 0.4)); } },
   // A constable holding someone by the upper arm.

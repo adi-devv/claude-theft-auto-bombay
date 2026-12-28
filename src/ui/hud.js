@@ -112,7 +112,8 @@ export function createHud(G, root, map) {
       deltaT = Math.max(0, deltaT - dt);
       // Place names wait until nothing else wants reading, the street after the district.
       const quiet = !api.context; if (quiet) { if (callout.dT > 0) callout.dT = Math.max(0, callout.dT - dt); else callout.rT = Math.max(0, callout.rT - dt); }
-      cls(ui.district, 'dOn', 'on', quiet && callout.dT > 0); cls(ui.road, 'rOn', 'on', quiet && callout.rT > 0 && !callout.dT && !place);
+      // Indoors there is no map and no street, so the name of the room stays up beside a plaque or a prompt; only a ticket hides it.
+      cls(ui.district, 'dOn', 'on', room ? !api.hold : quiet && callout.dT > 0); cls(ui.road, 'rOn', 'on', quiet && callout.rT > 0 && !callout.dT && !place);
       cls(ui.job, 'note', 'note', toasts.some((q) => q.up)); cls(ui.job, 'teach', 'teach', hints.up.length > 0);
       // A jump (teleport, respawn, restarted job): forget the old street at once and read the new one.
       const at = G.player.pos, jumped = Math.hypot(at.x - callout.x, at.z - callout.z) > 12;

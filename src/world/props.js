@@ -66,17 +66,22 @@ const M = {
 // A crown is a handful of leafy masses at the ends of the boughs: a dark solid heart inside each, leaf
 // clusters over it. Normals follow the mass, not the card, so a crown shades like one round thing.
 // aMat of leaves: sway, 1 = leaf, 1 = never fade edge-on, metres the shadow lookup is pushed outwards.
-function tree(R, h, spread, cards, dark, far = false) {
-  const g = new PG(true); g.mat('#8a745c', 0.9); g.s.m = [0, 0, 0, 0]; const th = h * 0.40;
+// form: trunk (share of height), thick, flat (0 = domed crown, 1 = umbrella), lump (size of the masses),
+// column (a spire of drooping masses), roots (aerial roots of a banyan), flower (share of cards in bloom), bark.
+function tree(R, h, spread, cards, dark, far = false, form = {}) {
+  const { trunk = 0.40, thick = 1, flat = 0, lump = 0.40, column = 0, roots = 0, flower = 0, bark = null } = form;
+  const g = new PG(true); g.mat('#8a745c', 0.9); g.s.m = [0, 0, 0, 0]; if (bark) g.s.c = bark; const th = h * trunk;
   // Root flare, then a trunk that thins as each bough leaves it.
-  const s5 = far ? 4 : 8, B = R.range(-0.16, 0.16), T = [[0, 0, 0, 0.52], [0.03, 0.45, 0.01, 0.33], [0.12 + B, th * 0.55, 0.05, 0.26], [0.02, th * 0.9, -0.03, 0.2], [0.06, th * 1.25, 0.04, 0.1]];
+  const s5 = far ? 4 : 8, B = R.range(-0.16, 0.16), T = [[0, 0, 0, 0.52], [0.03, 0.45, 0.01, 0.33], [0.12 + B, th * 0.55, 0.05, 0.26], [0.02, th * 0.9, -0.03, 0.2], [0.06, th * 1.25, 0.04, 0.1]]; for (const t of T) t[3] *= thick; if (column) T[4] = [0, h * 0.9, 0, 0.04];
   for (let i = 0; i < 4; i++) if (!far || i) g.tube(T[i], T[i + 1], T[i][3], T[i + 1][3], s5);
-  const lobes = [], r0 = spread * 0.40; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + R.range(-0.3, 0.3), l = spread * R.range(0.50, 0.68), t = [Math.sin(a) * l, th + h * R.range(0.10, 0.34), Math.cos(a) * l], y = th * R.range(0.72, 1.05), k = R.range(0.42, 0.6), el = [t[0] * k + R.range(-0.2, 0.2), y + (t[1] - y) * k * 0.62, t[2] * k + R.range(-0.2, 0.2)], fk = R.range(0.5, 0.9) * R.sign(), up2 = [t[0] * 0.78 + Math.cos(a) * fk, t[1] + h * R.range(0.04, 0.12), t[2] * 0.78 - Math.sin(a) * fk];
+  const lobes = [], r0 = spread * lump; if (column) for (let i = 0; i < 8; i++) { const t = i / 7; lobes.push([R.range(-0.12, 0.12), th + (h - th) * (0.08 + 0.86 * t), R.range(-0.12, 0.12), spread * (1.05 - 0.62 * t) * R.range(0.9, 1.1)]); }
+  else for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + R.range(-0.3, 0.3), l = spread * R.range(0.50, 0.68), t = [Math.sin(a) * l, th + h * (flat ? R.range(0.24, 0.36) : R.range(0.10, 0.34)), Math.cos(a) * l], y = th * R.range(0.72, 1.05), k = R.range(0.42, 0.6), el = [t[0] * k + R.range(-0.2, 0.2), y + (t[1] - y) * k * 0.62, t[2] * k + R.range(-0.2, 0.2)], fk = R.range(0.5, 0.9) * R.sign(), up2 = [t[0] * 0.78 + Math.cos(a) * fk, t[1] + h * R.range(0.04, 0.12), t[2] * 0.78 - Math.sin(a) * fk];
     // A bough bends at an elbow and forks; the crown sits in uneven masses at its ends.
-    if (far) g.tube([0.05, y, 0], t, 0.13, 0.05, 3); else g.tube([0.05, y, 0], el, 0.15, 0.095, 6).tube(el, t, 0.095, 0.035, 5).tube(el, up2, 0.075, 0.03, 4);
+    if (far) g.tube([0.05, y, 0], t, 0.13, 0.05, 3); else g.tube([0.05, y, 0], el, 0.15 * thick, 0.095 * thick, 6).tube(el, t, 0.095 * thick, 0.035, 5).tube(el, up2, 0.075, 0.03, 4);
     lobes.push([...t, r0 * R.range(0.68, 1.16)]); }
-  lobes.push([R.range(-0.5, 0.5), h * R.range(0.76, 0.84), R.range(-0.5, 0.5), r0 * 0.98], [spread * 0.24, h * 0.66, -spread * 0.2, r0 * 1.05], [-spread * 0.26, h * 0.7, spread * 0.18, r0 * 0.82]);
-  const FL = 0.74, mid = th + h * 0.22, up = (y) => Math.min(1, Math.max(0, (y - th) / (h * 0.52)));
+  for (let i = 0; i < roots; i++) { const a = i * 2.4 + R.range(-0.3, 0.3), l = spread * (i % 3 ? R.range(0.10, 0.2) : R.range(0.34, 0.6)), x = Math.sin(a) * l, z = Math.cos(a) * l, r = i % 3 ? 0.07 : 0.10, top = th + h * 0.16; if (far && i % 2) continue; g.tube([x * 1.05, 0, z * 1.05], [x * 0.98, top * 0.5, z * 0.98], r * 1.5, r * 0.8, far ? 3 : 5).tube([x * 0.98, top * 0.5, z * 0.98], [x * 0.9, top, z * 0.9], r * 0.8, r * 0.6, far ? 3 : 5); if (!far && i % 3 === 0) for (let j = 0; j < 4; j++) { const q = x + R.range(-0.8, 0.8), w = z + R.range(-0.8, 0.8); g.tube([q, top * R.range(0.35, 0.7), w], [q, top * 1.05, w], 0.014, 0.022, 3); } }
+  if (!column) lobes.push([R.range(-0.5, 0.5), h * (flat ? 0.70 : R.range(0.76, 0.84)), R.range(-0.5, 0.5), r0 * 0.98], [spread * 0.24, h * 0.66, -spread * 0.2, r0 * 1.05], [-spread * 0.26, h * 0.7, spread * 0.18, r0 * 0.82]);
+  const FL = column ? 1.15 : flat ? 0.50 : 0.74, mid = th + h * 0.22, up = (y) => Math.min(1, Math.max(0, (y - th) / (h * 0.52)));
   const put = (L, d, k) => [L[0] + d[0] * L[3] * k, L[1] + d[1] * L[3] * k * FL, L[2] + d[2] * L[3] * k];
   const nrm = (p, d) => { const c = [p[0], (p[1] - mid) * 1.3, p[2]], l = Math.hypot(...c) || 1; return [d[0] * 0.75 + (c[0] / l) * 0.5, d[1] * 0.75 + (c[1] / l) * 0.5 + 0.18, d[2] * 0.75 + (c[2] / l) * 0.5]; };
   const per = Math.round(cards / lobes.length), sg = far ? 5 : 7, rg = far ? 3 : 4;
@@ -85,10 +90,10 @@ function tree(R, h, spread, cards, dark, far = false) {
     for (let a = 0; a <= rg; a++) for (let b = 0; b <= sg; b++) { const t = (a / rg) * Math.PI, q = (b / sg) * 6.2832, d = [Math.sin(t) * Math.sin(q), Math.cos(t), Math.sin(t) * Math.cos(q)], p = put(L, d, far ? 0.80 : 0.68), sh = 0.36 + 0.26 * up(p[1]), n = nrm(p, d), l = Math.hypot(...n); g.s = { c: dark.map((c) => c * sh), m: [0.35 + p[1] * 0.05, 1, 1, r0 * 0.7] }; g.v(...p, ...n.map((v) => v / l), 0.22 + 0.06 * Math.sin(q), 0.44 + 0.12 * (a / rg)); }
     for (let a = 0; a < rg; a++) for (let b = 0; b < sg; b++) { const i = k0 + a * (sg + 1) + b; g.i.push(i, i + sg + 1, i + 1, i + 1, i + sg + 1, i + sg + 2); }
     for (let i = 0; i < per; i++) {
-      const y = 1 - (2 * (i + 0.5)) / per, q = i * 2.39996 + R.range(-0.4, 0.4), rr = Math.sqrt(1 - y * y), d = [rr * Math.sin(q), y, rr * Math.cos(q)], p = put(L, d, R.range(0.80, 1.02)), s = L[3] * (far ? R.range(0.62, 0.8) : R.range(0.40, 0.56));
+      const y = 1 - (2 * (i + 0.5)) / per, q = i * 2.39996 + R.range(-0.4, 0.4), rr = Math.sqrt(1 - y * y), d = [rr * Math.sin(q), y, rr * Math.cos(q)], p = put(L, d, R.range(0.78, 1.16)), s = (column ? 0.8 : 1) * L[3] * (far ? R.range(0.62, 0.8) : R.range(0.40, 0.56));
       let c = [d[0] * 0.65 + R.range(-0.8, 0.8), d[1] * 0.65 + R.range(-0.8, 0.8), d[2] * 0.65 + R.range(-0.8, 0.8)]; const cl = Math.hypot(...c) || 1; c = c.map((v) => v / cl);
       const w = Math.abs(c[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]; let ux = [c[1] * w[2] - c[2] * w[1], c[2] * w[0] - c[0] * w[2], c[0] * w[1] - c[1] * w[0]]; const ul = Math.hypot(...ux); ux = ux.map((v) => v / ul); const uy = [c[1] * ux[2] - c[2] * ux[1], c[2] * ux[0] - c[0] * ux[2], c[0] * ux[1] - c[1] * ux[0]];
-      const sh = (0.68 + 0.32 * up(p[1])) * (0.72 + 0.28 * (d[1] * 0.5 + 0.5)) * R.range(0.84, 1.14), warm = R.range(0.94, 1.14); g.s = { c: [dark[0] * sh * warm, dark[1] * sh, dark[2] * sh], m: [0.35 + p[1] * 0.05, 1, 0, r0 * 0.7] };
+      const sh = (0.68 + 0.32 * up(p[1])) * (0.72 + 0.28 * (d[1] * 0.5 + 0.5)) * R.range(0.84, 1.14), warm = R.range(0.94, 1.14); const bloom = flower && d[1] > -0.1 && R.chance(flower); g.s = { c: bloom ? [2.9 * sh, 0.42 * sh * warm, 0.16 * sh] : [dark[0] * sh * warm, dark[1] * sh, dark[2] * sh], m: [0.35 + p[1] * 0.05, 1, 0, r0 * 0.7] };
       const P = (a, b) => [p[0] + (ux[0] * a + uy[0] * b) * s, p[1] + (ux[1] * a + uy[1] * b) * s, p[2] + (ux[2] * a + uy[2] * b) * s]; g.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), [0.01, 0.02, 0.49, 0.98], nrm(p, d));
     }
   }
@@ -104,13 +109,19 @@ function bush(R, cards = 15) {
   }
   return g.build();
 }
-function palm(R, h, fronds = 17, n = 7, seg = 7, parts = 4) {
-  const g = new PG(true); let p = [0, 0, 0]; const lean = R.range(0.5, 1.3);
-  for (let i = 0; i < n; i++) { const t = (i + 1) / n, q = [lean * t * t, h * t, 0.2 * Math.sin(t * 3)]; g.s = { c: i % 2 ? [0.17, 0.14, 0.10] : [0.21, 0.175, 0.13], m: [0, 0, 0, 0] }; g.tube(p, q, 0.2 - 0.07 * (i / n), 0.2 - 0.07 * t, seg); p = q; }
+function palm(R, h, fronds = 17, n = 7, seg = 7, parts = 4, royal = false) {
+  const g = new PG(true); let p = [0, 0, 0]; const lean = royal ? 0.08 : R.range(0.5, 1.3);
+  for (let i = 0; i < n; i++) { const t = (i + 1) / n, q = [lean * t * t, h * t, royal ? 0 : 0.2 * Math.sin(t * 3)], rad = (u) => (royal ? (u > 0.84 ? 0.17 : 0.20 + 0.10 * Math.sin(Math.min(1, u * 1.15) * 3.1416)) : 0.2 - 0.07 * u); g.s = { c: royal ? (t > 0.86 ? [0.20, 0.34, 0.10] : [0.40, 0.38, 0.34]) : i % 2 ? [0.17, 0.14, 0.10] : [0.21, 0.175, 0.13], m: [0, 0, 0, 0] }; g.tube(p, q, rad(i / n), rad(t), seg); p = q; }
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * 6.283 * 3.1 + R.range(-0.2, 0.2), up = 0.95 - (i / fronds) * 1.35, L = 3.1 * R.range(0.85, 1.1), dx = Math.sin(a), dz = Math.cos(a), sx = dz, sz = -dx; let o = [...p], pit = up;
     for (let k = 0; k < parts; k++) { const l = L / parts, q = [o[0] + dx * Math.cos(pit) * l, o[1] + Math.sin(pit) * l, o[2] + dz * Math.cos(pit) * l], w = 0.72, b = 0.95 - k * 0.04; g.s = { c: [0.92 * b, 0.86 * b, 0.8 * b], m: [0.6 + k * 0.5, 1, 1, 0.5] }; const dr = 0.30; g.quad([o[0] - sx * w, o[1] - dr, o[2] - sz * w], [q[0] - sx * w, q[1] - dr, q[2] - sz * w], [q[0], q[1], q[2]], [o[0], o[1], o[2]], [0.5 + k / (2 * parts), 0.05, 0.5 + (k + 1) / (2 * parts), 0.5], [0, 1, 0]); g.quad([o[0], o[1], o[2]], [q[0], q[1], q[2]], [q[0] + sx * w, q[1] - dr, q[2] + sz * w], [o[0] + sx * w, o[1] - dr, o[2] + sz * w], [0.5 + k / (2 * parts), 0.5, 0.5 + (k + 1) / (2 * parts), 0.95], [0, 1, 0]); o = q; pit -= 1.68 / parts; }
   }
+  return g.build();
+}
+
+// A tussock: bent blades, no texture.
+function tuft(R) {
+  const g = new PG(true); for (let i = 0; i < 16; i++) { const a = R.range(0, 6.283), r = 0.34 * Math.sqrt(R.next()), x = Math.sin(a) * r, z = Math.cos(a) * r, b = R.range(0, 6.283), hh = R.range(0.09, 0.24), w = 0.014, dx = Math.cos(b) * w, dz = Math.sin(b) * w, k = R.range(0.7, 1.3), dry = R.chance(0.25); g.s = { c: dry ? [0.30 * k, 0.25 * k, 0.09 * k] : [0.105 * k, 0.185 * k, 0.035 * k], m: [0.1, 0, 0, 0] }; const tx = x + Math.sin(b) * hh * 0.5, tz = z - Math.cos(b) * hh * 0.5; g.quad([x - dx, 0, z - dz], [x + dx, 0, z + dz], [tx, hh, tz], [tx, hh, tz], [0.1, 0.1, 0.2, 0.2], [0, 1, 0]); }
   return g.build();
 }
 
@@ -156,7 +167,7 @@ function signGeo(d = 0.12) { // unit board: x −.5..5, y −.5..5, front faces 
 }
 
 // The same tree with fewer, larger clusters: what stands beyond lodR.
-const LOD = { lodR: 80 }, RAIN = [0.86, 1.02, 0.76], NEEM = [1.08, 1.20, 0.86];
+const LOD = { lodR: 56 }, RAIN = [0.86, 1.02, 0.76], NEEM = [1.08, 1.20, 0.86];
 
 export function createProps(G, F, group, out) {
   const { roadnet, map, colliders, spawnPoints } = G.world, prop = propMaterial(), leafTex = createFoliageTexture(G.rng.stream('leaf')), leaf = foliageMaterial(leafTex), R0 = G.rng.stream('trees');
@@ -165,13 +176,20 @@ export function createProps(G, F, group, out) {
   mk('bench', M.bench(), prop, 130); mk('bollard', M.bollard(), prop, 110); mk('stall', M.stall(), prop, 160); mk('vada', M.vada(), prop, 160); mk('rack', M.rack(), prop, 130); mk('bags', M.bags(), prop, 130); mk('curio', M.curio(), prop, 130); mk('shelter', M.shelter(), prop, 220); mk('plate', M.plate(), prop, 120); mk('hoarding', M.hoarding(), prop, 320); mk('bin', M.bin(), prop, 90); mk('tetra', M.tetra(), prop, 115, { shadow: false }); mk('umbrella', M.umbrella(), prop, 170);
   const RL = G.rng.stream('trees-far');
   mk('rain', tree(R0, 11, 5.6, 208, RAIN), leaf, 330, { far: tree(RL, 11, 5.6, 64, RAIN, true), ...LOD }); mk('neem', tree(R0, 8, 3.4, 160, NEEM), leaf, 280, { far: tree(RL, 8, 3.4, 56, NEEM, true), ...LOD }); mk('palm', palm(R0, 10.5), leaf, 520, { far: palm(RL, 10.5, 13, 4, 4, 3), ...LOD });
+  for (const [k, h, sp, n, m, tint, form] of [
+    ['banyan', 10.5, 6.6, 234, 80, [0.72, 0.92, 0.66], { trunk: 0.34, thick: 2.1, lump: 0.42, roots: 14, bark: [0.30, 0.27, 0.23] }],
+    ['gulmohar', 7.5, 5.0, 150, 52, [1.05, 1.30, 0.62], { trunk: 0.42, flat: 1, lump: 0.40, thick: 0.85, flower: 0.42, bark: [0.33, 0.29, 0.24] }],
+    ['ashoka', 9.5, 1.15, 120, 48, [0.62, 0.94, 0.52], { trunk: 0.13, column: 1, thick: 0.5 }],
+    ['peepal', 12, 4.3, 190, 60, [1.22, 1.42, 0.84], { trunk: 0.36, lump: 0.36, thick: 1.35, bark: [0.42, 0.38, 0.33] }],
+  ]) mk(k, tree(R0, h, sp, n, tint, false, form), leaf, 300, { far: tree(RL, h, sp, m, tint, true, form), ...LOD });
+  mk('royal', palm(R0, 11.5, 15, 8, 9, 4, true), leaf, 480, { far: palm(RL, 11.5, 11, 5, 4, 3, true), ...LOD }); mk('tuft', tuft(R0), leaf, 34, { shadow: false });
   mk('bikes', DRESS.bikes(), prop, 120, { color: true }); mk('handcart', DRESS.handcart(), prop, 120); mk('kiosk', DRESS.kiosk(), prop, 170, { color: true }); mk('katta', DRESS.katta(), prop, 150, { shadow: false }); mk('feeder', DRESS.feeder(), prop, 130); mk('barricade', DRESS.barricade(), prop, 140);
   mk('cargo', DRESS.cargo(), prop, 140, { color: true }); mk('lorry', DRESS.lorry(), prop, 260, { color: true }); mk('railing', DRESS.railing(), prop, 130, { shadow: false }); mk('span', DRESS.span(), prop, 170, { shadow: false });
   mk('planter', M.planter(), prop, 140, { shadow: false });
   mk('shrub', bush(R0), leaf, 150, { shadow: false });
   const signTex = createSignAtlas(), names = [...new Set(roadnet.roads.map((r) => r.name))].slice(0, 48), plates = createPlateAtlas(names);
   mk('sign', signGeo(), signMaterial(signTex, 'sb-sign'), 170, { shadow: false, attr: 'aCell' }); mk('board', signGeo(0.1), signMaterial(plates.tex, 'sb-sign'), 1200, { shadow: false, attr: 'aCell' });
-  for (const k of ['rain', 'palm', 'lamp2']) pools[k].high = true;
+  for (const k of ['rain', 'palm', 'royal', 'banyan', 'peepal', 'gulmohar', 'lamp2']) pools[k].high = true;
   spawnPoints.stalls = [];
   // Loose street furniture: gone from the collision world on impact, left lying on the ground.
   const loose = (...ids) => ({ onBreak(v) { const h = v?.heading ?? 0, s = (v?.speed ?? 1) < 0 ? -1 : 1; for (const [k, id] of ids) pools[k].knock(id, Math.sin(h) * s, -Math.cos(h) * s); } });
@@ -222,7 +240,11 @@ export function createProps(G, F, group, out) {
     }
     // ---- trees along footpaths, promenade palms ----
     const places = Object.values(map.PLACES); // where people start: no trunk between them and the camera
-    const plant = (kind, x, z, s = 1, y = 0.14, always = false) => { if (places.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 42) || nearStatue(x, z) || clash(x, z, 0.3) || (!always && kind !== 'palm' && F.inKeep(x, z, 0.75))) return; pools[kind].add(x, y, z, G.rng.at('turn', x, z).range(0, 6.28), s); post(x, z, kind === 'palm' ? 0.24 : 0.36 * s, 6, 'tree'); take(x, z, 1); out.treeAt.push([x, z, kind === 'palm' ? 1.6 : kind === 'rain' ? 5.5 * s : 3.2 * s]); };
+    const plant = (kind, x, z, s = 1, y = 0.14, always = false) => { if (places.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 42) || nearStatue(x, z) || clash(x, z, 0.3) || (!always && kind !== 'palm' && F.inKeep(x, z, 0.75))) return; { // which tree grows here, how tall, and which way the sea wind has bent it
+      const V = G.rng.at('species', x, z), u = V.next(), k = kind === 'palm' ? (u < 0.78 || x < -480 && z > -800 ? 'palm' : 'royal') : kind === 'rain' ? (u < 0.40 ? 'rain' : u < 0.62 ? 'banyan' : u < 0.80 ? 'gulmohar' : 'peepal') : u < 0.36 ? 'neem' : u < 0.54 ? 'ashoka' : u < 0.74 ? 'gulmohar' : u < 0.88 ? 'peepal' : 'rain';
+      const q = s * (kind === 'neem' && k !== 'neem' && k !== 'ashoka' ? 0.72 : 1) * V.range(0.88, 1.12), wide = V.range(0.88, 1.14), lean = k === 'ashoka' || k === 'royal' ? 0.015 : k === 'palm' ? 0.09 : 0.05;
+      pools[k].add(x, y, z, 0, [q * wide, q * V.range(0.86, 1.16), q * wide], { rx: V.range(-lean, lean), ry: V.range(0, 6.28), rz: V.range(-lean, lean) });
+    } post(x, z, kind === 'palm' ? 0.24 : 0.36 * s, 6, 'tree'); take(x, z, 1); out.treeAt.push([x, z, kind === 'palm' ? 1.6 : kind === 'rain' ? 5.5 * s : 3.2 * s]); };
     for (const r of roadnet.roads) {
       const R = G.rng.stream(`tree:${r.id}`), bay = r.id.startsWith('md');
       if (r.arcade && r.id.startsWith('dn')) continue;
@@ -233,6 +255,7 @@ export function createProps(G, F, group, out) {
     for (const z of map.ZONES) {
       const R = G.rng.stream(`zone:${z.id}`);
       if (z.use === 'cricket') { const P = z.poly; let cx = 0, cz = 0; for (const q of P) { cx += q[0] / P.length; cz += q[1] / P.length; } for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 5; s < L; s += R.range(9, 15)) { const x0 = a[0] + ((b[0] - a[0]) * s) / L, z0 = a[1] + ((b[1] - a[1]) * s) / L, l = Math.hypot(cx - x0, cz - z0); for (const inn of [3.5, 7, 11]) { const x = x0 + ((cx - x0) / l) * inn, y = z0 + ((cz - z0) / l) * inn; if (F.outerDist(x, y) > 1.6 && !clash(x, y, 3) && !colliders.blocked?.(x, y, 1.2)) { plant(z.id === 'oval' && R.chance(0.45) ? 'palm' : 'rain', x, y, R.range(0.85, 1.15)); break; } } } } }
+      if (z.use === 'cricket' || z.use === 'garden') { const xs = z.poly ? z.poly.map((p) => p[0]) : [z.circle.x - z.circle.r, z.circle.x + z.circle.r], zs = z.poly ? z.poly.map((p) => p[1]) : [z.circle.z - z.circle.r, z.circle.z + z.circle.r], T = G.rng.stream(`tuft:${z.id}`), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), n = Math.min(2600, ((x1 - x0) * (z1 - z0)) / 9); let hx = 0, hz = 0; for (let i = 0; i < n; i++) { if (i % 7 === 0) { hx = T.range(x0, x1); hz = T.range(z0, z1); } const x = hx + T.range(-2.6, 2.6), y = hz + T.range(-2.6, 2.6); if (F.zoneAt(x, y) !== z || F.outerDist(x, y) < 0.6 || (spawnPoints.cricket || []).some((p) => Math.hypot(x - p.x, y - p.z) < 13)) continue; pools.tuft.add(x, 0.13, y, T.range(0, 6.28), T.range(0.7, 1.5)); } }
       if (z.use === 'garden') { const c = z.circle || { x: 92, z: 305, r: 45 }; for (let i = 0; i < 60; i++) { const a = R.range(0, 6.283), q = Math.sqrt(R.next()) * c.r, x = c.x + Math.sin(a) * q, y = c.z + Math.cos(a) * q; if (F.zoneAt(x, y) !== z || F.outerDist(x, y) < 1.2 || clash(x, y, 2.6) || colliders.blocked?.(x, y, 1.5)) continue; plant(R.chance(z.circle ? 0.3 : 0.75) ? 'palm' : 'rain', x, y, R.range(0.7, 1)); } }
       if (z.use === 'beach') { for (let i = 0; i < 150; i++) { const t = R.next(), x = -600 - t * 190 + R.range(-20, 20), y = -835 - t * 150 + R.range(-20, 20); if (F.zoneAt(x, y) !== z || F.outerDist(x, y) < 2 || clash(x, y, 3.4)) continue; if (i % 3 === 0) plant('palm', x, y, R.range(0.8, 1.1), 0.05); else { const h = R.range(0, 6.28); pools.stall.add(x, 0.07, y, h); colliders.addBox(x, y, 0.95, 0.5, h, { y1: 1.3, tag: 'stall', low: true }); take(x, y, 1.8); spawnPoints.vendors.push({ x: x - Math.sin(h) * 0.85, z: y + Math.cos(h) * 0.85, heading: h, kind: 'bhel' }); lamps.push({ x, z: y, c: 0xffd9a0, p: 0.7, y: 2.2 }); glow(x, 1.95, y, 0xffd9a0, 0.5, 0.8); } } }
     }

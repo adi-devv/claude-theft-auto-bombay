@@ -37,6 +37,7 @@ export function stepVehicle(v, dt, env, full) {
   let u = v.vel.x * fx + v.vel.z * fz, w = v.vel.x * rx + v.vel.z * rz;
   const a = -s.zF, b = s.zR, L = s.wheelbase, m = s.mass, I = s.inertia;
 
+  if (v.shoved > 0) v.shoved -= dt;
   groundSamples(v, env, fx, fz, rx, rz, full);
   const alive = !v.destroyed && !v.tipped && !v.sunk;
   const driven = !!v.driver && alive;
@@ -54,7 +55,7 @@ export function stepVehicle(v, dt, env, full) {
   v.steer += clamp(want - v.steer, -rate, rate);
   // Short or gentle steering has the everyday grip; only a wheel held hard over (v.push) or a slide meets the limit tyres.
   const base = v.spec, hard = live ? Math.max(v.push, Math.min(1, v.hbT * 2), Math.min(1, Math.abs(v.slip))) : 1, mix = (a, b) => a + (b - a) * hard;
-  const sMu = mix(base.mu, s.mu), mu = sMu * (SURF[v.surf] ?? 0.95) * (1 - 0.3 * env.wet) * (v.flat ? 0.8 : 1);
+  const sMu = mix(base.mu, s.mu), mu = sMu * (SURF[v.surf] ?? 0.95) * (1 - 0.3 * env.wet) * (v.flat ? 0.8 : 1) * (v.shoved > 0 ? 0.22 : 1);
   const u2 = Math.max(1, u * u);
   let gripAsk = s.grip;
   if (s.tipG && v.driver !== 'player') gripAsk = Math.min(gripAsk, (0.72 * s.tipG) / mu); // AI autos corner sanely
@@ -310,6 +311,54 @@ function stepBoat(v, dt, env) {
   v.rollV += (11 * (rt - v.roll) - 3.4 * v.rollV) * dt; v.roll += v.rollV * dt;
   const yt = SEA_Y + sea * 0.07 * Math.sin(t * 1.1 + v.pos.x * 0.1) + s.rise * Math.min(1, k * 1.4) - (v.destroyed ? Math.min(3, (v.sinkT += dt) * 0.25) : 0);
   v.vy += (20 * (yt - v.y) - 6 * v.vy) * dt; v.y += v.vy * dt; v.pos.y = v.y; v.gyMean = SEA_Y;
+}
+
+// ---- bodies never share space ----
+// After the impulses: overlapping boxes are moved apart along the shallowest axis, lighter ones further,
+// a few rounds so that a push down a row of cars or off a wall is taken up by whoever has room.
+const near = [], hitO = { d: 0, x: 0, z: 0 };
+export function overlap(a, b, out = hitO, pad = 0) { // penetration depth in metres, 0 if apart; (x, z) points from b to a
+  const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, rr = a.radius + b.radius + pad;
+  if (dx * dx + dz * dz > rr * rr || Math.abs(a.pos.y - b.pos.y) > 2 || !!a.spec.water !== !!b.spec.water) return 0;
+  const ca = Math.cos(a.heading), sa = Math.sin(a.heading), cb = Math.cos(b.heading), sb = Math.sin(b.heading), c = Math.abs(ca * cb + sa * sb), s = Math.abs(sa * cb - ca * sb);
+  let best = 1e9;
+  for (let i = 0; i < 4; i++) {
+    const x = i === 0 ? ca : i === 1 ? sa : i === 2 ? cb : sb, z = i === 0 ? sa : i === 1 ? -ca : i === 2 ? sb : -cb, d = dx * x + dz * z;
+    const o = pad + (i === 0 ? a.hx + b.hx * c + b.hz * s : i === 1 ? a.hz + b.hx * s + b.hz * c : i === 2 ? b.hx + a.hx * c + a.hz * s : b.hz + a.hx * s + a.hz * c) - Math.abs(d);
+    if (o <= 0) return 0;
+    if (o < best) { best = o; const g = d < 0 ? -1 : 1; out.x = x * g; out.z = z * g; }
+  }
+  return (out.d = best);
+}
+export function separate(list, offWall) {
+  near.length = 0;
+  for (let i = 0; i < list.length; i++) for (let k = i + 1; k < list.length; k++) {
+    const a = list[i], b = list[k], dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, r = a.radius + b.radius + 0.3;
+    if ((a.asleep && b.asleep) || dx * dx + dz * dz > r * r) continue;
+    near.push(a, b);
+  }
+  // Whoever the player leans on with the throttle down slides, brakes or no brakes, and so does the next one along.
+  for (let i = 0; i < near.length; i += 2) {
+    const a = near[i], b = near[i + 1], p = a.driver === 'player' ? a : b.driver === 'player' ? b : null;
+    if (p) {
+      if (Math.abs(p.ctrl.throttle || 0) > 0.4 && Math.abs(p.speed) < 9 && overlap(a, b, hitO, 0.12)) { const o = p === a ? b : a; o.shoved = 0.4; o.asleep = false; }
+    } else if (a.shoved > 0.25 !== b.shoved > 0.25 && overlap(a, b, hitO, 0.12)) {
+      const from = a.shoved > 0.25 ? a : b, o = from === a ? b : a; o.shoved = from.shoved - 0.05; o.asleep = false;
+    }
+  }
+  for (let n = 0; n < 10; n++) {
+    let worst = 0;
+    for (let i = 0; i < near.length; i += 2) {
+      const a = near[i], b = near[i + 1], d = overlap(a, b);
+      if (d < 0.015) continue;
+      if (d > worst) worst = d;
+      const ma = a.spec.mass, mb = b.spec.mass, k = (d - 0.005) / (ma + mb), x = hitO.x, z = hitO.z;
+      a.pos.x += x * k * mb; a.pos.z += z * k * mb; b.pos.x -= x * k * ma; b.pos.z -= z * k * ma;
+      a.asleep = b.asleep = false;
+      if (offWall && d > 0.03) { offWall(a); offWall(b); }
+    }
+    if (worst < 0.03) break;
+  }
 }
 
 function tippedStep(v, dt, fx, fz, rx, rz, u, w) {

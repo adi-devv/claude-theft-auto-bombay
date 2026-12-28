@@ -1,7 +1,7 @@
 // Hero landmarks. Each is written into its own Geo (one mesh, one draw call) in local space:
 // +X right, front facade faces −Z, origin at the footprint centre, y = 0 at footpath level.
 import { Geo, rgb } from './geo.js';
-import { H, arcadeBlock, edwardBlock, giantWheel, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
+import { H, arcadeBlock, edwardBlock, chowpattyFair, express, soona, horniman, portTrust, malabar, tilak } from './lm-hero.js';
 import { S as SHARED } from '../render/shared.js';
 import { createLettering } from './lm-lettering.js';
 import { I, blackHorse, wellington, portMemorial, gatehouse, runFountains } from './lm-icons.js';
@@ -422,7 +422,7 @@ const SETTING = {
     if (b) { tilak(g, c.colliders, b[0], b[1], 1.9); c.F.claim(b[0], b[1], 4.5, 4.5, 0, 'tilak'); c.lamp(b[0] + 5, b[1] + 2); }
     let w = null;
     for (let x = -740; x <= -620; x += 4) for (let z = -960; z <= -820; z += 4) { if (c.map.zoneAt(x, z)?.id !== 'chowpatty' || c.F.outerDist(x, z) < 9 || (b && Math.hypot(x - b[0], z - b[1]) < 17)) continue; const d = Math.hypot(x - (b ? b[0] : -692), z - (b ? b[1] : -880) - 14); if (!w || d < w[2]) w = [x, z, d]; }
-    if (w) { giantWheel(g, c.colliders, w[0], w[1], 1.9); c.F.claim(w[0], w[1], 6, 4, 1.9, 'giant_wheel'); c.lamp(w[0] + 3, w[1], 0.35); }
+    if (w) { chowpattyFair(g, c.colliders, w[0], w[1], 1.9); c.F.claim(w[0], w[1], 18, 7.5, 1.9, 'fair'); c.lamp(w[0] + 3, w[1], 0.35); }
   },
 };
 

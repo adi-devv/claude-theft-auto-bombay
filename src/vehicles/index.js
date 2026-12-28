@@ -3,7 +3,7 @@
 // tuning in specs.js, models in cars.js / others.js, drawing in render.js.
 import * as THREE from 'three';
 import { SPECS } from './specs.js';
-import { stepVehicle, initState, wrap, SEA_Y } from './physics.js';
+import { stepVehicle, initState, wrap, SEA_Y, separate } from './physics.js';
 import { createVehicleRenderer } from './render.js';
 import { createStreet, kindOf, minSpeed, lossOf } from './street.js';
 import { createRescue } from './rescue.js';
@@ -233,6 +233,7 @@ export default function create(G) {
     }
   }
 
+  const offWall = (v) => { const C = G.world.colliders; if (C && !v.freeing) for (const o of v.spec.circles) { const cx = v.pos.x - Math.sin(v.heading) * o, cz = v.pos.z + Math.cos(v.heading) * o; C.resolveCircle(cx, cz, v.spec.hx, v.pos.y + 0.5, res); if (res.hit && !(res.shape && res.shape.y1 < v.pos.y + 0.28)) { v.pos.x += res.x - cx; v.pos.z += res.z - cz; } } };
   // ---- vehicle vs vehicle: oriented boxes, separating axes ----
   const cA = new Float64Array(8), cB = new Float64Array(8);
   const corners = (v, c, out) => { const s = Math.sin(v.heading), k = Math.cos(v.heading), X = v.hx, Z = v.hz; let i = 0; for (const [a, b] of [[X, Z], [X, -Z], [-X, -Z], [-X, Z]]) { out[i++] = v.pos.x + a * k - b * s; out[i++] = v.pos.z + a * s + b * k; } return out; };
@@ -487,6 +488,7 @@ export default function create(G) {
         }
       }
       for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) if (!(L[i].asleep && L[k].asleep)) pair(L[i], L[k]);
+      separate(L, offWall);
       for (let i = 0; i < L.length; i++) { const v = L[i]; if (!v.asleep) people(v); if (!v.asleep || v.health < SMOKE) effects(v, step); }
       street.step(dt);
       G.playerSys?.syncToVehicle?.();

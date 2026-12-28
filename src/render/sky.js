@@ -136,6 +136,8 @@ export function createSky(G, renderer) {
           // Below the horizon: the haze colour, so gaps in the sea never show a seam.
           col = mix( col, col * 0.7, smoothstep( 0.0, -0.1, d.y ) );
         }
+        // One step of the float target's six-bit mantissa: no bands across a slow evening gradient.
+        if ( uEnv < 0.5 ) col *= 1.0 + ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) * 0.035;
         gl_FragColor = vec4( col, 1.0 );
       }`,
   { ...dayUniforms, uEnv: { value: env ? 1 : 0 } }, { side: THREE.BackSide, depthWrite: false, depthTest: !env });

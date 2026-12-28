@@ -39,7 +39,7 @@ export function createStandIns(G) {
       const seed = Math.floor((look.top[0] * 7919 + look.top[2] * 104729 + look.bottom[1] * 1299709 + scale * 15485863) * 10) >>> 0, f = look.female;
       return { build: { height: scale }, seed, role: look.uniform ? 'cop' : 'civilian', outfit: look.uniform ? null : look.skirt ? 'sari' : f ? (seed % 2 ? 'salwar' : 'jeansW') : null, palette: look.uniform ? null : { top: hex(look.top), bottom: hex(look.bottom) } };
     });
-    if (!e) return false;
+    if (!e) return false; e.ch.dry = true; // platforms and coaches have a roof
     e.ch.setPose(x, pose === 1 ? y + 0.74 * scale : y, z, heading); e.ch.play(POSES[pose] || 'idle', { fade: 0.2 });
     return true;
   }

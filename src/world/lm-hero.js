@@ -143,11 +143,11 @@ export function soona(g, k, box, s) { // s = half width; the corner tower stands
 
 // ---------- Horniman Circle: the curved arcaded crescents and the railed garden ----------
 export function horniman(g, k, F, colliders, masses) {
-  const cx = 205, cz = 12, N = 60, D = TAU / N, r0 = 36.4, r1 = 47.6, S = '#ead6a8', T = '#fff1cf', ok = [];
+  const cx = 205, cz = 12, N = 60, D = TAU / N, r0 = 36.4, r1 = 44.8, rm = (r0 + r1) / 2, S = '#ead6a8', T = '#fff1cf', ok = [];
   for (let i = 0; i < N; i++) {
-    const a = i * D, off = Math.abs(a - Math.PI / 2); let good = off > 0.62; // the Town Hall steps lie due east
-    for (const r of [r0, 42, r1]) for (const e of [-0.5, 0, 0.5]) if (good) { const x = cx + Math.sin(a + e * D) * r, z = cz - Math.cos(a + e * D) * r; if (F.outerDist(x, z) < 0.25 || !F.isLand(x, z)) good = false; }
-    if (good && F.overlaps(cx + Math.sin(a) * 42, cz - Math.cos(a) * 42, 2, 5.4, a, 0)) good = false;
+    const a = i * D, off = Math.abs(a - Math.PI / 2); let good = off > 0.56; // the Town Hall steps lie due east
+    for (const r of [r0, rm, r1]) for (const e of [-0.35, 0, 0.35]) if (good) { const x = cx + Math.sin(a + e * D) * r, z = cz - Math.cos(a + e * D) * r; if (F.outerDist(x, z) < 0.05 || !F.isLand(x, z)) good = false; }
+    if (good && F.overlaps(cx + Math.sin(a) * rm, cz - Math.cos(a) * rm, 1.7, 3.8, a, 0)) good = false;
     ok.push(good);
   }
   const f = r0 * Math.tan(D / 2) + 0.01, b = r1 * Math.tan(D / 2) + 0.01, dz = r1 - r0, m = (f + b) / 2;
@@ -162,8 +162,9 @@ export function horniman(g, k, F, colliders, masses) {
     g.mat('sash', S, { lit: 0.3, seed: i }).wall(-b, dz, b, dz, 0, 15.2, 1, 3);
     if (end[0]) { g.mat('sash', S, { lit: 0.3, seed: i }).wall(-f, 0, -b, dz, 0, 15.2, 3, 3); g.mat('plain', S).tri([-f, 15.2, 0], [-b, 15.2, dz], [-m, 19, dz / 2]); }
     if (end[1]) { g.mat('sash', S, { lit: 0.3, seed: i }).wall(b, dz, f, 0, 0, 15.2, 3, 3); g.mat('plain', S).tri([b, 15.2, dz], [f, 15.2, 0], [m, 19, dz / 2]); }
-    const mx = cx + Math.sin(a) * 42, mz = cz - Math.cos(a) * 42; F.claim(mx, mz, 2.6, 5.8, a, 'horniman_ring'); colliders.addBox(mx, mz, 2.35, 5.5, a, { y1: 17, tag: 'building' }); masses.push({ x: mx, z: mz, hx: 2.4, hz: 5.6, heading: a, h: 17 });
+    const mx = cx + Math.sin(a) * rm, mz = cz - Math.cos(a) * rm; F.claim(mx, mz, 2.6, 4.4, a, 'horniman_ring'); colliders.addBox(mx, mz, 2.2, 4.1, a, { y1: 17, tag: 'building' }); masses.push({ x: mx, z: mz, hx: 2.4, hz: 4.2, heading: a, h: 17 });
   }
+  globalThis.__hornimanRing = ok.map((o) => (o ? '#' : '.')).join('');
   // Garden: iron railings between stone piers, four gates, radial paths, a central fountain.
   g.at(cx, 0.14, cz, 0).flood(0); const R = 21.9, M = 144;
   for (let i = 0; i < M; i++) {
@@ -295,13 +296,30 @@ export function edwardBlock(g, k, box, hw, hd, [S, T, D], h, seed) {
   g.flood(0); box(0, 0, hw, hd, h);
 }
 
-// The hand-turned giant wheel on Chowpatty beach. Faces −Z; about 15 m high.
-export function giantWheel(g, colliders, x, z, heading) {
-  const R = 6.2, Y = 7.9, col = ['#d8342c', '#f2b01e', '#1f7fb8', '#2f9e58']; g.at(x, 0.05, z, heading).flood(0.7, 1);
-  const bar = (a, b, r) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (d > 0.01) tube(g, [[...a, r], [...b, r]], 5); };
-  g.mat('smooth', '#e9e4d6'); for (const e of [-1.5, 1.5]) { for (const s of [-1, 1]) bar([s * 3.4, 0, e * 1.35], [0, Y, e], 0.14); bar([-2.2, 2.8, e * 1.2], [2.2, 2.8, e * 1.2], 0.09); } bar([0, Y, -1.8], [0, Y, 1.8], 0.2);
-  const P = (i, r, e) => { const a = (i / 12) * TAU; return [Math.sin(a) * r, Y + Math.cos(a) * r, e]; };
-  for (const e of [-1.05, 1.05]) for (let i = 0; i < 12; i++) { g.mat('smooth', '#d8342c'); bar(P(i, R, e), P(i + 1, R, e), 0.1); bar(P(i, R * 0.55, e), P(i + 1, R * 0.55, e), 0.06); g.mat('smooth', '#f2b01e'); bar([0, Y, e], P(i, R, e), 0.06); }
-  for (let i = 0; i < 12; i += 1) { const [cx, cy] = P(i, R, 0); g.mat('plain', col[i % 4]).cbox(cx, cy - 1.75, 0, 1.3, 0.75, 1.7, 2, { bottom: true }); g.cbox(cx, cy - 0.15, 0, 1.5, 0.14, 1.9, 2, { bottom: true }); g.mat('smooth', '#e9e4d6'); for (const s of [-0.6, 0.6]) bar([cx + s, cy - 1.1, 0], [cx + s, cy, 0], 0.05); g.mat('panel', i % 2 ? '#ffd070' : '#ff7a50', { lit: 1 }).cbox(...P(i, R + 0.25, -1.1), 0.3, 0.3, 0.2, 1); }
-  g.flood(0); colliders.addBox(x, z, 3.6, 1.9, heading, { y1: 14, tag: 'statue' });
+// What stands on Chowpatty: two lines of bhel, kulfi and pav bhaji stalls under striped canvas, two
+// merry-go-rounds a man pushes round by hand, balloon sellers' poles and a pony cart for joyrides.
+export function chowpattyFair(g, colliders, x, z, heading) {
+  const C = Math.cos(heading), S = Math.sin(heading), solid = (u, v, a, b, y1, tag = 'stall') => colliders.addBox(x + u * C - v * S, z + u * S + v * C, a, b, heading, { y1, tag });
+  const cols = ['#d8342c', '#f2b01e', '#1f7fb8', '#2f9e58', '#d8568a', '#e8762c'], bar = (a, b, r) => tube(g, [[...a, r], [...b, r]], 5); g.at(x, 0.05, z, heading).flood(0.5, 1);
+  for (let i = 0; i < 10; i++) {
+    const u = ((i % 5) - 2) * 3.5, back = i > 4, v = back ? 5.2 : -1.2, c = cols[(i * 5 + 1) % 6], e = back ? -1 : 1; g.push(u, 0, v, back ? 0 : Math.PI); void e;
+    g.mat('plain', cols[(i * 2) % 6]).box(-1.45, 0, -0.5, 1.45, 0.92, 0.35, 3); g.mat('metal', '#d6d3ca').box(-1.5, 0.92, -0.6, 1.5, 0.98, 0.45, 2); g.mat('plain', '#6e4a2c'); for (const px of [-1.5, 1.5]) for (const pz of [-0.9, 1.5]) g.cbox(px, 0, pz, 0.07, 2.35, 0.07, 2);
+    for (let j = 0; j < 8; j++) { const a = -1.7 + j * 0.425, b = a + 0.425; g.mat('plain', j % 2 ? '#f1ead8' : c); for (const [z0, y0, z1, y1] of [[-1.35, 2.15, 0.3, 2.75], [0.3, 2.75, 1.7, 2.2]]) { g.quad([b, y0, z0], [a, y0, z0], [a, y1, z1], [b, y1, z1], 0, 0, 0.2, 0.5); g.quad([a, y0 - 0.02, z0], [b, y0 - 0.02, z0], [b, y1 - 0.02, z1], [a, y1 - 0.02, z1], 0, 0, 0.2, 0.5); } g.quad([b, 1.92, -1.35], [a, 1.92, -1.35], [a, 2.15, -1.35], [b, 2.15, -1.35], 0, 0, 0.2, 0.1); }
+    g.mat('smooth', '#f7efd8').box(-1.4, 2.28, -1.42, 1.4, 2.7, -1.38, 3); g.mat('plain', c); for (let j = 0; j < 6; j++) g.box(-1.2 + j * 0.42, 2.4, -1.44, -0.94 + j * 0.42, 2.58, -1.42, 1); g.mat('panel', '#ffe2a8', { lit: 1 }).cbox(0, 2.05, -0.2, 0.9, 0.05, 0.08, 1, { bottom: true });
+    for (let j = 0; j < 5; j++) { g.mat('plain', ['#d98a1c', '#b5371d', '#5f8a2a', '#e3c25a', '#efe4cc'][(j + i) % 5]).lathe(-1.1 + j * 0.55, -0.1, [[0.24, 0.98], [0.17, 1.16], [0, 1.3]], 8, 1); } g.pop(); solid(u, v, 1.5, 0.6, 1.3);
+  }
+  for (const [u, v, h] of [[-12.2, 1.6, 0.4], [12.4, 2.4, 1.1]]) { // merry-go-rounds, 2.3 m arms, canvas top
+    g.push(u, 0, v, h); g.mat('smooth', '#e9e4d6'); bar([0, 0, 0], [0, 3.2, 0], 0.09); g.mat('plain', '#7a5a34').lathe(0, 0, [[0.9, 0], [0.75, 0.3], [0, 0.32]], 10, 2);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, b = ((i + 1) / 12) * TAU, p = [Math.sin(a) * 2.5, 2.45, -Math.cos(a) * 2.5], q = [Math.sin(b) * 2.5, 2.45, -Math.cos(b) * 2.5], t = [0, 3.3, 0]; g.mat('plain', i % 2 ? '#f1ead8' : cols[(i >> 1) % 3]); g.tri(p, q, t); g.tri(q, p, t); g.quad([q[0], 2.2, q[2]], [p[0], 2.2, p[2]], p, q, 0, 0, 0.3, 0.1); g.quad([p[0], 2.2, p[2]], [q[0], 2.2, q[2]], q, p, 0, 0, 0.3, 0.1); }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; g.mat('smooth', '#e9e4d6'); bar([0, 2.42, 0], [Math.sin(a) * 2.3, 2.42, -Math.cos(a) * 2.3], 0.04); g.push(Math.sin(a) * 2.0, 0, -Math.cos(a) * 2.0, a + Math.PI / 2); bar([0, 0.45, 0], [0, 2.42, 0], 0.025); // a painted horse
+      g.mat('smooth', cols[i]).box(-0.13, 0.75, -0.42, 0.13, 1.05, 0.4, 1, { bottom: true }).box(-0.08, 0.95, -0.62, 0.08, 1.42, -0.4, 1).box(-0.07, 1.25, -0.84, 0.07, 1.42, -0.6, 1, { bottom: true }); for (const lx of [-0.09, 0.09]) for (const lz of [-0.36, 0.34]) g.box(lx - 0.035, 0.38, lz - 0.05, lx + 0.035, 0.76, lz + 0.05, 1); g.mat('plain', '#f2c21e').box(-0.15, 1.05, -0.15, 0.15, 1.11, 0.2, 1); g.pop(); }
+    g.pop(); solid(u, v, 1.9, 1.9, 2.2, 'ride');
+  }
+  for (const [u, v] of [[-7.5, -5], [1.5, -5.6], [9.5, -4.6]]) { g.mat('plain', '#8a6a42'); bar([u, 0, v], [u, 2.0, v], 0.025); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.22 + 0.4 * Math.sqrt((i + 1) / 16), y = 2.0 + ((i * 7) % 16) * 0.075; g.mat('smooth', cols[(i * 5) % 6]).lathe(u + Math.sin(a) * r, v + Math.cos(a) * r, [[0, y], [0.14, y + 0.09], [0.17, y + 0.22], [0.12, y + 0.35], [0, y + 0.4]], 7, 1); } }
+  { // pony cart
+    g.push(16.5, 0, -3.4, 0.5); g.mat('smooth', '#b8261a').box(-0.7, 0.85, 0.2, 0.7, 1.35, 1.9, 2, { bottom: true }); g.mat('plain', '#f2b01e').box(-0.74, 1.35, 0.16, 0.74, 1.42, 1.94, 2); for (const px of [-0.68, 0.68]) for (const pz of [0.25, 1.85]) g.cbox(px, 1.4, pz, 0.05, 1.05, 0.05, 1); g.mat('plain', '#1f7fb8').box(-0.85, 2.42, 0, 0.85, 2.52, 2.1, 2, { bottom: true });
+    for (const sx of [-0.8, 0.8]) for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, b = ((i + 1) / 14) * TAU; g.mat('plain', '#5a2a1a'); bar([sx, 0.62 + Math.cos(a) * 0.6, 1.05 + Math.sin(a) * 0.6], [sx, 0.62 + Math.cos(b) * 0.6, 1.05 + Math.sin(b) * 0.6], 0.04); if (i % 2) bar([sx, 0.62, 1.05], [sx, 0.62 + Math.cos(a) * 0.6, 1.05 + Math.sin(a) * 0.6], 0.022); }
+    g.mat('plain', '#7a5230'); for (const sx of [-0.36, 0.36]) bar([sx, 0.95, 0.3], [sx, 0.95, -2.2], 0.03); g.mat('plain', '#e6dccb').box(-0.24, 0.8, -2.1, 0.24, 1.3, -0.7, 1, { bottom: true }).box(-0.13, 1.15, -2.45, 0.13, 1.8, -2.0, 1).box(-0.1, 1.5, -2.85, 0.1, 1.78, -2.4, 1, { bottom: true }); for (const lx of [-0.16, 0.16]) for (const lz of [-1.95, -0.85]) g.box(lx - 0.06, 0, lz - 0.07, lx + 0.06, 0.82, lz + 0.07, 1); g.mat('plain', '#3a2a20').box(-0.04, 0.6, -0.7, 0.04, 1.2, -0.6, 1).box(-0.03, 1.45, -2.1, 0.03, 1.9, -1.94, 1); g.pop(); solid(16.5, -3.4, 1.0, 2.2, 2.4, 'cart');
+  }
+  g.flood(0);
 }

@@ -17,7 +17,7 @@ const ELITE_COLOR = 0x0c0d10;
 export function createPolice(G, nav, traffic, peds, VS) {
   const net = nav.net, col = G.world.colliders, rng = G.rng.stream('police'), P = G.player;
   const cars = [], foot = [], blocks = [], units = [];
-  let heat = 0, stars = 0, unseen = 0, bustT = 0, bustedT = 0, spawnT = 0, blockT = 5, stepN = 0, resistT = 0, fleeT = 0, ramAt = -9, haltedT = 0, aheadT = 0, ramsWas = 0; // ramsWas: contacts before this chase began; until the first, crews stay at the wheel longer
+  let heat = 0, stars = 0, unseen = 0, bustT = 0, bustedT = 0, spawnT = 0, blockT = 5, stepN = 0, resistT = 0, fleeT = 0, ramAt = -9, haltedT = 0, passiveT = 0, aheadT = 0, ramsWas = 0; // ramsWas: contacts before this chase began; until the first, crews stay at the wheel longer
   const last = { x: P.pos.x, z: P.pos.z }, goalRoad = { road: null, s: 0 }, tmp = {};
   const stats = { spawnedCars: 0, spawnedOfficers: 0, roadblocks: 0, busts: 0, escapes: 0, dismounts: 0, relieved: 0, rams: 0, pits: 0, ramSpeed: 0, longestPursuit: 0, seen: false, maxStars: 0, crimes: 0 };
   const recent = new Map(), was = { x: 0, z: 0 }; // was: the player's velocity one step ago
@@ -203,6 +203,16 @@ export function createPolice(G, nav, traffic, peds, VS) {
     }
   }
 
+  // ---------- tactics ----------
+  // Who does what, settled twice a second: one car behind, one going for the rear quarter, and the rest
+  // in file well back until one of those two drops out. Only the first may go in at a car that has stopped.
+  function assign() {
+    const list = [];
+    for (const c of cars) if (c.agent) { c.dist = Math.hypot(c.veh.pos.x - P.pos.x, c.veh.pos.z - P.pos.z) - (c.role < 2 ? 5 : 0); list.push(c); }
+    list.sort((a, b) => a.dist - b.dist);
+    list.forEach((c, i) => { c.role = i; });
+  }
+
   // ---------- cars ----------
   // A place for a patrol car near a player on the move: behind them and out of the picture, or ahead
   // of them round a corner. Never anywhere the camera can see.
@@ -337,22 +347,26 @@ export function createPolice(G, nav, traffic, peds, VS) {
     if (crumb) {
       target.x = crumb.x; target.z = crumb.z;
       goalV = clamp(crumb.v + 9, 11, 28);
-    } else if (P.vehicle && !P.vehicle.spec?.water && (pv > 3 || (stars >= 3 && haltedT < 3) || (stars >= 3 && !c.ramAt && (c.closeT || 0) < (stats.rams > ramsWas ? 8 : 15)))) {
+    } else if (P.vehicle && !P.vehicle.spec?.water && (pv > 3 || (stars >= 3 && haltedT < 1.5) || (stars >= 3 && c.role === 0 && stats.rams === ramsWas && (c.closeT || 0) < 15))) {
       const pc = P.vehicle, h = pc.heading, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
       const lead = clamp(d / (Math.abs(v.speed) + 6), 0, 1.1), along = -dx * fx - dz * fz, lat = -dx * rx - dz * rz; // where we are in the player's frame
-      const reach = pc.hz + v.hz, k = cars.indexOf(c), eager = c.restT <= 0 && stars >= 2 && (stars > 2 || pv > 6);
+      const reach = pc.hz + v.hz, k = cars.indexOf(c), role = c.role ?? 2, eager = role < 2 && c.restT <= 0 && stars >= 2 && (stars > 2 || pv > 6);
       let fwd, off = 0;
       // The player has stopped (boxed in, or on purpose) and this car has not had its go: whoever faces them drives in,
       // and one that is already up against them backs off a car's length first.
       const still = pv < 3 && eager && stars >= 3 && !c.ramAt, facing = (Math.sin(v.heading) * dx - Math.cos(v.heading) * dz) / (d || 1) > 0.6;
       if (still && facing && d < reach + 2.5 && Math.abs(v.speed) < 1.2 && !c.backed) { c.backed = true; c.rev = 1.2; c.revS = 0; }
-      if (along > 2 && k > 0 && stars >= 3 && !(still && facing)) { // got in front: sit across the lane and slow them down
-        fwd = reach + 3.5; off = clamp(lat, -1, 1);
-        goalV = along > reach + 2 ? pv * 0.55 : pv * 0.85; tight = along < 14;
-      } else if (stars >= 3 && k % 3 === 1 && !eager) { // another overtakes to box them in
-        fwd = reach + 7; off = c.side * (d < 18 ? 3 : 1.2); goalV = pv + clamp(6 + d * 0.3, 7, 14);
+      if (role > 1) { // in file, well back: room for the two in front to work and for the player to get out
+        const back = reach + 9 + (role - 2) * 8;
+        fwd = along > 2 ? reach + 14 : -back; off = c.side * (along > 2 ? 3.4 : 1.4);
+        goalV = pv < 3 && d < 16 + role * 3 ? 0 : along > 2 ? Math.max(pv * 0.9, 6) : pv + clamp((-along - back) * 0.5, -7, 13);
+      } else if (along > 2 && k > 0 && stars >= 3 && !(still && facing)) { // got in front: slow them down from one side, the other stays open
+        fwd = reach + 5; off = (Math.abs(lat) > 0.6 ? Math.sign(lat) : c.side) * 2.4;
+        goalV = along > reach + 2 ? Math.max(4, pv * 0.6) : pv * 0.9 + 1.5; tight = along < 14;
+      } else if (stars >= 3 && role === 1 && !eager) { // draws alongside, ready for the rear quarter
+        fwd = -pc.hz - 1.5; off = c.side * (pc.hx + v.hx + 0.9); goalV = pv + clamp((-along - pc.hz - 1.5) * 0.8, -4, 13);
       } else if (eager && d < (stars >= 4 ? 45 : 32)) {
-        c.pit = k % 2 === 0 && pv > 7 && stars >= 3 && c.ramAt !== undefined; tight = true; // the first go is straight into the back
+        c.pit = role === 1 && pv > 7 && stars >= 3; tight = true; // the one behind goes straight into the back
         if (c.pit) { // nose to the rear wing, then turn in
           const beside = along < -1 && along > -reach && Math.abs(lat) < pc.hx + v.hx + 1.1, s = Math.abs(lat) > 0.8 ? Math.sign(lat) : c.side;
           fwd = beside ? 3 : -pc.hz * 0.7; off = beside ? -s * 0.6 : s * (pc.hx + v.hx + 0.35);
@@ -372,6 +386,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
     } else {
       target.x = P.pos.x; target.z = P.pos.z;
       goalV = Math.sqrt(Math.max(0, 2 * 3.2 * (d - 11)));
+      if (d < 11 && P.vehicle && Math.abs(v.speed) < 3 && (c.backT = (c.backT || 0) + dt) < 1.6) { c.rev = 0.1; c.revS = 0; } // give them air: back off before the crew gets out
       c.nearT = d < 30 ? (c.nearT || 0) + dt : 0;
       if (c.nearT > 2.5) goalV = 0;
       if (d < 26 && Math.abs(v.speed) < 1.6) return dismount(c);
@@ -394,7 +409,8 @@ export function createPolice(G, nav, traffic, peds, VS) {
           if (q < v.hx + co * o.hx + so * o.hz + 0.25) { const m = Math.max(0, f - v.hz - co * o.hz - so * o.hx + Math.max(0, o.vel.x * sh + o.vel.z * ch) * 0.8); if (m < clear) { clear = m; who = o; } }
         }
         if (clear > td) clear = look; // beyond the target
-        const score = Math.min(clear, look) / look - Math.abs(off) * 0.42 - (c.whisk && Math.sign(off) === -Math.sign(c.whisk) ? 0.06 : 0) - (wall < 3 && wall < td ? 0.4 : 0);
+        const e = net.nearest(v.pos.x + sh * 7, v.pos.z + ch * 7, 30), up = e && !net.nodeAt(v.pos.x + sh * 7, v.pos.z + ch * 7, 4) && Math.abs(e.side) > 0 && e.dist > e.road.half - v.hx * 0.6 ? 0.45 : 0; // over the kerb: they stay on the carriageway if there is any way to
+        const score = Math.min(clear, look) / look - up - Math.abs(off) * 0.42 - (c.whisk && Math.sign(off) === -Math.sign(c.whisk) ? 0.06 : 0) - (wall < 3 && wall < td ? 0.4 : 0);
         if (score > best) { best = score; bo = off; bc = clear; bw = who; }
       }
       // Out of the player's sight the way simply opens up.
@@ -542,22 +558,26 @@ export function createPolice(G, nav, traffic, peds, VS) {
     }
     if (best) closeRoad(best.r, best.s, best.dir, true);
   }
+  let blockN = 0;
   function closeRoad(r, s, dir, whole = false) {
     const best = { dir }, c = net.sample(r, s);
     traffic.clearAround(c.x, c.z, 16);
     // Right across: our half of a road with a median, the whole of one without.
     const w = r.median > 0 && !whole ? r.half - r.median / 2 : r.half * 2, mid = r.median > 0 && !whole ? -best.dir * (r.half + r.median / 2) / 2 : 0;
     const n = Math.max(1, Math.round(w / 4.7)), b = { x: c.x, z: c.z, cars: [], out: [], t: 0 };
+    // A gap a good driver can thread: one car short in the row, or on a narrow road two cars one behind the other.
+    const gap = !whole && n > 2 ? rng.int(0, n - 1) : -1, stagger = !whole && n === 2 ? best.dir * 11 : 1.6;
     for (let i = 0; i < n; i++) {
       if (G.vehicles.length >= traffic.hardCap) break;
-      const p = net.offsetPoint(r, s + (i % 2 ? 1.6 : 0), mid + ((i + 0.5) / n - 0.5) * w);
+      if (i === gap) { const q = net.offsetPoint(r, s, mid + ((i + 0.5) / n - 0.5) * w); b.zone = `block${++blockN}`; traffic.keepClear(b.zone, q.x, q.z, 4); continue; } // no civilian car stops in it
+      const p = net.offsetPoint(r, s + (i % 2 ? stagger : 0), mid + ((i + 0.5) / n - 0.5) * w);
       const v = VS.spawn('police', p.x, p.z, wrap(p.heading + Math.PI / 2 + (i % 2 ? 0.12 : -0.1)), { driver: null, tags: ['police', 'roadblock'] });
       if (!v) continue;
       v.tags.add('police'); v.tags.add('roadblock');
       v.ctrl.handbrake = true; v.ctrl.siren = true; v.ctrl.lights = true;
       b.cars.push(v);
     }
-    if (!b.cars.length) return;
+    if (!b.cars.length) { if (b.zone) traffic.release(b.zone); return; }
     const back = best.dir; // officers stand beyond the cars
     for (let i = 0; i < 3; i++) {
       const p = net.offsetPoint(r, s + back * (4.2 + (i === 1 ? 1 : 0)), mid + (i - 1) * w * 0.3), o = officer(p.x, p.z, wrap(p.heading + (back > 0 ? Math.PI : 0)), 'block', { weapon: i === 1 && stars < 5 ? 'shotgun' : undefined });
@@ -568,6 +588,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
   }
   function dropBlock(b) {
     const i = blocks.indexOf(b); if (i >= 0) blocks.splice(i, 1);
+    if (b.zone) traffic.release(b.zone);
     for (const v of b.cars) if (G.vehicles.includes(v) && v.driver !== 'player' && P.vehicle !== v) VS.despawn(v);
     for (const o of b.out) peds.remove(o);
     b.out.length = 0;
@@ -597,6 +618,9 @@ export function createPolice(G, nav, traffic, peds, VS) {
       if (o.dead || o.gone) foot.splice(i, 1);
       else if (o.unit && !o.sees && Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z) > 105 && !traffic.visible(o.pos.x, o.pos.z)) { foot.splice(i, 1); peds.remove(o); } // left behind
     }
+    if (stepN % 30 === 1) assign();
+    // At a standstill and not even trying to leave.
+    passiveT = P.vehicle && Math.abs(P.vehicle.speed || 0) < 1.2 && Math.abs(P.vehicle.ctrl.throttle || 0) < 0.2 ? passiveT + dt : 0;
     haltedT = P.vehicle && Math.abs(P.vehicle.speed || 0) < 3 ? haltedT + dt : 0;
     if (stars > 0) dropCrumb(); else trail.length = 0;
     for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (!c) continue; if (c.agent) driveCar(c, dt); else parkedCar(c, dt); }
@@ -621,7 +645,11 @@ export function createPolice(G, nav, traffic, peds, VS) {
     fleeT = running ? Math.min(3, fleeT + dt) : Math.max(0, fleeT - dt * 0.5);
     const armed = !!P.weapon && P.weapon !== 'fist', deadly = stars >= 3 || (stars === 2 && (armed || fleeT > 1.2));
     // Can any of them see the player?
-    let seen = false, near = 1e9;
+    // From three stars the crews cover the car from behind their own; if the driver just sits there they stop
+    // shooting, and the two nearest go to the door and pull the driver out.
+    const storm = live && stars >= 3 && passiveT > 7 && !rule.missionCombat;
+    let seen = false, near = 1e9, g1 = null, g2 = null;
+    if (storm) for (const o of officers()) if (!o.dead && !o.recall) { o.reachD = Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z); if (!g1 || o.reachD < g1.reachD) { g2 = g1; g1 = o; } else if (!g2 || o.reachD < g2.reachD) g2 = o; }
     for (const c of cars) if (c.agent && c.sees) { seen = true; break; }
     for (const o of officers()) {
       if (o.dead) continue;
@@ -630,6 +658,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
       if (o.recall) continue;
       o.mayShoot = live && deadly; o.arrest = !deadly;
       o.skill = SKILL[stars]; o.power = POWER[stars]; o.haste = HASTE[stars];
+      if (storm) { o.mayShoot = false; if (o === g1 || o === g2) { o.arrest = true; o.cover = null; o.coverSet = true; o.holdPost = false; } }
       if (o.holdPost && d < 14) o.holdPost = false;
       if (!o.holdPost) {
         o.goal = o.goalPt || (o.goalPt = { x: 0, z: 0 });
@@ -655,8 +684,9 @@ export function createPolice(G, nav, traffic, peds, VS) {
 
     // Arrest.
     noArrest = arrestBlocked();
-    if (live && stars <= 2 && !P.god) {
-      const slow = P.vehicle ? Math.abs(P.vehicle.speed || 0) < 1 : (P.speed || 0) < 3.2, reach = P.vehicle ? 1.35 : 1.75;
+    if (storm && noArrest === 'pinned') noArrest = '';
+    if (live && (stars <= 2 || storm) && !P.god) {
+      const slow = P.vehicle ? Math.abs(P.vehicle.speed || 0) < 1 : (P.speed || 0) < 3.2, reach = P.vehicle ? (storm && passiveT > 12 ? 10 : 1.35) : 1.75; // railings in the way: ordered out at gunpoint instead
       if (noArrest) bustT = 0;
       else if (slow && near < reach) bustT += dt; else bustT = Math.max(0, bustT - dt * 0.7);
       if (bustT > (P.vehicle ? 1.6 : 0.9) && bustedT <= 0) {

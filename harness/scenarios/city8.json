@@ -1,0 +1,161 @@
+{
+ "suite": "city8",
+ "about": "Round 8: building fronts, trees, grass, Horniman Circle, Chowpatty and the local train's cab.",
+ "defaults": {
+  "seed": 1947,
+  "freeze": 1,
+  "hud": 0
+ },
+ "scenarios": [
+  {
+   "name": "city8-ballard-day",
+   "params": {
+    "pos": "ballard",
+    "time": 10,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "ballard"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "city8-kala-day",
+   "params": {
+    "pos": "kala-ghoda",
+    "time": 15,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "kala"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "city8-causeway-day",
+   "params": {
+    "pos": "causeway",
+    "time": 10,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "causeway"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "city8-horniman-top",
+   "params": {
+    "weather": "clear",
+    "pos": "horniman",
+    "time": 14,
+    "cam": "205,95,95,0,-48,60"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "top"
+    },
+    {
+     "eval": "globalThis.__hornimanRing",
+     "as": "ring"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "city8-trees",
+   "params": {
+    "weather": "clear",
+    "pos": "oval",
+    "time": 10
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "trees"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "city8-chowpatty",
+   "params": {
+    "weather": "clear",
+    "pos": "chowpatty",
+    "time": 16
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "chowpatty"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  },
+  {
+   "name": "city8-train",
+   "params": {
+    "pos": "churchgate",
+    "time": 9,
+    "weather": "clear",
+    "cam": "-291.2,2.9,-150,356,-2,66"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "(()=>{const T=__game.G.trains.list[0];__game.__t=Object.keys(T).join();return __game.__t})()",
+     "as": "train"
+    },
+    {
+     "shot": "rail"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1500000&&d.calls<=600&&d.programs<=40})()",
+     "msg": "budgets hold"
+    }
+   ]
+  }
+ ]
+}

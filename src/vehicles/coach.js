@@ -276,3 +276,29 @@ export function nearCoach(p, lite = false) {
   }
   return b.build();
 }
+
+// The driving end of a motor coach, facing −z: a flat cab the full width of the body, two deep
+// windscreens in a black mask under wire guards, one big headlight on the centre line, the destination
+// indicator over it, and the livery's stripe carried round from the sides. `b` is a GeoBuilder.
+const GLYPH = { C: ['111', '100', '100', '100', '111'], S: ['111', '100', '111', '001', '111'], T: ['111', '010', '010', '010', '010'], F: ['111', '100', '110', '100', '100'], ' ': ['0', '0', '0', '0', '0'] };
+export function cabFront(b, p, code = 'C F') {
+  const K = 0x101316, ST = 0x9a9ea2, z = -0.34;
+  b.box(3.2, 1.0, 0.34, 0, 1.12, -0.17, p.b); b.box(3.2, 1.98, 0.34, 0, 2.61, -0.17, p.a); b.box(3.14, 0.26, 0.5, 0, 3.72, -0.05, 0x8d9194, { tx: 0.66 }); // body and roof end
+  b.box(3.22, 0.13, 0.37, 0, 1.68, -0.17, p.c); b.box(3.22, 0.07, 0.37, 0, 1.83, -0.17, p.b); b.box(3.22, 0.16, 0.37, 0, 3.54, -0.17, p.b); // stripes and gutter
+  b.box(2.96, 1.02, 0.03, 0, 2.60, z - 0.01, K); // mask
+  for (const s of [-1, 1]) {
+    b.box(1.22, 0.80, 0.02, s * 0.73, 2.60, z - 0.035, 0x2c4048); b.box(1.22, 0.24, 0.022, s * 0.73, 2.88, z - 0.036, 0x54707a); // glass, sky at the top of it
+    for (const [w, h, x, y] of [[1.32, 0.05, 0.73, 2.18], [1.32, 0.05, 0.73, 3.02], [0.05, 0.86, 0.1, 2.6], [0.05, 0.86, 1.36, 2.6]]) b.box(w, h, 0.06, s * x, y, z - 0.04, 0xb9bcbc);
+    for (let i = 1; i < 5; i++) b.box(1.22, 0.014, 0.014, s * 0.73, 2.2 + i * 0.165, z - 0.09, 0x6f7476); for (let i = 1; i < 4; i++) b.box(0.014, 0.8, 0.014, s * (0.12 + i * 0.305), 2.6, z - 0.09, 0x6f7476); // stone guard
+    b.box(0.03, 0.55, 0.03, s * 0.55, 2.42, z - 0.07, 0x141414);
+    b.cyl(0.10, 0.07, s * 1.28, 1.42, z - 0.03, 0xc01810, { axis: 'z', seg: 10 }); b.cyl(0.10, 0.07, s * 1.02, 1.42, z - 0.03, 0xf4efdc, { axis: 'z', seg: 10 }); // tail and marker lamps
+    b.box(0.04, 1.5, 0.05, s * 1.52, 2.2, z - 0.05, ST); b.cyl(0.19, 0.42, s * 0.95, 0.52, z - 0.16, 0x505458, { axis: 'z', seg: 12 }); b.cyl(0.25, 0.05, s * 0.95, 0.52, z - 0.38, 0x3a3d40, { axis: 'z', seg: 12 });
+    for (let i = 0; i < 4; i++) b.box(0.13, 0.36, 0.02, s * (0.5 + i * 0.29), 0.92, z - 0.012, i % 2 ? 0x17181a : 0xe8b818);
+  }
+  b.cyl(0.25, 0.10, 0, 1.76, z - 0.04, 0x2a2d30, { axis: 'z', seg: 16 }); b.cyl(0.20, 0.10, 0, 1.76, z - 0.06, 0xfff6dc, { axis: 'z', seg: 16 }); // the headlight
+  b.box(1.9, 0.38, 0.08, 0, 3.27, z - 0.02, K); // indicator, its letters in amber
+  let w = 0; for (const c of code) w += GLYPH[c][0].length + 1; let x0 = ((w - 1) * 0.055) / 2;
+  for (const c of code) { GLYPH[c].forEach((r, j) => [...r].forEach((q, i) => { if (q === '1') b.box(0.05, 0.05, 0.02, x0 - (i + 0.5) * 0.055, 3.38 - j * 0.055, z - 0.07, 0xffa020); })); x0 -= (GLYPH[c][0].length + 1) * 0.055; }
+  b.box(2.7, 0.34, 0.16, 0, 0.45, z + 0.12, 0x202224); b.box(0.36, 0.32, 0.55, 0, 0.5, z - 0.16, 0x3a3c3e); b.box(2.5, 0.22, 0.08, 0, 0.2, z - 0.05, 0xb8b4a8); // beam, coupler, rail guard
+  return b;
+}

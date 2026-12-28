@@ -68,6 +68,15 @@ export function gaitLegs(P, ph, stride, wk, run, spr, bend, wide, dir) {
   for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; solveLeg(P, i, s * wide + at[i * 4] * sd, at[i * 4 + 1], -at[i * 4] * cd, at[i * 4 + 2], -s * lerp(0.1, 0.03, run)); }
 }
 
+// Bends at the knees: the hips go down by `drop` and across by `shift` over feet that stay where the
+// pose has them (still = 0) or are set one before the other (still = 1).
+const da = new Float64Array(5), db = new Float64Array(5);
+export function duckLegs(P, drop, shift, still) {
+  ankle(P, 0, da); ankle(P, 1, db); P[HY] -= drop; P[HX] += shift; const w = still * min(1, (drop + Math.abs(shift)) / 0.1);
+  solveLeg(P, 0, lerp(da[0], -0.135, w), lerp(da[1], ANK, w), lerp(da[2], -0.1 - drop * 0.3, w), lerp(da[3], 0, w), lerp(da[4], 0.12, w));
+  solveLeg(P, 1, lerp(db[0], 0.13, w), lerp(db[1], ANK + drop * 0.1, w), lerp(db[2], 0.13 + drop * 0.55, w), lerp(db[3], -drop * 1.3, w), lerp(db[4], -0.3, w));
+}
+
 // Feet that keep their place in the world while somebody stands.
 const STANDS = { idle: 1, talk: 1, phone: 1, vend: 1, handsUp: 1, aimPistol: 1, aimLong: 1, firePistol: 1, fireLong: 1, reload: 1, eat: 1, arrest: 1 };
 const o = new Float64Array(5);

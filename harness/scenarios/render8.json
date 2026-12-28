@@ -1,0 +1,385 @@
+{
+ "suite": "render8",
+ "scenarios": [
+  {
+   "name": "render8-start",
+   "about": "Default start, real time: scale and budgets.",
+   "params": {},
+   "steps": [
+    {
+     "wait": 3000
+    },
+    {
+     "shot": "start"
+    },
+    {
+     "perf": 5000,
+     "label": "perf"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    },
+    {
+     "assert": "(__game.telemetry().systems.render.scale??1)>=0.9",
+     "msg": "render scale is at least 0.9 at the end"
+    }
+   ]
+  },
+  {
+   "name": "render8-rain-drive",
+   "about": "Driving through Flora in rain at night.",
+   "params": {
+    "pos": "flora",
+    "veh": "sedan",
+    "time": 20.5,
+    "weather": "rain"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "down": [
+      "KeyW"
+     ]
+    },
+    {
+     "wait": 3500
+    },
+    {
+     "up": [
+      "KeyW"
+     ]
+    },
+    {
+     "shot": "rain-drive"
+    },
+    {
+     "perf": 5000,
+     "label": "perf"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    },
+    {
+     "assert": "(__game.telemetry().systems.render.scale??1)>=0.9",
+     "msg": "render scale is at least 0.9 at the end"
+    }
+   ]
+  },
+  {
+   "name": "render8-governor",
+   "about": "Fed slow GPU times the governor drops at once and does not bounce; fed late frames alone it holds the scale.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "step": 5
+    },
+    {
+     "eval": "import('/src/render/perf.js').then(({createGovernor})=>{const run=(cost,n)=>{let g,ch=[];const clock={ok:true,off:false,read:()=>cost(g.scale)};g=createGovernor(clock,()=>ch.push(g.scale));for(let i=0;i<n;i++)g.frame(0.03);return{scale:g.scale,ch}};window.__gov={slow:run(s=>2+20*s*s,6000),fast:run(()=>9,2000)}})"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "eval": "window.__gov",
+     "as": "governor"
+    },
+    {
+     "assert": "__gov.slow.ch.length>0&&__gov.slow.ch.length<=5&&2+20*__gov.slow.scale**2<=14.5",
+     "msg": "a slow GPU settles at a scale that fits in at most five changes"
+    },
+    {
+     "assert": "__gov.fast.ch.length===0",
+     "msg": "frames late for other reasons do not cost resolution"
+    }
+   ]
+  },
+  {
+   "name": "render8-far-batch",
+   "about": "The distant city is one draw and shows exactly the blocks the world has switched to far.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "weather": "clear",
+    "manual": 1,
+    "cam": "-500,60,-60,20,-20,62"
+   },
+   "steps": [
+    {
+     "step": 20
+    },
+    {
+     "shot": "far"
+    },
+    {
+     "eval": "(()=>{let one=0,own=0,sum=0;__game.G.scene.traverse(o=>{if(o.name==='far-city'){one++;sum=o.geometry.drawRange.count}if(o.name==='far'&&o.layers.mask)own++});return window.__f={one,own,sum}})()",
+     "as": "far"
+    },
+    {
+     "assert": "__f.one===1&&__f.own===0&&__f.sum>3000",
+     "msg": "one batched mesh with blocks in it"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  },
+  {
+   "name": "render8-sea-necklace",
+   "about": "The sea.",
+   "params": {
+    "hud": 0,
+    "freeze": 1,
+    "pos": "nariman-point",
+    "time": 21,
+    "weather": "clear",
+    "cam": "-640,70,330,22,-9,55"
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "shot": "necklace"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  },
+  {
+   "name": "render8-sea-bay-night",
+   "about": "The sea.",
+   "params": {
+    "hud": 0,
+    "freeze": 1,
+    "pos": "promenade",
+    "time": 21,
+    "weather": "clear",
+    "cam": "-500,3.4,-180,320,-5,60"
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "shot": "bay-night"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  },
+  {
+   "name": "render8-sea-bay-day",
+   "about": "The sea.",
+   "params": {
+    "hud": 0,
+    "freeze": 1,
+    "pos": "promenade",
+    "time": 16,
+    "weather": "clear",
+    "cam": "-500,3.4,-180,300,-5,60"
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "shot": "bay-day"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  },
+  {
+   "name": "render8-sea-bay-rain",
+   "about": "The sea.",
+   "params": {
+    "hud": 0,
+    "freeze": 1,
+    "pos": "promenade",
+    "time": 22,
+    "weather": "rain",
+    "cam": "-500,3.4,-180,320,-5,60"
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "shot": "bay-rain"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  },
+  {
+   "name": "render8-sea-bay-air",
+   "about": "The sea.",
+   "params": {
+    "hud": 0,
+    "freeze": 1,
+    "pos": "promenade",
+    "time": 9,
+    "weather": "clear",
+    "cam": "-900,120,-100,60,-14,60"
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "shot": "bay-air"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  },
+  {
+   "name": "render8-sea-lanes",
+   "about": "The sea.",
+   "params": {
+    "hud": 0,
+    "freeze": 1,
+    "pos": "marine",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-500,60,-60,20,-35,62"
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "shot": "lanes"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  },
+  {
+   "name": "render8-sea-gateway-dusk",
+   "about": "The harbour off the Gateway.",
+   "params": {
+    "hud": 0,
+    "freeze": 1,
+    "pos": "gateway",
+    "time": 18.2,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "gateway",
+    "bearing": 80,
+    "dist": 120,
+    "height": 9,
+    "fov": 55
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "shot": "gateway-dusk"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  },
+  {
+   "name": "render8-sea-gateway-night",
+   "about": "The harbour off the Gateway.",
+   "params": {
+    "hud": 0,
+    "freeze": 1,
+    "pos": "gateway",
+    "time": 21,
+    "weather": "clear"
+   },
+   "look": {
+    "landmark": "gateway",
+    "bearing": 80,
+    "dist": 120,
+    "height": 9,
+    "fov": 55
+   },
+   "steps": [
+    {
+     "wait": 500
+    },
+    {
+     "shot": "gateway-night"
+    },
+    {
+     "assert": "__game.telemetry().draw.programs<=40",
+     "msg": "at most 40 shader programs"
+    },
+    {
+     "assert": "__game.telemetry().draw.maxCalls<=600&&__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "draw calls and triangles within budget"
+    }
+   ]
+  }
+ ]
+}

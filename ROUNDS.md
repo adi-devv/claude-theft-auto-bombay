@@ -1242,3 +1242,63 @@ given a subset of round 7's critic list and nothing else:
 
 Decision: four builders rather than the six allowed, because the rounds with the most
 builders working in one tree are the rounds that scored worst.
+
+- CITY: `city8` 7/7, `look7` 7/7, smoke 4/4, `r-programs`, `trains`, `lm-chowpatty-day` pass.
+  Seen: windows recessed with sun shadow, blinds and shutters, sills and chajjas; corners
+  carry the front round; varied Ballard fronts, repaint patches, exposed brick; banyan,
+  gulmohar, ashoka, peepal and royal palm with size and lean variation; Horniman reads as a
+  circle from above; the Chowpatty wheel replaced by stalls, merry-go-rounds, balloon sellers
+  and a pony cart; a new cab on the local train. Budget: `city8-horniman-top` reached 1.505 M
+  triangles, cut to 1.31 M by shortening tree detail distance and window trim. Weak: lit
+  windows not checked close up at night; Horniman not viewed from the street; shader cost
+  not measured; Ballard dark at dusk. Its last `views` run passed 8 of 18 because RENDER's
+  sea shader was failing to compile at the time (`textureCubeUV`, `materials.js`
+  `seaMaterial`): to recheck once RENDER reports. Also touched `src/ai/trains.js`.
+
+- PEOPLE: `people8` 7/7, smoke 4/4, `p7-*` 12/12. Each person gets their own features and
+  build from a vertex-shader morph; hair has tufts; new heads (turban, headscarf, curls, bob,
+  bald, glasses); four police types including an officer and a woman. Idle: 7 poses in 30 s.
+  Rain: 8.7° more stoop standing, 9.7° running, the player raises a hand. Low cover: head at
+  0.87 m behind a 0.96 m bonnet, 1.19 m firing; wall corners give a 30 cm lean-out and now
+  count as cover (the existing 0.3× bullet damage applies there). Triangles: `people-crowd`
+  861k → 890k, `people-in-crowd` 752k → 746k, `people-train` 1.131 M → 1.119–1.245 M (the 5%
+  limit unproven). Weak: firing over a car roof still shows head and shoulders; hands
+  unchanged (five fingers already gripped the guns); `people-train` shows 39 programs;
+  eight more outfits add an estimated 0.1–0.25 s of load; passers-by in rain seen only under
+  an awning.
+
+- LIFE: `life8` 10/10, `life7` 21/21, `wanted-*` 9/9, `arrest-*` 2/2, `traffic-gunfire` and
+  `indoor-ui` pass, `hud7-*` 4/4, `soak-marine-vn` passes. Chases: worst vehicle overlap
+  after contact 0.029 m over four chases; boxed in by four parked jeeps the player gets 6 m
+  clear in 4.9 s; one car behind, one going for the rear quarter, the rest hanging back;
+  roadblocks have a gap. Gunfire: 49–54% of traffic moving 25 s after the last shot on three
+  seeds (87–94% before the shots); the fix is fairer roundabout priority plus faster removal
+  of stuck cars out of view — no single round 7 change was found to be the cause. A passive
+  driver at four or five stars is busted within 20 s of officers getting out. Weak:
+  `life8-chase-5-fort-7` still ends near 0 m/s; threading the roadblock gap and civilians
+  pulling to the kerb not tested; an arrest can happen from up to 10 m if railings block the
+  door; sim step 2.0–6.5 ms in chases on a busy machine. Also touched
+  `src/vehicles/index.js`.
+
+- RENDER: `render8` + smoke 16/16, `views` 18/18 before a last probe tweak, 38 programs.
+  **The frame-rate target is not met.** Integrated GPU with other builders running, one run
+  each, p50/p95 ms before → after: start 20.9/34.7 → 20.7/27.9; rain drive 27.9/62.5 →
+  20.8/34.6 (48 fps, scale 0.8); crowd 14.0/34.5 → 14.0/27.8; BMC 27.7/69.5 → 13.9/34.7;
+  Churchgate 27.9/62.5 → 20.8/34.8. Remaining cost is mostly CPU: sim step 3.5–7 ms,
+  `render()` 5–12 ms, about 170 small buffer uploads a frame from per-model vehicle code
+  (`src/vehicles/render.js`); GPU at full scale about 9 ms dry, 13 in rain. Changed: the
+  distant city is one draw (necklace 353 → 185 calls), off-screen shadow casters skipped,
+  roads drawn before the land under them, the resolution governor reads GPU time so CPU
+  lateness no longer costs resolution, a start-up probe starts weak GPUs lower-scaled in
+  large windows. Sea: swell and ripples, lacy foam, soft horizon, skyline reflections, short
+  broken lamp glints, at 2.1/1.6 ms GPU (was 2.3/2.0). Weak: probe threshold set on a busy
+  machine; median load 9.6 s under load.
+- Orchestrator, combined check on the GTX: 162 of 163 on smoke, integ, views, render, people
+  and the round 7 and 8 suites. `cam7-cafe` fails ("nothing drawn between the lens and the
+  chest at any turn"): a round 8 change put something between the camera and the player in
+  the café; not fixed. Simulation step time is up 20–35% across every suite against the
+  round 7 check, including test-pad scenarios nothing touched, with the machine at 64% CPU
+  from other programs while idle of tests, so most of that is the machine; chases are up
+  70–130% (3.2 → 5.7 ms), which is probably the new pairwise vehicle separation and is real.
+  Frame rate re-measured on the integrated GPU under that load: rain driving 36 fps,
+  default start 71 fps with p95 27.8 ms. Not a clean measurement.

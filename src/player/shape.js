@@ -119,12 +119,12 @@ function head(b, o, low) {
   if (!far) for (const s of [1, -1]) ear(b.use('skin'), s, low || close);
   if (!low) for (const s of [1, -1]) b.use('eye').ball(s * 0.031, 1.6395, -0.0706, 0.0156, 0.0134, 0.0127, HEAD, close ? 10 : 18, close ? 7 : 12); // seen through the lids (detail.js)
   const rec = RECEDE(o), line = (p) => hairline(p, f, rec);
-  const cover = [], K = { short: [0.012, 0.005], quiff: [0.017, 0.0045], crop: [0.0065, 0.0035], wavy: [0.019, 0.011], bun: [0.009, 0.008], long: [0.013, 0.012], braid: [0.01, 0.009] }[st];
+  const cover = [], K = { short: [0.012, 0.005], quiff: [0.017, 0.0045], crop: [0.0065, 0.0035], wavy: [0.019, 0.011], bun: [0.009, 0.008], long: [0.013, 0.012], braid: [0.01, 0.009], bob: [0.016, 0.014], curly: [0.024, 0.013] }[st];
   const lap = far ? 0 : 0.014; // the near builds run on past the hairline; the shader feathers them
   const hairT = K && ((x, y, z, p) => {
     const h = y - line(p); if (h <= -lap) return -0.004;
     let t = lerp(K[1], K[0], ss(1.655, 1.72, y)) * (far ? ss(0, 0.022, h) : ss(-0.004, 0.026, h)) + (far ? 0 : 0.0007);
-    if (st === 'quiff') t += 0.021 * ss(1.69, 1.73, y) * ss(0.02, -0.06, z) + 0.004 * ss(1.7, 1.73, y) * sin(x * 70 + 1); if (st === 'wavy') t += 0.004 * sin(x * 90) * sin(z * 80 + y * 60) * ss(0, 0.03, h);
+    if (st === 'quiff') t += 0.021 * ss(1.69, 1.73, y) * ss(0.02, -0.06, z) + 0.004 * ss(1.7, 1.73, y) * sin(x * 70 + 1); if (st === 'curly') t += 0.005 * sin(x * 150 + y * 40) * sin(z * 140 + 1) * sin(y * 120) * ss(0, 0.02, h); if (st === 'wavy') t += 0.004 * sin(x * 90) * sin(z * 80 + y * 60) * ss(0, 0.03, h);
     if (st === 'short') t += 0.006 * ss(1.695, 1.725, y) * ss(0.04, -0.03, x) + 0.002 * ss(1.7, 1.72, y) * sin(x * 95 + z * 30);
     if (f) t += 0.007 * ss(0.9, 1.5, p) * ss(0, 0.03, h) - 0.006 * Math.exp(-x * x * 9000) * ss(0.05, -0.05, z); return t;
   });
@@ -134,6 +134,13 @@ function head(b, o, low) {
   // Skin frac: over a half on faces with eyeballs, the rest is how much scalp shadow there is.
   b.use('skin'); shell(b, G, null, undefined, (i, k, q) => !(cover[i][k] && cover[i][q] && cover[i + 1][k] && cover[i + 1][q]), (x, y, z, p) => (low ? 0 : 0.58) + (far ? 0 : 0.42 * max(K ? ss(-0.013, 0.005, y - line(p)) * (p < 2.2 ? ss(1.565, 1.6, y) : 1) : 0, o.beard ? amt(x, y, z, p) : 0)));
   if (K) b.use('hair'), shell(b, G, hairT);
+  if (K && !far && !o.cap && !low) locks(b, G, hairT, st, close, line);
+  if (o.glasses && !low) glasses(b, close);
+  if (o.scarf) { // a headscarf: over the crown, close round the face, down over the collar
+    const edge = (y) => track(y, [1.53, 0.12, 1.545, 0.5, 1.58, 0.93, 1.64, 1.1, 1.69, 0.8, 1.712, 0.1, 1.72, -1]);
+    b.use('accent'); shell(b, G, (x, y, z, p) => { const d = p - edge(y); return d <= 0 ? -0.004 : (0.006 + 0.012 * ss(1.66, 1.73, y) + 0.004 * ss(0.3, 0.9, d) + 0.002 * sin(y * 95 + p * 3)) * ss(-0.02, 0.09, d); }, (y) => (y < 1.55 ? mix(B.neck, B.head, 0.6) : HEAD));
+    b.loft([{ x: 0, y: 1.565, z: 0.018, rx: 0.075, rz: 0.076, w: mix(B.neck, B.head, 0.6), tilt: 0.35 }, { x: 0, y: 1.515, z: 0.014, rx: 0.071, rz: 0.077, w: [[B.neck, 1]], tilt: 0.2 }, { x: 0, y: 1.475, z: 0.008, rx: 0.1, rz: 0.092, w: mix(B.chest, B.neck, 0.4) }, { x: 0, y: 1.43, z: 0.004, rx: 0.148, rz: 0.118, w: [[B.chest, 1]] }, { x: 0, y: 1.36, z: 0, rx: 0.158, rz: 0.138, w: [[B.chest, 1]] }], far ? 8 : close || low ? 16 : 34, { capA: false, capB: false });
+  }
   if (o.bigMoustache && !low) b.use('beard'), shell(b, G, (x, y, z) => { const a = abs(x), c = 1.5835 - a * 0.16; return z < -0.06 ? 0.0052 * (1 - ((y - c) / 0.0065) ** 2) * ss(0.033, 0.022, a) - 0.0003 : -1; }, undefined, null, () => 1);
   if (o.beard && !far) {
     b.use('beard'); shell(b, G, (...q) => { const m = amt(...q); return m <= 0.01 ? -1 : 0.0006 + 0.0065 * o.beard * m; }, (y) => (y < 1.53 ? mix(B.neck, B.head, 0.7) : HEAD), null, amt);
@@ -141,17 +148,52 @@ function head(b, o, low) {
   b.use(far ? 'hair' : 'hair'); b.frac = 1; // frac 1: locks that hang free of the hairline
   if (st === 'bun') b.ball(0, 1.618, 0.128, 0.044, 0.041, 0.036, HEAD, low ? 6 : 18, low ? 4 : 12);
   if (st === 'long') b.loft([{ x: 0, y: 1.7, z: 0.05, rx: 0.07, rz: 0.055, w: HEAD }, { x: 0, y: 1.63, z: 0.05, rx: 0.086, rz: 0.062, w: HEAD }, { x: 0, y: 1.55, z: 0.052, rx: 0.088, rz: 0.055, w: HEAD }, { x: 0, y: 1.46, z: 0.075, rx: 0.092, rz: 0.042, w: mix(B.neck, B.chest, 0.5) }, { x: 0, y: 1.36, z: 0.112, rx: 0.084, rz: 0.028, w: [[B.chest, 1]] }, { x: 0, y: 1.27, z: 0.125, rx: 0.06, rz: 0.018, w: [[B.chest, 1]] }, { x: 0, y: 1.24, z: 0.126, rx: 0.03, rz: 0.01, w: [[B.chest, 1]] }], low ? 7 : 16);
+  if (st === 'bob') b.loft([{ x: 0, y: 1.7, z: 0.046, rx: 0.076, rz: 0.06, w: HEAD }, { x: 0, y: 1.63, z: 0.044, rx: 0.093, rz: 0.068, w: HEAD }, { x: 0, y: 1.57, z: 0.042, rx: 0.097, rz: 0.066, w: HEAD }, { x: 0, y: 1.525, z: 0.044, rx: 0.088, rz: 0.058, w: mix(B.neck, B.head, 0.7) }, { x: 0, y: 1.515, z: 0.044, rx: 0.06, rz: 0.04, w: mix(B.neck, B.head, 0.7) }], low ? 7 : 18);
   if (st === 'braid') { b.ball(0, 1.6, 0.098, 0.035, 0.035, 0.026, HEAD, 10, 6); const R = []; for (let i = 0; i <= (low ? 4 : 16); i++) { const u = i / (low ? 4 : 16), y = 1.6 - u * 0.5; R.push({ x: 0.004 * sin(i * PI), y, z: track(u, [0, 0.112, 0.2, 0.105, 0.5, 0.142, 1, 0.13]), rx: (0.022 - u * 0.009) * (i % 2 ? 1.12 : 0.88), rz: (0.02 - u * 0.008) * (i % 2 ? 1.1 : 0.9), w: y > 1.53 ? HEAD : y > 1.45 ? [[B.neck, 1]] : y > 1.18 ? [[B.chest, 1]] : mix(B.spine, B.chest, 0.4) }); } b.loft(R, low ? 5 : 9); }
   b.frac = 0; const H = HEAD, n2 = low ? 8 : 26;
   if (o.cap === 'police') { // peaked cap
     b.use('cap').loft([{ x: 0, y: 1.698, z: 0.012, rx: 0.086, rz: 0.107, w: H }, { x: 0, y: 1.733, z: 0.01, rx: 0.088, rz: 0.11, w: H }, { x: 0, y: 1.768, z: 0.0, rx: 0.115, rz: 0.134, w: H, tilt: -0.12 }, { x: 0, y: 1.785, z: 0.004, rx: 0.106, rz: 0.124, w: H, tilt: -0.12 }, { x: 0, y: 1.79, z: 0.006, rx: 0.06, rz: 0.07, w: H, tilt: -0.12 }], n2, { capA: false });
     b.use('belt').loft([{ x: 0, y: 1.7, z: 0.011, rx: 0.0885, rz: 0.1095, w: H }, { x: 0, y: 1.722, z: 0.01, rx: 0.0895, rz: 0.1115, w: H }], n2, { capA: false, capB: false });
     if (!low) { b.loft([{ x: 0, y: 1.703, z: -0.076, rx: 0.074, rz: 0.076, w: H, tilt: 0.35 }, { x: 0, y: 1.708, z: -0.074, rx: 0.072, rz: 0.074, w: H, tilt: 0.35 }], 16); b.use('accent').ball(0, 1.75, -0.119, 0.013, 0.015, 0.006, H, 8, 5); }
+  } else if (o.cap === 'beret') { // pulled down over the right ear, the badge above the left eye
+    b.use('belt').loft([{ x: 0, y: 1.697, z: 0.012, rx: 0.0865, rz: 0.1075, w: H }, { x: 0, y: 1.712, z: 0.012, rx: 0.0875, rz: 0.1085, w: H }], n2, { capA: false, capB: false });
+    b.use('cap').loft([{ x: 0, y: 1.708, z: 0.012, rx: 0.087, rz: 0.108, w: H }, { x: 0.006, y: 1.735, z: 0.014, rx: 0.102, rz: 0.122, w: H, roll: -0.16 }, { x: 0.012, y: 1.756, z: 0.016, rx: 0.1, rz: 0.12, w: H, roll: -0.26 }, { x: 0.01, y: 1.773, z: 0.016, rx: 0.066, rz: 0.083, w: H, roll: -0.24 }, { x: 0.006, y: 1.779, z: 0.016, rx: 0.02, rz: 0.03, w: H, roll: -0.2 }], n2, { capA: false });
+    if (!low) b.use('accent').ball(-0.034, 1.735, -0.099, 0.012, 0.014, 0.006, H, 8, 5);
+  } else if (o.cap === 'turban') { // wound cloth: overlapping folds climbing from the ears to a peak over the brow
+    const T = [[1.678, 0.083, 0.102], [1.69, 0.099, 0.118], [1.704, 0.094, 0.113], [1.712, 0.106, 0.124], [1.728, 0.1, 0.118], [1.736, 0.108, 0.124], [1.754, 0.098, 0.113], [1.762, 0.1, 0.113], [1.782, 0.078, 0.09], [1.796, 0.045, 0.055], [1.8, 0.012, 0.015]].filter((_, i) => !low || i % 2 === 0);
+    b.use('cap').loft(T.map(([y, rx, rz], i) => ({ x: 0, y, z: 0.014, rx, rz, w: H, tilt: -0.13 + 0.012 * i, roll: (i % 4 < 2 ? 0.07 : -0.07) * ss(1.8, 1.72, y) })), n2, { capA: false });
   } else if (o.cap === 'cricket') {
     b.use('cap').loft([{ x: 0, y: 1.69, z: 0.012, rx: 0.086, rz: 0.106, w: H }, { x: 0, y: 1.725, z: 0.012, rx: 0.084, rz: 0.103, w: H }, { x: 0, y: 1.755, z: 0.012, rx: 0.068, rz: 0.084, w: H }, { x: 0, y: 1.77, z: 0.012, rx: 0.036, rz: 0.045, w: H }], n2, { capA: false });
     b.loft([{ x: 0, y: 1.69, z: -0.09, rx: 0.066, rz: 0.078, w: H, tilt: 0.22 }, { x: 0, y: 1.695, z: -0.088, rx: 0.064, rz: 0.076, w: H, tilt: 0.22 }], low ? 8 : 16);
   } else if (o.cap === 'topi') b.use('cap').loft([{ x: 0, y: 1.698, z: 0.014, rx: 0.084, rz: 0.104, w: H, tilt: -0.05 }, { x: 0, y: 1.752, z: 0.014, rx: 0.08, rz: 0.099, w: H, tilt: -0.05 }, { x: 0, y: 1.768, z: 0.014, rx: 0.07, rz: 0.088, w: H }, { x: 0, y: 1.772, z: 0.014, rx: 0.03, rz: 0.04, w: H }], n2, { capA: false });
   else if (o.cap === 'gamcha') b.use('accent').loft([{ x: 0, y: 1.69, z: 0.01, rx: 0.084, rz: 0.104, w: H, tilt: -0.1 }, { x: 0, y: 1.7, z: 0.008, rx: 0.098, rz: 0.118, w: H, tilt: -0.12, roll: 0.05 }, { x: 0, y: 1.724, z: 0.01, rx: 0.103, rz: 0.121, w: H, tilt: -0.1, roll: -0.06 }, { x: 0, y: 1.75, z: 0.012, rx: 0.092, rz: 0.11, w: H, roll: 0.08 }, { x: 0, y: 1.772, z: 0.014, rx: 0.06, rz: 0.07, w: H }], n2, { capA: false });
+}
+
+// Tufts that stand off the shell of hair and break its outline: [length, lift, how many].
+const TUFTS = { short: [0.026, 0.3, 1], quiff: [0.034, 0.36, 1], crop: [0.013, 0.35, 0.8], wavy: [0.034, 0.42, 1], curly: [0.022, 0.75, 1.3], bun: [0.034, 0.1, 0.5], long: [0.045, 0.12, 0.6], braid: [0.034, 0.1, 0.5], bob: [0.042, 0.14, 0.7] };
+function locks(b, G, hairT, st, close, line) {
+  const S = TUFTS[st], n = Math.round((close ? 44 : 150) * S[2]), rows = close ? 2 : 3; let h = 7;
+  const rnd = () => { h = (h * 16807) % 2147483647; return h / 2147483647; };
+  b.use('hair'); b.frac = 1;
+  for (let i = 0; i < n; i++) {
+    const yy = 1 - (1.25 * (i + 0.5)) / n, az = i * 2.39996, R = Math.sqrt(max(0, 1 - yy * yy)), tx = R * sin(az), tz = -R * cos(az); let bi = 0, bd = 9, bk = 0; // the grid point nearest an even spiral
+    G.dir.forEach((D, r) => { const e = abs(D[0][1] - yy); if (e < bd) { bd = e; bi = r; } }); const row = G.dir[bi]; bd = 9;
+    for (let k = 0; k < row.length; k++) { const e = (row[k][0] - tx) ** 2 + (row[k][2] - tz) ** 2; if (e < bd) { bd = e; bk = k; } }
+    const d = row[bk], r = G.r[bi][bk], x = d[0] * r, y = HC[1] + d[1] * r, z = HC[2] + d[2] * r, t = hairT(x, y, z, abs(G.phi[bk])); if (y - line(abs(G.phi[bk])) < 0.006 || t <= 0.003) continue;
+    const N = G.n[bi][bk], back = z < 0.03 ? 1 : 0.25, c = [(rnd() - 0.5) * 0.9 + x * 5, back === 1 ? 0.12 : -1, back], dt = c[0] * N[0] + c[1] * N[1] + c[2] * N[2], q = c.map((v, a) => v - dt * N[a]), l = hypot(...q) || 1, T = q.map((v) => v / l);
+    const L = S[0] * (0.7 + 0.6 * rnd()), lift = S[1] * (0.6 + 0.8 * rnd()), W = [N[1] * T[2] - N[2] * T[1], N[2] * T[0] - N[0] * T[2], N[0] * T[1] - N[1] * T[0]], w0 = L * (0.17 + 0.1 * rnd()) + 0.002, sw = (rnd() - 0.5) * 0.35, at = [x, y, z].map((v, a) => v + N[a] * t * 0.8), R2 = [];
+    for (let j = 0; j <= rows; j++) { const u = j / rows, off = L * lift * u * (1.25 - 0.6 * u), wd = w0 * (1 - u) ** 0.7 * (j ? 1 : 0.7) + 0.0003; R2.push([-1, 0, 1].map((s) => { const v = [0, 1, 2].map((a) => at[a] + T[a] * L * u + N[a] * (off + (s ? 0 : wd * 0.55)) + W[a] * (s * wd + sw * L * u * u)); return b.vert(...v, HEAD, [0, 1, 2].map((a) => N[a] + W[a] * s * 0.7 + T[a] * 0.25 * u)); })); }
+    b.sheet(R2, false);
+  }
+  b.frac = 0;
+}
+function glasses(b, close) {
+  b.use('belt'); const n = close ? 12 : 22, m = 4;
+  for (const s of [1, -1]) {
+    const rows = []; for (let i = 0; i <= n; i++) { const a = (i / n) * TAU, row = []; for (let j = 0; j < m; j++) { const q = (j / m) * TAU, r = 1 + (0.0012 * cos(q)) / 0.017; row.push(b.vert(s * (0.0315 + sign(cos(a)) * abs(cos(a)) ** 0.8 * 0.0205 * r), 1.637 + sign(sin(a)) * abs(sin(a)) ** 0.8 * 0.0155 * r, -0.0935 + 0.0012 * sin(q) + max(0, cos(a)) * 0.007, HEAD)); } rows.push(row); } b.sheet(rows);
+    b.ribbon([[s * 0.052, 1.641, -0.086, 0.0016, HEAD, 0, 1, 0], [s * 0.074, 1.642, -0.045, 0.0016, HEAD, 0, 1, 0], [s * 0.082, 1.644, 0.008, 0.0016, HEAD, 0, 1, 0]]);
+  }
+  b.ribbon([[-0.0115, 1.641, -0.0945, 0.0012, HEAD, 0, 1, 0], [0, 1.6425, -0.0975, 0.0012, HEAD, 0, 1, 0], [0.0115, 1.641, -0.0945, 0.0012, HEAD, 0, 1, 0]]);
 }
 
 // ---------- limbs ----------
@@ -288,7 +330,11 @@ const OUT = {
   office: { sleeve: 'full', cuff: 1, leg: 'trouser', hair: 'short', tuck: 1, collar: 1, tie: 1, foot: 'plain' }, officeB: { sleeve: 'full', cuff: 1, leg: 'trouser', hair: 'crop', recede: 0.7, tuck: 1, belly: 0.3, moustache: 1, collar: 1, foot: 'plain' },
   kurta: { sleeve: 'full', leg: 'loose', hair: 'crop', kurta: 1, beard: 1.6, cap: 'topi', mandarin: 1, foot: 'plain' }, kurtaB: { sleeve: 'full', leg: 'loose', hair: 'short', kurta: 1, moustache: 1, mandarin: 1, foot: 'sandal' },
   sari: { female: 1, sleeve: 'cap', sari: 1, hair: 'bun' }, sariB: { female: 1, sleeve: 'half', sari: 1, hair: 'braid' }, salwar: { female: 1, sleeve: 'three', leg: 'loose', kurta: 1, hair: 'braid', dupatta: 1, foot: 'sandal' }, jeansW: { female: 1, sleeve: 'cap', leg: 'slim', hair: 'long', foot: 'trainer' }, officeW: { female: 1, sleeve: 'three', leg: 'slim', hair: 'long', tuck: 1, collar: 1, foot: 'plain' },
-  police: { sleeve: 'half', leg: 'trouser', hair: 'crop', tuck: 1, moustache: 1, cap: 'police', police: 1, collar: 1, foot: 'plain', belly: 0.12 }, vendor: { sleeve: 'cap', leg: 'trouser', hair: 'crop', moustache: 1, cap: 'gamcha', belly: 0.25, foot: 'sandal' }, vendorB: { sleeve: 'none', lungi: 1, hair: 'crop', beard: 0.8, belly: 0.15 },
+  police: { sleeve: 'half', leg: 'trouser', hair: 'crop', tuck: 1, moustache: 1, cap: 'police', police: 1, collar: 1, foot: 'plain', belly: 0.12 },
+  policeB: { sleeve: 'full', cuff: 1, leg: 'trouser', hair: 'short', tuck: 1, cap: 'beret', police: 1, collar: 1, foot: 'plain' }, policeC: { sleeve: 'half', leg: 'trouser', hair: 'crop', tuck: 1, moustache: 1, bigMoustache: 1, cap: 'police', police: 2, collar: 1, foot: 'plain', belly: 0.45 }, policeW: { female: 1, sleeve: 'half', leg: 'trouser', hair: 'bun', tuck: 1, cap: 'beret', police: 1, collar: 1, foot: 'plain' },
+  shirtTurban: { sleeve: 'half', leg: 'trouser', hair: 'crop', cap: 'turban', beard: 1.7, collar: 1, belly: 0.2 }, shirtBald: { sleeve: 'half', leg: 'trouser', hair: 'none', moustache: 1, collar: 1, belly: 0.45, glasses: 1, foot: 'sandal' }, teeCurl: { sleeve: 'cap', leg: 'slim', hair: 'curly', beard: 0.35, foot: 'trainer' },
+  salwarScarf: { female: 1, sleeve: 'three', leg: 'loose', kurta: 1, hair: 'none', scarf: 1, foot: 'sandal' }, jeansBob: { female: 1, sleeve: 'cap', leg: 'slim', hair: 'bob', glasses: 1, foot: 'trainer' },
+  vendor: { sleeve: 'cap', leg: 'trouser', hair: 'crop', moustache: 1, cap: 'gamcha', belly: 0.25, foot: 'sandal' }, vendorB: { sleeve: 'none', lungi: 1, hair: 'crop', beard: 0.8, belly: 0.15 },
   cricket: { sleeve: 'half', leg: 'trouser', hair: 'crop', cap: 'cricket', collar: 1, foot: 'trainer' }, thug: { sleeve: 'cap', leg: 'slim', hair: 'crop', beard: 1.2, foot: 'trainer' }, hero: { sleeve: 'full', leg: 'slim', hair: 'quiff', beard: 0.45, jacket: 1, foot: 'trainer' },
 };
 export const OUTFITS = Object.keys(OUT);
@@ -313,6 +359,11 @@ export function outfitData(name, low = false) {
   if (o.police && low !== true) {
     for (const s of [1, -1]) { b.use('belt').ribbon([[s * 0.075, 1.489, 0.014, 0.018, cw, 0, 0, 1], [s * 0.12, 1.474, 0.014, 0.018, cw, 0, 0, 1], [s * 0.165, 1.462, 0.014, 0.018, mix(B.chest, s > 0 ? B.armR : B.armL, 0.4), 0, 0, 1]], 'accent'); }
     b.use('accent').ball(0.075, 1.36, fz(0.075, 1.36, 0.012), 0.017, 0.02, 0.004, cw, 8, 5); b.use('white').ribbon([[-0.075, 1.375, fz(-0.075, 1.375, 0.0125), 0.026, cw], [-0.075, 1.362, fz(-0.075, 1.362, 0.0125), 0.026, cw]]);
+    if (o.police > 1) { // an officer: stars on the shoulders, medal ribbons, a whistle cord
+      for (const s of [1, -1]) for (const [x, y] of [[0.1, 1.487], [0.125, 1.478], [0.15, 1.472]]) b.use('accent').ball(s * x, y, 0.014, 0.0075, 0.003, 0.0075, cw, 5, 3);
+      for (const [y, c] of [[1.4, 'accent'], [1.392, 'cap'], [1.384, 'white']]) b.use(c).ribbon([[0.05, y, fz(0.05, y, 0.0125), 0.0038, cw, 0, 1, 0], [0.1, y, fz(0.1, y, 0.0125), 0.0038, cw, 0, 1, 0]]);
+      b.use('white').ribbon([[-0.05, 1.46, fz(-0.05, 1.46, 0.013), 0.003, cw], [-0.095, 1.4, fz(-0.095, 1.4, 0.0135), 0.003, cw], [-0.075, 1.365, fz(-0.075, 1.365, 0.0145), 0.003, cw]]);
+    }
     b.use('belt').ball(0.178, 0.955, 0.0, 0.022, 0.07, 0.04, mix(B.hips, B.thighR, 0.4), 8, 6);
     b.ribbon([[0.13, 1.45, -0.045, 0.012, cw], [0.09, 1.36, fz(0.09, 1.36, 0.0135), 0.012, cw], [0.0, 1.22, fz(0, 1.22, 0.0135), 0.012, spineW(1.22)], [-0.09, 1.08, fz(-0.09, 1.08, 0.0135), 0.012, spineW(1.08)], [-0.115, 1.04, fz(-0.115, 1.04, 0.0135), 0.012, spineW(1.04)]].map((q) => [...q, 0.8, 0.6, 0]));
   }

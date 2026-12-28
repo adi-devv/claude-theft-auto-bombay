@@ -1,0 +1,395 @@
+{
+ "suite": "life8",
+ "about": "Round 8: chases without overlap, escapes, recovery after gunfire, arrests at high stars.",
+ "before": [
+  {
+   "eval": "(() => {\n  const g = __game, G = g.G, L = window.L = {};\n  L.ai = () => g.telemetry().systems.ai;\n  L.soak = (n, k = 60) => { // n samples, k steps apart\n    const o = { moving: 0, bodies: 0, live: 0, speed: 0, off: 0, wrong: 0, stuck: [], maxStuck: 0, vehicles: 0, chars: 0, road: 0, wall: 0, water: 0, held: {}, box: 0, near: 0, bad: [], stucks: [] };\n    for (let i = 0; i < n; i++) {\n      g.step(k);\n      const a = L.ai(), t = a.traffic, p = a.peds;\n      o.box = Math.max(o.box, t.stoppedInBox || 0); o.near += L.near(100).traffic / n; o.moving += t.bodiesMoving; o.bodies += t.bodies; o.live += t.live / n; o.speed += t.allMeanSpeed / n; o.off = Math.max(o.off, t.offRoad); o.wrong = Math.max(o.wrong, t.wrongWay);\n      o.stuck.push(t.stuck); o.maxStuck = Math.max(o.maxStuck, t.maxStuck); o.vehicles = Math.max(o.vehicles, G.vehicles.length); o.chars = Math.max(o.chars, p.characters);\n      o.road = Math.max(o.road, p.strayOnRoad); o.wall = Math.max(o.wall, p.inWall); o.atWall = Math.max(o.atWall || 0, p.atWall || 0); o.water = Math.max(o.water, p.water);\n      o.crowdMost = Math.max(o.crowdMost || 0, p.crowding ? p.crowding.most : 0); o.crowdPairs = (o.crowdPairs || 0) + (p.crowding ? p.crowding.pairs : 0) / n;\n      for (const h in t.held) o.held[h] = (o.held[h] || 0) + t.held[h];\n      for (const b of p.bad) if (o.bad.length < 12) o.bad.push(b.join(' '));\n      for (const q of G.traffic.agents) if ((q.stuckT > 5 || (q.stuckT > 2.5 && !q.legs[0].road)) && o.stucks.length < 16) o.stucks.push([i, q.id, q.type, q.why, q.fullBy || '', q.stuckT.toFixed(0), q.x.toFixed(0), q.z.toFixed(0), 'for', q.yieldTo ? q.yieldTo.id + (q.yieldTo.legs[0].road ? 'r' + (q.yieldTo.legs[0].len - q.yieldTo.u).toFixed(0) : 'in') + 'v' + q.yieldTo.v.toFixed(1) : '', 'gap', q.gap.toFixed(1), q.gapAgent ? q.gapAgent.id + q.gapAgent.why : q.gapPed ? 'ped' : q.gapVeh ? 'veh' : '-', q.veh ? 'body' : 'far', q.legs[0].road ? 'road ' + (q.legs[0].len - q.u).toFixed(0) : 'junction', q.latErr.toFixed(1), 'v' + q.v.toFixed(1), 'a' + q.a.toFixed(1), q.pedWait ? 'PW' : '', q.legs[0].path ? q.legs[0].path.from.id + '>' + q.legs[0].path.to.id + ' ' + q.u.toFixed(0) + '/' + q.legs[0].len.toFixed(0) : ''].join(' '));\n    }\n    const a = L.ai(), t = a.traffic;\n    o.hurt = 100 - G.player.health;\n    Object.assign(o, { redRuns: t.redRuns, collisions: t.collisions, resolved: t.jamsResolved, worst: t.worst, contacts: t.contacts || 0, honks: t.honks, agents: t.agents, maxStuckEver: t.maxStuckEver, snapped: t.snapped || 0, eased: t.eased || 0, overtakes: t.overtakes, filters: t.filters, pedYields: t.pedYields, crossings: a.peds.crossings, bumped: (a.peds.aiHits || []).length, aiHits: a.peds.aiHits, peds: a.peds.total, parts: a.stepParts, byType: t.byType });\n    o.stepMs = +Object.values(a.stepParts).reduce((x, y) => x + y, 0).toFixed(2); o.live = +o.live.toFixed(1); o.speed = +o.speed.toFixed(2);\n    o.near = +o.near.toFixed(1); o.flowShare = +((o.moving + (o.held.red || 0) + (o.held.queue || 0) + (o.held.halt || 0) + (o.held.fear || 0) + (o.held.person || 0)) / Math.max(1, o.bodies)).toFixed(3); o.movingShare = +(o.moving / Math.max(1, o.bodies)).toFixed(3); o.lateStuck = Math.max(...o.stuck.slice(-10)); delete o.stuck;\n    return (L.last = o);\n  };\n  L.near = (r = 100) => { // vehicles within r metres of the player: simulated, all moving things, parked\n    const P = G.player.pos, d = (q) => Math.hypot(q.x - P.x, q.z - P.z), o = { live: 0, traffic: 0, parked: 0, queued: 0 };\n    for (const v of G.vehicles) if (!v.spec.water && d(v.pos) < r) o.live++;\n    for (const a of G.traffic.agents) if (d(a) < r) { o.traffic++; if (a.v < 0.5) o.queued++; }\n    for (const s of G.traffic.parkedSlots) if (!s.gone && d(s) < r) o.parked++;\n    return o;\n  };\n  L.density = (n = 40) => { // averages over n seconds, with step times\n    const o = { live: 0, liveNear: 0, traffic100: 0, traffic60: 0, queued: 0, parked100: 0 };\n    let v = 0;\n    for (let i = 0; i < n; i++) { g.step(60); const a = L.near(100), b = L.near(60); o.live += G.vehicles.length / n; o.liveNear += a.live / n; o.traffic100 += a.traffic / n; o.traffic60 += b.traffic / n; o.queued += a.queued / n; o.parked100 += a.parked / n; }\n    for (const k in o) o[k] = +o[k].toFixed(1);\n    const t = g.telemetry();\n    o.stepMs = t.stepMs; o.parts = t.systems.ai.stepParts; o.ms = Object.fromEntries(Object.entries(t.systems).map(([k, s]) => [k, s.ms]).filter((e) => e[1] > 0.1)); o.draw = t.draw; o.maxStuckEver = t.systems.ai.traffic.maxStuckEver;\n    return (L.last = o);\n  };\n  L.events = (names) => { L.log = []; for (const n of names) G.events.on(n, (e) => { L.log.push([n, +G.time.t.toFixed(1), e && e.stars]); }); };\n  L.had = (n) => L.log.some((e) => e[0] === n);\n  L.wheel = (type = 'sedan', cruise = 17) => { // put the player at the wheel of a car that drives itself: L.go(steps)\n    const m = L.drv;\n    g.debug.spawnVehicle(type, true);\n    const v = G.player.vehicle, raw = { ...v.ctrl }; let on = false;\n    v.ctrl = new Proxy(raw, { set(t, k, x) { if (on || !['throttle', 'brake', 'steer', 'handbrake'].includes(k)) t[k] = x; return true; } });\n    const st = ['flora', 'cst', 'crawford', 'ballard', 'regal'].map((k) => G.world.map.PLACES[k]);\n    const D = m.createDriver(G, v, m.lanePath(G.world.roadnet, st, { lane: 0 }), { cruise });\n    L.go = (n) => { for (let i = 0; i < n; i++) { on = true; D.update(1 / 60); on = false; g.step(1); G.player.health = 100; v.health = Math.max(v.health, 900); } };\n    return v.type;\n  };\n  import('/src/missions/driver.js').then((m) => (L.drv = m));\n  return 'ready';\n})()"
+  },
+  {
+   "eval": "(() => {\n  const g = __game, G = g.G, L = window.L, P = G.player;\n  // A steady driver at 60 km/h with the police after them. R: contacts by moving patrol vehicles, marked cars in the picture, roadblocks.\n  L.run7 = (md, stars) => {\n    if (md) { g.debug.teleport(-475, -40, 350); g.step(2); }\n    g.debug.spawnVehicle('sedan', true);\n    const v = P.vehicle, raw = { ...v.ctrl }; let on = false;\n    v.ctrl = new Proxy(raw, { set(t, k, x) { if (on || !['throttle', 'brake', 'steer', 'handbrake'].includes(k)) t[k] = x; return true; } });\n    const st = md ? [{ x: -475, z: -40 }, { x: -440, z: -560 }, { x: -300, z: -900 }] : ['flora', 'cst', 'crawford', 'ballard', 'regal'].map((k) => G.world.map.PLACES[k]);\n    const D = L.drv.createDriver(G, v, L.drv.lanePath(G.world.roadnet, st, { lane: md ? 1 : 0 }), { cruise: 17 });\n    const go = (n) => { for (let i = 0; i < n; i++) { on = true; D.update(1 / 60); on = false; g.step(1); P.health = 100; v.health = Math.max(v.health, 900); } };\n    go(120);\n    const R = (window.R = { contact: null, viewAt: null, most: 0, blockAt: null, blockD: null, stars, secs: 0, rows: [] }); let t0 = G.time.t;\n    G.events.on('vehicle:collision', (e) => { const o = e.a === v ? e.b : e.b === v ? e.a : null; if (o && o.tags.has('police') && !o.tags.has('roadblock') && R.contact === null) { R.contact = +(G.time.t - t0).toFixed(1); R.by = o.type; } });\n    g.debug.setWanted(stars); t0 = G.time.t;\n    R.go = (until, stop) => {\n      while (R.secs < until && !(stop && stop())) {\n        go(30); R.secs += 0.5;\n        const k = G.vehicles.filter((q) => q.tags.has('police') && q.type === 'police' && q.ctrl.siren && Math.hypot(q.pos.x - P.pos.x, q.pos.z - P.pos.z) < 60 && (q.pos.x - P.pos.x) * Math.sin(v.heading) - (q.pos.z - P.pos.z) * Math.cos(v.heading) > 3 && G.traffic.seen(q.pos.x, q.pos.z)).length; // ahead of the player's own car, not on the camera's bumper\n        R.most = Math.max(R.most, k); R.now = k; if (k >= 2 && R.viewAt === null) R.viewAt = R.secs;\n        const b = G.police.blocks[0]; if (b && R.blockAt === null) { R.blockAt = R.secs; R.blockD = Math.round(Math.hypot(b.x - P.pos.x, b.z - P.pos.z)); R.blockCars = b.cars.length; }\n        if (R.secs % 1 === 0) R.rows.push(v.speed.toFixed(0) + ':' + k + '/' + G.police.cars.map((c) => Math.hypot(c.veh.pos.x - P.pos.x, c.veh.pos.z - P.pos.z).toFixed(0)).join(','));\n      }\n      return R;\n    };\n  };\n  // On foot at five stars: who drives towards the fight once it has been going for two seconds?\n  L.fight7 = () => {\n    const F = (window.F = { first: null, drove: [], near: 0 }), had = new Set(), seen = new Set();\n    G.events.on('weapon:fired', (e) => { if (F.first === null && e.by !== 'player') F.first = G.time.t; });\n    g.debug.setWanted(5);\n    for (let i = 0; i < 600 && !(F.first !== null && G.time.t > F.first + 9); i++) {\n      g.step(3); P.health = 100;\n      if (F.first === null || G.time.t < F.first + 2) continue;\n      for (const a of G.traffic.agents) if (a.role === 'traffic') {\n        const dx = P.pos.x - a.x, dz = P.pos.z - a.z, d = Math.hypot(dx, dz);\n        if (d > 40) continue;\n        seen.add(a.id);\n        if (a.v > 2 && a.revT <= 0 && (dx * Math.sin(a.heading) - dz * Math.cos(a.heading)) / d > 0.1 && !had.has(a.id)) { had.add(a.id); F.drove.push(a.type + ' at ' + d.toFixed(0) + ' m, ' + (G.time.t - F.first).toFixed(1) + ' s'); }\n      }\n    }\n    F.near = seen.size; return F;\n  };\n})()"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "life8-chase-5-marine-1947",
+   "about": "5 stars at the wheel: contact is made, no two vehicles ever share space, the player is not walled in.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "marine",
+    "time": 19
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(async () => {\n  const g = __game, G = g.G, { overlap } = await import('/src/vehicles/physics.js'), o = { d: 0, x: 0, z: 0 }, was = new Set(), step = g.step.bind(g);\n  const M = (window.M8 = { max: 0, who: '', steps: 0 });\n  // Every pair of vehicles, every step; the step in which two bodies first meet is the contact frame.\n  g.step = (n = 1) => { for (let i = 0; i < n; i++) { step(1); M.steps++; const L = G.vehicles; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const d = overlap(L[a], L[b], o), k = L[a].id + '-' + L[b].id; if (d > 0.005) { if (was.has(k) && d > M.max) { M.max = +d.toFixed(3); M.who = L[a].type + '/' + L[b].type; } was.add(k); } else was.delete(k); } } };\n  return 'watching';\n})()"
+    },
+    {
+     "eval": "L.run7(true, 5); R.go(20, () => R.now >= 2 && R.blockAt !== null)",
+     "as": "first"
+    },
+    {
+     "shot": "in-view",
+     "settle": 0
+    },
+    {
+     "eval": "R.go(25)",
+     "as": "chase"
+    },
+    {
+     "eval": "window.M8",
+     "as": "overlap"
+    },
+    {
+     "assert": "M8.steps > 1200 && M8.max < 0.15",
+     "msg": "no two vehicle boxes overlap by 0.15 m or more after the contact frame"
+    },
+    {
+     "assert": "R.contact !== null",
+     "msg": "a patrol car makes contact"
+    },
+    {
+     "shot": "late",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-chase-5-fort-7",
+   "about": "5 stars at the wheel: contact is made, no two vehicles ever share space, the player is not walled in.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "flora",
+    "time": 19
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(async () => {\n  const g = __game, G = g.G, { overlap } = await import('/src/vehicles/physics.js'), o = { d: 0, x: 0, z: 0 }, was = new Set(), step = g.step.bind(g);\n  const M = (window.M8 = { max: 0, who: '', steps: 0 });\n  // Every pair of vehicles, every step; the step in which two bodies first meet is the contact frame.\n  g.step = (n = 1) => { for (let i = 0; i < n; i++) { step(1); M.steps++; const L = G.vehicles; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const d = overlap(L[a], L[b], o), k = L[a].id + '-' + L[b].id; if (d > 0.005) { if (was.has(k) && d > M.max) { M.max = +d.toFixed(3); M.who = L[a].type + '/' + L[b].type; } was.add(k); } else was.delete(k); } } };\n  return 'watching';\n})()"
+    },
+    {
+     "eval": "L.run7(false, 5); R.go(20, () => R.now >= 2 && R.blockAt !== null)",
+     "as": "first"
+    },
+    {
+     "shot": "in-view",
+     "settle": 0
+    },
+    {
+     "eval": "R.go(25)",
+     "as": "chase"
+    },
+    {
+     "eval": "window.M8",
+     "as": "overlap"
+    },
+    {
+     "assert": "M8.steps > 1200 && M8.max < 0.15",
+     "msg": "no two vehicle boxes overlap by 0.15 m or more after the contact frame"
+    },
+    {
+     "assert": "R.contact !== null",
+     "msg": "a patrol car makes contact"
+    },
+    {
+     "shot": "late",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-chase-4-fort-7",
+   "about": "4 stars at the wheel: contact is made, no two vehicles ever share space, the player is not walled in.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "flora",
+    "time": 19
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(async () => {\n  const g = __game, G = g.G, { overlap } = await import('/src/vehicles/physics.js'), o = { d: 0, x: 0, z: 0 }, was = new Set(), step = g.step.bind(g);\n  const M = (window.M8 = { max: 0, who: '', steps: 0 });\n  // Every pair of vehicles, every step; the step in which two bodies first meet is the contact frame.\n  g.step = (n = 1) => { for (let i = 0; i < n; i++) { step(1); M.steps++; const L = G.vehicles; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const d = overlap(L[a], L[b], o), k = L[a].id + '-' + L[b].id; if (d > 0.005) { if (was.has(k) && d > M.max) { M.max = +d.toFixed(3); M.who = L[a].type + '/' + L[b].type; } was.add(k); } else was.delete(k); } } };\n  return 'watching';\n})()"
+    },
+    {
+     "eval": "L.run7(false, 4); R.go(20, () => R.now >= 2 && R.blockAt !== null)",
+     "as": "first"
+    },
+    {
+     "shot": "in-view",
+     "settle": 0
+    },
+    {
+     "eval": "R.go(25)",
+     "as": "chase"
+    },
+    {
+     "eval": "window.M8",
+     "as": "overlap"
+    },
+    {
+     "assert": "M8.steps > 1200 && M8.max < 0.15",
+     "msg": "no two vehicle boxes overlap by 0.15 m or more after the contact frame"
+    },
+    {
+     "assert": "R.contact !== null",
+     "msg": "a patrol car makes contact"
+    },
+    {
+     "shot": "late",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-chase-4-marine-2026",
+   "about": "4 stars at the wheel: contact is made, no two vehicles ever share space, the player is not walled in.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "marine",
+    "time": 19
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(async () => {\n  const g = __game, G = g.G, { overlap } = await import('/src/vehicles/physics.js'), o = { d: 0, x: 0, z: 0 }, was = new Set(), step = g.step.bind(g);\n  const M = (window.M8 = { max: 0, who: '', steps: 0 });\n  // Every pair of vehicles, every step; the step in which two bodies first meet is the contact frame.\n  g.step = (n = 1) => { for (let i = 0; i < n; i++) { step(1); M.steps++; const L = G.vehicles; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const d = overlap(L[a], L[b], o), k = L[a].id + '-' + L[b].id; if (d > 0.005) { if (was.has(k) && d > M.max) { M.max = +d.toFixed(3); M.who = L[a].type + '/' + L[b].type; } was.add(k); } else was.delete(k); } } };\n  return 'watching';\n})()"
+    },
+    {
+     "eval": "L.run7(true, 4); R.go(20, () => R.now >= 2 && R.blockAt !== null)",
+     "as": "first"
+    },
+    {
+     "shot": "in-view",
+     "settle": 0
+    },
+    {
+     "eval": "R.go(25)",
+     "as": "chase"
+    },
+    {
+     "eval": "window.M8",
+     "as": "overlap"
+    },
+    {
+     "assert": "M8.steps > 1200 && M8.max < 0.15",
+     "msg": "no two vehicle boxes overlap by 0.15 m or more after the contact frame"
+    },
+    {
+     "assert": "R.contact !== null",
+     "msg": "a patrol car makes contact"
+    },
+    {
+     "shot": "late",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-gunfire-1947",
+   "about": "Twelve seconds of shots, then 25 s of quiet: the street moves again.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 17,
+    "seed": 1947
+   },
+   "steps": [
+    {
+     "step": 300
+    },
+    {
+     "eval": "(() => { const G = __game.G, p = G.player.pos, t0 = L.ai().traffic, w = () => G.peds.filter((q) => Math.hypot(q.vel.x, q.vel.z) > 0.3).length / G.peds.length; G.player.god = true; window.S = { cars0: t0.bodiesMoving / t0.bodies, peds0: w(), w }; for (let i = 0; i < 24; i++) { G.events.emit('weapon:fired', { by: 'player', weapon: 'pistol', x: p.x, y: 1.4, z: p.z, dir: { x: 1, y: 0, z: 0 } }); __game.step(30); } __game.step(1500); const t = L.ai().traffic; S.cars = t.bodiesMoving / t.bodies; S.peds = w(); S.afraid = t.afraid; return S; })()",
+     "as": "recovery"
+    },
+    {
+     "assert": "S.afraid === 0 && S.cars > 0.4 * S.cars0 && S.peds > 0.4 * S.peds0",
+     "msg": "traffic and people move at more than 40% of what they did before"
+    },
+    {
+     "shot": "street",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-gunfire-7",
+   "about": "Twelve seconds of shots, then 25 s of quiet: the street moves again.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 17,
+    "seed": 7
+   },
+   "steps": [
+    {
+     "step": 300
+    },
+    {
+     "eval": "(() => { const G = __game.G, p = G.player.pos, t0 = L.ai().traffic, w = () => G.peds.filter((q) => Math.hypot(q.vel.x, q.vel.z) > 0.3).length / G.peds.length; G.player.god = true; window.S = { cars0: t0.bodiesMoving / t0.bodies, peds0: w(), w }; for (let i = 0; i < 24; i++) { G.events.emit('weapon:fired', { by: 'player', weapon: 'pistol', x: p.x, y: 1.4, z: p.z, dir: { x: 1, y: 0, z: 0 } }); __game.step(30); } __game.step(1500); const t = L.ai().traffic; S.cars = t.bodiesMoving / t.bodies; S.peds = w(); S.afraid = t.afraid; return S; })()",
+     "as": "recovery"
+    },
+    {
+     "assert": "S.afraid === 0 && S.cars > 0.4 * S.cars0 && S.peds > 0.4 * S.peds0",
+     "msg": "traffic and people move at more than 40% of what they did before"
+    },
+    {
+     "shot": "street",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-gunfire-2026",
+   "about": "Twelve seconds of shots, then 25 s of quiet: the street moves again.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 17,
+    "seed": 2026
+   },
+   "steps": [
+    {
+     "step": 300
+    },
+    {
+     "eval": "(() => { const G = __game.G, p = G.player.pos, t0 = L.ai().traffic, w = () => G.peds.filter((q) => Math.hypot(q.vel.x, q.vel.z) > 0.3).length / G.peds.length; G.player.god = true; window.S = { cars0: t0.bodiesMoving / t0.bodies, peds0: w(), w }; for (let i = 0; i < 24; i++) { G.events.emit('weapon:fired', { by: 'player', weapon: 'pistol', x: p.x, y: 1.4, z: p.z, dir: { x: 1, y: 0, z: 0 } }); __game.step(30); } __game.step(1500); const t = L.ai().traffic; S.cars = t.bodiesMoving / t.bodies; S.peds = w(); S.afraid = t.afraid; return S; })()",
+     "as": "recovery"
+    },
+    {
+     "assert": "S.afraid === 0 && S.cars > 0.4 * S.cars0 && S.peds > 0.4 * S.peds0",
+     "msg": "traffic and people move at more than 40% of what they did before"
+    },
+    {
+     "shot": "street",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-box-in",
+   "about": "Four patrol cars parked hard against the player: ramming and reversing gets out in seconds.",
+   "params": {
+    "manual": 1,
+    "pos": "marine",
+    "time": 17,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "step": 30
+    },
+    {
+     "eval": "(async () => {\n  const g = __game, G = g.G, { overlap } = await import('/src/vehicles/physics.js'), o = { d: 0, x: 0, z: 0 }, was = new Set(), step = g.step.bind(g);\n  const M = (window.M8 = { max: 0, who: '', steps: 0 });\n  // Every pair of vehicles, every step; the step in which two bodies first meet is the contact frame.\n  g.step = (n = 1) => { for (let i = 0; i < n; i++) { step(1); M.steps++; const L = G.vehicles; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const d = overlap(L[a], L[b], o), k = L[a].id + '-' + L[b].id; if (d > 0.005) { if (was.has(k) && d > M.max) { M.max = +d.toFixed(3); M.who = L[a].type + '/' + L[b].type; } was.add(k); } else was.delete(k); } } };\n  return 'watching';\n})()"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G, VS = G.vehicleSys; g.debug.teleport(-475, -40, 350); g.step(2); g.debug.spawnVehicle('sedan', true); g.step(30); const v = G.player.vehicle, h = v.heading, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), D = v.hz * 2 + 0.6, W = v.hx * 2 + 0.5;\n  for (const [f, r] of [[D, 0], [-D, 0], [0, W], [0, -W]]) { const q = VS.spawn('police', v.pos.x + fx * f + rx * r, v.pos.z + fz * f + rz * r, h, { driver: null, tags: ['police'] }); q.ctrl.handbrake = true; }\n  g.step(30); const x = v.pos.x, z = v.pos.z, B = (window.B = { t: null, n: G.vehicles.filter((q) => q.tags.has('police')).length }); window.go8 = (n) => { for (let i = 0; i < n && B.t === null; i++) { const s = B.s = (B.s || 0) + 1; G.input.axis; v.ctrl.steer = 0; window.K8(s); g.step(1); if (Math.hypot(v.pos.x - x, v.pos.z - z) > 6) B.t = +(s / 60).toFixed(1); } return B; }; const raw = { ...v.ctrl }; let on = false; v.ctrl = new Proxy(raw, { set(t, k, y) { if (on || !['throttle', 'brake', 'steer', 'handbrake'].includes(k)) t[k] = y; return true; } }); window.K8 = (s) => { on = true; v.ctrl.throttle = s < 60 ? -1 : 1; v.ctrl.brake = 0; v.ctrl.handbrake = false; v.ctrl.steer = 0; on = false; }; })()"
+    },
+    {
+     "shot": "boxed",
+     "settle": 0
+    },
+    {
+     "eval": "go8(480)",
+     "as": "escape"
+    },
+    {
+     "assert": "B.n >= 4 && B.t !== null && B.t <= 7",
+     "msg": "six metres clear within seven seconds"
+    },
+    {
+     "assert": "M8.max < 0.15",
+     "msg": "by shoving, not by passing through"
+    },
+    {
+     "shot": "out",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-passive-4",
+   "about": "4 stars, sitting still at the wheel: officers get out, take cover, then pull the driver out.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 17
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(async () => {\n  const g = __game, G = g.G, { overlap } = await import('/src/vehicles/physics.js'), o = { d: 0, x: 0, z: 0 }, was = new Set(), step = g.step.bind(g);\n  const M = (window.M8 = { max: 0, who: '', steps: 0 });\n  // Every pair of vehicles, every step; the step in which two bodies first meet is the contact frame.\n  g.step = (n = 1) => { for (let i = 0; i < n; i++) { step(1); M.steps++; const L = G.vehicles; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const d = overlap(L[a], L[b], o), k = L[a].id + '-' + L[b].id; if (d > 0.005) { if (was.has(k) && d > M.max) { M.max = +d.toFixed(3); M.who = L[a].type + '/' + L[b].type; } was.add(k); } else was.delete(k); } } };\n  return 'watching';\n})()"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G; L.events(['player:busted']); g.debug.spawnVehicle('sedan', true); g.step(60); g.debug.setWanted(4); const B = (window.B = { halt: null, end: null, carShots: 0 }); G.events.on('weapon:fired', (e) => { if (e.by && e.by !== 'player' && e.by.vehicle) B.carShots++; }); for (let i = 0; i < 2700 && B.end === null; i++) { g.step(1); G.player.health = 100; if (G.player.vehicle) G.player.vehicle.health = Math.max(900, G.player.vehicle.health); if (B.halt === null && G.police.telemetry().officers) B.halt = i; if (L.had('player:busted')) B.end = i; if (i === 900) B.off = G.police.telemetry().officers; } B.secs = B.end === null ? null : +((B.end - B.halt) / 60).toFixed(1); return B; })()",
+     "as": "arrest"
+    },
+    {
+     "assert": "B.secs !== null && B.secs <= 20",
+     "msg": "busted within 20 s of the first officer getting out"
+    },
+    {
+     "assert": "B.carShots === 0",
+     "msg": "nobody fires from a car"
+    },
+    {
+     "assert": "M8.max < 0.15",
+     "msg": "no overlap"
+    },
+    {
+     "shot": "busted",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "life8-passive-5",
+   "about": "5 stars, sitting still at the wheel: officers get out, take cover, then pull the driver out.",
+   "params": {
+    "manual": 1,
+    "pos": "flora",
+    "time": 17
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(async () => {\n  const g = __game, G = g.G, { overlap } = await import('/src/vehicles/physics.js'), o = { d: 0, x: 0, z: 0 }, was = new Set(), step = g.step.bind(g);\n  const M = (window.M8 = { max: 0, who: '', steps: 0 });\n  // Every pair of vehicles, every step; the step in which two bodies first meet is the contact frame.\n  g.step = (n = 1) => { for (let i = 0; i < n; i++) { step(1); M.steps++; const L = G.vehicles; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const d = overlap(L[a], L[b], o), k = L[a].id + '-' + L[b].id; if (d > 0.005) { if (was.has(k) && d > M.max) { M.max = +d.toFixed(3); M.who = L[a].type + '/' + L[b].type; } was.add(k); } else was.delete(k); } } };\n  return 'watching';\n})()"
+    },
+    {
+     "eval": "(() => { const g = __game, G = g.G; L.events(['player:busted']); g.debug.spawnVehicle('sedan', true); g.step(60); g.debug.setWanted(5); const B = (window.B = { halt: null, end: null, carShots: 0 }); G.events.on('weapon:fired', (e) => { if (e.by && e.by !== 'player' && e.by.vehicle) B.carShots++; }); for (let i = 0; i < 2700 && B.end === null; i++) { g.step(1); G.player.health = 100; if (G.player.vehicle) G.player.vehicle.health = Math.max(900, G.player.vehicle.health); if (B.halt === null && G.police.telemetry().officers) B.halt = i; if (L.had('player:busted')) B.end = i; if (i === 900) B.off = G.police.telemetry().officers; } B.secs = B.end === null ? null : +((B.end - B.halt) / 60).toFixed(1); return B; })()",
+     "as": "arrest"
+    },
+    {
+     "assert": "B.secs !== null && B.secs <= 20",
+     "msg": "busted within 20 s of the first officer getting out"
+    },
+    {
+     "assert": "B.carShots === 0",
+     "msg": "nobody fires from a car"
+    },
+    {
+     "assert": "M8.max < 0.15",
+     "msg": "no overlap"
+    },
+    {
+     "shot": "busted",
+     "settle": 0
+    }
+   ]
+  }
+ ]
+}

@@ -5,6 +5,7 @@ import { S, ssr, lampMap } from './shared.js';
 import { createSky } from './sky.js';
 import { createPost } from './post.js';
 import { createGlows, createParticles, createDecals, createRain, createContacts } from './effects.js';
+import { opaqueOrder, CasterFrustum, batchFar, gpuClock, createGovernor } from './perf.js';
 
 // Layer 1 holds the merged static shadow casters: the sun sees them, the camera never does.
 export const SHADOW_LAYER = 1;
@@ -14,20 +15,6 @@ const CASCADES = [
   { r: 96, ahead: 74, size: 2048, back: 480, every: 2, soft: 1.4, bias: -0.00008, nbias: 0.14 },
   { r: 420, ahead: 330, size: 2048, back: 560, every: 0, soft: 1.3, bias: -0.00016, nbias: 0.55 },
 ];
-
-// Cascade 1 skips people and small props; cascade 2 only sees layer 1.
-class SizeFrustum extends THREE.Frustum {
-  constructor(min) { super(); this.min = min; }
-  intersectsObject(o) {
-    if (this.min > 0 && o.layers.mask !== 2) {
-      if (o.isInstancedMesh || o.isSkinnedMesh) return false;
-      const g = o.geometry;
-      if (!g.boundingSphere) g.computeBoundingSphere();
-      if (g.boundingSphere.radius < this.min) return false;
-    }
-    return super.intersectsObject(o);
-  }
-}
 
 export default function create(G) {
   let renderer, sky, post, glows, particles, decals, rain, contacts, frameNo = 0;
@@ -49,30 +36,35 @@ export default function create(G) {
   const strike = (b) => (b < 0.62 ? Math.exp(-b * 15) + (b > 0.10 ? 0.75 * Math.exp(-(b - 0.10) * 18) : 0) + (b > 0.23 ? 0.5 * Math.exp(-(b - 0.23) * 11) : 0) : 0);
   const lastFar = { x: 1e9, z: 1e9, d: new THREE.Vector3(), f: new THREE.Vector3(), age: 0 };
 
-  // Dynamic resolution (orchestrator, round 4): when more than 4% of frames in two one-second windows running miss
-  // 60 fps the picture is drawn 10% smaller (floor 70%) and scaled up by the canvas; it creeps back
-  // after a calm spell, waiting twice as long each time a raise is followed by a drop. Off for
-  // frozen and hand-stepped captures, whose frame intervals say nothing about the GPU.
-  const gov = { scale: 1, late: 0, n: 0, calm: 0, need: 12, raised: false, bad: 0, grace: 180 };
+  // Dynamic resolution (perf.js). Off for frozen and hand-stepped captures, whose frame intervals
+  // say nothing about the GPU.
+  let clock, gov = { scale: 1 }, weak = false, far = null;
+  const view = { planes: null, dir: key.dir, pos: null, f: new THREE.Frustum(), m: new THREE.Matrix4() };
   function govern(dt) {
-    if (!warmed || !(dt > 0) || dt > 0.1 || G.params?.freeze || G.params?.manual || document.hidden) return;
-    if (gov.grace > 0) { gov.grace--; return; } // the first seconds after load hitch while the streets fill
-    gov.n++; if (dt > 0.0185) gov.late++;
-    if (gov.n < 60) return;
-    const share = gov.late / gov.n; gov.n = gov.late = 0;
-    let next = gov.scale;
-    if (share > 0.04) { gov.calm = 0; if (++gov.bad >= 2) { gov.bad = 0; next = Math.max(0.7, gov.scale - 0.1); if (gov.raised) gov.need = Math.min(80, gov.need * 2); gov.raised = false; } } // two windows running: one hitch is not a slow GPU
-    else { gov.bad = 0; if (share > 0) gov.calm = 0; else if (gov.scale < 1 && ++gov.calm >= gov.need) { next = Math.min(1, gov.scale + 0.1); gov.calm = 0; gov.raised = true; } }
-    if (next !== gov.scale) { gov.scale = next; resize(); }
+    if (!warmed || G.params?.freeze || G.params?.manual || document.hidden) return;
+    gov.frame(dt);
   }
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap) * gov.scale);
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap), full = w * h * dpr * dpr;
+    // A window much larger than 960 x 540 may be drawn at less than 70% on a GPU that needs it.
+    gov.floor = Math.max(0.45, Math.min(0.7, Math.sqrt((960 * 540) / full)));
+    renderer.setPixelRatio(dpr * gov.scale);
     renderer.setSize(w, h, false);
     G.camera.aspect = w / h;
     G.camera.updateProjectionMatrix();
-    post.resize(renderer.domElement.width, renderer.domElement.height);
+    post.resize(renderer.domElement.width, renderer.domElement.height, weak && full > 1.1e6 ? 2 : null);
+  }
+
+  // How fast is this GPU? A fixed job behind the loading screen, timed once. A weak one starts at
+  // the scale that should hold 60 fps in its window instead of dropping to it in play.
+  function probe() {
+    gov.probeMs = post.probe(); weak = gov.probeMs > 18; // about 32 on Radeon integrated graphics, 10 or less on a GTX 1650
+    if (!weak || G.params.freeze || G.params.manual) return;
+    const px = renderer.domElement.width * renderer.domElement.height;
+    if (px > 6.5e5) { gov.scale = Math.max(gov.floor, Math.round(Math.sqrt(6.5e5 / px) * 20) / 20); }
+    resize();
   }
 
   function fitCascade(i) {
@@ -159,7 +151,7 @@ export default function create(G) {
   // First frame, behind the loading screen: compile everything the scene holds, shown or not, so
   // the first explosion or shower does not stall on a shader.
   function warmUp() {
-    warmed = true; const t0 = performance.now(); glows.necklace(G.world);
+    warmed = true; const t0 = performance.now(); glows.necklace(G.world); far = batchFar(G.scene);
     for (const l of G.world.landmarks ?? []) if (FLOODLIT[l.id] && l.w) spillLight(l.x, l.z, { hx: l.w / 2, hz: l.d / 2, heading: ((l.heading ?? 0) * Math.PI) / 180, reach: 26, color: 0xffb978, power: FLOODLIT[l.id] });
     // Tell the light patch which pixels of a person are skin (detail.js names its slot cSlot).
     G.scene.traverse((o) => {
@@ -228,6 +220,8 @@ export default function create(G) {
         for (let i = 0; i < swapped.length; i += 2) swapped[i].geometry = swapped[i + 1];
         swapped.length = 0;
       };
+      renderer.setOpaqueSort(opaqueOrder);
+      clock = gpuClock(renderer); gov = createGovernor(clock, resize);
       renderer.setClearColor(0x000000, 1);
       renderer.autoClear = true;
       sky = createSky(G, renderer);
@@ -248,7 +242,7 @@ export default function create(G) {
         L.shadow.mapSize.set(size, size);
         L.shadow.bias = c.bias; L.shadow.normalBias = c.nbias; L.shadow.radius = c.soft;
         L.shadow.autoUpdate = false;
-        L.shadow._frustum = new SizeFrustum(i === 1 ? 1.25 : 0);
+        L.shadow._frustum = new CasterFrustum(i === 1 ? 1.25 : 0, i < 2 ? view : null) /* cascade 1 skips people and small props; cascade 2 only sees layer 1 */;
         L.shadow.camera.layers.mask = i === 2 ? 2 : 3;
         G.scene.add(L, L.target);
         suns.push(L);
@@ -256,7 +250,7 @@ export default function create(G) {
       G.scene.add(hemi, head, head.target, flash);
 
       G.render = {
-        renderer, quality: q, envMap: null, sky, SHADOW_LAYER,
+        renderer, clock, quality: q, envMap: null, sky, SHADOW_LAYER,
         render,
         info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, glows: glows.count, particles: particles.count }),
         // opts.spill = metres: the lamp also lights the ground, people and vehicles around it.
@@ -278,6 +272,7 @@ export default function create(G) {
       };
       window.addEventListener('resize', resize);
       resize();
+      probe();
       sky.refreshEnv(true);
       loadMs += performance.now() - t0;
       const early = setInterval(() => { if (warmed) clearInterval(early); else try { precompile(); } catch (e) { clearInterval(early); console.warn('render: early compile', e); } }, 30);
@@ -300,7 +295,7 @@ export default function create(G) {
       }
     },
 
-    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), glows: glows.count, particles: particles.count, contacts: contacts.count, loadMs: Math.round(loadMs), exposure: +sky.exposure.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
+    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), gpuMs: +(gov.gpuMs ?? 0).toFixed(1), probeMs: +(gov.probeMs ?? 0).toFixed(1), weak, glows: glows.count, particles: particles.count, contacts: contacts.count, loadMs: Math.round(loadMs), exposure: +sky.exposure.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
   };
 
   function render(frameDt) {
@@ -351,9 +346,14 @@ export default function create(G) {
     contacts.frame(cam);
     rain.frame(ambient);
     updateHeadlights();
+    view.f.setFromProjectionMatrix(view.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
+    view.planes = view.f.planes; view.pos = cam.position;
+    far?.(view.f);
     updateShadows();
     cam.layers.disable(SHADOW_LAYER);
     if (G.scene.environment !== sky.envMap || frameNo % 30 === 0) sky.refreshEnv();
+    clock.begin();
     post.render(G.scene, cam, { exposure: expo, wet: room ? 0 : W.wetness, night: room ? 0 : G.time.night, time: G.time.t, aoTaps: gov.scale < 1 || W.rain > 0.2 ? 5 : 8, ssrOn: !room && q !== 'low' && (W.wetness > 0.05 || !!G.world.nearSea) });
+    clock.end();
   }
 }
