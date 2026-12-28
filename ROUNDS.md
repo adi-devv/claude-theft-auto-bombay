@@ -1302,3 +1302,24 @@ builders working in one tree are the rounds that scored worst.
   70–130% (3.2 → 5.7 ms), which is probably the new pairwise vehicle separation and is real.
   Frame rate re-measured on the integrated GPU under that load: rain driving 36 fps,
   default start 71 fps with p95 27.8 ms. Not a clean measurement.
+
+### Round 8, second wave: the user's mission request (weekly limit 83%)
+
+While the scored capture was running the user asked: "make missions more engaging rather
+than just driving to those points, dont give guidance before starting mission only during
+mission. and add cutscenes, interactions dialogues that makes it very interesting".
+Decision: the capture was stopped 15 minutes in and the request folded into round 8, so the
+critic scores one build that includes it. Round 8 tokens so far: RENDER 352,979, PEOPLE
+292,455, CITY 266,589, LIFE 300,137.
+
+Two Opus 5.6 builders, working to a written contract (`G.scenes.play / talk / banter`):
+
+- SCENES (`src/missions/scenes.js`, camera, HUD): a cutscene and dialogue engine with
+  directed shots, placed and animated actors, subtitles with speaker names, choices, skip;
+  and the HUD rule that nothing guides the player until a mission has started.
+- MISSIONS (story, side jobs, scripted driver): each of the seven missions reworked to hold
+  at least three kinds of play and no more than a third driving to a marker, a set-piece of
+  its own, a choice with consequences, opening, middle and closing scenes, and banter.
+
+Decision: before a mission starts the giver's marker and map blip stay (otherwise missions
+cannot be found); everything else that guides is hidden until the mission begins.
