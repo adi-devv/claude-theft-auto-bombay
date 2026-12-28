@@ -1346,3 +1346,21 @@ capture, critic and final report for round 8 have not been done.
 **Resumed, then paused again by the user ("pause all").** The five builders were resumed
 from where they had stopped and stopped again some minutes later; none had reported. Their
 partial edits are in this commit, unverified.
+
+More from the user (while paused): "u may reduce the paths between buildings, the tight
+lanes thats very hurdle-ish, also add mansions, antilia and good missions for them really
+engaging, remove those lights from map UI, make it minimalistic elegant". Read as a
+go-ahead: the five paused builders were resumed and a sixth started (six is the cap).
+
+- HILL (Opus 5.6; owns `src/world/mapdata.js`, `roadnet.js`, world files): most narrow
+  lanes removed or widened to 7 m and cleared; Malabar Hill made a real place with
+  Walkeshwar Road, six to eight mansions and a stacked private tower.
+- Queued for the next free slots: MANSION missions (`src/missions/story3.js`) and MAPUI
+  (minimal, elegant minimap and map, no lights).
+
+Decisions: (1) the original brief said nothing north of Chowpatty and Malabar Hill only as
+a backdrop; the user's later request overrides it, so a small part of the hill becomes
+drivable. (2) The tower is an original design under an invented name, "Aasmaan House",
+with an invented owner: the real Antilia is a living person's home (and stands north of the
+map), and crime missions will be set there, so neither its name nor its exact design is
+used.
