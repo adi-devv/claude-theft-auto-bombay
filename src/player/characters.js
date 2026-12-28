@@ -6,8 +6,9 @@ import { helmetGeometry, outfitGeometry, readyGeometry, buildInBackground, outfi
 import { SKIN, HAIR, TOPS, BOTTOMS, swatch, traits, BUILD } from './looks.js';
 import { characterDetail, PRINT } from './detail.js';
 import { weaponGeometry } from './guns.js';
-import { CLIPS, POSE_LEN, evalClip, strideLength, stepOf } from './clips.js';
+import { CLIPS, PUNCH_AT, POSE_LEN, evalClip, strideLength, stepOf } from './clips.js';
 import { Footing } from './legs.js';
+import { eyeOf, zoomOf } from './standins.js';
 import { ACTS, evalAct, FIDGETS, FIDGETS_F, IDLY } from './acts.js';
 
 const PANTS = BOTTOMS;
@@ -41,7 +42,7 @@ const mir = (v) => new THREE.Vector3(-v.x, v.y, v.z), UPPER_ = { [B.armL]: UPPER
 const TURN_R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), PALM_L = new THREE.Vector3(0.013, -0.075, -0.004), hG = new THREE.Vector3(), hT = new THREE.Vector3(), hQ = new THREE.Quaternion(), hR = new THREE.Quaternion(), hM = new THREE.Matrix4(), qd = new THREE.Quaternion();
 
 export function createCharacters(G) {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, blending: THREE.CustomBlending }); // blended so a person in the camera's way fades smoothly; opaque at alpha 1
   material.defines = { ...material.defines, SB_SKIN: '( cSlot < 0.5 ? 0.1 : 0.0 )' }; // how far light bleeds red into skin (render/shared.js)
   material.name = 'character'; material.onBeforeCompile = characterDetail; material.customProgramCacheKey = () => 'character';
   material.shadowSide = THREE.BackSide; // only the far side casts: a lit face can never speckle itself with its own shadow
@@ -105,12 +106,12 @@ export function createCharacters(G) {
     const mesh = new THREE.SkinnedMesh(mid, material);
     mesh.add(bones[0]); mesh.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(bones));
-    mesh.customDepthMaterial = depthMat; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.customDepthMaterial = depthMat; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.shadowGeo = mid; // their shadow never needs the close-up build (render/index.js)
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.5);
     mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1.2, -0.3, -1.2), new THREE.Vector3(1.2, 2.2, 1.2));
     const grips = {};
     for (const [side, bn] of [['right', B.handR], ['left', B.handL]]) { const o = new THREE.Object3D(); o.name = `grip-${side}`; if (side === 'right') o.position.copy(GRIP_AT); else o.position.set(0, -0.085, -0.03); o.rotation.x = -Math.PI / 2; bones[bn].add(o); grips[side] = o; }
-    return { mesh, bones, grips, outfit, full: near ? own(near) : null, mid, own, lut: null };
+    return { mesh, bones, grips, outfit, full: near ? own(near) : null, close: null, mid, own, lut: null };
   }
 
   // Colours and details into a geometry's own attribute.
@@ -131,7 +132,7 @@ export function createCharacters(G) {
       this.curl = Float32Array.from(REST); this.eyeT = r.next() * 4; this.fade = 0; this.grab = 0; this.carry = null; this.remap = null; this.gripped = false; this.lastHold = null; this.holdAt = Float32Array.from([...HOLDS.carry.at, 0, 0]);
       this.from = new Float32Array(POSE_LEN); this.cur = new Float32Array(POSE_LEN); this.tgt = new Float32Array(POSE_LEN);
       const h = o.build?.height ?? (this.female ? r.range(0.9, 0.97) : r.range(0.95, 1.05)), w = o.build?.width ?? r.range(0.97, 1.05) * (o.gait === undefined ? 1 : (BUILD[o.gait] || BUILD[0]).w);
-      this.jolt = 0; this.joltD = 1; this.bars = null; this.scale = h; this.root.scale.set(h * w, h, h * w);
+      this.mark = null; this.flex = 0; this.flexK = 1; this.jolt = 0; this.joltD = 1; this.bars = null; this.scale = h; this.root.scale.set(h * w, h, h * w);
       this.seedInfo.arm = 0.8 + ((this.seedInfo.o * 7) % 1) * 0.45;
       this.feet = new Footing(); this.act = null; this.actT = 0; this.actD = 1; this.nextAct = 4 + ((this.seedInfo.o * 13) % 1) * 14; this.over = new Float32Array(POSE_LEN); this.place = null;
       this.gaze = { x: 0, y: 0, z: 0, want: 0, w: 0, yaw: 0, pitch: 0 }; this.sway = { v: 0, h: NaN, f: 0, s: 0 };
@@ -179,13 +180,20 @@ export function createCharacters(G) {
         q.f += (Math.max(-0.16, Math.min(0.16, ((x.speed - q.v) / dt) * 0.035)) - q.f) * k; q.s += (Math.max(-0.14, Math.min(0.14, turn * x.speed * 0.03)) - q.s) * k; q.v = x.speed;
         cur[3] -= q.f * 0.6; cur[6] -= q.f * 0.4; cur[5] -= q.s * 0.6; cur[8] -= q.s * 0.4;
       }
+      if (this.flex > 0) { this.flex = Math.max(0, this.flex - dt / 0.34); const f = Math.sin(Math.PI * Math.min(1, (1 - this.flex) * 0.75 + 0.25)) * this.flexK; for (const [t, s, q] of [[B.thighR, B.shinR, B.footR], [B.thighL, B.shinL, B.footL]]) { cur[t * 3] += 0.7 * f; cur[s * 3] -= 1.35 * f; cur[q * 3] += 0.65 * f; } cur[3] -= 0.22 * f; cur[6] -= 0.12 * f; cur[12] += 0.2 * f; cur[52] -= 0.2 * f; cur[B.armR * 3] += 0.3 * f; cur[B.armL * 3] += 0.3 * f; } // knees give as the feet land
       if (dt > 0) this.feet.apply(cur, this.clip, x.speed, dt, this.scale, at.x, at.z, H);
     }
+    // By distance from the camera (at the normal lens): the finest build at arm's length, the full
+    // face on the middle body to about 6.5 m, the middle build beyond.
+    lod() {
+      const c = eyeOf(G), p = this.root.position, d = Math.hypot(p.x - c.x, Math.max(0, Math.abs(p.y + 0.9 - c.y) - 0.8), p.z - c.z) * zoomOf(G), R = this.rig, g = this.root.geometry, was = g === R.mid ? 0 : g === R.close ? 1 : 2;
+      const want = d < (was === 2 ? 2.1 : 1.8) && R.full ? 2 : d < (was ? 7.8 : 7) ? 1 : 0; if (want === was) return;
+      if (want === 1 && !R.close) { R.close = R.own(outfitGeometry(R.outfit, 3)); paint(R, R.close); }
+      this.root.geometry = want === 2 ? R.full : want ? R.close : R.mid;
+    }
+    get detail() { const g = this.root.geometry; return g === this.rig.mid ? 'mid' : g === this.rig.close ? 'close' : 'full'; } // for the harness: 'close' and 'full' have the detailed head
     update(dt, speed = 0) {
-      if (!this.near && G.camera) { // full detail within about 5 m at the normal lens
-        const d = this.root.position.distanceTo(G.camera.position) * Math.tan((G.camera.fov || 55) * 0.00873) * 1.92, g = this.root.geometry, full = this.rig.full;
-        if (d < 4.8 ? full && g !== full : d > 5.6 && g !== this.rig.mid) this.root.geometry = d < 4.8 ? full : this.rig.mid;
-      }
+      if (!this.near && G.camera) this.lod();
       const x = this.ctx, c = CLIPS[this.clip];
       x.speed += (speed - x.speed) * Math.min(1, dt * 12 + (dt === 0 ? 1 : 0));
       const v = Math.max(x.speed, this.clip === 'walk' ? 0.5 : this.clip === 'run' ? 2.6 : this.clip === 'sprint' ? 5.2 : this.clip === 'flee' ? 3.4 : 0);
@@ -214,6 +222,7 @@ export function createCharacters(G) {
       if (hold) this.lastHold = hold;
       if (this.lastHold && this.grab > 0.02) this.holdGun(HOLDS[this.lastHold], dt);
       if (this.bars && this.clip === 'sitBike') this.holdBars(Math.min(1, this.fadeT / this.fadeD));
+      if (this.mark && this.clip === 'punch') this.landFist();
       if (this.clip === 'arrest') this.handsOnHead(Math.min(1, this.fadeT / this.fadeD));
       // Eyes: a blink every few seconds, slow glances, shut when dead.
       this.eyeT += dt; const cyc = 2.4 + (this.seedInfo.o % 1) * 2.6, bl = this.eyeT % cyc, e = aux(this);
@@ -244,6 +253,24 @@ export function createCharacters(G) {
         hT.set(s * x, y, z).applyQuaternion(root.quaternion).add(root.position).add(v4.set(s * -0.03, -0.088, -0.004).multiplyScalar(-k).applyQuaternion(hR));
         this.reach(s > 0 ? ARM_R : ARM_L, hT, hR, [s * 0.9, -1, 0.5], w);
       }
+    }
+    // The knees take a landing; k by how hard it was.
+    land(k = 1) { this.flex = 1; this.flexK = k; }
+    // Where a blow to the face goes, and where the knuckles are (which: the arm of this punch).
+    // `from`: the side of the head that faces somebody there.
+    face(out = new THREE.Vector3(), from = null) {
+      this.root.updateMatrixWorld(true); const h = this.rig.bones[B.head]; if (!from) return h.localToWorld(out.set(0, 0.035, -0.085));
+      h.localToWorld(out.set(0, 0.035, 0.005)); const x = from.x - out.x, z = from.z - out.z, l = Math.hypot(x, z) || 1; out.x += (x / l) * 0.09 * this.scale; out.z += (z / l) * 0.09 * this.scale; return out;
+    }
+    fist(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return this.rig.bones[this.ctx.count % 2 ? B.handL : B.handR].localToWorld(out.set(0, -0.085, 0)); }
+    // The last of the reach of a punch: the knuckles go to the face of `mark` as it is now.
+    landFist() {
+      const u = this.t / CLIPS.punch.dur, a = Math.max(0, Math.min(1, (u - 0.1) / (PUNCH_AT - 0.12))), b = Math.max(0, Math.min(1, (u - 0.5) / 0.3)), w = a * a * (3 - 2 * a) * (1 - b * b * (3 - 2 * b));
+      if (w < 0.01 || this.mark.disposed) return;
+      const T = this.mark.face(v2, this.root.position), left = this.ctx.count % 2, s = left ? -1 : 1, arm = left ? ARM_L : ARM_R; this.root.updateMatrixWorld(true);
+      const F = v1.setFromMatrixPosition(this.rig.bones[arm[0]].matrixWorld).subVectors(T, v1).normalize(), N = v3.set(0, -1, 0); N.addScaledVector(F, -N.dot(F)).normalize();
+      hT.copy(T).addScaledVector(F, -0.075 * this.scale); v4.crossVectors(F, N);
+      hR.setFromRotationMatrix(s > 0 ? hM.makeBasis(N.negate(), F.negate(), v4.negate()) : hM.makeBasis(N, F.negate(), v4)); this.reach(arm, hT, hR, [s * 0.8, -0.8, 0.2], w);
     }
     // Fingers laced over the crown, elbows out.
     handsOnHead(w) {
@@ -309,7 +336,7 @@ export function createCharacters(G) {
     const lut = rig.lut = [];
     for (const [n, i] of Object.entries(SLOT)) { c0.set(col[n] ?? 0xff00ff); lut[i] = [c0.r * 65535, c0.g * 65535, c0.b * 65535, (i * 16 + (det[n] || 0)) * 256 + 26]; }
     if (!rig.full && (role === 'player' || readyGeometry(name))) rig.full = rig.own(outfitGeometry(name));
-    paint(rig, rig.mid); if (rig.full) paint(rig, rig.full);
+    paint(rig, rig.mid); if (rig.full) paint(rig, rig.full); if (rig.close) paint(rig, rig.close);
     rig.mesh.geometry = role === 'player' ? rig.full : rig.mid;
     rig.mesh.visible = true; rig.mesh.position.set(0, 0, 0); rig.mesh.quaternion.identity(); rig.mesh.name = `person-${name}`;
     stats.live++; stats.created++;
@@ -328,7 +355,7 @@ export function createCharacters(G) {
         if (t > -0.4 && t < len - 0.3 && y > -0.4 && y < 2.15 * ch.scale) want = 1 - Math.min(1, Math.max(0, (off - 0.5) / 0.3));
         if (Math.hypot(px, pz) < 0.75 && y < 2.2) want = 1;
       }
-      ch.fade += (want * 0.94 - ch.fade) * k; if (ch.fade < 0.01) ch.fade = 0; aux(ch)[12] = ch.fade;
+      ch.fade += (want - ch.fade) * k; if (ch.fade > 0.985) ch.fade = 1; if (ch.fade < 0.01) ch.fade = 0; aux(ch)[12] = ch.fade; ch.root.renderOrder = ch.fade ? 5 : 0;
     }
   }
   // The middle builds up front: on demand they hitch the first time each one appears. The
@@ -340,7 +367,7 @@ export function createCharacters(G) {
     for (const rig of rigs) if (!rig.full) { rig.full = rig.own(readyGeometry(name)); if (rig.lut) paint(rig, rig.full); }
   });
   const setFill = (ch, v) => { if (ch?.rig) aux(ch)[8] = v; }; // a little light of their own, for the player at night
-  const setFade = (ch, v) => { if (ch?.rig) { ch.fade = Math.max(0, Math.min(0.94, v)); aux(ch)[12] = ch.fade; } };
+  const setFade = (ch, v) => { if (ch?.rig) { ch.fade = Math.max(0, Math.min(0.94, v)); aux(ch)[12] = ch.fade; ch.root.renderOrder = ch.fade ? 5 : 0; } };
   return { create, stats, clearView, setFade, setFill, weaponGeometry, clips: Object.keys(CLIPS) };
 }
 const aux = (ch) => ch.rig.bones[AUX].matrixWorld.elements;

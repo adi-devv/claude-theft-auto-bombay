@@ -27,7 +27,8 @@ export function kit(g) {
     arches(x0, x1, y0, y1, n, z, { w = 0.72, spring = 0.55, k = 0.8, depth = 0.8, layer = 'banded', col = '#c9b48c', s = 4, seg = 5, dark = true, lit = 0.35, seed = 3, back = 0 } = {}) {
       const bw = (x1 - x0) / n;
       for (let i = 0; i < n; i++) { g.mat(layer, col); g.archPanel(x0 + i * bw, x0 + (i + 1) * bw, y0, y1, bw * w, y0 + (y1 - y0) * spring, k, z, depth, s, seg); }
-      if (dark) { g.mat('void', '#ffffff'); g.wall(x1, z + depth + back, x0, z + depth + back, y0, y1); g.mat('panel', '#ffb865', { lit: 1 }); for (let i = 0; i < n; i++) g.cbox(x0 + (i + 0.5) * bw, y1 - (y1 - y0) * 0.26, z + depth * 0.75, 0.32, 0.42, 0.2, 1); }
+      if (dark) { g.mat('archwin', '#d9c9a4', { lit: 0.92, seed: seed + 40 }); g.wall(x1, z + depth + back, x0, z + depth + back, y0, y1, n, 1); // a glazed hall behind, lit at night: never a black hole
+        g.mat('panel', '#ffb865', { lit: 1 }); for (let i = 0; i < n; i++) g.cbox(x0 + (i + 0.5) * bw, y1 - (y1 - y0) * 0.26, z + depth * 0.75, 0.32, 0.42, 0.2, 1); }
       return K;
     },
     turret(x, z, r, y0, y1, { cap = 'spire', capH = 5, layer = 'ashlar', col = '#c9b48c', capCol = col, capLayer = 'ribs', sides = 8, lit = 0.2, finial = 1.6 } = {}) {

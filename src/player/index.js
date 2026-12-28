@@ -16,7 +16,7 @@ import { createEating } from './eating.js';
 export default function create(G) {
   const P = G.player, I = G.input;
   let ch = null, seq = null, down = null;
-  let vy = 0, airborne = false, holdT = 0, punchT = 0, fireT = 0, reloadT = 0, jumpCd = 0, waterT = 0, lightState = null, fallFrom = 0, coverShape = null, walkKey = false, seat = null, sitCd = 0;
+  let vy = 0, airborne = false, holdT = 0, punchT = 0, fireT = 0, reloadT = 0, jumpCd = 0, windT = 0, mark = null, waterT = 0, lightState = null, fallFrom = 0, coverShape = null, walkKey = false, seat = null, sitCd = 0;
   const lean = { f: 0, s: 0, pf: 0, ps: 0 }; // body lean into acceleration and turns, radians
   const safe = { x: P.pos.x, z: P.pos.z, h: P.heading, t: 0 };
   const prev = { x: P.pos.x, y: 0, z: P.pos.z, h: P.heading };
@@ -56,7 +56,7 @@ export default function create(G) {
     if (airborne || d < -0.45) {
       if (!airborne) { airborne = true; vy = 0; fallFrom = P.pos.y; }
       vy -= 13 * dt; P.pos.y += vy * dt;
-      if (P.pos.y <= g) { const drop = fallFrom - g; P.pos.y = g; airborne = false; vy = 0; if (drop > 3.2) { hurt((drop - 3) * 14, null, 'fall'); knock(0.2); } }
+      if (P.pos.y <= g) { const drop = fallFrom - g; P.pos.y = g; airborne = false; vy = 0; ch.land(clamp(0.65 + drop * 0.2, 0.65, 1.3)); if (drop > 3.2) { hurt((drop - 3) * 14, null, 'fall'); knock(0.2); } }
     } else P.pos.y += clamp(d, -4 * dt, 5 * dt); // kerbs and steps
   }
 
@@ -96,21 +96,22 @@ export default function create(G) {
     v = Math.hypot(P.vel.x, P.vel.z);
     const k = 1 - Math.exp(-9 * dt), turn = wrap(P.heading - h0) / dt;
     lean.f += (clamp((v - was) / dt * 0.024, -0.2, 0.13) * (P.aiming ? 0.3 : 1) - lean.f) * k; lean.s += (clamp(turn * v * 0.011, -0.2, 0.2) - lean.s) * k;
-    if (I.pressed('jump') && !airborne && jumpCd <= 0 && !P.inCover) { airborne = true; vy = 4.4; fallFrom = P.pos.y; jumpCd = 0.95; ch.play('jump', { fade: 0.08, restart: true }); }
+    if (I.pressed('jump') && !airborne && jumpCd <= 0 && !P.inCover) { windT = 0.12; jumpCd = 0.95; ch.play('jump', { fade: 0.05, restart: true }); }
+    else if (windT > 0 && (windT -= dt) <= 0 && !airborne) { airborne = true; vy = 4.4; fallFrom = P.pos.y; } // off the ground once the knees have bent
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
     collide(); vertical(dt); water(dt);
     v = Math.hypot(P.pos.x - prev.x, P.pos.z - prev.z) / dt; P.speed = v; // what was really covered
-    cover();
+    cover(); lunge(dt);
     if (I.pressed('fire') && !gun() && punchT <= 0 && !airborne && (arm().melee || P.weapons[P.weapon].clip > 0)) {
       const w = arm(); punchT = w.interval;
-      if (w.thrown) { P.heading = camYaw(); ch.play('throwOver', { fade: 0.06, restart: true }); } else { if (!moving) faceTarget(); ch.play(w.swing, { fade: 0.06, restart: true, speed: w.id === 'lathi' ? 1.05 : 1 }); }
+      if (w.thrown) { P.heading = camYaw(); ch.play('throwOver', { fade: 0.06, restart: true }); } else { if (!moving) faceTarget(); mark = w.id === 'fist' ? aimBlow(w) : null; ch.mark = mark?.character || null; ch.play(w.swing, { fade: 0.06, restart: true, speed: w.id === 'lathi' ? 1.05 : 1 }); }
     }
     const busyLoading = gun() && !!G.combat?.reloading;
     if (busyLoading && !loading) { reloadT = arm().reload; ch.play('reload', { fade: 0.12, restart: true, speed: 1.3 / reloadT }); } else if (!busyLoading && loading) reloadT = Math.min(reloadT, 0.05);
     loading = busyLoading; ch.gripped = !!(arm().melee && P.weapon !== 'fist') || !!arm().thrown;
     ch.aimPitch = G.cameraSys?.pitch ?? 0; ch.carry = gun() && LONG[P.weapon] ? 'long' : null;
     // Clip selection; one-shots run to their end.
-    const one = punchT > 0 || reloadT > 0 || airborne || (ch.clip === 'hit' && !ch.finished) || (ch.clip.startsWith('fire') && !ch.finished) || (eating.active && ch.clip === 'eat');
+    const one = windT > 0 || punchT > 0 || reloadT > 0 || airborne || (ch.clip === 'hit' && !ch.finished) || (ch.clip.startsWith('fire') && !ch.finished) || (eating.active && ch.clip === 'eat');
     if (!one) {
       if (P.aiming) ch.play(LONG[P.weapon] ? 'aimLong' : 'aimPistol', { fade: 0.14 });
       else if (P.inCover) ch.play('cover', { fade: 0.2 });
@@ -184,15 +185,36 @@ export default function create(G) {
     if (bh !== null && Math.abs(wrap(bh - P.heading)) < 2) P.heading = bh;
   }
 
+  // Who a bare-handed blow will reach (combat/index.js picks the same way when it lands), and the step
+  // in that takes the fist there. Stops short of anything solid.
+  function aimBlow(w) {
+    let best = null, bd = w.range; const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
+    for (const p of G.peds) { if (!(p.health > 0)) continue; const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < bd && (d < 0.5 || (dx * fx + dz * fz) / d > Math.cos(w.arc))) { bd = d; best = p; } }
+    return best;
+  }
+  function lunge(dt) {
+    if (!mark) return; const left = punchT - (arm().interval - 0.1), dx = mark.pos.x - P.pos.x, dz = mark.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+    if (left <= -dt || punchT <= 0 || d < 0.1) { if (punchT <= 0) mark = null; return; }
+    P.heading = wrap(P.heading + wrap(Math.atan2(dx, -dz) - P.heading) * 0.4);
+    const gap = d - 0.66, s = gap > 0 ? Math.min(gap, (gap * dt) / Math.max(dt, left)) : 0, x = P.pos.x + (dx / d) * s, z = P.pos.z + (dz / d) * s;
+    if (s > 0 && !G.world.colliders?.blocked(x, z, 0.25, P.pos.y + 0.5)) { P.pos.x = x; P.pos.z = z; collide(); }
+  }
+
   function water(dt) {
     if (P.pos.y < -0.9 && G.world.surface(P.pos.x, P.pos.z) === 'water') { waterT += dt; P.vel.multiplyScalar(0.94); if (waterT > 1.1) { waterT = 0; hurt(12, null, 'fall'); teleport(safe.x, safe.z, safe.h); G.ui?.toast?.('You scramble back ashore', 'info'); } } else waterT = 0;
   }
 
+  const COVER_GAP = 0.68;
   // Cover: crouch behind a `low` collider within reach.
   function cover() {
     const near = () => { const C = G.world.colliders; if (!C) return null; C.query(P.pos.x, P.pos.z, 1.0, found); return found.find((s) => s.low && s.y1 > P.pos.y + 0.4) || null; };
     if (I.pressed('cover')) { if (P.inCover) P.inCover = false; else { coverShape = near() || nearVehicle(); P.inCover = !!coverShape; } }
     else if (P.inCover && (P.sprinting || I.pressed('jump') || !(near() || nearVehicle()))) P.inCover = false;
+    if (!P.inCover) return; // knees, elbows and a leaning trunk need more room than somebody walking past
+    const v = nearVehicle(); if (!v) return;
+    const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = P.pos.x - v.pos.x, dz = P.pos.z - v.pos.z, lx = dx * c + dz * s, lz = -dx * s + dz * c, ox = v.hx + COVER_GAP - Math.abs(lx), oz = v.hz + COVER_GAP - Math.abs(lz);
+    if (ox <= 0 || oz <= 0) return; const px = ox < oz ? Math.sign(lx || 1) * Math.min(ox, 0.03) : 0, pz = ox < oz ? 0 : Math.sign(lz || 1) * Math.min(oz, 0.03);
+    P.pos.x += px * c - pz * s; P.pos.z += px * s + pz * c; collide();
   }
   const nearVehicle = () => { const v = G.vehicleSys?.nearest?.(P.pos.x, P.pos.z, 1.0, (q) => Math.abs(q.speed) < 0.5 && !q.spec.twoWheeler); return v || null; };
 
@@ -327,7 +349,7 @@ export default function create(G) {
     return true;
   }
   function bail(v, sp) {
-    const e = exitSpot(v), c = Math.cos(v.heading), s = Math.sin(v.heading), side = e.side || doorSide(v), vx = v.vel.x, vz = v.vel.z;
+    windT = 0;     const e = exitSpot(v), c = Math.cos(v.heading), s = Math.sin(v.heading), side = e.side || doorSide(v), vx = v.vel.x, vz = v.vel.z;
     if (v.spec.hasDoor && side === doorSide(v)) { v.doorAngle = 0.6; v.doorTarget = 0.25; }
     release(v, true);
     P.pos.set(e.x + c * side * 0.35, gy(e.x, e.z) + 0.1, e.z + s * side * 0.35);
@@ -430,7 +452,7 @@ export default function create(G) {
   }
   function respawn(x, z, heading = 0) {
     if (P.vehicle) exitVehicle(true);
-    seq = null; down = null; P.mode = 'foot'; P.aiming = P.inCover = P.sprinting = false; punchT = fireT = reloadT = 0;
+    seq = null; down = null; P.mode = 'foot'; P.aiming = P.inCover = P.sprinting = false; punchT = fireT = reloadT = windT = 0; mark = null;
     if (!G.combat && P.health <= 0) P.health = P.maxHealth;
     teleport(x, z, heading); ch.root.visible = true; ch.play('idle', { fade: 0, restart: true });
   }

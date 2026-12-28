@@ -31,11 +31,11 @@ class SizeFrustum extends THREE.Frustum {
 
 export default function create(G) {
   let renderer, sky, post, glows, particles, decals, rain, contacts, frameNo = 0;
-  const suns = [];
+  const suns = [], swapped = [], small = [], one = [];
   const q = G.params.q;
   const dprCap = { low: 1, med: 1.25, high: 1.5 }[q];
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.25);
-  const head = new THREE.SpotLight(0xfff0d8, 0, 75, 0.56, 0.95, 1.6);
+  const head = new THREE.SpotLight(0xfff0d8, 0, 90, 0.62, 0.9, 1.35);
   const flash = new THREE.PointLight(0xffa050, 0, 45, 1.8);
   const flashState = { t: 0, dur: 1, power: 0 };
   const ambient = new THREE.Color();
@@ -196,11 +196,11 @@ export default function create(G) {
       B[i].set(ve.hz ?? (ve.spec?.length ?? 4) / 2, ve.hx ?? 0.8, k, (ve.ctrl?.brake > 0.05 ? 2.2 : 1) / k);
     }
     const on = pv && !pv.destroyed && !pv.spec?.water && (pv.ctrl?.lights ?? dark);
-    head.intensity = on ? 330 * Math.max(0.12, S.b[2]) : 0;
+    head.intensity = on ? 210 * Math.max(0.12, S.b[2]) : 0;
     if (on) {
       const h = pv.heading, sx = Math.sin(h), sz = -Math.cos(h), l = pv.hz ?? 2;
       head.position.set(pv.pos.x + sx * l, pv.pos.y + 0.75, pv.pos.z + sz * l);
-      head.target.position.set(pv.pos.x + sx * (l + 14), pv.pos.y - 0.15, pv.pos.z + sz * (l + 14));
+      head.target.position.set(pv.pos.x + sx * (l + 24), pv.pos.y - 0.15, pv.pos.z + sz * (l + 24));
       head.target.updateMatrixWorld();
     }
   }
@@ -214,6 +214,20 @@ export default function create(G) {
       renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
+      // A caster may name a lighter build for its shadow (userData.shadowGeo: same bones, same pose).
+      const drawShadows = renderer.shadowMap.render;
+      renderer.shadowMap.render = (lights, scene, cam) => {
+        for (const o of scene.children) if (o.userData.shadowGeo && o.geometry !== o.userData.shadowGeo) swapped.push(o, o.geometry), (o.geometry = o.userData.shadowGeo);
+        for (const L of lights) {
+          // Bicycles, sacks and the like are drawn unculled, so the size test never sees them: past
+          // the first cascade their shadow is a smudge that costs as much as the thing itself.
+          if (L === suns[1] && L.shadow.needsUpdate) for (const top of scene.children) for (const o of top.isGroup && top.visible ? top.children : [top]) { if (!o.isInstancedMesh || !o.castShadow || !o.visible) continue; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 2.2) { small.push(o); o.castShadow = false; } }
+          one[0] = L; drawShadows.call(renderer.shadowMap, one, scene, cam);
+          for (const o of small) o.castShadow = true; small.length = 0;
+        }
+        for (let i = 0; i < swapped.length; i += 2) swapped[i].geometry = swapped[i + 1];
+        swapped.length = 0;
+      };
       renderer.setClearColor(0x000000, 1);
       renderer.autoClear = true;
       sky = createSky(G, renderer);

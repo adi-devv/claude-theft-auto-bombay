@@ -33,7 +33,7 @@ float cLine(float p, float w, float r) { // hairline height by azimuth: the same
 }`;
 const COLOR = /* glsl */`
 float cA = vColor.a * 65535.0 / 256.0, cCode = floor(cA), cFrac = clamp((cA - cCode - 0.1) / 0.8, 0.0, 1.0), cSlot = floor(cCode / 16.0), cDet = cCode - cSlot * 16.0, cFlag = step(8.0, cDet), cPat = cDet - cFlag * 8.0;
-if (vAux.x > 0.01 && vAux.x > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))))) discard;
+diffuseColor.a = 1.0 - vAux.x; if (diffuseColor.a < 0.06) discard; // gone: no depth either, or occlusion shades its outline
 vec3 cG = vec3(0.0); // slope of the surface detail, in bind space
 float cRough = 0.86, cNear = 1.0 - cSm(9.0, 22.0, vViewPosition.z), ax = abs(vBind.x), aaB = max(length(vec3(length(dFdx(vBind)), length(dFdy(vBind)), 0.0)) * 0.5, 1e-5);
 vec3 cCol = vColor.rgb; bool cArm = cFrac > 0.5 && ((cSlot > 0.5 && cSlot < 1.5) || (cSlot > 7.5 && cSlot < 8.5));

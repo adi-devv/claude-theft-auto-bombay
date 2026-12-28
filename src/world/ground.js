@@ -9,6 +9,7 @@ import { beyondEdge } from './buildings.js';
 const KERB = 0.15;
 export const SEA_Y = -1.55;
 const CH = 380; // ground chunk size
+let walk = null; // both footpath builds share it
 
 class Arr { // growable typed array
   constructor(T) { this.a = new T(3072); this.length = 0; }
@@ -32,7 +33,7 @@ class Chunks {
       for (const a in this.attrs) g.setAttribute(a, new THREE.BufferAttribute(c[a].data, this.attrs[a]));
       g.setIndex(new THREE.BufferAttribute(c.n > 65535 ? c.idx.data : new Uint16Array(c.idx.data), 1));
       const m = new THREE.Mesh(g, material);
-      m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name;
+      m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; g.computeBoundingBox();
       group.add(m);
     }
   }
@@ -66,7 +67,8 @@ export function buildRoads(G, group) {
   return mat;
 }
 
-export function buildFootpaths(G, group, F) {
+// Two builds: every 1.5 m cell close by, every third one from about 170 m (index.js swaps them).
+export function buildFootpaths(G, group, F, st = 1) {
   const { roadnet } = G.world, C = new Chunks({ aKerb: 2 });
   const put = (c, x, y, z, nx, ny, nz, k, s) => { c.pos.push(x, y, z); c.nor.push(nx * 127, ny * 127, nz * 127, 0); c.aKerb.push(k, s); return c.n++; };
   const station = (x, z) => { // running length for the kerb paint
@@ -91,13 +93,14 @@ export function buildFootpaths(G, group, F) {
     for (let i = 1; i < poly.length - 1; i++) c.idx.push(i0, i0 + i + 1, i0 + i);
   };
   const full = new Uint8Array(NX * NZ);
-  for (let j = 0; j < NZ - 1; j++) {
-    for (let i = 0; i < NX - 1; i++) {
-      const n = j * NX + i, O = F.outer, Q = F.road; if ((O[n] >= 0 && O[n + 1] >= 0 && O[n + 1 + NX] >= 0 && O[n + NX] >= 0) || (Q[n] <= 0 && Q[n + 1] <= 0 && Q[n + 1 + NX] <= 0 && Q[n + NX] <= 0)) continue;
-      const r = [Q[n], Q[n + 1], Q[n + 1 + NX], Q[n + NX]], o = [O[n], O[n + 1], O[n + 1 + NX], O[n + NX]];
+  const D = st * NX, W = st * CELL;
+  for (let j = 0; j < NZ - st; j += st) {
+    for (let i = 0; i < NX - st; i += st) {
+      const n = j * NX + i, O = F.outer, Q = F.road; if ((O[n] >= 0 && O[n + st] >= 0 && O[n + st + D] >= 0 && O[n + D] >= 0) || (Q[n] <= 0 && Q[n + st] <= 0 && Q[n + st + D] <= 0 && Q[n + D] <= 0)) continue;
+      const r = [Q[n], Q[n + st], Q[n + st + D], Q[n + D]], o = [O[n], O[n + st], O[n + st + D], O[n + D]];
       const rmin = Math.min(...r), rmax = Math.max(...r), omin = Math.min(...o), omax = Math.max(...o);
       if (rmax <= 0 || omin >= 0) continue;
-      const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
+      const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + W, z1 = z0 + W;
       if (rmin > 1.0 && omax < 0) { full[n] = 1; continue; }
       let poly = [[x0, z0, r[0], o[0]], [x1, z0, r[1], o[1]], [x1, z1, r[2], o[2]], [x0, z1, r[3], o[3]]];
       const cut = [];
@@ -120,15 +123,15 @@ export function buildFootpaths(G, group, F) {
     }
   }
   // Whole cells merge into the largest rectangles that fit.
-  for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
+  for (let j = 0; j < NZ - st; j += st) for (let i = 0; i < NX - st; i += st) {
     if (full[j * NX + i] !== 1) continue;
-    let w = 1, h = 1; while (w < 40 && full[j * NX + i + w] === 1) w++;
-    grow: while (h < 40) { for (let k = 0; k < w; k++) if (full[(j + h) * NX + i + k] !== 1) break grow; h++; }
-    for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) full[(j + a) * NX + i + b] = 2;
+    let w = st, h = st; while (w < 40 && full[j * NX + i + w] === 1) w += st;
+    grow: while (h < 40) { for (let k = 0; k < w; k += st) if (full[(j + h) * NX + i + k] !== 1) break grow; h += st; }
+    for (let a = 0; a < h; a += st) for (let b = 0; b < w; b += st) full[(j + a) * NX + i + b] = 2;
     const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + w * CELL, z1 = z0 + h * CELL;
     flat(C.get((x0 + x1) / 2, (z0 + z1) / 2), [[x0, z0, 2.2], [x1, z0, 2.2], [x1, z1, 2.2], [x0, z1, 2.2]]);
   }
-  C.meshes(footpathMaterial(), group, 'footpath');
+  C.meshes(st === 1 ? (walk ||= footpathMaterial()) : walk, group, st === 1 ? 'footpath' : 'footpath-far');
 }
 
 // Top-down surface map: r grass, g sand / beaten earth, b plaza, a = 1 − rail ballast.
@@ -375,9 +378,16 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
         }
         if (r.platform && !cut && s < (r.id === 'central' ? 36 : 18)) continue; // the station end stands open; at CST so do the sides beyond the building
         if (cut && !under) { // planted bank from the ballast up to street level
-          const a = x + sd * ba, b = x + sd * bb, col = '#545e35'; g.mat('plain', col, { seed: 4 });
-          if (sd > 0) g.quad([x, y0, e], [a, 0.12, e], [b, 0.12, -e], [x, y1, -e], 0, 0, 2, 1.5); else g.quad([a, 0.12, e], [x, y0, e], [x, y1, -e], [b, 0.12, -e], 0, 0, 2, 1.5);
-          const B = G.rng.at('bank', wx, wz); for (let n = 0; n < 3; n++) if (bw > 2 && B.chance(0.7)) { const t = B.range(0.12, 0.85), c = P(x + sd * bw * t), u = B.range(-2.5, 2.5); out.shrubs.push([c[0] + Math.sin(h) * u, c[1] - Math.cos(h) * u, B.range(0.8, 1.7), (y0 + y1) / 2 * (1 - t) - 0.1]); }
+          // Spilled ballast at the foot, then grass with tufts standing off it.
+          const B = G.rng.at('bank', wx, wz), T = G.rng.at('tuft', wx, wz), at = (t, z) => { const u = z > 0 ? ba : bb, y = z > 0 ? y0 : y1; return [x + sd * u * t, y + (0.12 - y) * t, z]; };
+          const GRASS = ['#545e35', '#575f36', '#515c34', '#585e38'], CUT = [0, 0.13, 0.36, 0.58, 0.8, 1], N = Math.max(1, Math.round(e));
+          for (let i = 0; i < 5; i++) for (let j = 0; j < N; j++) {
+            const z0 = e - (2 * e * j) / N, z1 = e - (2 * e * (j + 1)) / N, m = (z) => { const f = (e - z) / (2 * e), p = at(CUT[i], e), q = at(CUT[i], -e), p2 = at(CUT[i + 1], e), q2 = at(CUT[i + 1], -e), L = (s, r) => [s[0] + (r[0] - s[0]) * f, s[1] + (r[1] - s[1]) * f, z]; return [L(p, q), L(p2, q2)]; };
+            const [l0, h0] = m(z0), [l1, h1] = m(z1); g.mat(i ? 'plain' : 'rustic', i ? T.pick(GRASS) : T.pick(['#7a7063', '#6b6257', '#857a6a']), { seed: T.int(0, 255) });
+            if (sd > 0) g.quad(l0, h0, h1, l1, 0, 0, 1, 1); else g.quad(h0, l0, l1, h1, 0, 0, 1, 1);
+          }
+          for (let n = 0; n < 7; n++) if (bw > 1) { const t = T.range(0.16, 0.95), c = P(x + sd * bw * t), u = T.range(-e, e); out.shrubs.push([c[0] + Math.sin(h) * u, c[1] - Math.cos(h) * u, T.range(0.22, 0.48), (y0 + y1) / 2 * (1 - t) - 0.04]); }
+          for (let n = 0; n < 3; n++) if (bw > 2 && B.chance(0.7)) { const t = B.range(0.12, 0.85), c = P(x + sd * bw * t), u = B.range(-2.5, 2.5); out.shrubs.push([c[0] + Math.sin(h) * u, c[1] - Math.cos(h) * u, B.range(0.8, 1.7), (y0 + y1) / 2 * (1 - t) - 0.1]); }
         }
         // Knee wall and open palisade: the city shows over and through it from a coach window.
         g.mat('rustic', '#8a8272', { seed: 5 }).box(top - 0.2, cut ? -0.5 : y0 - 0.2, -e, top + 0.2, 0.75, e, 3, { front: false, back: false });

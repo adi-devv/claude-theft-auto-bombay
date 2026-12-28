@@ -23,7 +23,7 @@ const NEAR = 225, HEAVY = 150; // metres from the camera to a chunk's edge where
 export default function create(G) {
   const W = G.world, { map, roadnet, colliders } = W;
   const group = new THREE.Group(); group.name = 'city'; group.matrixAutoUpdate = false;
-  const chunks = new Map(), stats = { buildings: 0, landmarks: 0, nearTris: 0, farTris: 0, ms: {} };
+  const walks = [], thin = [], chunks = new Map(), stats = { buildings: 0, landmarks: 0, nearTris: 0, farTris: 0, ms: {} };
   let props, city, rooms = null, tick = 0, warm = null;
   const free = function () { this.array = null; }; // the GPU has it; give the heap back
 
@@ -38,11 +38,14 @@ export default function create(G) {
     if (shadowOnly) m.layers.set(SHADOW_LAYER);
     group.add(m); return m;
   }
-  const build = (g) => { const b = g.build(); if (!b) return null; for (const k in b.attributes) b.attributes[k].onUpload(free); b.index.onUpload(free); return b; };
+  const build = (g) => { const b = g.build(); if (!b) return null; for (const k in b.attributes) b.attributes[k].onUpload(free); b.index.onUpload(free); b.userData.lod = g.lod; return b; };
+  // Landmarks, walls and near blocks shed what is under a pixel: from about 130 m, and again from 300 m.
+  const level = (m, l) => { const L = m.geometry.userData.lod; if (L && m.userData.l !== l) { m.userData.l = l; m.geometry.setDrawRange(0, L[l]); } };
+  const shed = (m) => { const L = m.geometry.userData.lod; if (!L) return; thin.push(m); m.onBeforeShadow = (r, o, c, sc) => { if (sc.right > 50) m.geometry.setDrawRange(0, L[sc.right > 200 ? 0 : 1]); }; m.onAfterShadow = () => m.geometry.setDrawRange(0, L[m.userData.l ?? 2]); };
   // Full detail of one chunk, built when it is first wanted (or when nothing else is waiting).
   function detail(c) {
     const t = performance.now(), g = c.near; for (const fn of c.todo) fn(g); c.todo = null; stats.nearTris += g.tris; c.near = null; c.detail = false;
-    const b = build(g); if (b) { c.near = mesh(b, { name: 'near' }); c.near.visible = false; c.near.userData.tris = g.tris; } const ms = performance.now() - t; stats.detailMs = Math.max(stats.detailMs || 0, +ms.toFixed(1)); stats.detailSum = +((stats.detailSum || 0) + ms).toFixed(1);
+    const b = build(g); if (b) { c.near = mesh(b, { name: 'near' }); c.near.visible = false; c.near.userData.tris = g.tris; shed(c.near); } const ms = performance.now() - t; stats.detailMs = Math.max(stats.detailMs || 0, +ms.toFixed(1)); stats.detailSum = +((stats.detailSum || 0) + ms).toFixed(1);
   }
   const pause = () => new Promise((r) => setTimeout(r, 0));
 
@@ -105,14 +108,14 @@ export default function create(G) {
       for (const l of map.LANDMARKS) { if (l.backdrop || l.id === 'wankhede') continue; const h = (l.heading * Math.PI) / 180, fx = Math.sin(h), fz = -Math.cos(h); F.keepOpen(l.x + fx * l.d / 2, l.z + fz * l.d / 2, l.x + fx * (l.d / 2 + 26), l.z + fz * (l.d / 2 + 26), l.w / 2, 0); }
       for (const [id, b, dist, r = 9, sp = 0.32] of [['cst', 228, 150], ['flora_fountain', 215, 72, 10, 0.3], ['eros', 75, 108], ['crawford', 150, 112], ['townhall', 268, 130, 7, 0.2], ['bmc', 128, 120], ['museum', 262, 80], ['highcourt', 266, 130, 30, 0.12]]) { const l = map.LANDMARKS.find((q) => q.id === id), a = (b * Math.PI) / 180; F.keepOpen(l.x + Math.sin(a) * dist, l.z - Math.cos(a) * dist, l.x, l.z, r, sp, dist); }
       const P = pitches(); W.spawnPoints.cricket = P;
-      buildRoads(G, group); buildFootpaths(G, group, F); lap('roads'); await pause();
+      buildRoads(G, group); buildFootpaths(G, group, F); buildFootpaths(G, group, F, 3); for (const m of group.children) if (m.name === 'footpath' || m.name === 'footpath-far') walks.push(m); lap('roads'); await pause();
       shore = createShore(map); buildLand(G, group, F, buildSplat(G, P), shore); buildSea(G, group, shore, F); lap('land'); await pause();
       out.jets = planJetties(G); out.edgeGeo = edgeGeo; buildEdges(G, edgeGeo, F, out); buildJetties(G, edgeGeo, out.jets, out); stats.shore = shore.dress(G, edgeGeo); buildRail(G, edgeGeo, nearGeo, F, out); medians(); maidans(); lap('edges');
 
       const L = buildLandmarks(G, F, (def, g) => {
         if (def.id === 'cst') { cstShed(g, colliders); }
         if (def.id === 'jehangir') { let best = null; for (let x = 40; x < 80; x += 2) for (let z = 218; z < 250; z += 2) { const o = F.outerDist(x, z); if (o < 0.5 || F.roadDist(x, z) < 3 || F.overlaps(x, z, 2, 3, 0, 0)) continue; const d = Math.hypot(x - 52, z - 230); if (!best || d < best[2]) best = [x, z, d]; } if (best) { out.statue = best; kalaGhoda(g, colliders, best[0], best[1], 3.6); F.claim(best[0], best[1], 5, 5, 0, 'kala_ghoda'); } }
-        const b = build(g); if (!b) return; stats.landmarks++; stats.nearTris += g.tris; const m = mesh(b, { cast: !def.backdrop, name: `lm:${def.id}` }); if (!def.backdrop) m.layers.enable(SHADOW_LAYER);
+        const b = build(g); if (!b) return; stats.landmarks++; stats.nearTris += g.tris; const m = mesh(b, { cast: !def.backdrop, name: `lm:${def.id}` }); shed(m); if (!def.backdrop) m.layers.enable(SHADOW_LAYER);
       });
       W.landmarks = L.records; for (const m of L.masses) out.masses.push({ ...m, landmark: true }); out.landmarkSigns = [...L.signs, ...out.landmarkSigns0]; lap('landmarks'); await pause();
 
@@ -121,7 +124,7 @@ export default function create(G) {
         c.cx = (c.i + 0.5) * CH; c.cz = (c.j + 0.5) * CH; stats.farTris += c.far.tris;
         const f = build(c.far); c.detail = !!(c.near.v || c.todo.length); if (!c.detail) c.near = null; c.far = f && mesh(f, { name: 'far' }); if (f) c.shadow = mesh(f, { shadowOnly: true, name: 'shadow' });
       }
-      for (const g of bigEdge.values()) { const b = build(g); if (b) mesh(b, { name: 'edge' }); } lap('mesh'); await pause();
+      for (const g of bigEdge.values()) { const b = build(g); if (b) shed(mesh(b, { name: 'edge' })); } lap('mesh'); await pause();
 
       props = createProps(G, F, group, out); const { lamps } = props.build(); lap('props');
       for (const l of L.lamps) { lamps.push({ x: l.x, z: l.z, c: 0xfff0dc, p: 2.2, y: 30 }); G.render?.addGlow?.(l.x, l.y, l.z, 0xfff4e0, 6, { intensity: 1.5, street: true }); }
@@ -148,8 +151,11 @@ export default function create(G) {
       if (!props) return; rooms?.frame();
       const hr = G.time.clock ?? 12; shopOpen.value = hr < 0.5 ? 0.6 : hr < 6.5 ? 0.1 : hr < 9 ? 0.6 : hr < 23 ? 1 : 0.8;
       const p = G.camera.position, pp = G.params?.cam ? p : G.player?.pos ?? p; props.frame();
+      const zoom = Math.tan((G.camera.fov || 55) * 0.00873) * 1.92; // 1 at the normal lens
+      for (const m of walks) { const b = m.geometry.boundingBox, d = Math.hypot(Math.max(0, b.min.x - p.x, p.x - b.max.x), Math.max(0, b.min.z - p.z, p.z - b.max.z), Math.max(0, p.y)) * zoom; m.visible = m.name === 'footpath' ? d < 170 : d >= 170; }
+      for (const m of thin) { if (!m.visible || m === warm?.near) continue; const b = m.geometry.boundingBox, d = Math.hypot(Math.max(0, b.min.x - p.x, p.x - b.max.x), Math.max(0, b.min.y - p.y, p.y - b.max.y), Math.max(0, b.min.z - p.z, p.z - b.max.z)) * zoom, l = m.userData.l ?? 2, k = l < 2 ? 0.93 : 1; level(m, d > 300 * (l < 1 ? 0.93 : 1) ? 0 : d > 130 * k ? 1 : 2); }
       const h = CH / 2; let next = null, nd = 1e9;
-      if (warm) { warm.near.visible = !!warm.on; warm.near.frustumCulled = true; warm.near.geometry.setDrawRange(0, Infinity); warm.ready = true; warm = null; }
+      if (warm) { warm.near.visible = !!warm.on; warm.near.frustumCulled = true; warm.near.userData.l = -1; level(warm.near, 2); warm.ready = true; warm = null; }
       for (const c of chunks.values()) {
         const dx = Math.max(0, Math.abs(p.x - c.cx) - h), dz = Math.max(0, Math.abs(p.z - c.cz) - h), d = Math.hypot(dx, dz, Math.max(0, p.y - 30)), e = Math.hypot(Math.max(0, Math.abs(pp.x - c.cx) - h), Math.max(0, Math.abs(pp.z - c.cz) - h)), lim = c.near?.userData?.tris > 9000 ? HEAVY : NEAR, on = d < (c.on ? lim + 15 : lim) || (e < 90 && d > 400);
         // Detail not yet on the GPU goes up one chunk a frame, nearest first, drawn with nothing in it.

@@ -18,7 +18,7 @@ function toGeometry(d) {
 }
 const cache = new Map(), keyOf = (name, low) => name + (low ? `:${low}` : '');
 
-// `low`: false for close up, 2 for the middle distance, true for the instanced crowd.
+// `low`: false for close up, 3 for talking distance, 2 for the middle distance, true for the instanced crowd.
 // `name` may also be an outfit description, which is not cached.
 export function outfitGeometry(name, low = false) {
   if (typeof name !== 'string') return toGeometry(outfitData(name, low));
@@ -33,7 +33,7 @@ export function buildInBackground(done) {
   const slow = () => { const n = todo.find((q) => !readyGeometry(q)); if (!n) return; outfitGeometry(n); done(n); setTimeout(slow, 900); }; // no worker: one at a time
   try {
     const w = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' });
-    w.onmessage = (e) => { const { name, data } = e.data; if (!name) { w.terminate(); return; } if (!readyGeometry(name)) cache.set(name, toGeometry(data)); done(name); };
+    w.onmessage = (e) => { const { name, low, data } = e.data; if (!name) { w.terminate(); return; } if (!readyGeometry(name, low)) cache.set(keyOf(name, low), toGeometry(data)); if (!low) done(name); };
     w.onerror = (e) => { e.preventDefault?.(); w.terminate(); slow(); };
     w.postMessage(todo);
   } catch { slow(); }

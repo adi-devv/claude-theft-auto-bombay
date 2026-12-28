@@ -80,8 +80,8 @@ export function createSky(G, renderer) {
           float mv = smoothstep( 0.25, 0.8, uNight ) * ( 1.0 - uGrey );
           col += ( disc * ( 0.75 + 0.45 * mare ) * vec3( 0.95, 0.93, 0.86 ) * 1.1 + pow( max( mm, 0.0 ), 900.0 ) * vec3( 0.10, 0.12, 0.16 ) + pow( max( mm, 0.0 ), 40.0 ) * vec3( 0.010, 0.013, 0.020 ) ) * mv;
           // Sun disc.
-          float sdisc = smoothstep( 0.99979, 0.99992, dot( d, uSun ) );
-          col += uSunCol * sdisc * 14.0 * smoothstep( -0.012, 0.004, d.y ) * ( 1.0 - uGrey );
+          float sm = max( dot( d, uSun ), 0.0 ), sdisc = smoothstep( 0.99970, 0.99996, sm );
+          col += uSunCol * ( sdisc * 14.0 + pow( sm, 2600.0 ) * 3.2 + pow( sm, 420.0 ) * 0.75 + pow( sm, 70.0 ) * 0.16 ) * smoothstep( -0.012, 0.004, d.y ) * ( 1.0 - uGrey );
         }
         // Clouds: two octaves of one tiling noise on a curved ceiling, lit from the sun side.
         if ( h > 0.004 ) {

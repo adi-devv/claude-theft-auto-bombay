@@ -71,7 +71,7 @@ export default function create(G) {
       hud = createHud(G, root, map); hud.prompt = prompt; hud.camHeading = mapHeading;
       ticket = document.createElement('div'); ticket.className = 'ticket'; ticket.style.pointerEvents = 'none'; root.appendChild(ticket);
       card = document.createElement('div'); card.className = 'start'; root.appendChild(card);
-      pointer = createPointer(G, hud.el); say = createTalkList(G, root);
+      pointer = createPointer(G, hud.el, hud); say = createTalkList(G, hud.bc); hud.sayEl = say.el; hud.posters = [ticket, card];
       down = document.createElement('div'); down.className = 'down'; root.appendChild(down);
       fade = document.createElement('div'); fade.className = 'fade'; root.appendChild(fade);
       menus = createMenus(G, root, map, hud);
@@ -115,7 +115,10 @@ export default function create(G) {
       menus.update();
       say.update(visible && !menus.open);
       if (G.time.paused) return;
+      hud.hold = cardT > 0 || !!cardE || ticketT > 0;
       hud.update(dt);
+      // Read long enough, and something else is waiting: the poster comes down early.
+      if (cardT > 0 && cardT < 4 && hud.waiting) cardT = dt; if (ticketT > 0.4 && ticketT < 3 && hud.waiting) ticketT = 0.4;
       if (cardE) { const e = cardE; cardE = null; showCard(e); }
       if (cardT > 0 && (cardT -= dt) <= 0) card.className = 'start';
       if (!ticketT && banners.length && !G.combat?.down?.kind) showBanner(banners.shift());

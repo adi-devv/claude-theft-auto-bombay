@@ -21,14 +21,14 @@ export function createHud(G, root, map) {
   const beacon = '<svg viewBox="0 0 24 21"><path fill="currentColor" d="M3.500 14.500a8.500 10 0 0 1 17 0z"/><path class="rim" d="M3.500 14.500a8.500 10 0 0 1 17 0z"/><path fill="#f7ecd6" d="M1.500 16h21v3.500h-21z"/><path fill="#ffffff66" d="M7 12.500a5 6 0 0 1 4-5.500l.400 1.300a4 4.800 0 0 0-2.900 4.200z"/></svg>';
   el.innerHTML = `
     <div class="hurt"></div><div class="from"></div>
-    <div class="tl"><div class="job"><div class="name"></div><div class="obj"></div><div class="row"><small class="clk"></small><div class="timer"></div><div class="far"></div></div><div class="bars"></div><div class="tip"></div></div><div class="hints"></div><div class="whois"></div><div class="toasts" style="display:flex;flex-direction:column;gap:.4em"></div></div>
+    <div class="tl"><div class="job"><div class="name"></div><div class="obj"></div><div class="row"><small class="clk"></small><div class="timer"></div><div class="far"></div></div><div class="bars"></div><div class="foot"><div class="toasts"></div><div class="hints"></div><div class="tip"></div></div></div></div>
     <div class="tr sh"><div class="cash"><small>₹</small><span></span></div><div class="clock"></div><div class="heat"><div class="lamps">${beacon.repeat(5)}</div><p></p></div><div class="delta"></div></div>
     <div class="bl"><div class="place sh"><h2></h2><p></p></div><div class="place road"><span class="plate"></span></div>
       <div class="mapbox"><canvas class="mini"></canvas><div class="sill"><span class="h">${svg('cross')}<b></b></span><span class="a">${svg('shield')}<b></b></span></div></div></div>
     <div class="br"><div class="fan sh"><canvas></canvas><div class="v"></div><div class="r"></div></div>
       <div class="gun"><div><div class="n"></div><div class="w"></div><div class="rl"></div></div><div class="ic"></div></div></div>
-    <div class="dial"></div><div class="plaque"></div>
-    <div class="bc"><div class="prompt"><kbd></kbd><span></span></div><div class="sub"></div></div>
+    <div class="dial"></div>
+    <div class="bc"><div class="plaque"></div><div class="whois"></div><div class="prompt"><kbd></kbd><span></span></div><div class="sub"></div></div>
     <div class="xh"><u></u><i></i><i></i><i></i><i></i></div><div class="hm"></div><div class="count sh"></div>`;
   root.appendChild(el);
   const $ = (s) => el.querySelector(s);
@@ -40,7 +40,7 @@ export function createHud(G, root, map) {
     fan: $('.fan'), fanC: $('.fan canvas'), fanV: $('.fan .v'), fanR: $('.fan .r'), mini: $('.mini'), hp: $('.sill .h'), hpN: $('.sill .h b'), arN: $('.sill .a b'), ar: $('.sill .a'),
     prompt: $('.prompt'), pKey: $('.prompt kbd'), pText: $('.prompt span'), sub: $('.sub'), xh: $('.xh'), xi: [...el.querySelectorAll('.xh i')], hm: $('.hm'), hurt: $('.hurt'), from: $('.from'), count: $('.count'),
   };
-  const hints = createHints(G, $('.hints'));
+  const hints = createHints(G, $('.hints')), bc = $('.bc'), mapbox = $('.mapbox'), tr = $('.tr');
   // Write-if-changed helpers.
   const memo = new Map();
   const put = (k, v, fn) => { if (memo.get(k) !== v) { memo.set(k, v); fn(v); } };
@@ -52,7 +52,7 @@ export function createHud(G, root, map) {
   const toasts = [];
   let deltaSum = 0, deltaT = 0;
   let dialT = 0, dialFull = false, whoT = 0, place = null;
-  const cards = [];
+  const cards = []; let gunAt = -9;
   // The first time somebody speaks: their name and trade, once per saved game.
   function introduce(who) { const p = castOf(who); if (!p || G.stats[`met_${p.name}`]) return; G.stats[`met_${p.name}`] = 1; cards.push(p); }
   const callout = { district: null, road: null, roadT: 0, roadCand: null, dT: 0, rT: 0, x: 0, z: 0 };
@@ -60,7 +60,10 @@ export function createHud(G, root, map) {
   function fmtTimer(t) { const s = Math.max(0, t); return s < 10 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
 
   const api = {
-    el, toasts, callout, hints, get subtitle() { return sub; },
+    el, toasts, callout, hints, bc, rects: [], hold: false,
+    // Is anything using the one contextual slot (the poster at the top, the dial, or the foot of the screen)?
+    get context() { return api.hold || (dialT > 0 && !!G.player.vehicle) || !!sub || whoT > 0 || !!memo.get('prompt') || !!memo.get('plaque') || !!G.talk?.active; },
+    get waiting() { return !!sub || !!subs.length || !!api.prompt(); }, get subtitle() { return sub; },
     say(who, line, dur) { subs.push({ who, line, t: dur || Math.max(2.2, 1.3 + line.length * 0.052) }); if (subs.length > 9) subs.shift(); },
     clearSubs() { subs.length = 0; sub = null; },
     toast(msg, kind = 'info') {
@@ -89,11 +92,12 @@ export function createHud(G, root, map) {
 
     update(dt) {
       hints.update(dt);
-      cls(ui.job.parentNode, 'tlWho', 'who', whoT > 0);
-      if (sub) { sub.t -= dt; if (sub.t <= 0) sub = null; }
+      // While a ticket or a job card is up the speech waits its turn: one thing to read at a time.
+      const held = api.hold || (dialT > 0 && dialFull); cls(bc, 'bcHeld', 'held', api.hold || (dialT > 0 && !!G.player.vehicle));
+      if (sub) { if (!held) sub.t -= dt; if (sub.t <= 0) sub = null; }
       if (!sub && subs.length) { sub = subs.shift(); introduce(sub.who); }
-      if (whoT > 0) { whoT -= dt; if (whoT <= 0) ui.whois.classList.remove('on'); } else if (cards.length) { const p = cards.shift(); whoT = 4.2; ui.whois.innerHTML = `<b>${esc(p.name)}</b><small>${esc(p.role)}</small>`; ui.whois.style.borderColor = p.color; ui.whois.classList.add('on'); }
-      dialT = Math.max(0, dialT - dt); cls(ui.dial, 'dialOn', 'on', dialT > 0 && !!G.player.vehicle);
+      if (whoT > 0) { if (!held) whoT -= dt; if (whoT <= 0) ui.whois.classList.remove('on'); } else if (cards.length) { const p = cards.shift(); whoT = 4.2; ui.whois.innerHTML = `<b>${esc(p.name)}</b><small>${esc(p.role)}</small>`; ui.whois.style.borderColor = p.color; ui.whois.classList.add('on'); }
+      dialT = Math.max(0, dialT - dt); cls(ui.dial, 'dialOn', 'on', dialT > 0 && !!G.player.vehicle && !api.hold);
       // Indoors the room is the place; on a train, the station is.
       const room = G.world.interiors?.inside || null, train = G.player.mode === 'train' && !room;
       const was = place; place = room ? room.name : train ? G.missions?.trains?.ride?.station?.name || (was && was !== 'x' ? was : 'Local train') : null;
@@ -101,14 +105,15 @@ export function createHud(G, root, map) {
       if (place !== was) { if (place) { callout.district = callout.road = callout.roadCand = null; callout.rT = 0; callout.dT = 5; ui.dName.textContent = place; ui.dLocal.textContent = ''; } else { callout.x = 1e9; } }
       let pq = null; if (room) { let bd = 1.8; for (const q of room.plaques || []) { const d = Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z); if (d < bd) { bd = d; pq = q; } } }
       put('plaque', pq, () => { ui.plaque.classList.toggle('on', !!pq); if (pq) ui.plaque.innerHTML = `<b>${esc(pq.title)}</b><p>${esc(pq.text)}</p>`; });
-      // At the wheel only one notice shows at a time, at the top centre; on foot up to three stack.
-      const wheel = !!G.player.vehicle, slots = wheel ? 1 : 3;
-      cls(ui.toasts, 'toastsTop', 'top', wheel);
+      const slots = 1; // one notice at a time, at the foot of the job panel, in place of its tip
       if (toasts.length > slots && toasts[0].up && toasts[0].t > 1.5) toasts[0].t = 1.5;
       for (let i = 0; i < toasts.length; i++) { const q = toasts[i]; if (!q.up && i < slots) { q.up = true; ui.toasts.appendChild(q.d); } else if (q.up && i >= slots) { q.up = false; q.d.remove(); } }
       for (let i = toasts.length - 1; i >= 0; i--) { const q = toasts[i]; if (!q.up) continue; q.t -= dt; if (q.t < 0.3) q.d.classList.add('out'); if (q.t <= 0) { q.d.remove(); toasts.splice(i, 1); } }
       deltaT = Math.max(0, deltaT - dt);
-      callout.dT = Math.max(0, callout.dT - dt); callout.rT = Math.max(0, callout.rT - dt);
+      // Place names wait until nothing else wants reading, the street after the district.
+      const quiet = !api.context; if (quiet) { if (callout.dT > 0) callout.dT = Math.max(0, callout.dT - dt); else callout.rT = Math.max(0, callout.rT - dt); }
+      cls(ui.district, 'dOn', 'on', quiet && callout.dT > 0); cls(ui.road, 'rOn', 'on', quiet && callout.rT > 0 && !callout.dT && !place);
+      cls(ui.job, 'note', 'note', toasts.some((q) => q.up)); cls(ui.job, 'teach', 'teach', hints.up.length > 0);
       // A jump (teleport, respawn, restarted job): forget the old street at once and read the new one.
       const at = G.player.pos, jumped = Math.hypot(at.x - callout.x, at.z - callout.z) > 12;
       callout.x = at.x; callout.z = at.z;
@@ -141,7 +146,7 @@ export function createHud(G, root, map) {
       // the job
       // Always something to do: the job's step, or the way to the next one (missions/guide.js).
       const gd = G.missions?.guide?.view, busy = !!M.objective;
-      cls(ui.job, 'jobOn', 'on', busy || !!gd?.text);
+      cls(ui.job, 'jobOn', 'on', busy || !!gd?.text || hints.up.length > 0 || toasts.length > 0);
       if (busy || gd?.text) {
         text(ui.name, 'jobName', busy ? M.title || '' : gd.title); text(ui.obj, 'jobObj', busy ? M.objective : gd.text);
         text(ui.tip, 'jobTip', busy ? '' : gd?.tip || '');
@@ -156,7 +161,8 @@ export function createHud(G, root, map) {
 
       // weapon
       const w = p.weapon, s = p.weapons[w], W = G.combat?.weapons?.[w], gun = w !== 'fist';
-      put('gun', w, () => { ui.gunIcon.innerHTML = svg(w); });
+      put('gun', w, () => { ui.gunIcon.innerHTML = svg(w); gunAt = G.time.t; });
+      cls(ui.gun, 'gunOn', 'on', !api.hold && (gun || (gunAt > 3 && G.time.t - gunAt < 2.5))); // bare hands need no panel
       put('ammo', gun ? `${s.clip}/${s.ammo}` : '-', () => { ui.gunN.innerHTML = gun ? `${s.clip}<small>${s.ammo}</small>` : ''; ui.gunN.classList.toggle('low', gun && s.clip <= (W?.clip || 10) * 0.25); });
       text(ui.gunW, 'gunW', G.combat?.reloading ? 'Reloading' : W?.name || '');
       const st = G.combat?.state, rel = st && st.reload > 0 ? 1 - st.reload / st.reloadMax : 0;
@@ -167,8 +173,6 @@ export function createHud(G, root, map) {
       text(ui.hpN, 'hp', String(hp)); cls(ui.hp, 'hpLow', 'low', hp < 30);
       put('ar', Math.ceil(p.armour), (a) => { ui.arN.textContent = String(a); ui.ar.style.opacity = a > 0 ? 1 : 0.35; });
 
-      // place names
-      cls(ui.district, 'dOn', 'on', callout.dT > 0); cls(ui.road, 'rOn', 'on', callout.rT > 0 && !place);
 
       // subtitles and prompt
       put('sub', sub ? `${sub.who}|${sub.line}` : '', () => { ui.sub.classList.toggle('on', !!sub); if (sub) ui.sub.innerHTML = `${sub.who ? `<b>${esc(sub.who)}</b>` : ''}${esc(sub.line)}`; });
@@ -183,6 +187,7 @@ export function createHud(G, root, map) {
       const dpr = Math.min(2, window.devicePixelRatio || 1), c = ui.mini, cw = Math.round(18 * em * dpr), chh = Math.round(17.3 * em * dpr);
       if (c.width !== cw || c.height !== chh) { c.width = cw; c.height = chh; }
       map.drawMini(c.getContext('2d'), cw, chh, em * dpr, heading, dt);
+      fit();
     },
 
     // Fast-moving things, every rendered frame.
@@ -207,6 +212,20 @@ export function createHud(G, root, map) {
     prompt: () => null,
     camHeading: () => 0,
   };
+
+  // The layout: every panel has its slot, and where a small window makes two slots meet, the one
+  // lower in this list gives way. What is left is what the world pointer must keep clear of.
+  const slotsOf = () => [...(api.posters || []), ui.dial, ui.job, mapbox, tr, ui.sub, ui.whois, ui.prompt, ui.plaque, api.sayEl, ui.fan, ui.gun, ui.road, ui.district];
+  function fit() {
+    const R = api.rects; R.length = 0; const seen = [];
+    for (const e of slotsOf()) if (e) { const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) seen.push([e, r]); }
+    for (const [e, r] of seen) {
+      const held = bc.contains(e) && bc.classList.contains('held'), off = held || (e.classList.contains('place') && !e.classList.contains('on'));
+      const hit = !off && R.some((q) => r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1);
+      if (hit !== e.classList.contains('yield')) e.classList.toggle('yield', hit);
+      if (!hit && !off) R.push(r);
+    }
+  }
 
   // Speed as a fan of rays, like a sunburst over a Deco doorway.
   function drawFan(v, em) {

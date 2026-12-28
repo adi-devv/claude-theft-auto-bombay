@@ -6,7 +6,7 @@ import { clamp, wrap, headingTo, isPlayer, num } from './util.js';
 
 const STAR_HEAT = [0, 10, 60, 150, 290, 470];
 const CRIME = { hitPed: 11, killPed: 48, carjack: 26, theft: 16, gunfire: 10, hitCop: 34, killCop: 95, ramCop: 22, explosion: 70, report: 16, arson: 45 };
-const FOOT = [0, 2, 2, 2, 0, 0], CARS = [0, 0, 2, 3, 4, 5], BLOCK = [0, 0, 0, 0, 1, 2];
+const FOOT = [0, 2, 2, 2, 0, 0], CARS = [0, 0, 2, 3, 5, 6], BLOCK = [0, 0, 0, 0, 1, 2];
 // How well they shoot by level: spread of the aim, damage and time between shots as multipliers.
 const SKILL = [0.07, 0.07, 0.06, 0.032, 0.026, 0.021], POWER = [1, 1, 0.8, 0.95, 1.05, 1.2], HASTE = [1, 1, 1.15, 0.95, 0.8, 0.55];
 // Cars against cars by level: closing speed of a ram (m/s), and seconds a car hangs back between two of them.
@@ -17,9 +17,9 @@ const ELITE_COLOR = 0x0c0d10;
 export function createPolice(G, nav, traffic, peds, VS) {
   const net = nav.net, col = G.world.colliders, rng = G.rng.stream('police'), P = G.player;
   const cars = [], foot = [], blocks = [], units = [];
-  let heat = 0, stars = 0, unseen = 0, bustT = 0, bustedT = 0, spawnT = 0, blockT = 5, stepN = 0, resistT = 0, fleeT = 0, ramAt = -9, haltedT = 0;
+  let heat = 0, stars = 0, unseen = 0, bustT = 0, bustedT = 0, spawnT = 0, blockT = 5, stepN = 0, resistT = 0, fleeT = 0, ramAt = -9, haltedT = 0, aheadT = 0, ramsWas = 0; // ramsWas: contacts before this chase began; until the first, crews stay at the wheel longer
   const last = { x: P.pos.x, z: P.pos.z }, goalRoad = { road: null, s: 0 }, tmp = {};
-  const stats = { spawnedCars: 0, spawnedOfficers: 0, roadblocks: 0, busts: 0, escapes: 0, dismounts: 0, rams: 0, pits: 0, ramSpeed: 0, longestPursuit: 0, seen: false, maxStars: 0, crimes: 0 };
+  const stats = { spawnedCars: 0, spawnedOfficers: 0, roadblocks: 0, busts: 0, escapes: 0, dismounts: 0, relieved: 0, rams: 0, pits: 0, ramSpeed: 0, longestPursuit: 0, seen: false, maxStars: 0, crimes: 0 };
   const recent = new Map(), was = { x: 0, z: 0 }; // was: the player's velocity one step ago
   // Where the player has been while the police could tell: a car that loses sight follows the trail.
   const trail = []; let trailN = 0;
@@ -53,6 +53,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
       if (n > prev) { unseen = 0; last.x = P.pos.x; last.z = P.pos.z; spawnT = Math.min(spawnT, prev === 0 ? 1.2 : 0.4); }
       G.events.emit('wanted:changed', { stars: n, prev });
       if (n === 0) standDown();
+      if (prev === 0) ramsWas = stats.rams;
     }
   }
   function add(h, reason) {
@@ -203,15 +204,40 @@ export function createPolice(G, nav, traffic, peds, VS) {
   }
 
   // ---------- cars ----------
-  function callCar() {
-    const type = stars >= 5 ? (cars.filter((c) => c.type === 'suv').length * 2 < cars.length || !cars.length ? 'suv' : 'police') : stars >= 4 && cars.filter((c) => c.type === 'van').length < 1 ? 'van' : 'police';
+  // A place for a patrol car near a player on the move: behind them and out of the picture, or ahead
+  // of them round a corner. Never anywhere the camera can see.
+  function closeSpot(front) {
+    const v = P.vehicle, sp = Math.hypot(v.vel.x, v.vel.z), fx = sp > 3 ? v.vel.x / sp : Math.sin(v.heading), fz = sp > 3 ? v.vel.z / sp : -Math.cos(v.heading);
+    let best = null;
+    for (let i = 0; i < 70; i++) {
+      const D0 = front ? rng.range(48, 125) : rng.range(34, 85), an = (front ? 0 : Math.PI) + rng.range(-1, 1) * (front ? 1.1 : 1.2), c = Math.cos(an), n = Math.sin(an);
+      const e = net.nearest(P.pos.x + (fx * c - fz * n) * D0, P.pos.z + (fz * c + fx * n) * D0, 22);
+      if (!e || e.s < e.road.sA + 5 || e.s > e.road.sB - 5) continue;
+      const r = e.road, there = nav.costFrom(r, 1, e.s, goalRoad), back = nav.costFrom(r, -1, e.s, goalRoad), dir = there <= back ? 1 : -1, way = Math.min(there, back);
+      if (way > (front ? 230 : 190)) continue;
+      for (let lane = 0; lane < r.lanes; lane++) {
+        const q = net.lane(r, dir, lane, e.s), D = Math.hypot(q.x - P.pos.x, q.z - P.pos.z);
+        if (D < 32 || traffic.seen(q.x, q.z) || (D < 45 && traffic.visible(q.x, q.z))) continue;
+        if (G.vehicles.some((o) => Math.hypot(o.pos.x - q.x, o.pos.z - q.z) < o.radius + 3.5)) continue;
+        const cost = way + (front ? 0 : (1 - Math.sin(q.heading) * fx + Math.cos(q.heading) * fz) * 45) + rng.range(0, 12);
+        if (!best || cost < best.cost) best = { cost, r, dir, lane, u: dir > 0 ? e.s - r.sA : r.sB - e.s, close: true, front };
+      }
+    }
+    return best;
+  }
+  function callCar(ahead = false) {
+    let type = stars >= 5 ? (cars.filter((c) => c.type === 'suv').length * 2 < cars.length || !cars.length ? 'suv' : 'police') : stars >= 4 && cars.filter((c) => c.type === 'van').length < 1 ? 'van' : 'police';
     goalFor(last.x, last.z);
+    // Somebody at the wheel whose whereabouts are known gets a car close behind, just out of the
+    // picture, or (from four stars) one out of a side street ahead that can be seen coming.
+    const pv = P.vehicle ? Math.abs(P.vehicle.speed || 0) : 0, hot = !!P.vehicle && !P.vehicle.spec?.water && stars >= 3 && unseen < 4;
+    let best = hot ? closeSpot(ahead) || closeSpot(!ahead) : null;
+    if (best && best.front) type = 'police';
     // Several candidate places out of sight; take the one with the shortest drive. For a fast
     // player that is almost always a street behind them, which is where a chase should begin.
-    const pv = P.vehicle ? Math.abs(P.vehicle.speed || 0) : 0, near = pv > 6 ? 55 : 85;
+    const near = pv > 6 ? 55 : 85;
     const vx = pv > 6 ? P.vehicle.vel.x / pv : 0, vz = pv > 6 ? P.vehicle.vel.z / pv : 0;
-    let best = null;
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 26 && !(best && best.close); i++) {
       const p = net.randomLanePoint(rng, { x: last.x, z: last.z, min: near, max: 210 });
       if (!p) continue;
       const D = Math.hypot(p.x - P.pos.x, p.z - P.pos.z), vis = traffic.visible(p.x, p.z);
@@ -226,11 +252,11 @@ export function createPolice(G, nav, traffic, peds, VS) {
     }
     if (!best) return;
     const a = traffic.makeAgent(type, best.r, best.dir, best.lane, best.u, { role: 'police', color: type === 'suv' ? ELITE_COLOR : undefined, f: 1.1 });
-    a.siren = true; a.goal = { road: goalRoad.road, s: goalRoad.s }; a.v = Math.max(9, Math.min(19, pv + 4)); a.topV = 38;
+    a.siren = true; a.goal = { road: goalRoad.road, s: goalRoad.s }; a.v = best.front ? 9 : Math.max(9, Math.min(best.close ? 27 : 19, pv + (best.close ? 7 : 4))); a.topV = 38;
     traffic.replan(a);
     if (!traffic.embody(a)) { traffic.removeAgent(a); return; }
     a.veh.ctrl.siren = true;
-    cars.push({ type, agent: a, veh: a.veh, out: [], crew: type === 'van' ? 4 : 2, elite: stars >= 5, t: 0, stuck: 0, rev: 0, revS: 0, whisk: 0, direct: false, sees: false, sight: 0, side: rng.sign(), ramT: 0, slowT: 0, home: 0 });
+    cars.push({ type, agent: a, veh: a.veh, out: [], crew: type === 'van' ? 4 : 2, elite: stars >= 5, t: 0, stuck: 0, rev: 0, revS: 0, whisk: 0, direct: false, sees: false, sight: 0, side: rng.sign(), ramT: 0, slowT: 0, home: 0, lagT: 0 });
     stats.spawnedCars++;
   }
   function goalFor(x, z) {
@@ -266,6 +292,14 @@ export function createPolice(G, nav, traffic, peds, VS) {
 
     // Too far behind or hopelessly wedged: this car drops out, another takes over.
     if ((d > 230 || c.stuck > 9) && !traffic.visible(v.pos.x, v.pos.z)) return dropCar(c);
+
+    // A car that is not getting any nearer where nobody can see it (stuck in the traffic, a street
+    // behind, sent the wrong way) hands over to one that is better placed.
+    if (P.vehicle && !P.vehicle.spec?.water && stars >= 3 && unseen < 4 && c.t > 2) {
+      const closing = ((v.vel.x - P.vehicle.vel.x) * dx + (v.vel.z - P.vehicle.vel.z) * dz) / (d || 1);
+      if (d > 34 && closing < (d > 80 ? 5 : 2.5)) c.lagT += d > 90 ? dt * 2 : dt; else c.lagT = Math.max(0, c.lagT - dt);
+      if (c.lagT > 2.4 && (stepN + a.id) % 10 === 0 && !traffic.seen(v.pos.x, v.pos.z)) { spawnT = Math.min(spawnT, 0.1); stats.relieved++; return dropCar(c); }
+    } else c.lagT = 0;
 
     const chase = pv > 5;
     c.direct = c.sees && d < (c.direct ? (chase ? 130 : 60) : chase ? 100 : 46);
@@ -303,18 +337,22 @@ export function createPolice(G, nav, traffic, peds, VS) {
     if (crumb) {
       target.x = crumb.x; target.z = crumb.z;
       goalV = clamp(crumb.v + 9, 11, 28);
-    } else if (P.vehicle && !P.vehicle.spec?.water && (pv > 3 || (stars >= 3 && haltedT < 3) || (stars >= 3 && !c.ramAt && (c.closeT || 0) < 8))) {
+    } else if (P.vehicle && !P.vehicle.spec?.water && (pv > 3 || (stars >= 3 && haltedT < 3) || (stars >= 3 && !c.ramAt && (c.closeT || 0) < (stats.rams > ramsWas ? 8 : 15)))) {
       const pc = P.vehicle, h = pc.heading, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
       const lead = clamp(d / (Math.abs(v.speed) + 6), 0, 1.1), along = -dx * fx - dz * fz, lat = -dx * rx - dz * rz; // where we are in the player's frame
       const reach = pc.hz + v.hz, k = cars.indexOf(c), eager = c.restT <= 0 && stars >= 2 && (stars > 2 || pv > 6);
       let fwd, off = 0;
-      if (along > 2 && k > 0 && stars >= 3) { // got in front: sit across the lane and slow them down
+      // The player has stopped (boxed in, or on purpose) and this car has not had its go: whoever faces them drives in,
+      // and one that is already up against them backs off a car's length first.
+      const still = pv < 3 && eager && stars >= 3 && !c.ramAt, facing = (Math.sin(v.heading) * dx - Math.cos(v.heading) * dz) / (d || 1) > 0.6;
+      if (still && facing && d < reach + 2.5 && Math.abs(v.speed) < 1.2 && !c.backed) { c.backed = true; c.rev = 1.2; c.revS = 0; }
+      if (along > 2 && k > 0 && stars >= 3 && !(still && facing)) { // got in front: sit across the lane and slow them down
         fwd = reach + 3.5; off = clamp(lat, -1, 1);
-        goalV = along > reach + 2 ? pv * (stars >= 4 ? 0.35 : 0.5) : pv * 0.8; tight = along < 14;
+        goalV = along > reach + 2 ? pv * 0.55 : pv * 0.85; tight = along < 14;
       } else if (stars >= 3 && k % 3 === 1 && !eager) { // another overtakes to box them in
         fwd = reach + 7; off = c.side * (d < 18 ? 3 : 1.2); goalV = pv + clamp(6 + d * 0.3, 7, 14);
       } else if (eager && d < (stars >= 4 ? 45 : 32)) {
-        c.pit = k % 2 === 0 && pv > 7 && stars >= 3 && c.ramAt !== undefined; // the first go is straight into the back tight = true;
+        c.pit = k % 2 === 0 && pv > 7 && stars >= 3 && c.ramAt !== undefined; tight = true; // the first go is straight into the back
         if (c.pit) { // nose to the rear wing, then turn in
           const beside = along < -1 && along > -reach && Math.abs(lat) < pc.hx + v.hx + 1.1, s = Math.abs(lat) > 0.8 ? Math.sign(lat) : c.side;
           fwd = beside ? 3 : -pc.hz * 0.7; off = beside ? -s * 0.6 : s * (pc.hx + v.hx + 0.35);
@@ -343,22 +381,24 @@ export function createPolice(G, nav, traffic, peds, VS) {
     // Feelers: of a fan of headings about the wanted one, take the clearest that turns least.
     if ((stepN + a.id) % 4 === 0) {
       const look = 6 + Math.abs(v.speed) * 0.8, want = wrap(headingTo(target.x - v.pos.x, target.z - v.pos.z) - v.heading), td = Math.hypot(target.x - v.pos.x, target.z - v.pos.z);
-      let best = -1e9, bo = 0, bc = look;
+      let best = -1e9, bo = 0, bc = look, bw = null;
       for (const off of FAN) {
         const h = v.heading + clamp(want, -0.7, 0.7) + off, sh = Math.sin(h), ch = -Math.cos(h), r = col.raycast(v.pos.x, 0.7, v.pos.z, sh, 0, ch, look + v.hz);
         const wall = r ? Math.max(0, r.dist - v.hz) : look;
-        let clear = wall;
+        let clear = wall, who = null;
         for (const o of G.vehicles) {
           if (o === v || (o === P.vehicle && !crumb)) continue;
           const ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, f = ox * sh + oz * ch;
           if (f < 0 || f > look + o.hz + v.hz) continue;
           const q = Math.abs(oz * sh - ox * ch), co = Math.abs(Math.cos(o.heading - h)), so = Math.abs(Math.sin(o.heading - h));
-          if (q < v.hx + co * o.hx + so * o.hz + 0.25) clear = Math.min(clear, Math.max(0, f - v.hz - co * o.hz - so * o.hx + Math.max(0, o.vel.x * sh + o.vel.z * ch) * 0.8));
+          if (q < v.hx + co * o.hx + so * o.hz + 0.25) { const m = Math.max(0, f - v.hz - co * o.hz - so * o.hx + Math.max(0, o.vel.x * sh + o.vel.z * ch) * 0.8); if (m < clear) { clear = m; who = o; } }
         }
         if (clear > td) clear = look; // beyond the target
         const score = Math.min(clear, look) / look - Math.abs(off) * 0.42 - (c.whisk && Math.sign(off) === -Math.sign(c.whisk) ? 0.06 : 0) - (wall < 3 && wall < td ? 0.4 : 0);
-        if (score > best) { best = score; bo = off; bc = clear; }
+        if (score > best) { best = score; bo = off; bc = clear; bw = who; }
       }
+      // Out of the player's sight the way simply opens up.
+      if (bw && bc < 9 && v.speed < pv + 3 && bw.ai?.agent?.role === 'traffic' && Math.hypot(bw.pos.x - P.pos.x, bw.pos.z - P.pos.z) > 22 && !traffic.seen(bw.pos.x, bw.pos.z)) traffic.removeAgent(bw.ai.agent);
       c.whisk = bo; c.ease = bc < look * 0.85 ? Math.max(2.5, Math.sqrt(2 * (tight ? 9 : 5) * bc) + (tight ? 4 : 1.5)) : 99;
     }
     let sx = target.x, sz = target.z;
@@ -373,7 +413,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
     traffic.pedals(a, dt);
     traffic.steerTo(a, sx, sz);
     if (goalV > 2 && Math.abs(v.speed) < 0.6) c.slowT += dt; else c.slowT = 0;
-    if (c.slowT > 1.6) { c.slowT = 0; c.rev = 1.1; c.revS = -Math.sign(v.ctrl.steer || c.side) * 0.8; c.stuck += 2; if (d < 24 && pv < 3 && (!P.vehicle || stars < 3 || c.ramAt || (c.closeT || 0) > 4)) return dismount(c); }
+    if (c.slowT > 1.6) { c.slowT = 0; c.rev = 1.1; c.revS = -Math.sign(v.ctrl.steer || c.side) * 0.8; c.stuck += 2; if (d < 24 && pv < 3 && (!P.vehicle || stars < 3 || c.ramAt || (c.closeT || 0) > (stats.rams > ramsWas ? 4 : 13))) return dismount(c); }
   }
 
   // Somewhere at the kerb near the player, clear of junctions and of the circle, ahead of the car if it can be.
@@ -464,22 +504,28 @@ export function createPolice(G, nav, traffic, peds, VS) {
   // ---------- roadblocks ----------
   function callBlock() {
     if (!P.vehicle) { if (stars >= 5) cordon(); return; }
-    if (P.speed < 6) return;
-    const h = net.nearest(P.pos.x, P.pos.z, 25);
-    if (!h) return;
-    let road = h.road, dir = Math.cos(headingTo(P.vehicle.vel.x, P.vehicle.vel.z) - h.heading) >= 0 ? 1 : -1;
-    let dist = dir > 0 ? road.length - h.s : h.s, best = null;
-    for (let k = 0; k < 4 && !best; k++) { // follow the straightest way on
+    const pc = P.vehicle, h = net.nearest(P.pos.x, P.pos.z, 25);
+    if (!h || pc.spec?.water) return;
+    // Along the road we are on (Marine Drive has no junction for hundreds of metres), then the straightest way on.
+    let road = h.road, dir = Math.cos((P.speed > 3 ? headingTo(pc.vel.x, pc.vel.z) : pc.heading) - h.heading) >= 0 ? 1 : -1;
+    let dist = dir > 0 ? road.sA - h.s : h.s - road.sB, best = null; // dist: from the player to the start of this road
+    for (let k = 0; k < 5; k++) {
+      const len = road.sB - road.sA;
+      for (let u = Math.max(14, 90 - dist); u < len - 14 && dist + u < 300; u += 12) {
+        const c = net.sample(road, dir > 0 ? road.sA + u : road.sB - u), seen = traffic.seen(c.x, c.z, 320), g = Math.hypot(c.x - P.pos.x, c.z - P.pos.z);
+        if (g < (seen ? 120 : 75) || blocks.some((b) => Math.hypot(b.x - c.x, b.z - c.z) < 60)) continue;
+        const cost = Math.abs(dist + u - 130) + (seen ? 40 : 0);
+        if (!best || cost < best.cost) best = { cost, road, dir, u };
+      }
       const node = nav.endNode(road, dir), ex = net.exits(node.id, road);
       let e = ex[0];
       for (const q of ex) if (Math.abs(q.angle) < Math.abs(e.angle)) e = q;
-      const len = e.road.sB - e.road.sA, u = Math.min(len * 0.5, 38);
-      if (len > 45 && dist + u > 95 && dist + u < 330) best = { road: e.road, dir: e.dir, u };
-      dist += e.road.length; road = e.road; dir = e.dir;
+      if (!e) break;
+      dist += len + 16; road = e.road; dir = e.dir;
+      if (dist > 280) break;
     }
     if (!best) return;
     const r = best.road, s = best.dir > 0 ? r.sA + best.u : r.sB - best.u, c = net.sample(r, s);
-    if (Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 75) return;
     closeRoad(r, s, best.dir);
   }
   // On foot at five stars the streets around are shut: patrol cars nose to tail across the road, in view of the player where there is one.
@@ -565,7 +611,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
     // When nobody is looking, cars that have stood down leave.
     if (stars === 0) {
       for (const c of [...cars]) if (c.veh && Math.hypot(c.veh.pos.x - P.pos.x, c.veh.pos.z - P.pos.z) > 70 && !traffic.visible(c.veh.pos.x, c.veh.pos.z)) dropCar(c);
-      traffic.reserve = 0;
+      traffic.reserve = 0; traffic.chase = 0;
       if (stepN % 15 === 0) listUnits();
       return;
     }
@@ -597,6 +643,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
       if (o.sees && !P.vehicle) near = Math.min(near, d);
     }
     stats.seen = seen;
+    if (live && deadly && stars >= 3 && near < 45 && stepN % 30 === 0) traffic.panicAt(P.pos.x, P.pos.z, 40); // guns are out: nobody drives into that, shots or no shots
     if (seen) { unseen = 0; last.x = P.pos.x; last.z = P.pos.z; } else if (live) unseen += dt * (P.vehicle?.spec?.water ? 0.25 : 1); // a boat on open water is in plain view of the whole shore
     if (unseen > 4 + searchTime()) {
       const n = stars - 1;
@@ -620,6 +667,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
     }
     if (!live || bustedT > 0) return;
 
+    traffic.chase = stars; // people keep off the roads, and those out of the picture turn off them
     // Send more.
     spawnT -= dt;
     const driving = cars.length, wantCars = CARS[stars];
@@ -627,13 +675,27 @@ export function createPolice(G, nav, traffic, peds, VS) {
     if (spawnT <= 0) {
       spawnT = Math.max(0.5, 2.6 - stars * 0.35);
       if (count(foot) < FOOT[stars] && (P.speed || 0) < 9) callFoot();
-      if (driving < wantCars && G.vehicles.length < traffic.hardCap) callCar();
+      if (driving < wantCars && G.vehicles.length < traffic.hardCap) callCar(stars >= 4 && !!P.vehicle && inFront() < 2);
+    }
+    // All of them behind: from four stars one of those at the back, out of the picture, is relieved by one coming from ahead.
+    aheadT = stars >= 4 && P.vehicle && !P.vehicle.spec?.water && unseen < 4 && inFront() < 1 ? aheadT + dt : 0;
+    if (aheadT > 2 && driving >= wantCars) {
+      aheadT = 0;
+      const far = cars.filter((c) => c.agent && c.type === 'police').map((c) => [Math.hypot(c.veh.pos.x - P.pos.x, c.veh.pos.z - P.pos.z), c]).sort((a, b) => b[0] - a[0])[0];
+      if (far && far[0] > 18 && !traffic.seen(far[1].veh.pos.x, far[1].veh.pos.z) && closeSpot(true)) { dropCar(far[1]); stats.relieved++; callCar(true); }
     }
     blockT -= dt;
     if (BLOCK[stars] && blockT <= 0) { blockT = 3; if (blocks.length < BLOCK[stars]) { callBlock(); if (blocks.length) blockT = 14; } }
     if (stepN % 15 === 0) listUnits();
   }
 
+  // Marked cars on the move ahead of the player.
+  function inFront() {
+    const v = P.vehicle, fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
+    let n = 0;
+    for (const c of cars) if (c.type === 'police' && c.agent && (c.veh.pos.x - P.pos.x) * fx + (c.veh.pos.z - P.pos.z) * fz > 6) n++;
+    return n;
+  }
   function listUnits() {
     units.length = 0;
     for (const c of cars) units.push({ kind: 'car', vehicle: c.veh, pos: c.veh.pos, driving: !!c.agent });

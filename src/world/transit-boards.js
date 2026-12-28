@@ -28,7 +28,7 @@ export function createBoards(G, stations, windows) {
     const m = new THREE.Mesh(mesh(list), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); m.name = `station-boards-${s.id}`; m.visible = false; G.scene.add(m);
     sets.push({ s, x, tex, m, line: r.id, last: '' });
   }
-  const DEST = (q) => (q.train.line === 'central' ? 'MASJID' : q.north ? 'CHARNI ROAD' : 'CHURCHGATE');
+  const DEST = (q) => (q.train.line === 'central' ? ['MASJID', 'BYCULLA', 'DADAR', 'KURLA', 'THANE', 'SANDHURST RD'][(q.platform - 1) % 6] : q.north ? 'CHARNI ROAD' : 'CHURCHGATE');
   function paint(q) {
     const rows = (G.trains?.due?.(q.s.id) || []).filter((d) => d.leaves > 1).slice(0, 4).map((d) => [d.platform, DEST(d), d.wait < 1 ? 'NOW' : d.wait < 60 ? `${Math.ceil(d.wait / 10) * 10} s` : `${Math.ceil(d.wait / 60)} min`]), key = JSON.stringify(rows);
     if (key === q.last) return; q.last = key; const x = q.x;

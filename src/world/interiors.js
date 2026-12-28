@@ -106,7 +106,7 @@ export function createInteriors(G, nearGeo) {
     if (!W.interiors) return;
     if (start && P.mode === 'foot') { const id = start; start = null; go(id, true); }
     if (!plan && cur && P.pos.x < OFF) { const i = leave(); G.events.emit('interior:exit', { id: i.id, name: i.name }); } // moved out by a mission, a hospital or a load
-    else if (!plan && !cur && P.mode === 'foot' && P.pos.x > OFF) { const r = ROOMS[Math.round((P.pos.x - FAR) / GAP)], l = api.list.find((q) => q.id === r?.id); if (l && !go(l.id, true)) G.playerSys?.teleport?.(l.door.x, l.door.z, l.door.heading); } // a save made indoors
+    else if (!plan && !cur && P.mode === 'foot' && P.pos.x > OFF && Math.abs(P.pos.z) < 600) { /* the rooms stand in a row near z = 0; far-off test pads are not indoors */ const r = ROOMS[Math.round((P.pos.x - FAR) / GAP)], l = api.list.find((q) => q.id === r?.id); if (l && !go(l.id, true)) G.playerSys?.teleport?.(l.door.x, l.door.z, l.door.heading); } // a save made indoors
     if (plan) {
       P.vel.set(0, 0, 0);
       if (!plan.done) { fade = Math.min(1, fade + dt / 0.28); if (fade >= 1) swap(); } else if ((wait -= dt) <= 0) { fade = Math.max(0, fade - dt / 0.4); if (fade <= 0) plan = null; }

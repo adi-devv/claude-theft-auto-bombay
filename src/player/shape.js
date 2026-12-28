@@ -70,9 +70,10 @@ const HEAD = [[B.head, 1]];
 // ---------- head ----------
 const HC = [0, 1.63, -0.004], grids = new Map();
 function headGrid(f, low) {
-  const key = f + (low === 2 ? 'm' : low ? 'l' : ''); if (grids.has(key)) return grids.get(key);
-  const cols = low === 2 ? 28 : low ? 9 : 92, th = [], span = (a, z, n) => { for (let i = 0; i < n; i++) th.push(a + ((z - a) * i) / n); };
-  if (low === 2) { span(0, 1.1, 6); span(1.1, 2.45, 13); span(2.45, PI, 2); th.push(PI); }
+  const key = f + (low === 3 ? 'c' : low === 2 ? 'm' : low ? 'l' : ''); if (grids.has(key)) return grids.get(key);
+  const cols = low === 3 ? 48 : low === 2 ? 28 : low ? 9 : 92, th = [], span = (a, z, n) => { for (let i = 0; i < n; i++) th.push(a + ((z - a) * i) / n); };
+  if (low === 3) { span(0, 0.45, 2); span(0.45, 1.2, 5); span(1.2, 2.35, 25); span(2.35, 2.72, 3); span(2.72, PI, 1); th.push(PI); } // talking distance: every feature, half the grid
+  else if (low === 2) { span(0, 1.1, 6); span(1.1, 2.45, 13); span(2.45, PI, 2); th.push(PI); }
   else if (low) for (let i = 0; i <= 7; i++) th.push((i / 7) * PI);
   else { span(0, 0.45, 4); span(0.45, 1.2, 10); span(1.2, 2.35, 46); span(2.35, 2.72, 6); span(2.72, PI, 2); th.push(PI); }
   const g = { cols, dir: [], r: [], phi: [], n: [] }, sdf = (x, y, z) => headSDF(x, y, z, f), e = low === true ? 0.004 : 0.0016;
@@ -113,10 +114,10 @@ function ear(b, s, low) {
   b.sheet(rows);
 }
 function head(b, o, low) {
-  const f = o.female ? 1 : 0, G = headGrid(f, low), st = o.hair, n = low ? 8 : 20, far = low === true;
+  const f = o.female ? 1 : 0, G = headGrid(f, low), st = o.hair, n = low ? 8 : 20, far = low === true, close = low === 3; if (close) low = false;
   b.use('skin').loft([{ x: 0, y: 1.43, z: 0.02, rx: 0.07, rz: 0.062, w: mix(B.chest, B.neck, 0.3) }, { x: 0, y: 1.475, z: 0.016, rx: 0.056 - f * 0.007, rz: 0.055 - f * 0.006, w: mix(B.chest, B.neck, 0.7) }, { x: 0, y: 1.515, z: 0.01, rx: 0.053 - f * 0.008, rz: 0.054 - f * 0.007, w: [[B.neck, 1]] }, { x: 0, y: 1.555, z: 0.008, rx: 0.053 - f * 0.007, rz: 0.057 - f * 0.005, w: mix(B.neck, B.head, 0.6) }, { x: 0, y: 1.6, z: 0.012, rx: 0.054, rz: 0.062, w: HEAD }], n, { capA: false, capB: false });
-  if (!far) for (const s of [1, -1]) ear(b.use('skin'), s, low);
-  if (!low) for (const s of [1, -1]) b.use('eye').ball(s * 0.031, 1.6395, -0.0706, 0.0156, 0.0134, 0.0127, HEAD, 18, 12); // seen through the lids (detail.js)
+  if (!far) for (const s of [1, -1]) ear(b.use('skin'), s, low || close);
+  if (!low) for (const s of [1, -1]) b.use('eye').ball(s * 0.031, 1.6395, -0.0706, 0.0156, 0.0134, 0.0127, HEAD, close ? 10 : 18, close ? 7 : 12); // seen through the lids (detail.js)
   const rec = RECEDE(o), line = (p) => hairline(p, f, rec);
   const cover = [], K = { short: [0.012, 0.005], quiff: [0.017, 0.0045], crop: [0.0065, 0.0035], wavy: [0.019, 0.011], bun: [0.009, 0.008], long: [0.013, 0.012], braid: [0.01, 0.009] }[st];
   const lap = far ? 0 : 0.014; // the near builds run on past the hairline; the shader feathers them
@@ -293,10 +294,10 @@ const OUT = {
 export const OUTFITS = Object.keys(OUT);
 export const outfitInfo = (name) => OUT[name] || OUT.shirt;
 
-// `low`: false for close up, 2 for the middle distance, true for the instanced crowd.
+// `low`: false for close up, 3 for talking distance (the full face on the middle body), 2 for the middle distance, true for the instanced crowd.
 export function outfitData(name, low = false) {
-  const o = typeof name === 'string' ? outfitInfo(name) : name, b = new SkinBuilder(), n = low === 2 ? 16 : low ? 9 : 28;
-  head(b, o, low); torso(b, o, low);
+  const o = typeof name === 'string' ? outfitInfo(name) : name, b = new SkinBuilder(), n = low === 2 || low === 3 ? 16 : low ? 9 : 28;
+  head(b, o, low); if (low === 3) low = 2; torso(b, o, low);
   for (const s of [1, -1]) { arm(b, s, o, low); leg(b, s, o, low); }
   const cw = [[B.chest, 1]], fz = (x, y, e) => clothZ(o, x, y, false) - e + 0.009, bz = (x, y, e) => clothZ(o, x, y, true) + e - 0.009;
   if (o.kurta && low === true) skirt(b, 'top', [[0.935, 0.176, 0.128, 0.01], [0.9, 0.183, 0.135, 0.01], [0.8, 0.195, 0.144, 0.01], [0.7, 0.204, 0.15, 0.01], [0.6, 0.212, 0.156, 0.01], [0.55, 0.214, 0.158, 0.01]], n);

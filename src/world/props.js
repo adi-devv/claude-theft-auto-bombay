@@ -68,9 +68,14 @@ const M = {
 // aMat of leaves: sway, 1 = leaf, 1 = never fade edge-on, metres the shadow lookup is pushed outwards.
 function tree(R, h, spread, cards, dark, far = false) {
   const g = new PG(true); g.mat('#8a745c', 0.9); g.s.m = [0, 0, 0, 0]; const th = h * 0.40;
-  g.tube([0, 0, 0], [0.12, th * 0.6, 0.05], 0.34, 0.24, far ? 5 : 8).tube([0.12, th * 0.6, 0.05], [0, th, 0], 0.24, 0.2, far ? 5 : 7);
-  const lobes = [], r0 = spread * 0.40; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + R.range(-0.3, 0.3), l = spread * R.range(0.50, 0.68), t = [Math.sin(a) * l, th + h * R.range(0.17, 0.32), Math.cos(a) * l]; g.tube([0, th * 0.92, 0], t, 0.14, 0.05, far ? 3 : 5); lobes.push([...t, r0 * R.range(0.85, 1.1)]); }
-  lobes.push([R.range(-0.3, 0.3), h * 0.78, R.range(-0.3, 0.3), r0 * 1.15], [spread * 0.2, h * 0.66, -spread * 0.15, r0 * 1.1]);
+  // Root flare, then a trunk that thins as each bough leaves it.
+  const s5 = far ? 4 : 8, B = R.range(-0.16, 0.16), T = [[0, 0, 0, 0.52], [0.03, 0.45, 0.01, 0.33], [0.12 + B, th * 0.55, 0.05, 0.26], [0.02, th * 0.9, -0.03, 0.2], [0.06, th * 1.25, 0.04, 0.1]];
+  for (let i = 0; i < 4; i++) if (!far || i) g.tube(T[i], T[i + 1], T[i][3], T[i + 1][3], s5);
+  const lobes = [], r0 = spread * 0.40; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + R.range(-0.3, 0.3), l = spread * R.range(0.50, 0.68), t = [Math.sin(a) * l, th + h * R.range(0.10, 0.34), Math.cos(a) * l], y = th * R.range(0.72, 1.05), k = R.range(0.42, 0.6), el = [t[0] * k + R.range(-0.2, 0.2), y + (t[1] - y) * k * 0.62, t[2] * k + R.range(-0.2, 0.2)], fk = R.range(0.5, 0.9) * R.sign(), up2 = [t[0] * 0.78 + Math.cos(a) * fk, t[1] + h * R.range(0.04, 0.12), t[2] * 0.78 - Math.sin(a) * fk];
+    // A bough bends at an elbow and forks; the crown sits in uneven masses at its ends.
+    if (far) g.tube([0.05, y, 0], t, 0.13, 0.05, 3); else g.tube([0.05, y, 0], el, 0.15, 0.095, 6).tube(el, t, 0.095, 0.035, 5).tube(el, up2, 0.075, 0.03, 4);
+    lobes.push([...t, r0 * R.range(0.68, 1.16)]); }
+  lobes.push([R.range(-0.5, 0.5), h * R.range(0.76, 0.84), R.range(-0.5, 0.5), r0 * 0.98], [spread * 0.24, h * 0.66, -spread * 0.2, r0 * 1.05], [-spread * 0.26, h * 0.7, spread * 0.18, r0 * 0.82]);
   const FL = 0.74, mid = th + h * 0.22, up = (y) => Math.min(1, Math.max(0, (y - th) / (h * 0.52)));
   const put = (L, d, k) => [L[0] + d[0] * L[3] * k, L[1] + d[1] * L[3] * k * FL, L[2] + d[2] * L[3] * k];
   const nrm = (p, d) => { const c = [p[0], (p[1] - mid) * 1.3, p[2]], l = Math.hypot(...c) || 1; return [d[0] * 0.75 + (c[0] / l) * 0.5, d[1] * 0.75 + (c[1] / l) * 0.5 + 0.18, d[2] * 0.75 + (c[2] / l) * 0.5]; };

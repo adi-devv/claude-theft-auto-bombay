@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Instances, headingTo, wrap, TAU, clamp } from './util.js';
 import { outfitGeometry, B, SLOT } from '../player/body.js';
+import { createStandIns } from '../player/standins.js';
 import { SKIN, HAIR, TOPS as TOP_HEX, BOTTOMS as BOTTOM_HEX, SAREE as SAREE_HEX, BUILD, lin, traitsOf } from '../player/looks.js';
 
 // Limbs: 1/2 legs (right, left), 3/4 arms (right, left), 5 hanging garment. aBend holds how far
@@ -75,7 +76,7 @@ export const POSE = { stand: 0, sit: 1, aim: 2, cower: 3, handsUp: 4, talk: 5 };
 
 export class Crowd {
   constructor(G, cap) {
-    this.G = G;
+    this.G = G; this.near = createStandIns(G);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
     mat.name = 'crowd';
     mat.onBeforeCompile = (sh) => {
@@ -101,7 +102,7 @@ void limb(inout vec3 p, inout vec3 n) {
   } else if (l > 2.5) {
     up = 0.03 + sty.w + amp * 0.75 * sty.y * st; lo = 0.1 + sty.z + amp * 0.3 + 0.2 * amp * st;
     if (sit) { up = 0.42; lo = 0.85; } if (pose == 2.0) { up = 1.45; lo = 0.15; } if (pose == 3.0) { up = 2.3; lo = 1.8; } if (pose == 4.0) { up = 2.75; lo = 0.55; } if (pose == 5.0 && l == 3.0) { up = 0.5 + 0.2 * st; lo = 1.3 + 0.3 * st; }
-    if (pose == 0.0) p.x -= sign(p.x) * max(0.0, 1.425 - p.y) * aBend.x * (woman || kurta || gt == 2.0 ? 0.03 : 0.065); // hanging arms come in to the hips
+    if (pose == 0.0) p.x -= sign(p.x) * max(0.0, 1.425 - p.y) * aBend.x * (woman || kurta || gt == 2.0 ? 0.05 : 0.1); // hanging arms come in to the hips
     turn(p, n, 1.14, 0.015, lo * aBend.y); turn(p, n, 1.425, 0.01, up * aBend.x);
   }
   if (pose == 0.0) { float upb = max(0.0, p.y - 1.0); p.z -= upb * sty.w * 1.1; p.x += upb * 0.03 * amt * cos(ph) * (gt == 2.0 ? 2.0 : 1.0); }
@@ -144,8 +145,10 @@ vColor.rgb = aTint > 4.5 ? instanceColor.rgb * 0.8 : aTint > 3.5 ? aCol4 : aTint
     geo.setAttribute('aCol2', t.col2);
     return t;
   }
-  begin() { for (const t of this.tiers) t.set.begin(); const c = this.G.camera; this.zoom = Math.tan((c?.fov || 55) * 0.00873) * 1.92; }
-  add(x, y, z, heading, scale, look, phase, amp, pose, lie = 0) {
+  begin() { this.near.begin(); for (const t of this.tiers) t.set.begin(); const c = this.G.camera; this.zoom = Math.tan((c?.fov || 55) * 0.00873) * 1.92; const m = c?.matrixWorld.elements; this.fx = m ? -m[8] : 0; this.fz = m ? -m[10] : 0; this.wide = c ? 1.25 * Math.hypot(1, this.zoom / 1.92, this.zoom / 1.92 * (c.aspect || 1.78)) : 0; }
+  add(x, y, z, heading, scale, look, phase, amp, pose, lie = 0, own = false) { // `own`: the caller gives this one a full character itself (peds.js)
+    if (!own && this.near.take(x, y, z, heading, scale, look, pose)) return;
+    const c0 = this.G.camera?.position; if (c0 && this.fx * this.fx + this.fz * this.fz > 0.5) { const dx = x - c0.x, dz = z - c0.z; if ((dx * this.fx + dz * this.fz + 3) * this.wide < Math.hypot(dx, dz) * Math.hypot(this.fx, this.fz)) return; } // outside the picture (they cast no shadow)
     const who = traitsOf(look), gait = look.uniform ? 0 : who.gait, bd = BUILD[gait], wd = scale * bd.w, e = this.G.camera?.position, d = e ? Math.hypot(x - e.x, y - e.y, z - e.z) * this.zoom : 0, q = this.tiers[d < 28 ? 0 : d < 70 ? 1 : 2], i = q.set.add(x, y + (lie ? 0.16 : 0), z, heading, wd, scale * bd.h, wd, lie, 0);
     if (i < 0) return;
     const kurta = who.kurta && !look.skirt && !look.female && !look.uniform; // the same choices characters.js makes
@@ -156,7 +159,7 @@ vColor.rgb = aTint > 4.5 ? instanceColor.rgb * 0.8 : aTint > 3.5 ? aCol4 : aTint
     q.skin.array.set(sk, i * 3); q.hair.array.set(hr, i * 3);
     c[i * 3] = b[0]; c[i * 3 + 1] = b[1]; c[i * 3 + 2] = b[2];
   }
-  end() { for (const t of this.tiers) { t.set.end(); if (t.set.n) t.anim.needsUpdate = t.col2.needsUpdate = t.skin.needsUpdate = t.hair.needsUpdate = true; } }
+  end() { this.near.end(); for (const t of this.tiers) { t.set.end(); if (t.set.n) t.anim.needsUpdate = t.col2.needsUpdate = t.skin.needsUpdate = t.hair.needsUpdate = true; } }
   get triangles() { return this.tiers.reduce((s, t) => s + (t.set.n * t.set.mesh.geometry.index.count) / 3, 0); }
 }
 

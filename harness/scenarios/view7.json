@@ -1,0 +1,664 @@
+{
+ "suite": "view7",
+ "scenarios": [
+  {
+   "name": "cam7-wall",
+   "about": "Back to the Churchgate station wall.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 16,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "eval": "(async () => {\n  const T = window.THREE = await import('three'), G = window.G = __game.G, P = window.P = G.player, V = window.V = {};\n  const W = 192, H = 108, buf = new Uint8Array(W * H * 4), big = new Uint8Array(W * H * 4);\n  // What the picture itself shows: the scene drawn as depth, with and without everything but the player.\n  const depth = (cam, keep, out) => {\n    const r = G.render.renderer, S = G.scene, m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, blending: T.NoBlending }), rt = new T.WebGLRenderTarget(W, H), hid = [];\n    for (const o of S.children) if (keep && o !== keep && o.visible) { hid.push(o); }\n    if (!keep) S.traverseVisible((o) => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && (!o.isMesh || [].concat(o.material)[0].transparent || [].concat(o.material)[0].depthWrite === false)) hid.push(o); });\n    for (const o of hid) o.visible = false;\n    const was = [r.getRenderTarget(), r.getClearColor(new T.Color()), r.getClearAlpha(), S.background, S.overrideMaterial, r.shadowMap.autoUpdate];\n    S.background = null; S.overrideMaterial = m; r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(S, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, out);\n    [r.shadowMap.autoUpdate, S.overrideMaterial, S.background] = [was[5], was[4], was[3]]; r.setRenderTarget(was[0]); r.setClearColor(was[1], was[2]); for (const o of hid) o.visible = true; m.dispose(); rt.dispose();\n  };\n  const val = (b, i) => ((b[i * 4] + b[i * 4 + 1] / 256 + b[i * 4 + 2] / 65536) / 256);\n  V.look = () => {\n    const cam = G.camera, v = P.vehicle, me = P.character.root, n = cam.near, f = cam.far, rev = G.render.renderer.capabilities.reversedDepthBuffer;\n    const zOf = (b, i) => { if (b[i * 4] === 255 && b[i * 4 + 1] === 255 && b[i * 4 + 2] === 255) return 1e9; const d = val(b, i); return rev ? (n * f) / (d * (f - n) + n) : (n * f) / (f - d * (f - n)); };\n    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, tan = Math.tan((cam.fov * Math.PI) / 360), o = cam.position;\n    const ray = (x, y, k) => { const sx = ((x + 0.5) / W * 2 - 1) * tan * cam.aspect * k, sy = ((y + 0.5) / H * 2 - 1) * tan * k; return [e[0] * sx + e[4] * sy - e[8], e[1] * sx + e[5] * sy - e[9], e[2] * sx + e[6] * sy - e[10]]; };\n    // A vehicle is its box: where each line of sight first meets it.\n    const hull = (d) => { const c = Math.cos(v.heading), s = Math.sin(v.heading), px = o.x - v.pos.x, pz = o.z - v.pos.z; let t0 = 0, t1 = 1e9; for (const [p, q, lo, hi] of [[px * c + pz * s, d[0] * c + d[2] * s, -v.hx, v.hx], [-px * s + pz * c, -d[0] * s + d[2] * c, -v.hz, v.hz], [o.y - v.pos.y, d[1], 0.15, v.spec.height * 0.92]]) { const a = (lo - p) / q, b = (hi - p) / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } return t0 < t1 ? t0 : 1e9; };\n    const wide = cam.clone(); wide.setViewOffset(W, H, -W / 2, -H / 2, W * 2, H * 2); wide.updateMatrixWorld(); if (!v) depth(wide, me, big);\n    let all = 0, cen = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((v ? hull(ray(x, y, 2)) : zOf(big, y * W + x)) < 1e8) { all++; if (x >= W / 4 && x < W * 0.75 && y >= H / 4 && y < H * 0.75) cen++; }\n    if (!v) depth(cam, me, big); depth(cam, null, buf);\n    let own = 0, seen = 0, lens = 0, mid = 0; const pd = Math.hypot(P.pos.x - o.x, P.pos.y + 1.1 - o.y, P.pos.z - o.z);\n    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {\n      const i = y * W + x, d = ray(x, y, 1), za = v ? hull(d) : zOf(big, i), zb = zOf(buf, i);\n      if (za < 1e8) { own++; if (zb > za - (v ? 0.35 : 0.12) - za * 0.01) seen++; continue; }\n      if (zb > 1e8 || o.y + d[1] * zb < P.pos.y + 0.35) continue; if (zb < 0.75) lens++; if (zb < pd - 0.5) mid++;\n    }\n    // The line from the lens to the chest: is anything drawn on it nearer than the chest?\n    const q = new T.Vector3(P.pos.x, P.pos.y + (v ? v.spec.height * 0.7 : P.sitting ? 0.75 : 1.2), P.pos.z).applyMatrix4(cam.matrixWorldInverse), cz = -q.z; q.applyMatrix4(cam.projectionMatrix); let chest = false;\n    if (cz > 0 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) { const px = Math.floor((q.x * 0.5 + 0.5) * W), py = Math.floor((q.y * 0.5 + 0.5) * H); chest = zOf(buf, py * W + px) > cz - (v ? v.hz + 0.4 : 0.35); }\n    return { chest, vis: +(own ? seen / own : 0).toFixed(2), on: +(all ? cen / all : 0).toFixed(2), size: +(own / W / H).toFixed(3), lens: +(lens / W / H).toFixed(3), mid: +(mid / W / H).toFixed(3), d: +pd.toFixed(2), shown: v ? true : me.visible };\n  };\n  // Once round in twelve turns, letting the camera settle at each.\n  V.round = (n = 12, shots) => {\n    const o = []; for (let i = 0; i < n; i++) { G.input.injectLook((Math.PI * 2 / n) / 0.0023, 0); __game.step(45); o.push(V.look()); }\n    const m = (k, f) => f(...o.map((q) => q[k]));\n    return (V.r = { vis: m('vis', Math.min), on: m('on', Math.min), lens: m('lens', Math.max), mid: m('mid', Math.max), size: m('size', Math.max), d: m('d', Math.min), shown: o.every((q) => q.shown), chest: o.filter((q) => q.chest).length, n, bad: o.map((q, i) => [i, q]).filter(([, q]) => q.vis < 0.9 || q.on < 0.9 || q.lens > 0.1 || q.size > 0.3).map(([i, q]) => `${i}:v${q.vis} o${q.on} l${q.lens} s${q.size} d${q.d}`) });\n  };\n  V.ready = true;\n})(); 1\n"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "window.tp = (x, z, h) => { __game.debug.teleport(x, z, h); return 0; };\nwindow.lane = (skip = 0, lo = 1.7, hi = 3) => { const C = G.world.colliders, wall = (q) => q.y1 > 4 && q.hx > 2 && !C.gone; for (const c of [...C.shapes]) if (c.type === 'box' && /building|landmark/.test(c.tag) && c.y1 > 6 && c.hz > 4) for (const e of [1, -1]) { const nx = c.cos * e, nz = c.sin * e, h = C.raycast(c.x + nx * (c.hx + 0.05), 1.5, c.z + nz * (c.hx + 0.05), nx, 0, nz, 6, wall); if (!h || h.dist < lo || h.dist > hi) continue; const X = c.x + nx * (c.hx + h.dist / 2), Z = c.z + nz * (c.hx + h.dist / 2), ax = -c.sin, az = c.cos; if (C.blocked(X, Z, 0.4) || C.raycast(X, 1, Z, ax, 0, az, 4) || C.raycast(X, 1, Z, -ax, 0, -az, 4)) continue; if (skip-- > 0) continue; tp(X, Z, Math.atan2(ax, -az) * 57.2958); return h.dist.toFixed(2); } };\nwindow.under = () => { const x = (G.world.interiors.inside.bounds.minX + G.world.interiors.inside.bounds.maxX) / 2; let k = 0; while (!(G.metro.state.phase === 'open' && G.metro.state.open > 0.95) && k++ < 3000) __game.step(6); tp(x + 2.375, -6.7, 0); k = 0; while (G.metro.state.phase !== 'run' && k++ < 900) __game.step(6); return [G.metro.state.phase, P.mode]; };\nwindow.ride = () => { const T = G.trains; let n = 0; __game.step(5); while (!T.list.some((t) => t.line === 'western' && t.dwell > 8 && t.doorsOpen) && n++ < 400) __game.step(30); const t = T.list.find((t) => t.line === 'western' && t.doorsOpen && t.dwell > 5), q = T.nearestBoardable(P.pos.x, P.pos.z, 9999); return [!!t, T.board(t), !!q]; };\n1"
+    },
+    {
+     "eval": "__game.step(20);1"
+    },
+    {
+     "eval": "tp(-291,-140,0)",
+     "as": "at"
+    },
+    {
+     "eval": "__game.step(90);1"
+    },
+    {
+     "shot": "behind",
+     "settle": 0
+    },
+    {
+     "eval": "V.round()",
+     "as": "round"
+    },
+    {
+     "assert": "V.r.shown && V.r.chest >= V.r.n - 0",
+     "msg": "nothing drawn between the lens and the chest at any turn"
+    },
+    {
+     "assert": "V.r.on >= 0.85",
+     "msg": "at least 0.85 of the figure inside the frame at every turn"
+    },
+    {
+     "assert": "V.r.vis >= 0.85",
+     "msg": "at least 0.85 of it unhidden at every turn"
+    },
+    {
+     "assert": "V.r.lens <= 0.2 && V.r.size <= 0.25",
+     "msg": "no surface against the lens, and the figure never fills the frame"
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-4",
+     "settle": 0
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-8",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "cam7-lane",
+   "about": "In a lane 1.8 m wide between two buildings.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 16,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "eval": "(async () => {\n  const T = window.THREE = await import('three'), G = window.G = __game.G, P = window.P = G.player, V = window.V = {};\n  const W = 192, H = 108, buf = new Uint8Array(W * H * 4), big = new Uint8Array(W * H * 4);\n  // What the picture itself shows: the scene drawn as depth, with and without everything but the player.\n  const depth = (cam, keep, out) => {\n    const r = G.render.renderer, S = G.scene, m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, blending: T.NoBlending }), rt = new T.WebGLRenderTarget(W, H), hid = [];\n    for (const o of S.children) if (keep && o !== keep && o.visible) { hid.push(o); }\n    if (!keep) S.traverseVisible((o) => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && (!o.isMesh || [].concat(o.material)[0].transparent || [].concat(o.material)[0].depthWrite === false)) hid.push(o); });\n    for (const o of hid) o.visible = false;\n    const was = [r.getRenderTarget(), r.getClearColor(new T.Color()), r.getClearAlpha(), S.background, S.overrideMaterial, r.shadowMap.autoUpdate];\n    S.background = null; S.overrideMaterial = m; r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(S, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, out);\n    [r.shadowMap.autoUpdate, S.overrideMaterial, S.background] = [was[5], was[4], was[3]]; r.setRenderTarget(was[0]); r.setClearColor(was[1], was[2]); for (const o of hid) o.visible = true; m.dispose(); rt.dispose();\n  };\n  const val = (b, i) => ((b[i * 4] + b[i * 4 + 1] / 256 + b[i * 4 + 2] / 65536) / 256);\n  V.look = () => {\n    const cam = G.camera, v = P.vehicle, me = P.character.root, n = cam.near, f = cam.far, rev = G.render.renderer.capabilities.reversedDepthBuffer;\n    const zOf = (b, i) => { if (b[i * 4] === 255 && b[i * 4 + 1] === 255 && b[i * 4 + 2] === 255) return 1e9; const d = val(b, i); return rev ? (n * f) / (d * (f - n) + n) : (n * f) / (f - d * (f - n)); };\n    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, tan = Math.tan((cam.fov * Math.PI) / 360), o = cam.position;\n    const ray = (x, y, k) => { const sx = ((x + 0.5) / W * 2 - 1) * tan * cam.aspect * k, sy = ((y + 0.5) / H * 2 - 1) * tan * k; return [e[0] * sx + e[4] * sy - e[8], e[1] * sx + e[5] * sy - e[9], e[2] * sx + e[6] * sy - e[10]]; };\n    // A vehicle is its box: where each line of sight first meets it.\n    const hull = (d) => { const c = Math.cos(v.heading), s = Math.sin(v.heading), px = o.x - v.pos.x, pz = o.z - v.pos.z; let t0 = 0, t1 = 1e9; for (const [p, q, lo, hi] of [[px * c + pz * s, d[0] * c + d[2] * s, -v.hx, v.hx], [-px * s + pz * c, -d[0] * s + d[2] * c, -v.hz, v.hz], [o.y - v.pos.y, d[1], 0.15, v.spec.height * 0.92]]) { const a = (lo - p) / q, b = (hi - p) / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } return t0 < t1 ? t0 : 1e9; };\n    const wide = cam.clone(); wide.setViewOffset(W, H, -W / 2, -H / 2, W * 2, H * 2); wide.updateMatrixWorld(); if (!v) depth(wide, me, big);\n    let all = 0, cen = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((v ? hull(ray(x, y, 2)) : zOf(big, y * W + x)) < 1e8) { all++; if (x >= W / 4 && x < W * 0.75 && y >= H / 4 && y < H * 0.75) cen++; }\n    if (!v) depth(cam, me, big); depth(cam, null, buf);\n    let own = 0, seen = 0, lens = 0, mid = 0; const pd = Math.hypot(P.pos.x - o.x, P.pos.y + 1.1 - o.y, P.pos.z - o.z);\n    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {\n      const i = y * W + x, d = ray(x, y, 1), za = v ? hull(d) : zOf(big, i), zb = zOf(buf, i);\n      if (za < 1e8) { own++; if (zb > za - (v ? 0.35 : 0.12) - za * 0.01) seen++; continue; }\n      if (zb > 1e8 || o.y + d[1] * zb < P.pos.y + 0.35) continue; if (zb < 0.75) lens++; if (zb < pd - 0.5) mid++;\n    }\n    // The line from the lens to the chest: is anything drawn on it nearer than the chest?\n    const q = new T.Vector3(P.pos.x, P.pos.y + (v ? v.spec.height * 0.7 : P.sitting ? 0.75 : 1.2), P.pos.z).applyMatrix4(cam.matrixWorldInverse), cz = -q.z; q.applyMatrix4(cam.projectionMatrix); let chest = false;\n    if (cz > 0 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) { const px = Math.floor((q.x * 0.5 + 0.5) * W), py = Math.floor((q.y * 0.5 + 0.5) * H); chest = zOf(buf, py * W + px) > cz - (v ? v.hz + 0.4 : 0.35); }\n    return { chest, vis: +(own ? seen / own : 0).toFixed(2), on: +(all ? cen / all : 0).toFixed(2), size: +(own / W / H).toFixed(3), lens: +(lens / W / H).toFixed(3), mid: +(mid / W / H).toFixed(3), d: +pd.toFixed(2), shown: v ? true : me.visible };\n  };\n  // Once round in twelve turns, letting the camera settle at each.\n  V.round = (n = 12, shots) => {\n    const o = []; for (let i = 0; i < n; i++) { G.input.injectLook((Math.PI * 2 / n) / 0.0023, 0); __game.step(45); o.push(V.look()); }\n    const m = (k, f) => f(...o.map((q) => q[k]));\n    return (V.r = { vis: m('vis', Math.min), on: m('on', Math.min), lens: m('lens', Math.max), mid: m('mid', Math.max), size: m('size', Math.max), d: m('d', Math.min), shown: o.every((q) => q.shown), chest: o.filter((q) => q.chest).length, n, bad: o.map((q, i) => [i, q]).filter(([, q]) => q.vis < 0.9 || q.on < 0.9 || q.lens > 0.1 || q.size > 0.3).map(([i, q]) => `${i}:v${q.vis} o${q.on} l${q.lens} s${q.size} d${q.d}`) });\n  };\n  V.ready = true;\n})(); 1\n"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "window.tp = (x, z, h) => { __game.debug.teleport(x, z, h); return 0; };\nwindow.lane = (skip = 0, lo = 1.7, hi = 3) => { const C = G.world.colliders, wall = (q) => q.y1 > 4 && q.hx > 2 && !C.gone; for (const c of [...C.shapes]) if (c.type === 'box' && /building|landmark/.test(c.tag) && c.y1 > 6 && c.hz > 4) for (const e of [1, -1]) { const nx = c.cos * e, nz = c.sin * e, h = C.raycast(c.x + nx * (c.hx + 0.05), 1.5, c.z + nz * (c.hx + 0.05), nx, 0, nz, 6, wall); if (!h || h.dist < lo || h.dist > hi) continue; const X = c.x + nx * (c.hx + h.dist / 2), Z = c.z + nz * (c.hx + h.dist / 2), ax = -c.sin, az = c.cos; if (C.blocked(X, Z, 0.4) || C.raycast(X, 1, Z, ax, 0, az, 4) || C.raycast(X, 1, Z, -ax, 0, -az, 4)) continue; if (skip-- > 0) continue; tp(X, Z, Math.atan2(ax, -az) * 57.2958); return h.dist.toFixed(2); } };\nwindow.under = () => { const x = (G.world.interiors.inside.bounds.minX + G.world.interiors.inside.bounds.maxX) / 2; let k = 0; while (!(G.metro.state.phase === 'open' && G.metro.state.open > 0.95) && k++ < 3000) __game.step(6); tp(x + 2.375, -6.7, 0); k = 0; while (G.metro.state.phase !== 'run' && k++ < 900) __game.step(6); return [G.metro.state.phase, P.mode]; };\nwindow.ride = () => { const T = G.trains; let n = 0; __game.step(5); while (!T.list.some((t) => t.line === 'western' && t.dwell > 8 && t.doorsOpen) && n++ < 400) __game.step(30); const t = T.list.find((t) => t.line === 'western' && t.doorsOpen && t.dwell > 5), q = T.nearestBoardable(P.pos.x, P.pos.z, 9999); return [!!t, T.board(t), !!q]; };\n1"
+    },
+    {
+     "eval": "__game.step(20);1"
+    },
+    {
+     "eval": "lane(0)",
+     "as": "at"
+    },
+    {
+     "eval": "__game.step(90);1"
+    },
+    {
+     "shot": "behind",
+     "settle": 0
+    },
+    {
+     "eval": "V.round()",
+     "as": "round"
+    },
+    {
+     "assert": "V.r.shown && V.r.chest >= V.r.n - 0",
+     "msg": "nothing drawn between the lens and the chest at any turn"
+    },
+    {
+     "assert": "V.r.on >= 0.85",
+     "msg": "at least 0.85 of the figure inside the frame at every turn"
+    },
+    {
+     "assert": "V.r.vis >= 0.85",
+     "msg": "at least 0.85 of it unhidden at every turn"
+    },
+    {
+     "assert": "V.r.lens <= 0.2 && V.r.size <= 0.25",
+     "msg": "no surface against the lens, and the figure never fills the frame"
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-4",
+     "settle": 0
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-8",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "cam7-cafe",
+   "about": "Behind the cashier in the café.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 16,
+    "freeze": 1,
+    "inside": "cafe"
+   },
+   "steps": [
+    {
+     "eval": "(async () => {\n  const T = window.THREE = await import('three'), G = window.G = __game.G, P = window.P = G.player, V = window.V = {};\n  const W = 192, H = 108, buf = new Uint8Array(W * H * 4), big = new Uint8Array(W * H * 4);\n  // What the picture itself shows: the scene drawn as depth, with and without everything but the player.\n  const depth = (cam, keep, out) => {\n    const r = G.render.renderer, S = G.scene, m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, blending: T.NoBlending }), rt = new T.WebGLRenderTarget(W, H), hid = [];\n    for (const o of S.children) if (keep && o !== keep && o.visible) { hid.push(o); }\n    if (!keep) S.traverseVisible((o) => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && (!o.isMesh || [].concat(o.material)[0].transparent || [].concat(o.material)[0].depthWrite === false)) hid.push(o); });\n    for (const o of hid) o.visible = false;\n    const was = [r.getRenderTarget(), r.getClearColor(new T.Color()), r.getClearAlpha(), S.background, S.overrideMaterial, r.shadowMap.autoUpdate];\n    S.background = null; S.overrideMaterial = m; r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(S, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, out);\n    [r.shadowMap.autoUpdate, S.overrideMaterial, S.background] = [was[5], was[4], was[3]]; r.setRenderTarget(was[0]); r.setClearColor(was[1], was[2]); for (const o of hid) o.visible = true; m.dispose(); rt.dispose();\n  };\n  const val = (b, i) => ((b[i * 4] + b[i * 4 + 1] / 256 + b[i * 4 + 2] / 65536) / 256);\n  V.look = () => {\n    const cam = G.camera, v = P.vehicle, me = P.character.root, n = cam.near, f = cam.far, rev = G.render.renderer.capabilities.reversedDepthBuffer;\n    const zOf = (b, i) => { if (b[i * 4] === 255 && b[i * 4 + 1] === 255 && b[i * 4 + 2] === 255) return 1e9; const d = val(b, i); return rev ? (n * f) / (d * (f - n) + n) : (n * f) / (f - d * (f - n)); };\n    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, tan = Math.tan((cam.fov * Math.PI) / 360), o = cam.position;\n    const ray = (x, y, k) => { const sx = ((x + 0.5) / W * 2 - 1) * tan * cam.aspect * k, sy = ((y + 0.5) / H * 2 - 1) * tan * k; return [e[0] * sx + e[4] * sy - e[8], e[1] * sx + e[5] * sy - e[9], e[2] * sx + e[6] * sy - e[10]]; };\n    // A vehicle is its box: where each line of sight first meets it.\n    const hull = (d) => { const c = Math.cos(v.heading), s = Math.sin(v.heading), px = o.x - v.pos.x, pz = o.z - v.pos.z; let t0 = 0, t1 = 1e9; for (const [p, q, lo, hi] of [[px * c + pz * s, d[0] * c + d[2] * s, -v.hx, v.hx], [-px * s + pz * c, -d[0] * s + d[2] * c, -v.hz, v.hz], [o.y - v.pos.y, d[1], 0.15, v.spec.height * 0.92]]) { const a = (lo - p) / q, b = (hi - p) / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } return t0 < t1 ? t0 : 1e9; };\n    const wide = cam.clone(); wide.setViewOffset(W, H, -W / 2, -H / 2, W * 2, H * 2); wide.updateMatrixWorld(); if (!v) depth(wide, me, big);\n    let all = 0, cen = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((v ? hull(ray(x, y, 2)) : zOf(big, y * W + x)) < 1e8) { all++; if (x >= W / 4 && x < W * 0.75 && y >= H / 4 && y < H * 0.75) cen++; }\n    if (!v) depth(cam, me, big); depth(cam, null, buf);\n    let own = 0, seen = 0, lens = 0, mid = 0; const pd = Math.hypot(P.pos.x - o.x, P.pos.y + 1.1 - o.y, P.pos.z - o.z);\n    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {\n      const i = y * W + x, d = ray(x, y, 1), za = v ? hull(d) : zOf(big, i), zb = zOf(buf, i);\n      if (za < 1e8) { own++; if (zb > za - (v ? 0.35 : 0.12) - za * 0.01) seen++; continue; }\n      if (zb > 1e8 || o.y + d[1] * zb < P.pos.y + 0.35) continue; if (zb < 0.75) lens++; if (zb < pd - 0.5) mid++;\n    }\n    // The line from the lens to the chest: is anything drawn on it nearer than the chest?\n    const q = new T.Vector3(P.pos.x, P.pos.y + (v ? v.spec.height * 0.7 : P.sitting ? 0.75 : 1.2), P.pos.z).applyMatrix4(cam.matrixWorldInverse), cz = -q.z; q.applyMatrix4(cam.projectionMatrix); let chest = false;\n    if (cz > 0 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) { const px = Math.floor((q.x * 0.5 + 0.5) * W), py = Math.floor((q.y * 0.5 + 0.5) * H); chest = zOf(buf, py * W + px) > cz - (v ? v.hz + 0.4 : 0.35); }\n    return { chest, vis: +(own ? seen / own : 0).toFixed(2), on: +(all ? cen / all : 0).toFixed(2), size: +(own / W / H).toFixed(3), lens: +(lens / W / H).toFixed(3), mid: +(mid / W / H).toFixed(3), d: +pd.toFixed(2), shown: v ? true : me.visible };\n  };\n  // Once round in twelve turns, letting the camera settle at each.\n  V.round = (n = 12, shots) => {\n    const o = []; for (let i = 0; i < n; i++) { G.input.injectLook((Math.PI * 2 / n) / 0.0023, 0); __game.step(45); o.push(V.look()); }\n    const m = (k, f) => f(...o.map((q) => q[k]));\n    return (V.r = { vis: m('vis', Math.min), on: m('on', Math.min), lens: m('lens', Math.max), mid: m('mid', Math.max), size: m('size', Math.max), d: m('d', Math.min), shown: o.every((q) => q.shown), chest: o.filter((q) => q.chest).length, n, bad: o.map((q, i) => [i, q]).filter(([, q]) => q.vis < 0.9 || q.on < 0.9 || q.lens > 0.1 || q.size > 0.3).map(([i, q]) => `${i}:v${q.vis} o${q.on} l${q.lens} s${q.size} d${q.d}`) });\n  };\n  V.ready = true;\n})(); 1\n"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "window.tp = (x, z, h) => { __game.debug.teleport(x, z, h); return 0; };\nwindow.lane = (skip = 0, lo = 1.7, hi = 3) => { const C = G.world.colliders, wall = (q) => q.y1 > 4 && q.hx > 2 && !C.gone; for (const c of [...C.shapes]) if (c.type === 'box' && /building|landmark/.test(c.tag) && c.y1 > 6 && c.hz > 4) for (const e of [1, -1]) { const nx = c.cos * e, nz = c.sin * e, h = C.raycast(c.x + nx * (c.hx + 0.05), 1.5, c.z + nz * (c.hx + 0.05), nx, 0, nz, 6, wall); if (!h || h.dist < lo || h.dist > hi) continue; const X = c.x + nx * (c.hx + h.dist / 2), Z = c.z + nz * (c.hx + h.dist / 2), ax = -c.sin, az = c.cos; if (C.blocked(X, Z, 0.4) || C.raycast(X, 1, Z, ax, 0, az, 4) || C.raycast(X, 1, Z, -ax, 0, -az, 4)) continue; if (skip-- > 0) continue; tp(X, Z, Math.atan2(ax, -az) * 57.2958); return h.dist.toFixed(2); } };\nwindow.under = () => { const x = (G.world.interiors.inside.bounds.minX + G.world.interiors.inside.bounds.maxX) / 2; let k = 0; while (!(G.metro.state.phase === 'open' && G.metro.state.open > 0.95) && k++ < 3000) __game.step(6); tp(x + 2.375, -6.7, 0); k = 0; while (G.metro.state.phase !== 'run' && k++ < 900) __game.step(6); return [G.metro.state.phase, P.mode]; };\nwindow.ride = () => { const T = G.trains; let n = 0; __game.step(5); while (!T.list.some((t) => t.line === 'western' && t.dwell > 8 && t.doorsOpen) && n++ < 400) __game.step(30); const t = T.list.find((t) => t.line === 'western' && t.doorsOpen && t.dwell > 5), q = T.nearestBoardable(P.pos.x, P.pos.z, 9999); return [!!t, T.board(t), !!q]; };\n1"
+    },
+    {
+     "eval": "__game.step(20);1"
+    },
+    {
+     "eval": "(()=>{const c=G.world.interiors.inside.counter;tp(c.x,c.z,0);return [c.x,c.z]})()",
+     "as": "at"
+    },
+    {
+     "eval": "__game.step(90);1"
+    },
+    {
+     "shot": "behind",
+     "settle": 0
+    },
+    {
+     "eval": "V.round()",
+     "as": "round"
+    },
+    {
+     "assert": "V.r.shown && V.r.chest >= V.r.n - 0",
+     "msg": "nothing drawn between the lens and the chest at any turn"
+    },
+    {
+     "assert": "V.r.on >= 0.85",
+     "msg": "at least 0.85 of the figure inside the frame at every turn"
+    },
+    {
+     "assert": "V.r.vis >= 0.85",
+     "msg": "at least 0.85 of it unhidden at every turn"
+    },
+    {
+     "assert": "V.r.lens <= 0.2 && V.r.size <= 0.25",
+     "msg": "no surface against the lens, and the figure never fills the frame"
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-4",
+     "settle": 0
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-8",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "cam7-platform",
+   "about": "On the first CST platform, between the hall and the train.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 16,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "eval": "(async () => {\n  const T = window.THREE = await import('three'), G = window.G = __game.G, P = window.P = G.player, V = window.V = {};\n  const W = 192, H = 108, buf = new Uint8Array(W * H * 4), big = new Uint8Array(W * H * 4);\n  // What the picture itself shows: the scene drawn as depth, with and without everything but the player.\n  const depth = (cam, keep, out) => {\n    const r = G.render.renderer, S = G.scene, m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, blending: T.NoBlending }), rt = new T.WebGLRenderTarget(W, H), hid = [];\n    for (const o of S.children) if (keep && o !== keep && o.visible) { hid.push(o); }\n    if (!keep) S.traverseVisible((o) => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && (!o.isMesh || [].concat(o.material)[0].transparent || [].concat(o.material)[0].depthWrite === false)) hid.push(o); });\n    for (const o of hid) o.visible = false;\n    const was = [r.getRenderTarget(), r.getClearColor(new T.Color()), r.getClearAlpha(), S.background, S.overrideMaterial, r.shadowMap.autoUpdate];\n    S.background = null; S.overrideMaterial = m; r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(S, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, out);\n    [r.shadowMap.autoUpdate, S.overrideMaterial, S.background] = [was[5], was[4], was[3]]; r.setRenderTarget(was[0]); r.setClearColor(was[1], was[2]); for (const o of hid) o.visible = true; m.dispose(); rt.dispose();\n  };\n  const val = (b, i) => ((b[i * 4] + b[i * 4 + 1] / 256 + b[i * 4 + 2] / 65536) / 256);\n  V.look = () => {\n    const cam = G.camera, v = P.vehicle, me = P.character.root, n = cam.near, f = cam.far, rev = G.render.renderer.capabilities.reversedDepthBuffer;\n    const zOf = (b, i) => { if (b[i * 4] === 255 && b[i * 4 + 1] === 255 && b[i * 4 + 2] === 255) return 1e9; const d = val(b, i); return rev ? (n * f) / (d * (f - n) + n) : (n * f) / (f - d * (f - n)); };\n    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, tan = Math.tan((cam.fov * Math.PI) / 360), o = cam.position;\n    const ray = (x, y, k) => { const sx = ((x + 0.5) / W * 2 - 1) * tan * cam.aspect * k, sy = ((y + 0.5) / H * 2 - 1) * tan * k; return [e[0] * sx + e[4] * sy - e[8], e[1] * sx + e[5] * sy - e[9], e[2] * sx + e[6] * sy - e[10]]; };\n    // A vehicle is its box: where each line of sight first meets it.\n    const hull = (d) => { const c = Math.cos(v.heading), s = Math.sin(v.heading), px = o.x - v.pos.x, pz = o.z - v.pos.z; let t0 = 0, t1 = 1e9; for (const [p, q, lo, hi] of [[px * c + pz * s, d[0] * c + d[2] * s, -v.hx, v.hx], [-px * s + pz * c, -d[0] * s + d[2] * c, -v.hz, v.hz], [o.y - v.pos.y, d[1], 0.15, v.spec.height * 0.92]]) { const a = (lo - p) / q, b = (hi - p) / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } return t0 < t1 ? t0 : 1e9; };\n    const wide = cam.clone(); wide.setViewOffset(W, H, -W / 2, -H / 2, W * 2, H * 2); wide.updateMatrixWorld(); if (!v) depth(wide, me, big);\n    let all = 0, cen = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((v ? hull(ray(x, y, 2)) : zOf(big, y * W + x)) < 1e8) { all++; if (x >= W / 4 && x < W * 0.75 && y >= H / 4 && y < H * 0.75) cen++; }\n    if (!v) depth(cam, me, big); depth(cam, null, buf);\n    let own = 0, seen = 0, lens = 0, mid = 0; const pd = Math.hypot(P.pos.x - o.x, P.pos.y + 1.1 - o.y, P.pos.z - o.z);\n    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {\n      const i = y * W + x, d = ray(x, y, 1), za = v ? hull(d) : zOf(big, i), zb = zOf(buf, i);\n      if (za < 1e8) { own++; if (zb > za - (v ? 0.35 : 0.12) - za * 0.01) seen++; continue; }\n      if (zb > 1e8 || o.y + d[1] * zb < P.pos.y + 0.35) continue; if (zb < 0.75) lens++; if (zb < pd - 0.5) mid++;\n    }\n    // The line from the lens to the chest: is anything drawn on it nearer than the chest?\n    const q = new T.Vector3(P.pos.x, P.pos.y + (v ? v.spec.height * 0.7 : P.sitting ? 0.75 : 1.2), P.pos.z).applyMatrix4(cam.matrixWorldInverse), cz = -q.z; q.applyMatrix4(cam.projectionMatrix); let chest = false;\n    if (cz > 0 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) { const px = Math.floor((q.x * 0.5 + 0.5) * W), py = Math.floor((q.y * 0.5 + 0.5) * H); chest = zOf(buf, py * W + px) > cz - (v ? v.hz + 0.4 : 0.35); }\n    return { chest, vis: +(own ? seen / own : 0).toFixed(2), on: +(all ? cen / all : 0).toFixed(2), size: +(own / W / H).toFixed(3), lens: +(lens / W / H).toFixed(3), mid: +(mid / W / H).toFixed(3), d: +pd.toFixed(2), shown: v ? true : me.visible };\n  };\n  // Once round in twelve turns, letting the camera settle at each.\n  V.round = (n = 12, shots) => {\n    const o = []; for (let i = 0; i < n; i++) { G.input.injectLook((Math.PI * 2 / n) / 0.0023, 0); __game.step(45); o.push(V.look()); }\n    const m = (k, f) => f(...o.map((q) => q[k]));\n    return (V.r = { vis: m('vis', Math.min), on: m('on', Math.min), lens: m('lens', Math.max), mid: m('mid', Math.max), size: m('size', Math.max), d: m('d', Math.min), shown: o.every((q) => q.shown), chest: o.filter((q) => q.chest).length, n, bad: o.map((q, i) => [i, q]).filter(([, q]) => q.vis < 0.9 || q.on < 0.9 || q.lens > 0.1 || q.size > 0.3).map(([i, q]) => `${i}:v${q.vis} o${q.on} l${q.lens} s${q.size} d${q.d}`) });\n  };\n  V.ready = true;\n})(); 1\n"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "window.tp = (x, z, h) => { __game.debug.teleport(x, z, h); return 0; };\nwindow.lane = (skip = 0, lo = 1.7, hi = 3) => { const C = G.world.colliders, wall = (q) => q.y1 > 4 && q.hx > 2 && !C.gone; for (const c of [...C.shapes]) if (c.type === 'box' && /building|landmark/.test(c.tag) && c.y1 > 6 && c.hz > 4) for (const e of [1, -1]) { const nx = c.cos * e, nz = c.sin * e, h = C.raycast(c.x + nx * (c.hx + 0.05), 1.5, c.z + nz * (c.hx + 0.05), nx, 0, nz, 6, wall); if (!h || h.dist < lo || h.dist > hi) continue; const X = c.x + nx * (c.hx + h.dist / 2), Z = c.z + nz * (c.hx + h.dist / 2), ax = -c.sin, az = c.cos; if (C.blocked(X, Z, 0.4) || C.raycast(X, 1, Z, ax, 0, az, 4) || C.raycast(X, 1, Z, -ax, 0, -az, 4)) continue; if (skip-- > 0) continue; tp(X, Z, Math.atan2(ax, -az) * 57.2958); return h.dist.toFixed(2); } };\nwindow.under = () => { const x = (G.world.interiors.inside.bounds.minX + G.world.interiors.inside.bounds.maxX) / 2; let k = 0; while (!(G.metro.state.phase === 'open' && G.metro.state.open > 0.95) && k++ < 3000) __game.step(6); tp(x + 2.375, -6.7, 0); k = 0; while (G.metro.state.phase !== 'run' && k++ < 900) __game.step(6); return [G.metro.state.phase, P.mode]; };\nwindow.ride = () => { const T = G.trains; let n = 0; __game.step(5); while (!T.list.some((t) => t.line === 'western' && t.dwell > 8 && t.doorsOpen) && n++ < 400) __game.step(30); const t = T.list.find((t) => t.line === 'western' && t.doorsOpen && t.dwell > 5), q = T.nearestBoardable(P.pos.x, P.pos.z, 9999); return [!!t, T.board(t), !!q]; };\n1"
+    },
+    {
+     "eval": "__game.step(20);1"
+    },
+    {
+     "eval": "tp(252.4,-506,0)",
+     "as": "at"
+    },
+    {
+     "eval": "__game.step(90);1"
+    },
+    {
+     "shot": "behind",
+     "settle": 0
+    },
+    {
+     "eval": "V.round()",
+     "as": "round"
+    },
+    {
+     "assert": "V.r.shown && V.r.chest >= V.r.n - 0",
+     "msg": "nothing drawn between the lens and the chest at any turn"
+    },
+    {
+     "assert": "V.r.on >= 0.85",
+     "msg": "at least 0.85 of the figure inside the frame at every turn"
+    },
+    {
+     "assert": "V.r.vis >= 0.85",
+     "msg": "at least 0.85 of it unhidden at every turn"
+    },
+    {
+     "assert": "V.r.lens <= 0.2 && V.r.size <= 0.25",
+     "msg": "no surface against the lens, and the figure never fills the frame"
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-4",
+     "settle": 0
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-8",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "cam7-coach",
+   "about": "Aboard a local, in the doorway. Seats, straps and rails hide some of the figure; the coach is full of them.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 12,
+    "freeze": 1,
+    "pos": "churchgate"
+   },
+   "steps": [
+    {
+     "eval": "(async () => {\n  const T = window.THREE = await import('three'), G = window.G = __game.G, P = window.P = G.player, V = window.V = {};\n  const W = 192, H = 108, buf = new Uint8Array(W * H * 4), big = new Uint8Array(W * H * 4);\n  // What the picture itself shows: the scene drawn as depth, with and without everything but the player.\n  const depth = (cam, keep, out) => {\n    const r = G.render.renderer, S = G.scene, m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, blending: T.NoBlending }), rt = new T.WebGLRenderTarget(W, H), hid = [];\n    for (const o of S.children) if (keep && o !== keep && o.visible) { hid.push(o); }\n    if (!keep) S.traverseVisible((o) => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && (!o.isMesh || [].concat(o.material)[0].transparent || [].concat(o.material)[0].depthWrite === false)) hid.push(o); });\n    for (const o of hid) o.visible = false;\n    const was = [r.getRenderTarget(), r.getClearColor(new T.Color()), r.getClearAlpha(), S.background, S.overrideMaterial, r.shadowMap.autoUpdate];\n    S.background = null; S.overrideMaterial = m; r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(S, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, out);\n    [r.shadowMap.autoUpdate, S.overrideMaterial, S.background] = [was[5], was[4], was[3]]; r.setRenderTarget(was[0]); r.setClearColor(was[1], was[2]); for (const o of hid) o.visible = true; m.dispose(); rt.dispose();\n  };\n  const val = (b, i) => ((b[i * 4] + b[i * 4 + 1] / 256 + b[i * 4 + 2] / 65536) / 256);\n  V.look = () => {\n    const cam = G.camera, v = P.vehicle, me = P.character.root, n = cam.near, f = cam.far, rev = G.render.renderer.capabilities.reversedDepthBuffer;\n    const zOf = (b, i) => { if (b[i * 4] === 255 && b[i * 4 + 1] === 255 && b[i * 4 + 2] === 255) return 1e9; const d = val(b, i); return rev ? (n * f) / (d * (f - n) + n) : (n * f) / (f - d * (f - n)); };\n    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, tan = Math.tan((cam.fov * Math.PI) / 360), o = cam.position;\n    const ray = (x, y, k) => { const sx = ((x + 0.5) / W * 2 - 1) * tan * cam.aspect * k, sy = ((y + 0.5) / H * 2 - 1) * tan * k; return [e[0] * sx + e[4] * sy - e[8], e[1] * sx + e[5] * sy - e[9], e[2] * sx + e[6] * sy - e[10]]; };\n    // A vehicle is its box: where each line of sight first meets it.\n    const hull = (d) => { const c = Math.cos(v.heading), s = Math.sin(v.heading), px = o.x - v.pos.x, pz = o.z - v.pos.z; let t0 = 0, t1 = 1e9; for (const [p, q, lo, hi] of [[px * c + pz * s, d[0] * c + d[2] * s, -v.hx, v.hx], [-px * s + pz * c, -d[0] * s + d[2] * c, -v.hz, v.hz], [o.y - v.pos.y, d[1], 0.15, v.spec.height * 0.92]]) { const a = (lo - p) / q, b = (hi - p) / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } return t0 < t1 ? t0 : 1e9; };\n    const wide = cam.clone(); wide.setViewOffset(W, H, -W / 2, -H / 2, W * 2, H * 2); wide.updateMatrixWorld(); if (!v) depth(wide, me, big);\n    let all = 0, cen = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((v ? hull(ray(x, y, 2)) : zOf(big, y * W + x)) < 1e8) { all++; if (x >= W / 4 && x < W * 0.75 && y >= H / 4 && y < H * 0.75) cen++; }\n    if (!v) depth(cam, me, big); depth(cam, null, buf);\n    let own = 0, seen = 0, lens = 0, mid = 0; const pd = Math.hypot(P.pos.x - o.x, P.pos.y + 1.1 - o.y, P.pos.z - o.z);\n    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {\n      const i = y * W + x, d = ray(x, y, 1), za = v ? hull(d) : zOf(big, i), zb = zOf(buf, i);\n      if (za < 1e8) { own++; if (zb > za - (v ? 0.35 : 0.12) - za * 0.01) seen++; continue; }\n      if (zb > 1e8 || o.y + d[1] * zb < P.pos.y + 0.35) continue; if (zb < 0.75) lens++; if (zb < pd - 0.5) mid++;\n    }\n    // The line from the lens to the chest: is anything drawn on it nearer than the chest?\n    const q = new T.Vector3(P.pos.x, P.pos.y + (v ? v.spec.height * 0.7 : P.sitting ? 0.75 : 1.2), P.pos.z).applyMatrix4(cam.matrixWorldInverse), cz = -q.z; q.applyMatrix4(cam.projectionMatrix); let chest = false;\n    if (cz > 0 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) { const px = Math.floor((q.x * 0.5 + 0.5) * W), py = Math.floor((q.y * 0.5 + 0.5) * H); chest = zOf(buf, py * W + px) > cz - (v ? v.hz + 0.4 : 0.35); }\n    return { chest, vis: +(own ? seen / own : 0).toFixed(2), on: +(all ? cen / all : 0).toFixed(2), size: +(own / W / H).toFixed(3), lens: +(lens / W / H).toFixed(3), mid: +(mid / W / H).toFixed(3), d: +pd.toFixed(2), shown: v ? true : me.visible };\n  };\n  // Once round in twelve turns, letting the camera settle at each.\n  V.round = (n = 12, shots) => {\n    const o = []; for (let i = 0; i < n; i++) { G.input.injectLook((Math.PI * 2 / n) / 0.0023, 0); __game.step(45); o.push(V.look()); }\n    const m = (k, f) => f(...o.map((q) => q[k]));\n    return (V.r = { vis: m('vis', Math.min), on: m('on', Math.min), lens: m('lens', Math.max), mid: m('mid', Math.max), size: m('size', Math.max), d: m('d', Math.min), shown: o.every((q) => q.shown), chest: o.filter((q) => q.chest).length, n, bad: o.map((q, i) => [i, q]).filter(([, q]) => q.vis < 0.9 || q.on < 0.9 || q.lens > 0.1 || q.size > 0.3).map(([i, q]) => `${i}:v${q.vis} o${q.on} l${q.lens} s${q.size} d${q.d}`) });\n  };\n  V.ready = true;\n})(); 1\n"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "window.tp = (x, z, h) => { __game.debug.teleport(x, z, h); return 0; };\nwindow.lane = (skip = 0, lo = 1.7, hi = 3) => { const C = G.world.colliders, wall = (q) => q.y1 > 4 && q.hx > 2 && !C.gone; for (const c of [...C.shapes]) if (c.type === 'box' && /building|landmark/.test(c.tag) && c.y1 > 6 && c.hz > 4) for (const e of [1, -1]) { const nx = c.cos * e, nz = c.sin * e, h = C.raycast(c.x + nx * (c.hx + 0.05), 1.5, c.z + nz * (c.hx + 0.05), nx, 0, nz, 6, wall); if (!h || h.dist < lo || h.dist > hi) continue; const X = c.x + nx * (c.hx + h.dist / 2), Z = c.z + nz * (c.hx + h.dist / 2), ax = -c.sin, az = c.cos; if (C.blocked(X, Z, 0.4) || C.raycast(X, 1, Z, ax, 0, az, 4) || C.raycast(X, 1, Z, -ax, 0, -az, 4)) continue; if (skip-- > 0) continue; tp(X, Z, Math.atan2(ax, -az) * 57.2958); return h.dist.toFixed(2); } };\nwindow.under = () => { const x = (G.world.interiors.inside.bounds.minX + G.world.interiors.inside.bounds.maxX) / 2; let k = 0; while (!(G.metro.state.phase === 'open' && G.metro.state.open > 0.95) && k++ < 3000) __game.step(6); tp(x + 2.375, -6.7, 0); k = 0; while (G.metro.state.phase !== 'run' && k++ < 900) __game.step(6); return [G.metro.state.phase, P.mode]; };\nwindow.ride = () => { const T = G.trains; let n = 0; __game.step(5); while (!T.list.some((t) => t.line === 'western' && t.dwell > 8 && t.doorsOpen) && n++ < 400) __game.step(30); const t = T.list.find((t) => t.line === 'western' && t.doorsOpen && t.dwell > 5), q = T.nearestBoardable(P.pos.x, P.pos.z, 9999); return [!!t, T.board(t), !!q]; };\n1"
+    },
+    {
+     "eval": "__game.step(20);1"
+    },
+    {
+     "eval": "ride()",
+     "as": "at"
+    },
+    {
+     "eval": "__game.step(90);1"
+    },
+    {
+     "shot": "behind",
+     "settle": 0
+    },
+    {
+     "eval": "V.round()",
+     "as": "round"
+    },
+    {
+     "assert": "V.r.shown && V.r.chest >= V.r.n - 3",
+     "msg": "nothing drawn between the lens and the chest at 9 of 12 turns"
+    },
+    {
+     "assert": "V.r.on >= 0.85",
+     "msg": "at least 0.85 of the figure inside the frame at every turn"
+    },
+    {
+     "assert": "V.r.vis >= 0.45",
+     "msg": "at least 0.45 of it unhidden at every turn"
+    },
+    {
+     "assert": "V.r.lens <= 0.2 && V.r.size <= 0.25",
+     "msg": "no surface against the lens, and the figure never fills the frame"
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-4",
+     "settle": 0
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-8",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "cam7-metro",
+   "about": "Aboard the metro in the tunnel.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 16,
+    "freeze": 1,
+    "inside": "metro-churchgate"
+   },
+   "steps": [
+    {
+     "eval": "(async () => {\n  const T = window.THREE = await import('three'), G = window.G = __game.G, P = window.P = G.player, V = window.V = {};\n  const W = 192, H = 108, buf = new Uint8Array(W * H * 4), big = new Uint8Array(W * H * 4);\n  // What the picture itself shows: the scene drawn as depth, with and without everything but the player.\n  const depth = (cam, keep, out) => {\n    const r = G.render.renderer, S = G.scene, m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, blending: T.NoBlending }), rt = new T.WebGLRenderTarget(W, H), hid = [];\n    for (const o of S.children) if (keep && o !== keep && o.visible) { hid.push(o); }\n    if (!keep) S.traverseVisible((o) => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && (!o.isMesh || [].concat(o.material)[0].transparent || [].concat(o.material)[0].depthWrite === false)) hid.push(o); });\n    for (const o of hid) o.visible = false;\n    const was = [r.getRenderTarget(), r.getClearColor(new T.Color()), r.getClearAlpha(), S.background, S.overrideMaterial, r.shadowMap.autoUpdate];\n    S.background = null; S.overrideMaterial = m; r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(S, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, out);\n    [r.shadowMap.autoUpdate, S.overrideMaterial, S.background] = [was[5], was[4], was[3]]; r.setRenderTarget(was[0]); r.setClearColor(was[1], was[2]); for (const o of hid) o.visible = true; m.dispose(); rt.dispose();\n  };\n  const val = (b, i) => ((b[i * 4] + b[i * 4 + 1] / 256 + b[i * 4 + 2] / 65536) / 256);\n  V.look = () => {\n    const cam = G.camera, v = P.vehicle, me = P.character.root, n = cam.near, f = cam.far, rev = G.render.renderer.capabilities.reversedDepthBuffer;\n    const zOf = (b, i) => { if (b[i * 4] === 255 && b[i * 4 + 1] === 255 && b[i * 4 + 2] === 255) return 1e9; const d = val(b, i); return rev ? (n * f) / (d * (f - n) + n) : (n * f) / (f - d * (f - n)); };\n    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, tan = Math.tan((cam.fov * Math.PI) / 360), o = cam.position;\n    const ray = (x, y, k) => { const sx = ((x + 0.5) / W * 2 - 1) * tan * cam.aspect * k, sy = ((y + 0.5) / H * 2 - 1) * tan * k; return [e[0] * sx + e[4] * sy - e[8], e[1] * sx + e[5] * sy - e[9], e[2] * sx + e[6] * sy - e[10]]; };\n    // A vehicle is its box: where each line of sight first meets it.\n    const hull = (d) => { const c = Math.cos(v.heading), s = Math.sin(v.heading), px = o.x - v.pos.x, pz = o.z - v.pos.z; let t0 = 0, t1 = 1e9; for (const [p, q, lo, hi] of [[px * c + pz * s, d[0] * c + d[2] * s, -v.hx, v.hx], [-px * s + pz * c, -d[0] * s + d[2] * c, -v.hz, v.hz], [o.y - v.pos.y, d[1], 0.15, v.spec.height * 0.92]]) { const a = (lo - p) / q, b = (hi - p) / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } return t0 < t1 ? t0 : 1e9; };\n    const wide = cam.clone(); wide.setViewOffset(W, H, -W / 2, -H / 2, W * 2, H * 2); wide.updateMatrixWorld(); if (!v) depth(wide, me, big);\n    let all = 0, cen = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((v ? hull(ray(x, y, 2)) : zOf(big, y * W + x)) < 1e8) { all++; if (x >= W / 4 && x < W * 0.75 && y >= H / 4 && y < H * 0.75) cen++; }\n    if (!v) depth(cam, me, big); depth(cam, null, buf);\n    let own = 0, seen = 0, lens = 0, mid = 0; const pd = Math.hypot(P.pos.x - o.x, P.pos.y + 1.1 - o.y, P.pos.z - o.z);\n    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {\n      const i = y * W + x, d = ray(x, y, 1), za = v ? hull(d) : zOf(big, i), zb = zOf(buf, i);\n      if (za < 1e8) { own++; if (zb > za - (v ? 0.35 : 0.12) - za * 0.01) seen++; continue; }\n      if (zb > 1e8 || o.y + d[1] * zb < P.pos.y + 0.35) continue; if (zb < 0.75) lens++; if (zb < pd - 0.5) mid++;\n    }\n    // The line from the lens to the chest: is anything drawn on it nearer than the chest?\n    const q = new T.Vector3(P.pos.x, P.pos.y + (v ? v.spec.height * 0.7 : P.sitting ? 0.75 : 1.2), P.pos.z).applyMatrix4(cam.matrixWorldInverse), cz = -q.z; q.applyMatrix4(cam.projectionMatrix); let chest = false;\n    if (cz > 0 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) { const px = Math.floor((q.x * 0.5 + 0.5) * W), py = Math.floor((q.y * 0.5 + 0.5) * H); chest = zOf(buf, py * W + px) > cz - (v ? v.hz + 0.4 : 0.35); }\n    return { chest, vis: +(own ? seen / own : 0).toFixed(2), on: +(all ? cen / all : 0).toFixed(2), size: +(own / W / H).toFixed(3), lens: +(lens / W / H).toFixed(3), mid: +(mid / W / H).toFixed(3), d: +pd.toFixed(2), shown: v ? true : me.visible };\n  };\n  // Once round in twelve turns, letting the camera settle at each.\n  V.round = (n = 12, shots) => {\n    const o = []; for (let i = 0; i < n; i++) { G.input.injectLook((Math.PI * 2 / n) / 0.0023, 0); __game.step(45); o.push(V.look()); }\n    const m = (k, f) => f(...o.map((q) => q[k]));\n    return (V.r = { vis: m('vis', Math.min), on: m('on', Math.min), lens: m('lens', Math.max), mid: m('mid', Math.max), size: m('size', Math.max), d: m('d', Math.min), shown: o.every((q) => q.shown), chest: o.filter((q) => q.chest).length, n, bad: o.map((q, i) => [i, q]).filter(([, q]) => q.vis < 0.9 || q.on < 0.9 || q.lens > 0.1 || q.size > 0.3).map(([i, q]) => `${i}:v${q.vis} o${q.on} l${q.lens} s${q.size} d${q.d}`) });\n  };\n  V.ready = true;\n})(); 1\n"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "window.tp = (x, z, h) => { __game.debug.teleport(x, z, h); return 0; };\nwindow.lane = (skip = 0, lo = 1.7, hi = 3) => { const C = G.world.colliders, wall = (q) => q.y1 > 4 && q.hx > 2 && !C.gone; for (const c of [...C.shapes]) if (c.type === 'box' && /building|landmark/.test(c.tag) && c.y1 > 6 && c.hz > 4) for (const e of [1, -1]) { const nx = c.cos * e, nz = c.sin * e, h = C.raycast(c.x + nx * (c.hx + 0.05), 1.5, c.z + nz * (c.hx + 0.05), nx, 0, nz, 6, wall); if (!h || h.dist < lo || h.dist > hi) continue; const X = c.x + nx * (c.hx + h.dist / 2), Z = c.z + nz * (c.hx + h.dist / 2), ax = -c.sin, az = c.cos; if (C.blocked(X, Z, 0.4) || C.raycast(X, 1, Z, ax, 0, az, 4) || C.raycast(X, 1, Z, -ax, 0, -az, 4)) continue; if (skip-- > 0) continue; tp(X, Z, Math.atan2(ax, -az) * 57.2958); return h.dist.toFixed(2); } };\nwindow.under = () => { const x = (G.world.interiors.inside.bounds.minX + G.world.interiors.inside.bounds.maxX) / 2; let k = 0; while (!(G.metro.state.phase === 'open' && G.metro.state.open > 0.95) && k++ < 3000) __game.step(6); tp(x + 2.375, -6.7, 0); k = 0; while (G.metro.state.phase !== 'run' && k++ < 900) __game.step(6); return [G.metro.state.phase, P.mode]; };\nwindow.ride = () => { const T = G.trains; let n = 0; __game.step(5); while (!T.list.some((t) => t.line === 'western' && t.dwell > 8 && t.doorsOpen) && n++ < 400) __game.step(30); const t = T.list.find((t) => t.line === 'western' && t.doorsOpen && t.dwell > 5), q = T.nearestBoardable(P.pos.x, P.pos.z, 9999); return [!!t, T.board(t), !!q]; };\n1"
+    },
+    {
+     "eval": "__game.step(20);1"
+    },
+    {
+     "eval": "under()",
+     "as": "at"
+    },
+    {
+     "eval": "__game.step(90);1"
+    },
+    {
+     "shot": "behind",
+     "settle": 0
+    },
+    {
+     "eval": "V.round()",
+     "as": "round"
+    },
+    {
+     "assert": "V.r.shown && V.r.chest >= V.r.n - 0",
+     "msg": "nothing drawn between the lens and the chest at any turn"
+    },
+    {
+     "assert": "V.r.on >= 0.85",
+     "msg": "at least 0.85 of the figure inside the frame at every turn"
+    },
+    {
+     "assert": "V.r.vis >= 0.85",
+     "msg": "at least 0.85 of it unhidden at every turn"
+    },
+    {
+     "assert": "V.r.lens <= 0.2 && V.r.size <= 0.25",
+     "msg": "no surface against the lens, and the figure never fills the frame"
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-4",
+     "settle": 0
+    },
+    {
+     "eval": "for(let i=0;i<4;i++){G.input.injectLook(Math.PI/6/0.0023,0);__game.step(45)}1"
+    },
+    {
+     "shot": "turn-8",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "hud7-street",
+   "about": "On foot: hints, notices, talk, a prompt beside a taxi, speech, place names.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 20,
+    "freeze": 1,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "(()=>{const vis=(e)=>{for(let q=e;q&&q.id!=='ui';q=q.parentElement){const c=getComputedStyle(q);if(c.display==='none'||c.visibility==='hidden'||+c.opacity<0.05)return false}const r=e.getBoundingClientRect();return r.width>1&&r.height>1};\nconst S=['.job','.mapbox','.tr .cash','.tr .clock','.tr .heat','.fan','.gun','.dial','.place','.ptr span','.ptr svg','.prompt','.sub','.whois','.plaque','.say','.ticket .paper','.start'];\nwindow.HUD={log:[],seen:{}};HUD.look=(label)=>{const L=[];for(const s of S)for(const e of document.querySelectorAll('#ui '+s))if(vis(e))L.push([s,e,e.getBoundingClientRect()]);const hit=[];\nfor(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a[1].contains(b[1])||b[1].contains(a[1])||(/ptr/.test(a[0])&&/ptr/.test(b[0])))continue;const w=Math.min(a[2].right,b[2].right)-Math.max(a[2].left,b[2].left),h=Math.min(a[2].bottom,b[2].bottom)-Math.max(a[2].top,b[2].top);if(w>1&&h>1)hit.push(a[0]+' x '+b[0]+' '+Math.round(w)+'x'+Math.round(h))}\nconst out=L.filter(q=>q[0]!=='.ptr svg'&&(q[2].left<-1||q[2].top<-1||q[2].right>innerWidth+1||q[2].bottom>innerHeight+1)).map(q=>q[0]);\nconst n=(re)=>L.some(q=>re.test(q[0]))?1:0,panels=n(/job/)+n(/mapbox/)+n(/prompt|sub|whois|plaque|say/)+n(/ticket/)+n(/start/)+n(/dial/);\nHUD.log.push({label,hit,out,panels});for(const q of L)HUD.seen[q[0]]=1};\nHUD.over=(label,n=20,k=20)=>{for(let i=0;i<n;i++){__game.step(k);HUD.look(label+i)}return n};window.G=__game.G;window.P=G.player;return 1})()"
+    },
+    {
+     "eval": "HUD.over('start',10,30)"
+    },
+    {
+     "eval": "G.ui.toast('A rumour: something is hidden nearby. It is on your map (M)','info');G.ui.toast('A second notice waits behind it','bad');HUD.over('toast',8,20)"
+    },
+    {
+     "eval": "window.N=G.pedSys.spawn('civilian',P.pos.x+Math.sin(P.heading)*1.5,P.pos.z-Math.cos(P.heading)*1.5,P.heading,{state:'idle',seed:7001});N.brave=0.5;N.persistent=true;__game.step(30);1"
+    },
+    {
+     "key": "KeyG"
+    },
+    {
+     "eval": "HUD.over('talk',8,20)"
+    },
+    {
+     "shot": "talk",
+     "settle": 0
+    },
+    {
+     "key": "Digit2"
+    },
+    {
+     "eval": "HUD.over('way',4,10)"
+    },
+    {
+     "key": "Digit1"
+    },
+    {
+     "eval": "HUD.over('told',10,20)"
+    },
+    {
+     "eval": "G.pedSys.remove(N);__game.step(60);G.vehicleSys.spawn('taxi',P.pos.x+1.9,P.pos.z,0,{parked:true});G.ui.subtitle('Firoza','All three? And change from the till? Sit. Eat. I have a bigger problem than dinner.');G.ui.toast('Two things at once','info');HUD.over('speech',6,20)"
+    },
+    {
+     "shot": "speech",
+     "settle": 0
+    },
+    {
+     "eval": "HUD.over('later',10,40)"
+    },
+    {
+     "assert": "!!HUD.seen['.say']&&!!HUD.seen['.sub']&&!!HUD.seen['.prompt']",
+     "msg": "talk menu, speech and prompt were on screen"
+    },
+    {
+     "eval": "HUD.log.filter(q=>q.hit.length||q.out.length||q.panels>3).slice(0,6)",
+     "as": "bad"
+    },
+    {
+     "assert": "HUD.log.length>9&&HUD.log.every(q=>!q.hit.length&&!q.out.length)",
+     "msg": "no two HUD elements overlap and none leaves the screen"
+    },
+    {
+     "assert": "HUD.log.every(q=>q.panels<=3)",
+     "msg": "at most three panels at any moment"
+    }
+   ]
+  },
+  {
+   "name": "hud7-job",
+   "about": "A job card, the wheel, the radio, wanted, a paid ticket with speech, a gun.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "weather": "clear",
+    "time": 20,
+    "freeze": 1,
+    "pos": "churchgate"
+   },
+   "steps": [
+    {
+     "eval": "(()=>{const vis=(e)=>{for(let q=e;q&&q.id!=='ui';q=q.parentElement){const c=getComputedStyle(q);if(c.display==='none'||c.visibility==='hidden'||+c.opacity<0.05)return false}const r=e.getBoundingClientRect();return r.width>1&&r.height>1};\nconst S=['.job','.mapbox','.tr .cash','.tr .clock','.tr .heat','.fan','.gun','.dial','.place','.ptr span','.ptr svg','.prompt','.sub','.whois','.plaque','.say','.ticket .paper','.start'];\nwindow.HUD={log:[],seen:{}};HUD.look=(label)=>{const L=[];for(const s of S)for(const e of document.querySelectorAll('#ui '+s))if(vis(e))L.push([s,e,e.getBoundingClientRect()]);const hit=[];\nfor(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a[1].contains(b[1])||b[1].contains(a[1])||(/ptr/.test(a[0])&&/ptr/.test(b[0])))continue;const w=Math.min(a[2].right,b[2].right)-Math.max(a[2].left,b[2].left),h=Math.min(a[2].bottom,b[2].bottom)-Math.max(a[2].top,b[2].top);if(w>1&&h>1)hit.push(a[0]+' x '+b[0]+' '+Math.round(w)+'x'+Math.round(h))}\nconst out=L.filter(q=>q[0]!=='.ptr svg'&&(q[2].left<-1||q[2].top<-1||q[2].right>innerWidth+1||q[2].bottom>innerHeight+1)).map(q=>q[0]);\nconst n=(re)=>L.some(q=>re.test(q[0]))?1:0,panels=n(/job/)+n(/mapbox/)+n(/prompt|sub|whois|plaque|say/)+n(/ticket/)+n(/start/)+n(/dial/);\nHUD.log.push({label,hit,out,panels});for(const q of L)HUD.seen[q[0]]=1};\nHUD.over=(label,n=20,k=20)=>{for(let i=0;i<n;i++){__game.step(k);HUD.look(label+i)}return n};window.G=__game.G;window.P=G.player;return 1})()"
+    },
+    {
+     "eval": "__game.debug.startMission('m1_delivery');HUD.over('card',6,20)"
+    },
+    {
+     "shot": "card",
+     "settle": 0
+    },
+    {
+     "eval": "HUD.over('card2',18,20)"
+    },
+    {
+     "eval": "G.playerSys.enterVehicle(G.missions.run.c.data.taxi,true);HUD.over('wheel',16,30)"
+    },
+    {
+     "eval": "G.ui.dial(false);HUD.over('dial',8,10);G.ui.dial(true);HUD.over('band',8,10)"
+    },
+    {
+     "eval": "G.ui.hud.dialOff();P.wanted=3;HUD.over('wanted',10,20)"
+    },
+    {
+     "shot": "wanted",
+     "settle": 0
+    },
+    {
+     "eval": "G.ui.banner({ok:true,head:'Paid out',title:'Borrowed Tide',stamp:'PAID',rows:[['Prize','₹18,000'],['Bonus','₹4,000']],next:'<b>Next:</b> Hot Tiffin, Cold Rain. Meet Firoza at Café Meherzad'});G.ui.subtitle('The buyer','She is beautiful. I never saw her. What yacht?');G.ui.toast('A dinghy drops you at the pier','good');HUD.over('slip',26,20)"
+    },
+    {
+     "eval": "P.wanted=0;G.playerSys.exitVehicle(true);G.combat.give('pistol',24,true);G.ui.banner({ok:true,head:'Paid out',title:'Borrowed Tide',stamp:'PAID',rows:[['Prize','₹18,000'],['Bonus','₹4,000']],next:'<b>Next:</b> Hot Tiffin, Cold Rain. Meet Firoza at Café Meherzad'});G.ui.subtitle('The buyer','She is beautiful. I never saw her. What yacht?');G.ui.toast('A dinghy drops you at the pier','good');HUD.over('ticket',5,20)"
+    },
+    {
+     "shot": "ticket",
+     "settle": 0
+    },
+    {
+     "eval": "HUD.over('after',20,20)"
+    },
+    {
+     "assert": "!!HUD.seen['.start']&&!!HUD.seen['.dial']&&!!HUD.seen['.ticket .paper']&&!!HUD.seen['.fan']",
+     "msg": "card, dial, ticket and speed fan were on screen"
+    },
+    {
+     "eval": "HUD.log.filter(q=>q.hit.length||q.out.length||q.panels>3).slice(0,6)",
+     "as": "bad"
+    },
+    {
+     "assert": "HUD.log.length>9&&HUD.log.every(q=>!q.hit.length&&!q.out.length)",
+     "msg": "no two HUD elements overlap and none leaves the screen"
+    },
+    {
+     "assert": "HUD.log.every(q=>q.panels<=3)",
+     "msg": "at most three panels at any moment"
+    }
+   ]
+  },
+  {
+   "name": "hud7-small",
+   "about": "The same in a small 4:3 window.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 20,
+    "freeze": 1,
+    "pos": "churchgate"
+   },
+   "steps": [
+    {
+     "eval": "(()=>{const vis=(e)=>{for(let q=e;q&&q.id!=='ui';q=q.parentElement){const c=getComputedStyle(q);if(c.display==='none'||c.visibility==='hidden'||+c.opacity<0.05)return false}const r=e.getBoundingClientRect();return r.width>1&&r.height>1};\nconst S=['.job','.mapbox','.tr .cash','.tr .clock','.tr .heat','.fan','.gun','.dial','.place','.ptr span','.ptr svg','.prompt','.sub','.whois','.plaque','.say','.ticket .paper','.start'];\nwindow.HUD={log:[],seen:{}};HUD.look=(label)=>{const L=[];for(const s of S)for(const e of document.querySelectorAll('#ui '+s))if(vis(e))L.push([s,e,e.getBoundingClientRect()]);const hit=[];\nfor(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a[1].contains(b[1])||b[1].contains(a[1])||(/ptr/.test(a[0])&&/ptr/.test(b[0])))continue;const w=Math.min(a[2].right,b[2].right)-Math.max(a[2].left,b[2].left),h=Math.min(a[2].bottom,b[2].bottom)-Math.max(a[2].top,b[2].top);if(w>1&&h>1)hit.push(a[0]+' x '+b[0]+' '+Math.round(w)+'x'+Math.round(h))}\nconst out=L.filter(q=>q[0]!=='.ptr svg'&&(q[2].left<-1||q[2].top<-1||q[2].right>innerWidth+1||q[2].bottom>innerHeight+1)).map(q=>q[0]);\nconst n=(re)=>L.some(q=>re.test(q[0]))?1:0,panels=n(/job/)+n(/mapbox/)+n(/prompt|sub|whois|plaque|say/)+n(/ticket/)+n(/start/)+n(/dial/);\nHUD.log.push({label,hit,out,panels});for(const q of L)HUD.seen[q[0]]=1};\nHUD.over=(label,n=20,k=20)=>{for(let i=0;i<n;i++){__game.step(k);HUD.look(label+i)}return n};window.G=__game.G;window.P=G.player;return 1})()"
+    },
+    {
+     "viewport": [
+      800,
+      600
+     ]
+    },
+    {
+     "eval": "HUD.over('start',6,30);__game.debug.startMission('m1_delivery');HUD.over('card',24,20);G.playerSys.enterVehicle(G.missions.run.c.data.taxi,true);G.ui.subtitle('Firoza','Three dinners, one city, no excuses. Drive.');G.ui.dial(false);HUD.over('wheel',16,20)"
+    },
+    {
+     "shot": "small",
+     "settle": 0
+    },
+    {
+     "eval": "HUD.log.filter(q=>q.hit.length||q.out.length||q.panels>3).slice(0,6)",
+     "as": "bad"
+    },
+    {
+     "assert": "HUD.log.length>9&&HUD.log.every(q=>!q.hit.length&&!q.out.length)",
+     "msg": "no two HUD elements overlap and none leaves the screen"
+    },
+    {
+     "assert": "HUD.log.every(q=>q.panels<=3)",
+     "msg": "at most three panels at any moment"
+    }
+   ]
+  },
+  {
+   "name": "hud7-map",
+   "about": "Names stay on the sheet of the full map.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "time": 20,
+    "freeze": 1,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.OUT=[];window.NAMES=0;const pr=CanvasRenderingContext2D.prototype,ft=pr.fillText;pr.fillText=function(t,x,y){const c=this.canvas;if(c.classList.contains('fullmap')&&t.length>2&&this.getTransform().b===0){NAMES++;const q=this.getTransform(),w=this.measureText(t).width/2;if((x-w)*q.a<0||(x+w)*q.a>c.width||y*q.d<6||y*q.d>c.height-6)OUT.push(t)}return ft.call(this,t,x,y)};__game.step(30);G.ui.openMap();1"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "shot": "full-map"
+    },
+    {
+     "eval": "[NAMES,OUT.slice(0,8)]",
+     "as": "cut"
+    },
+    {
+     "assert": "NAMES>10&&OUT.length===0",
+     "msg": "no name is cut off by an edge"
+    }
+   ]
+  }
+ ]
+}

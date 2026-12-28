@@ -114,6 +114,7 @@ class CoachBuilder {
   // Box by size and centre. `skip`: faces not worth drawing (x y z = minus side, X Y Z = plus side).
   // `inner` = { hex, reg, lit, shade }: the face that looks into the coach is another material.
   box(w, h, d, x, y, z, hex, { reg = 'plain', lit = 0, skip = '', litIn = 0, inner = null } = {}) {
+    if (this.lite && Math.min(Math.max(w, h), Math.max(h, d), Math.max(w, d)) < 0.07) return this;
     const X = w / 2, Y = h / 2, Z = d / 2, P = (a, b, c) => [x + a * X, y + b * Y, z + c * Z];
     const F = (k, a, b, c, e) => {
       if (skip.includes(k)) return;
@@ -128,6 +129,7 @@ class CoachBuilder {
   }
   // Round bar between two points; `cap` closes its ends (wheels).
   bar(a, b, r, hex, { seg = 6, reg = 'steel', lit = 0.6, cap = false } = {}) {
+    if (this.lite && r < 0.05) return this;
     const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), len = D.length(); D.normalize();
     const U = new THREE.Vector3(Math.abs(D.y) > 0.9 ? 1 : 0, Math.abs(D.y) > 0.9 ? 0 : 1, 0).cross(D).normalize(), W = D.clone().cross(U), col = new THREE.Color(hex), G = R[reg];
     const uv = [(G[0] + G[2] / 2) / 1024, 1 - (G[1] + G[3] / 2) / 1024];
@@ -147,8 +149,10 @@ class CoachBuilder {
   }
 }
 
-export function nearCoach(p) {
-  const b = new CoachBuilder(), STEEL = 0xc9ccce, LAM = 0xffffff, E = L / 2;
+// lite: the same shell and benches without the rails, handles, fan cages and window bars: for coaches
+// across the platform and for every coach's shadow.
+export function nearCoach(p, lite = false) {
+  const b = new CoachBuilder(); b.lite = lite; const STEEL = 0xc9ccce, LAM = 0xffffff, E = L / 2;
   // ---------- under the floor and the roof ----------
   b.box(2.6, 0.3, L * 0.98, 0, 0.49, 0, 0x2c2a28);
   for (const z of [-6.6, 6.6]) {

@@ -1,0 +1,259 @@
+{
+ "suite": "look7",
+ "scenarios": [
+  {
+   "name": "look7-crowd",
+   "about": "The crowd through a long lens: shadows of people use the middle build.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "traffic": 0.3,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.__pk={t:0,c:0,p:0};window.__iv=setInterval(()=>{const d=__game.telemetry().draw;__pk.t=Math.max(__pk.t,d.triangles);__pk.c=Math.max(__pk.c,d.calls);__pk.p=Math.max(__pk.p,d.programs)},60)"
+    },
+    {
+     "wait": 2500
+    },
+    {
+     "eval": "(()=>{const P=__game.G.player;__game.debug.cam(P.pos.x-1,2.4,P.pos.z,P.heading*180/Math.PI,-0.6,9)})()"
+    },
+    {
+     "wait": 800
+    },
+    {
+     "shot": "crowd"
+    },
+    {
+     "assert": "__pk.t<1450000&&__pk.t>0",
+     "msg": "under 1.45 M triangles in view throughout"
+    },
+    {
+     "assert": "__pk.c<=600&&__pk.p<=40",
+     "msg": "draw calls and programs in budget"
+    },
+    {
+     "eval": "(clearInterval(__iv),__pk)",
+     "as": "peak"
+    }
+   ]
+  },
+  {
+   "name": "look7-churchgate",
+   "about": "Trains at the platforms.",
+   "params": {
+    "pos": "churchgate",
+    "time": 9
+   },
+   "steps": [
+    {
+     "eval": "window.__pk={t:0,c:0,p:0};window.__iv=setInterval(()=>{const d=__game.telemetry().draw;__pk.t=Math.max(__pk.t,d.triangles);__pk.c=Math.max(__pk.c,d.calls);__pk.p=Math.max(__pk.p,d.programs)},60)"
+    },
+    {
+     "wait": 4000
+    },
+    {
+     "shot": "churchgate"
+    },
+    {
+     "assert": "__pk.t<1450000&&__pk.t>0",
+     "msg": "under 1.45 M triangles in view throughout"
+    },
+    {
+     "assert": "__pk.c<=600&&__pk.p<=40",
+     "msg": "draw calls and programs in budget"
+    },
+    {
+     "eval": "(clearInterval(__iv),__pk)",
+     "as": "peak"
+    }
+   ]
+  },
+  {
+   "name": "look7-ballard",
+   "about": "Stone fronts with their own courses, plinths and string courses.",
+   "params": {
+    "pos": "ballard",
+    "time": 15,
+    "hud": 0,
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "eval": "window.__pk={t:0,c:0,p:0};window.__iv=setInterval(()=>{const d=__game.telemetry().draw;__pk.t=Math.max(__pk.t,d.triangles);__pk.c=Math.max(__pk.c,d.calls);__pk.p=Math.max(__pk.p,d.programs)},60)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "ballard"
+    },
+    {
+     "assert": "__pk.t<1450000&&__pk.t>0",
+     "msg": "under 1.45 M triangles in view throughout"
+    },
+    {
+     "assert": "__pk.c<=600&&__pk.p<=40",
+     "msg": "draw calls and programs in budget"
+    },
+    {
+     "eval": "(clearInterval(__iv),__pk)",
+     "as": "peak"
+    }
+   ]
+  },
+  {
+   "name": "look7-crawford",
+   "about": "Glazed halls behind the market's arches.",
+   "params": {
+    "time": 21,
+    "freeze": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.__pk={t:0,c:0,p:0};window.__iv=setInterval(()=>{const d=__game.telemetry().draw;__pk.t=Math.max(__pk.t,d.triangles);__pk.c=Math.max(__pk.c,d.calls);__pk.p=Math.max(__pk.p,d.programs)},60)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "crawford-night"
+    },
+    {
+     "assert": "__pk.t<1450000&&__pk.t>0",
+     "msg": "under 1.45 M triangles in view throughout"
+    },
+    {
+     "assert": "__pk.c<=600&&__pk.p<=40",
+     "msg": "draw calls and programs in budget"
+    },
+    {
+     "eval": "(clearInterval(__iv),__pk)",
+     "as": "peak"
+    }
+   ],
+   "look": {
+    "landmark": "crawford",
+    "bearing": 150,
+    "dist": 70,
+    "height": 5
+   }
+  },
+  {
+   "name": "look7-trees",
+   "about": "Trunks with bent, forking boughs.",
+   "params": {
+    "pos": "azad",
+    "time": 10,
+    "freeze": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.__pk={t:0,c:0,p:0};window.__iv=setInterval(()=>{const d=__game.telemetry().draw;__pk.t=Math.max(__pk.t,d.triangles);__pk.c=Math.max(__pk.c,d.calls);__pk.p=Math.max(__pk.p,d.programs)},60)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "trees"
+    },
+    {
+     "assert": "__pk.t<1450000&&__pk.t>0",
+     "msg": "under 1.45 M triangles in view throughout"
+    },
+    {
+     "assert": "__pk.c<=600&&__pk.p<=40",
+     "msg": "draw calls and programs in budget"
+    },
+    {
+     "eval": "(clearInterval(__iv),__pk)",
+     "as": "peak"
+    }
+   ]
+  },
+  {
+   "name": "look7-beam",
+   "about": "The player's headlights on road and kerb.",
+   "params": {
+    "pos": "flora",
+    "veh": "sedan",
+    "time": 22,
+    "weather": "clear",
+    "freeze": 1
+   },
+   "steps": [
+    {
+     "eval": "window.__pk={t:0,c:0,p:0};window.__iv=setInterval(()=>{const d=__game.telemetry().draw;__pk.t=Math.max(__pk.t,d.triangles);__pk.c=Math.max(__pk.c,d.calls);__pk.p=Math.max(__pk.p,d.programs)},60)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "beam"
+    },
+    {
+     "assert": "__pk.t<1450000&&__pk.t>0",
+     "msg": "under 1.45 M triangles in view throughout"
+    },
+    {
+     "assert": "__pk.c<=600&&__pk.p<=40",
+     "msg": "draw calls and programs in budget"
+    },
+    {
+     "eval": "(clearInterval(__iv),__pk)",
+     "as": "peak"
+    }
+   ]
+  },
+  {
+   "name": "look7-rain-drive",
+   "about": "Rain at Flora: fewer drops, shorter reflection walk.",
+   "params": {
+    "pos": "flora",
+    "veh": "sedan",
+    "time": 20.5,
+    "weather": "rain"
+   },
+   "steps": [
+    {
+     "eval": "window.__pk={t:0,c:0,p:0};window.__iv=setInterval(()=>{const d=__game.telemetry().draw;__pk.t=Math.max(__pk.t,d.triangles);__pk.c=Math.max(__pk.c,d.calls);__pk.p=Math.max(__pk.p,d.programs)},60)"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "down": [
+      "KeyW"
+     ]
+    },
+    {
+     "wait": 2500
+    },
+    {
+     "up": [
+      "KeyW"
+     ]
+    },
+    {
+     "shot": "rain"
+    },
+    {
+     "assert": "__pk.t<1450000&&__pk.t>0",
+     "msg": "under 1.45 M triangles in view throughout"
+    },
+    {
+     "assert": "__pk.c<=600&&__pk.p<=40",
+     "msg": "draw calls and programs in budget"
+    },
+    {
+     "eval": "(clearInterval(__iv),__pk)",
+     "as": "peak"
+    }
+   ]
+  }
+ ]
+}

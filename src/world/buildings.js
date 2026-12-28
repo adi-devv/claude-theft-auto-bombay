@@ -349,7 +349,12 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
     f.mat(b.layer, b.col, { seed: b.seed, lit: b.lit });
     if (b.kind === 'back') f.ring([[hx - e, -hz + e], [-hx + e, -hz + e], [-hx + e, hz - e], [hx - e, hz - e]], 0, top, 3.9, top / (fl + 1));
     else { f.wall(hx - e, -hz + e, -hx + e, -hz + e, gh, top, bx, fl); f.wall(-hx + e, -hz + e, -hx + e, hz - e, gh, top, bz, fl); f.wall(-hx + e, hz - e, hx - e, hz - e, 0, top, bx, fl + 1); f.wall(hx - e, hz - e, hx - e, -hz + e, gh, top, bz, fl);
-    f.mat(b.kind === 'ballard' ? 'rustic' : 'shop', b.col, { seed: b.seed, lit: 0.6 }).wall(hx - e, -hz + e + set, -hx + e, -hz + e + set, 0, gh, bx, 1); f.mat('plain', b.col); f.wall(-hx + e, -hz + set, -hx + e, hz - e, 0, gh); f.wall(hx - e, hz - e, hx - e, -hz + set, 0, gh); }
+    if (b.kind === 'ballard') f.mat('rustic', b.col, { seed: b.seed, lit: 0.6 }).wall(hx - e, -hz + e + set, -hx + e, -hz + e + set, 0, gh, bx, 1);
+    else { // shops, shutters and doors by turns: one goods tile along a whole front read as a bookshelf
+      const N = Math.max(1, Math.min(6, Math.round(bx / 2))), W = (hx - e) * 2 / N, KIND = b.podium === 'lobby' ? ['door'] : ['roller', 'shopb', 'door', 'shopc', 'roller', 'shopd', 'shopf'];
+      for (let i = 0; i < N; i++) f.mat(KIND[(b.seed + i * 3) % KIND.length], b.col, { seed: (b.seed + i * 37) & 255, lit: 0.6 }).wall(hx - e - i * W, -hz + e + set, hx - e - (i + 1) * W, -hz + e + set, 0, gh, Math.max(1, Math.round(bx / N)), 1);
+    }
+    f.mat('plain', b.col); f.wall(-hx + e, -hz + set, -hx + e, hz - e, 0, gh); f.wall(hx - e, hz - e, hx - e, -hz + set, 0, gh); }
     if (set) f.ceil(-hx + e, -hz + e, hx - e, -hz + set, gh);
     if (sheet) f.mat('container', b.top).gable(-hx + e, -hz + e, hx - e, hz - e, top, 1.5, 'x', 2.4, true, 0.2); else if (roofH) f.mat('tiles', '#ffffff').hip(-hx + e, -hz + e, hx - e, hz - e, top, roofH + 1, Math.min(hx, hz) * 0.7, 3); else { f.mat('roof', b.top || R.pick(['#9a9284', '#a08a74', '#b0a898', '#8b8c86'])).floor(-hx + e, -hz + e, hx - e, hz - e, top); if (hx > 5 && b.seed % 3) f.mat('concrete', '#a59d8d').cbox((b.seed % 7 - 3) * hx * 0.16, top, hz * 0.3, 3.2, 2.4, 3, 4); }
     const c = local(b, 0, set / 2);
@@ -485,11 +490,18 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
   function beyond() {
     const R = G.rng.stream('beyond');
     const add = (x, z) => {
-      const hx = R.range(7, 14), hz = R.range(7, 12), fl = R.chance(0.16) ? R.int(16, 34) : R.int(3, 9), H = 4 + fl * 3.4, f = farGeo(x, z), layer = R.pick(['modern', 'office', 'grille', 'grid', 'chawl', 'ribbon']);
-      f.at(x, 0.1, z, R.range(-0.3, 0.3)).flood(0).mat(layer, R.pick(PAL.modern), { seed: R.int(0, 255), lit: R.range(0.3, 0.6) });
+      const hx = R.range(9, 13.4), hz = R.range(9, 13.4), fl = R.chance(0.16) ? R.int(16, 34) : R.int(3, 9), H = 4 + fl * 3.4, f = farGeo(x, z), layer = R.pick(['modern', 'office', 'grille', 'grid', 'chawl', 'ribbon']);
+      f.at(x, 0.1, z, R.range(-0.02, 0.02)).flood(0).mat(layer, R.pick(PAL.modern), { seed: R.int(0, 255), lit: R.range(0.3, 0.6) });
       const pts = [[hx, -hz], [-hx, -hz], [-hx, hz], [hx, hz]]; f.ring(pts, 0, H, 4, 3.4); f.mat('roof', '#8c867b').floor(-hx, -hz, hx, hz, H);
     };
-    for (const [z0, z1, dz] of [[-1138, -1960, -34], [915, 1480, 34]]) for (let z = z0; dz > 0 ? z < z1 : z > z1; z += dz) { const [a, b] = beyondEdge(z); for (let x = a + 24; x < b - 20; x += 34) add(x + R.range(-6, 6), z + R.range(-6, 6)); }
+    for (const [z0, z1, dz] of [[-1138, -1960, -34], [915, 1480, 34]]) for (let z = z0; dz > 0 ? z < z1 : z > z1; z += dz) { const [a, b] = beyondEdge(z), row = Math.round((z - z0) / dz);
+      // Blocks three houses wide and two deep, with a tarred street round each.
+      const x0 = Math.ceil((a + 24) / 102) * 102, pull = (row % 2 ? -1 : 1) * Math.sign(dz) * 3;
+      for (let k = Math.floor((a + 24 - x0) / 34); x0 + k * 34 < b - 20; k++) { const c = ((k % 3) + 3) % 3, x = x0 + k * 34 + (1 - c) * 6; if (x > a + 20) add(x, z + pull + R.range(-1, 1)); }
+      const tar = (px, pz, w, d) => farGeo(px, pz).at(px, 0.17, pz, 0).flood(0).mat('plain', '#3b3a3c', { seed: 9 }).floor(-w, -d, w, d, 0).mat('smooth', '#d8d4c8').floor(-w + (w > d ? 2 : w - 0.12), -d + (w > d ? d - 0.12 : 2), w - (w > d ? 2 : w - 0.12), d - (w > d ? d - 0.12 : 2), 0.03);
+      for (let x = x0 - 17; x < b - 14; x += 102) if (x > a + 12) tar(x, z, 5, 17);
+      if (row % 2) for (let x = a + 14; x < b - 14; x += 100) { const e = Math.min(x + 100, b - 12); tar((x + e) / 2, z + dz / 2, (e - x) / 2, 5); }
+    }
   }
 
   return { streets, blocks, beyond, get count() { return count; } };

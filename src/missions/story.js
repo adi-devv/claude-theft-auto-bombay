@@ -62,7 +62,7 @@ export function buildStory(kit) {
     m1: { slack: 60, drive: 8, carry: 0.25, gang: { cars: 2, type: 'suv', first: 6, rest: [3, 5], ram: 6, power: 0.4 } },
     m2: { tire: 150, gang: { cars: 2, type: 'sedan2', first: 5, close: 3, ram: 3, rest: [3, 5], spread: 0.06, power: 0.35 } },
     m3: { cruise: 9.5, guest: 1000, gang: { cars: 2, type: 'suv', first: 5, rest: [3, 5], ram: 5, power: 0.5 } },
-    m4: { stars: 2, guards: { skill: 0.04, power: 0.5 }, gang: { cars: 3, type: 'suv', first: 4, rest: [3, 5], ram: 6, power: 0.5 } },
+    m4: { stars: 2, vest: 40, guards: { skill: 0.04, power: 0.5 }, gang: { cars: 3, type: 'suv', first: 4, rest: [3, 5], ram: 6, power: 0.5 } },
     m5: { armour: 80, first: { skill: 0.036, power: 0.7 }, second: { skill: 0.03, power: 0.72 }, vest: 70, jetty: { skill: 0.028, power: 0.45, health: 70 }, escort: { cars: 1, type: 'suv', back: 40, first: 5, rest: [2.6, 4.2], ram: 5, power: 0.5 }, stars: 2 },
   };
 
@@ -364,12 +364,14 @@ export function buildStory(kit) {
           // Without a police system the heat fades once the player is well clear of Fort.
           if (!c.G.wantedSys && c.dist(house) > 220) { c.data.cool += dt; if (c.data.cool > 6) { c.data.cool = 0; c.wanted(Math.max(0, c.player.wanted - 1)); } }
           if (!c.data.hot) { if (c.t < 10) return false; c.data.hot = true; if (c.player.wanted < 2) c.wanted(2); return false; } // ten seconds of a head start
+          if (c.player.wanted > TUNE.m4.stars) c.wanted(TUNE.m4.stars); // an officer knocked down in the crush does not bring out the whole force
           if (!c.data.full && c.t > 35 && c.player.wanted) { c.data.full = true; if (c.player.wanted < TUNE.m4.stars) c.wanted(TUNE.m4.stars); }
           if (c.player.wanted === 0 && c.t > 1) { c.callOff(); return true; }
         },
       },
       pursuit({
         goal: 'Drive past the Koli boats in Colaba to shake off Khemka’s men', label: 'The Koli boats', to: lane('cc2', 0.75, 1), gang: TUNE.m4.gang, near: 16,
+        enter(c) { if (c.player.armour < TUNE.m4.vest) { c.player.armour = TUNE.m4.vest; c.toast('Bosco left a vest under the seat', 'good'); } },
         lines: [[T, 'The police could not find the car. My people can. Fresh paint does not fool a painter.'], [B, 'Take them past the Koli boats at Colaba! My cousins will drop a net across the road!']],
         timer: 240, late: 'You ran out of time and they reached the safe house first',
       }),
@@ -377,8 +379,11 @@ export function buildStory(kit) {
         goal: 'Bring the necklace to the seafront house', lax: true, wheels: true, // fresh paint: nobody is looking for this car
         enter(c) { c.mark(safe, { radius: 4, label: 'Safe house' }); },
         step(c) {
-          c.objectiveText(c.player.wanted ? 'Lose the police first: stay out of sight' : arrive(c, safe, 'Bring the necklace to the seafront house', 8));
-          return c.at(safe, 8) && c.slow && !c.player.wanted;
+          // Somebody knocked down on the way brings the police back: the gate shuts behind the car all the same.
+          c.objectiveText(arrive(c, safe, c.player.wanted ? 'Get the necklace to the seafront house: the gate is open, the police cannot follow' : 'Bring the necklace to the seafront house', 8));
+          if (!(c.at(safe, 8) && c.slow)) return false;
+          if (c.player.wanted) c.wanted(0);
+          return true;
         },
       },
     ],

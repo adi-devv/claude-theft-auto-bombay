@@ -38,6 +38,7 @@ function std(key, { vPars = '', vMain = '', pars = '', color, normal = '', end =
 }
 
 const WET_END = /* glsl */`
+  outgoingLight += sbPools( vWp ) * ( diffuseColor.rgb + 0.012 + 0.02 * uWet ) * mix( 0.25, 1.0, uLamp );
   if ( sbWetMask > 0.01 ) {
     float ndv = clamp( dot( - sbV, sbN ), 0.0, 1.0 );
     float F = ( 0.025 + 0.975 * pow( 1.0 - ndv, 5.0 ) ) * sbWetMask;
@@ -62,7 +63,6 @@ export function roadMaterial() {
     vPars: 'attribute vec4 aRa, aRb; varying vec4 vRa, vRb;', vMain: 'vRa = aRa; vRb = aRb;',
     pars: /* glsl */`
       varying vec4 vRa, vRb;
-      uniform vec4 uVehA[ 10 ]; uniform vec4 uVehB[ 10 ];
       ${REFLECT_GLSL}
       float sbLine( float x, float w, float fw ) { return smoothstep( w * 0.5 + fw, w * 0.5 - fw * 0.5, abs( x ) ); }
       float sbWetMask;`,
@@ -141,9 +141,9 @@ export function roadMaterial() {
       // Water.
       float pud = smoothstep( 0.50, 0.70, n0.r * 0.75 + n1.r * 0.32 + gut * 0.18 );
       pud = clamp( pud * uWet * 1.35, 0.0, 1.0 );
-      col *= mix( 1.0, 0.42, uWet * ( 0.75 + 0.25 * pud ) );
-      sbRough = mix( sbRough, 0.30 - n1.r * 0.08, uWet ); sbRough = mix( sbRough, 0.05, pud );
-      sbWetMask = uWet * mix( 0.62, 1.0, pud );
+      col *= mix( 1.0, 0.30, uWet * ( 0.78 + 0.22 * pud ) );
+      sbRough = mix( sbRough, 0.24 - n1.r * 0.09, uWet ); sbRough = mix( sbRough, 0.05, pud );
+      sbWetMask = uWet * mix( 0.82, 1.0, pud );
       diffuseColor.rgb = col;
       float bump = mix( 0.10, 0.012, uWet ) * det;
       vec2 e = vec2( 0.035, 0.0 );
@@ -153,24 +153,11 @@ export function roadMaterial() {
         for ( int k = 0; k < 2; k ++ ) {
           vec2 q = p * ( 1.6 + float( k ) * 0.7 ) + float( k ) * 3.7, c = floor( q ), f = fract( q ) - 0.5;
           float r = fract( sin( dot( c, vec2( 41.3, 289.1 ) ) ) * 4758.54 ), t = fract( uTime * 1.4 + r ), d = length( f );
-          gr += f / ( d + 0.02 ) * sin( ( d - t * 0.5 ) * 46.0 ) * smoothstep( 0.07, 0.0, abs( d - t * 0.5 ) ) * ( 1.0 - t ) * 0.20 * uRain * smoothstep( 26.0, 4.0, sbD ) / max( bump * 9.0, 0.12 );
+          gr += f / ( d + 0.02 ) * sin( ( d - t * 0.5 ) * 46.0 ) * smoothstep( 0.07, 0.0, abs( d - t * 0.5 ) ) * ( 1.0 - t ) * 0.09 * pud * uRain * smoothstep( 20.0, 3.0, sbD ) / max( bump * 9.0, 0.12 );
         }
       }
       sbN = normalize( vec3( - gr.x * bump * 2.6, 1.0, - gr.y * bump * 2.6 ) );`,
     end: /* glsl */`
-      // Headlight pools and brake-light glow of the nearest vehicles.
-      vec3 hl = vec3( 0.0 );
-      for ( int i = 0; i < 10; i ++ ) {
-        vec4 B = uVehB[ i ];
-        if ( B.z <= 0.0 ) continue; // unused slot or lights off
-        vec2 rel = vWp.xz - uVehA[ i ].xy, dr = uVehA[ i ].zw;
-        float f = dot( rel, dr ) - B.x, s = dot( rel, vec2( - dr.y, dr.x ) ), fp = clamp( f, 0.0, 60.0 );
-        float wd = 0.75 + fp * 0.24, q = clamp( ( abs( s ) - B.y * 0.4 ) / wd, 0.0, 5.0 );
-        hl += vec3( 1.0, 0.85, 0.60 ) * B.z * smoothstep( 0.4, 5.0, fp ) * exp( - fp * 0.085 ) * exp( - q * q * 1.6 ) * 0.38;
-        float bk = clamp( - f - 2.0 * B.x, -0.2, 12.0 ), s2 = clamp( s * s, 0.0, 40.0 );
-        hl += vec3( 1.0, 0.05, 0.02 ) * B.z * smoothstep( - 0.2, 0.5, bk ) * exp( - max( bk, 0.0 ) * 0.75 ) * exp( - s2 * 0.45 ) * 0.42 * B.w;
-      }
-      outgoingLight += hl * ( diffuseColor.rgb + 0.02 * uWet ) * mix( 0.25, 1.0, uLamp );
       ${WET_END}`,
   });
 }
@@ -210,7 +197,7 @@ export function footpathMaterial() {
         sbRough = 0.7;
       }
       float pud = smoothstep( 0.55, 0.72, n0.r * 0.8 + n1.r * 0.25 ) * uWet;
-      col *= mix( 1.0, 0.52, uWet );
+      col *= mix( 1.0, 0.42, uWet );
       sbRough = mix( sbRough, 0.36, uWet ); sbRough = mix( sbRough, 0.08, pud );
       sbWetMask = step( 0.5, sbWn.y ) * uWet * mix( 0.38, 0.95, pud );
       diffuseColor.rgb = col;
@@ -370,7 +357,11 @@ export function cityMaterial(facA, facB) {
     color: /* glsl */`
       float layer = floor( vDt.x + 0.5 ), seed = floor( vDt.y + 0.5 ), lit = vDt.z / 255.0;
       float fl = floor( vDt.w + 0.5 ), flId = floor( fl / 32.0 ), flLv = ( fl - flId * 32.0 ) / 31.0;
-      vec4 ta = texture( uFacA, vec3( vFu, layer ) ), tb = texture( uFacB, vec3( vFu, layer ) );
+      // Plain stone and brick: every building cuts its blocks to its own size and starts its courses
+      // at its own height, so the sheet never lines up from one front to the next.
+      bool masonry = layer >= L_ASHLAR && layer <= L_BANDED; vec2 fu = vFu;
+      if ( masonry ) fu = vFu * ( 0.82 + 0.46 * h21( vec2( seed, 7.0 ), 1.0 ) ) + vec2( h21( vec2( seed, 11.0 ), 1.0 ), h21( vec2( seed, 13.0 ), 1.0 ) ) * 4.0;
+      vec4 ta = texture( uFacA, vec3( fu, layer ) ), tb = texture( uFacB, vec3( fu, layer ) );
       float glass = tb.a;
       vec3 tint = vColor.rgb;
       // Fifty monsoons: soot streaks from ledges, damp at the base, sun-bleached patches.
@@ -386,12 +377,22 @@ export function cityMaterial(facA, facB) {
       vec3 patches = mix( vec3( 1.0 ), vec3( 1.13, 1.06, 0.94 ), smoothstep( 0.50, 0.56, pa ) ) * mix( vec3( 1.0 ), vec3( 0.84, 0.86, 0.84 ), smoothstep( 0.50, 0.66, pb ) );
       vec3 col = ta.rgb * mix( tint * mix( vec3( 1.0 ), patches, wall ), vec3( 1.0 ), ta.a );
       float det = smoothstep( 26.0, 3.0, sbD ), stone = 0.0;
-      if ( layer >= L_ASHLAR && layer <= L_BANDED ) {
+      if ( masonry ) {
         // Every block gets its own shade and grain, keyed to the wall and not to the tile.
         vec2 gd = layer == L_RUSTIC ? vec2( 2.0, 5.0 ) : layer == L_BRICK ? vec2( 8.0, 28.0 ) : vec2( 4.0, 8.0 );
-        vec2 q = vFu * gd; float rw = floor( q.y ); q.x += mod( rw, 2.0 ) * 0.5; float bh = h21( vec2( floor( q.x ), rw ), seed + 3.0 ), b2 = h21( vec2( rw, floor( q.x ) ), seed + 11.0 );
+        vec2 q = fu * gd; float rw = floor( q.y ); q.x += mod( rw, 2.0 ) * 0.5; float bh = h21( vec2( floor( q.x ), rw ), seed + 3.0 ), b2 = h21( vec2( rw, floor( q.x ) ), seed + 11.0 );
         float res = 1.0 - smoothstep( 0.4, 1.3, max( fwidth( q.x ), fwidth( q.y ) ) ); stone = res;
         col *= 1.0 + ( ( bh - 0.5 ) * 0.42 + step( 0.9, b2 ) * -0.18 ) * res; col = mix( col, col * vec3( 1.10, 0.98, 0.84 ), b2 * 0.55 * res );
+        // The quarry changed between fronts and between lifts of the same front.
+        float h1 = h21( vec2( seed, 17.0 ), 1.0 ), lift = h21( vec2( floor( vWp.y / 2.3 + h1 * 3.0 ), seed ), 5.0 );
+        col *= mix( vec3( 1.12, 1.03, 0.90 ), vec3( 0.86, 0.90, 0.95 ), h1 ) * ( 0.90 + 0.20 * lift );
+        if ( wall > 0.5 && flLv <= 0.0 ) { // plinth and string courses, dressed smooth and paler, each with its shadow line
+          float sp = 3.7 + 0.9 * h21( vec2( seed, 19.0 ), 1.0 ), y = vWp.y - 0.8 - 0.7 * h1, fw = fwidth( vWp.y ) + 0.01, fine = smoothstep( 0.35, 0.1, fw );
+          float m = y < 1.6 ? y : mod( y, sp ), under = y < 1.6 ? min( y, 0.02 ) : m - sp;
+          float band = smoothstep( - fw, fw, m ) * ( 1.0 - smoothstep( 0.24 - fw, 0.24 + fw, m ) ) * fine;
+          col = mix( col, tint * vec3( 0.86, 0.82, 0.76 ), band * 0.8 );
+          col *= 1.0 - 0.45 * smoothstep( - 0.14 - fw, - 0.02, under ) * step( under, 0.0 ) * fine - 0.24 * step( y, 0.0 );
+        }
       }
       // Fine grain and hairline weathering that only resolves within a few metres.
       if ( det > 0.0 && ta.a < 0.9 ) {

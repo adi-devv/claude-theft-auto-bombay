@@ -1101,3 +1101,64 @@ message of this round; ownership for this round:
 Orchestrator confirmed before briefing: the camera behind the café counter
 (`door-cafe/door-cafe-walk.png`) and the `on-foot` scenario ending inside the Vidhan Bhavan
 metro concourse (`on-foot/sprint.png`) are real.
+
+- PEOPLE: `people7` 12/12. Blank heads came from the instanced crowd and the figures built
+  into vehicles; within about 6.6 m both now become full characters (a new 8–10k-triangle
+  build with the detailed head; the 31k build only under 2 m). Peak triangles before/after:
+  `people-crowd` 947k/916k, `people-in-crowd` 1.021M/889k, `people-train` 1.513M/1.235M.
+  Measured: punch fist 0.01 m from the face and the head snaps 0.14 m; jump lifts the lower
+  foot 0.84 m; door opens 66° (it already opened; the old shot was taken too early); cover
+  keeps joints 0.27 m outside the car; idle and bail-out roll redone. Feel changes: 0.12 s
+  crouch before take-off, punches step in, brawlers close to 0.95 m. Weak: `boot-default`
+  failed its 20 fps check twice on the busy machine and loads were 12–36 s, to recheck idle;
+  boat drivers keep the old figure; metro riders not viewed; NPC punches still damage before
+  contact. Also changed one line in `src/vehicles/render.js`.
+
+- VIEW: `view7` 10/10, smoke 4/4, guide 19/19, the 21 nearest scenarios in other suites pass.
+  Camera swings aside or rises when blocked; six `cam7-*` scenarios turn it full circle and
+  read the rendered depth: the chest line is clear at all 12 turns and at least 85% of the
+  figure is visible, except in the local coach (rails and seats hide up to 47%). HUD: no
+  overlaps in three `hud7-*` scenarios, at most three panels. Weak: the critic's 10% occluder
+  target is not met (side walls fill more in lanes and on the CST platform; asserted only
+  ≤20% within 0.75 m of the lens); `driven-m4-seed7/end` not fixed (its spot appears to be
+  inside a building collider: a checkpoint or teleport fault); `trains/cab.png` is a debug
+  camera; tickets and job cards delay subtitles 4–5 s; the talk menu partly covers the
+  player. `on-foot`: the scenario teleports to a test pad at (5000, −9000) and
+  `src/world/interiors.js` treats x > 3890 as indoors, so the player lands in the metro.
+
+- LOOK: `look7` 7/7, views 18/18. **Triangle budget met**: `people-crowd` 1,559,218 → 851,847,
+  `people-train` 1,549,794 → 1,235,733, `spawn-clearance` 1,548,077 → 1,099,938,
+  `train-ride-cst` 1,501,426 → 1,245,617, `driven-m7` → 1,022,145, `driven-m5-seed7` →
+  925,019. Main causes were full-detail people and train coaches drawn into shadows; LODs
+  added for footpaths, landmarks and near blocks. Rain: raindrop quads 5,100 → 2,820,
+  reflection steps 8 → 6, `play-drive-rain` triangles 1.39 → 1.16 M; frame time not shown
+  as met on the busy machine. Seen fixed: Crawford arches glazed, bookshelf strip and stipple
+  gone, trees with tapering trunks and forked boughs, sun glow, dark glossy day-rain roads,
+  wet streaks under real cars, supercars light the ground. Not fixed: Girgaon from the air
+  still does not read as streets; the embankment is still smeared green; the sedan's beam is
+  still short; masonry variation is subtle; generic arcades unchanged. Also edited
+  `src/vehicles/coach.js`, `src/ai/trains.js`, `src/ai/crowd.js`,
+  `src/player/characters.js`, `src/player/detail.js`. Its one `lm-chowpatty-day` failure
+  ("Unexpected end of input") was the orchestrator's own minute-long broken edit of
+  `interiors.js`, not the game.
+- Orchestrator: `src/world/interiors.js` now treats a position as indoors only near the row
+  of rooms (|z| < 600), so the handling test pad at (5000, −9000) no longer drops the player
+  into the metro.
+
+- LIFE: `life7` 21/21, soak 6/6, `driven-m4` 3/3, `driven-m2` 3/3, smoke 4/4, `tr-cst-walk`
+  1/1, wanted 9/9 after one rerun (the failure was the orchestrator's broken `interiors.js`
+  minute). Measured causes of police not ramming: a comment had swallowed `tight = true`, so
+  ramming cars braked for obstacles; patrol cars crawled into corners; stuck, unseen cars
+  filled the quota; red-light queues boxed everyone in. `life7` checks contact, police in
+  view, roadblock and shoot-out behaviour on three seeds. m4: health went in the last stage
+  at three stars; getaway stars capped at 2, a 40-armour vest, and the safe house accepts a
+  wanted player; lowest health now 81 (m4) and 41 (m2). Blocked vehicles honk, reverse and
+  go round. `wanted-5` and `wanted-chase` ran the same police code; only traffic luck
+  differed. CST board destinations now differ by platform. Weak: four or five stars can pin
+  a passive driver for good; "in view" means a clear line from the camera, so cars may look
+  small; civilians run reds near sirens at three or more stars; soaks passed on the default
+  seed only. Also one line in `src/world/transit-boards.js`.
+- Orchestrator, combined check on the GTX: smoke, integ, views, people, social, arms, transit
+  and the four new suites 130 of 130; `on-foot` passes and its shots are on the test pad
+  again. Seen: the camera clear of the café counter (`cam7-cafe`), an auto driver with a
+  face (`p7-face-auto-driver`), a punch that lands on the jaw (`p7-punch/contact`).

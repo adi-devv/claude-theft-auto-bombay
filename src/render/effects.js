@@ -211,7 +211,7 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
       if ( vM.x < -0.5 ) a = ( 1.0 - vP.x * vP.x ) * ( 1.0 - vP.y * vP.y ) * vC.a * 0.26;
       else {
         float r = length( vP ), ring = smoothstep( 0.26, 0.0, abs( r - 0.72 ) ) + smoothstep( 0.35, 0.0, r ) * step( vM.x, 0.35 );
-        a = ring * ( 1.0 - vM.x ) * vC.a * 0.46; k = 0.3;
+        a = ring * ( 1.0 - vM.x ) * vC.a * 0.17; k = 0.3;
       }
       if ( a < 0.005 ) discard;
       gl_FragColor = vec4( vC.rgb * a, a * k );
@@ -510,7 +510,7 @@ export function createContacts(G, capacity = 160) {
 
 // ---------- rain ----------
 export function createRain(G, quality) {
-  const N = { low: 1400, med: 2600, high: 4200 }[quality] || 2600, M = { low: 250, med: 500, high: 900 }[quality] || 500;
+  const N = { low: 1400, med: 2600, high: 2400 }[quality] || 2600, M = { low: 250, med: 500, high: 420 }[quality] || 500;
   const s = G.rng.fx;
   const mk = (n, kind) => {
     const g = quad(), seed = new Float32Array(n * 4);

@@ -152,6 +152,7 @@ export function createPeds(G, nav, traffic) {
   function manageCharacters(budget) {
     for (const p of peds) if (p.character && eyeD2(p) > CHAR_OUT * CHAR_OUT) takeCharacter(p);
     if (!G.characters?.create) return;
+    for (const p of peds) if (!p.character && d2(p, focus.cx, focus.cz) < 64) giveCharacter(p); // nobody at talking distance waits a turn for a face
     for (let n = 0; n < budget; n++) {
       let best = null, bd = CHAR_IN * CHAR_IN;
       for (const p of peds) if (!p.character) { const d = eyeD2(p) * (p.role === 'cop' || p.hostile ? 0.3 : 1); if (d < bd) { bd = d; best = p; } }
@@ -471,7 +472,7 @@ export function createPeds(G, nav, traffic) {
     } else if (p.state !== 'fall') {
       if (p.role !== 'cop' && !p.hostile) p.after = info.weapon === 'fist' && (p.brave > 0.68 || p.state === 'fight') ? 'fight' : 'flee';
       else p.after = 'hunt';
-      p.state = 'hit'; p.t = 0.38; p.clip = ''; play(p, 'hit');
+      p.state = 'hit'; p.t = 0.38; p.clip = ''; play(p, 'hit', { fade: 0.03 });
       p.vel.x += dx * 1.6; p.vel.z += dz * 1.6;
     }
     if (p.slot) { p.slot.ped = null; p.slot.cool = G.time.t + 60; p.slot = null; p.seatY = 0; }
@@ -546,12 +547,12 @@ export function createPeds(G, nav, traffic) {
     const dx = P.pos.x - p.pos.x, dz = P.pos.z - p.pos.z, d = Math.hypot(dx, dz);
     if (p.t <= 0 || d > 22 || !alive() || (P.vehicle && d > 6 && P.speed > 4)) { if (p.brave < 0.5) startFlee(p, P.pos.x, P.pos.z); else { p.state = 'return'; p.ret = null; } return; }
     p.tx = headingTo(dx, dz);
-    if (d > 1.25) { steerAround(p, dx / d, dz / d, 3.6); if (p.punchT < 0.5) play(p, 'run'); }
+    if (d > 0.95) { steerAround(p, dx / d, dz / d, 3.6); if (p.punchT < 0.5) play(p, 'run'); }
     else { p.dx = p.dz = 0; punch(p, d); }
   }
   function punch(p, d) {
     if (p.punchT > 0) { if (p.punchT < 0.55) play(p, 'idle'); return; }
-    p.punchT = rng.range(0.9, 1.5); p.clip = ''; play(p, 'punch', { loop: false });
+    p.punchT = rng.range(0.9, 1.5); p.clip = ''; if (p.character) p.character.mark = P.vehicle ? null : P.character || null; play(p, 'punch', { loop: false });
     stats.punches++;
     if (!P.vehicle && d < 1.7 && rng.chance(0.65)) dmgPlayer(rng.range(4, 8), p, 'melee');
   }
@@ -1167,7 +1168,8 @@ export function createPeds(G, nav, traffic) {
   }
 
   // ---------- frame ----------
-  let ballMesh = null;
+  let ballMesh = null; const looks = [], busLook = (id) => (looks[id % 24] ||= makeLook(G.rng.at('bus-look', id % 24, 1)));
+  G.standIns = crowd.near;
   function frame() {
     makeRoom(false);
     crowd.begin();
@@ -1179,9 +1181,10 @@ export function createPeds(G, nav, traffic) {
       else if (p.state === 'cower') pose = POSE.cower;
       else if (p.state === 'handsUp') pose = POSE.handsUp;
       else if (p.clip === 'talk' || p.clip === 'vend' || p.clip === 'phone') pose = POSE.talk;
-      crowd.add(p.pos.x, p.pos.y + (p.slot ? p.seatY : 0), p.pos.z, p.heading, p.scale, p.look, p.phase, p.amp, pose, p.lie);
+      crowd.add(p.pos.x, p.pos.y + (p.slot ? p.seatY : 0), p.pos.z, p.heading, p.scale, p.look, p.phase, p.amp, pose, p.lie, true);
     }
     for (const f of extras) f(crowd); // passengers on the trains
+    crowd.near.vehicles(); for (const [x, y, z, h, id] of crowd.near.rest) crowd.add(x, y, z, h, 0.93, busLook(id), id, 0, POSE.sit, 0, true); // at the wheel and in the seats of whatever is close
     crowd.end();
     ballMesh.begin();
     for (const m of matches) if (m.live && m.ball.on) ballMesh.add(m.ball.x, m.ball.y + 0.1, m.ball.z, 0);

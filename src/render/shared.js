@@ -278,7 +278,7 @@ float sbIGN( vec2 p ) { return 0.5; }
 // Eight widening steps, four texels of the half-resolution depth's second mip each: at most 40
 // fetches, 32 of them unfiltered. SSR_STEPS stays the switch that says "this material reflects".
 #if SSR_STEPS > 10
-#define SB_TRACE 8
+#define SB_TRACE 6
 #else
 #define SB_TRACE SSR_STEPS
 #endif
@@ -311,7 +311,7 @@ vec4 sbTrace( vec3 P, vec3 R, float rough ) {
       acc += vec4( col, 1.0 ) * w * ( 1.0 - acc.a );
       if ( acc.a > 0.97 ) break;
     }
-    prevT = t; t = t * 1.78 + 0.35;
+    prevT = t; t = t * 2.15 + 0.4;
   }
   return vec4( acc.rgb / max( acc.a, 1e-3 ), acc.a * 0.85 );
 }
@@ -326,15 +326,37 @@ vec3 sbVehStreak( vec3 P, vec3 V, float rough ) {
       float sgn = k == 0 ? 1.0 : -1.0;
       vec2 dl = A.xy + A.zw * B.x * sgn - P.xz;
       float along = dot( dl, rh );
-      if ( along < 0.3 ) continue;
+      if ( along < 0.3 || along > 70.0 ) continue;
       float face = smoothstep( 0.05, 0.5, - dot( A.zw * sgn, dl ) / max( length( dl ), 0.1 ) );
       float side = abs( abs( dot( dl, vec2( - rh.y, rh.x ) ) ) - B.y * 0.72 * abs( dot( A.zw, rh ) ) );
-      float ws = 0.10 + along * ( 0.012 + rough * 0.10 ), dv = ( slope - 0.72 / along ) / ( 0.10 + rough * 0.7 + 0.5 / along );
-      float g = exp( - side * side / ( ws * ws ) - dv * dv ) * face * smoothstep( 90.0, 40.0, along ) / ( 1.0 + along * 0.05 );
-      sum += ( k == 0 ? vec3( 1.0, 0.84, 0.60 ) * 5.0 : vec3( 1.0, 0.05, 0.025 ) * 3.0 * min( B.w * B.z, 2.2 ) ) * g;
+      float ws = 0.10 + along * ( 0.005 + rough * 0.035 ), dv = ( slope - 0.72 / along ) / ( 0.10 + rough * 0.7 + 0.5 / along );
+      float g = exp( - side * side / ( ws * ws ) - dv * dv ) * face * smoothstep( 70.0, 25.0, along ) / ( 1.0 + along * 0.05 );
+      if ( g < 0.004 ) continue;
+      // Only a lamp that can be seen has a streak: look for it in last frame's depth.
+      vec4 lc = uPrevVP * vec4( A.x + A.z * B.x * sgn, 0.72, A.y + A.w * B.x * sgn, 1.0 );
+      vec2 lu = lc.xy / max( lc.w, 0.1 ) * 0.5 + 0.5, le = smoothstep( vec2( -0.02 ), vec2( 0.06 ), lu ) * smoothstep( vec2( -0.02 ), vec2( 0.06 ), 1.0 - lu );
+      g *= le.x * le.y * step( 0.1, lc.w ) * smoothstep( 1.2, 0.0, lc.w - B.x * 0.5 - 1.0 - textureLod( uPrev, lu, 0.0 ).a );
+      sum += ( k == 0 ? vec3( 1.0, 0.84, 0.60 ) * 3.4 : vec3( 1.0, 0.05, 0.025 ) * 1.5 * min( B.w * B.z, 2.2 ) ) * g;
     }
   }
   return sum;
+}
+// The beams of the nearest vehicles on whatever lies in front of them (road, kerb, footpath, turf)
+// and the glow of their tail lamps behind.
+vec3 sbPools( vec3 P ) {
+  vec3 hl = vec3( 0.0 );
+  for ( int i = 0; i < 10; i ++ ) {
+    vec4 B = uRfB[ i ];
+    if ( B.z <= 0.0 ) break; // nearest first: the rest are off
+    vec2 rel = P.xz - uRfA[ i ].xy, dr = uRfA[ i ].zw;
+    float f = dot( rel, dr ) - B.x; if ( f > 45.0 || f < - 2.0 * B.x - 9.0 ) continue;
+    float s = dot( rel, vec2( - dr.y, dr.x ) ), fp = max( f, 0.0 );
+    float wd = 0.55 + fp * 0.27, q = min( max( abs( s ) - B.y * 0.55, 0.0 ) / wd, 5.0 );
+    hl += vec3( 1.0, 0.87, 0.64 ) * B.z * smoothstep( 0.1, 3.0, fp ) * exp( - fp * 0.055 ) * smoothstep( 45.0, 30.0, fp ) * exp( - q * q * 1.7 ) * 0.36;
+    float bk = - f - 2.0 * B.x;
+    if ( bk > - 0.2 ) hl += vec3( 1.0, 0.05, 0.02 ) * B.z * smoothstep( - 0.2, 0.5, bk ) * exp( - max( bk, 0.0 ) * 0.75 ) * exp( - min( s * s, 40.0 ) * 0.45 ) * 0.42 * B.w;
+  }
+  return hl;
 }
 // Lamp heads live on a horizontal plane ~8.6 m up: intersect the reflected ray with it and
 // look the city's lamps up in a top-down map. Several pitch-perturbed rays make the streak.

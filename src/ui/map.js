@@ -352,7 +352,8 @@ export function createMap(G) {
       g.font = `${weight} ${size}px ${FONT}`;
       const hw = g.measureText(text).width / 2 + size * 0.2, hh = size * 0.62;
       let best = null, bs = Infinity;
-      for (const [dx, dy] of spots(hw, hh)) { const n = cover(x + dx, y + dy, hw, hh); if (n < bs - 0.01) { bs = n; best = [x + dx, y + dy]; } if (!n) break; }
+      if (x < -hw || y < -hh || x > w + hw || y > h + hh) return; // its place is off the sheet
+      for (const [dx, dy] of spots(hw, hh)) { const X = Math.min(w - hw - 6, Math.max(hw + 6, x + dx)), Y = Math.min(h - hh - 6, Math.max(hh + 6, y + dy)), n = cover(X, Y, hw, hh); if (n < bs - 0.01) { bs = n; best = [X, Y]; } if (!n) break; }
       if (bs > (must ? Infinity : hw * hh * 0.1)) return;
       g.lineJoin = 'round'; g.lineWidth = size * 0.32; g.strokeStyle = halo; g.strokeText(text, best[0], best[1]); g.fillStyle = fill; g.fillText(text, best[0], best[1]);
       box(best[0], best[1], hw, hh);

@@ -1,0 +1,588 @@
+{
+ "suite": "people7",
+ "about": "Round 7: faces at talking distance and on-foot animation, by measurement.",
+ "scenarios": [
+  {
+   "name": "p7-face-platform",
+   "about": "A passenger waiting on the platform, from 2 m.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "churchgate"
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "(()=>{const T=G.trains;let best=null;for(const tr of T.list){if(tr.line!=='western')continue;for(let k=0;k<tr.cars;k++){const c=T.coachAt(tr,k,{});for(const s of [1,-1])for(const o of [2.6,5]){const x=c.x+o*s*Math.cos(c.h),z=c.z+o*s*Math.sin(c.h);if(G.world.groundY(x,z)<c.y+0.4)continue;__game.debug.cam(x,G.world.groundY(x,z)+1.6,z,0,0,90);__game.step(4);const e=G.standIns.live.find(q=>q.seat===-1&&Math.abs(q.ch.root.position.y-G.world.groundY(x,z))<0.3&&q.ch.clip!=='sit'&&T.list.every(t=>{for(let j=0;j<t.cars;j++){const g=T.coachAt(t,j,{}),X=q.ch.root.position.x-g.x,Z=q.ch.root.position.z-g.z;if(Math.abs(X*Math.cos(g.h)+Z*Math.sin(g.h))<1.9&&Math.abs(-X*Math.sin(g.h)+Z*Math.cos(g.h))<12)return false}return true}));if(e){window.D=e;return {found:true}}}}}return {found:false}})()",
+     "as": "find"
+    },
+    {
+     "eval": "lookFrom(D.ch,2,0.3);__game.step(6);window.R=shown(D.ch)",
+     "as": "passenger"
+    },
+    {
+     "shot": "platform",
+     "settle": 0
+    },
+    {
+     "assert": "R&&R.detail!=='mid'&&R.d<2.6&&R.visible",
+     "msg": "the platform passenger has the detailed head at 2 m"
+    },
+    {
+     "assert": "G.standIns.missed===0&&nearList().every(q=>q.d>5||q.detail!=='mid')",
+     "msg": "so does every stand-in within 5 m"
+    },
+    {
+     "eval": "({draw:__game.telemetry().draw,near:nearList()})",
+     "as": "near"
+    }
+   ]
+  },
+  {
+   "name": "p7-face-coach",
+   "about": "Seated passengers of a local, from 2 m inside the coach.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "churchgate"
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "(()=>{const T=G.trains;let n=0,tr;while(!(tr=T.list.find(t=>t.line==='western'&&t.doorsOpen&&t.dwell>12))&&n++<400)__game.step(30);window.TR=tr;const c=T.coachAt(tr,3,{});for(const s of [1,-1]){const x=c.x+2.4*s*Math.cos(c.h),z=c.z+2.4*s*Math.sin(c.h);if(G.world.groundY(x,z)>c.y+0.4){G.playerSys.teleport(x,z,c.h-s*Math.PI/2);__game.step(3);break}}const ok=T.board(tr);__game.step(40);const a=T.aboard,q=T.coachAt(a.train,a.coach,{}),ch=Math.cos(q.h),sh=Math.sin(q.h);__game.debug.cam(q.x+0.1*ch-9*sh,q.y+2.2,q.z+0.1*sh+9*ch,q.h*180/Math.PI,-4,66);__game.step(12);return {ok}})()",
+     "as": "board"
+    },
+    {
+     "shot": "length",
+     "settle": 0
+    },
+    {
+     "eval": "({missed:G.standIns.missed,near:nearList(),eye:G.debugCam})",
+     "as": "near"
+    },
+    {
+     "assert": "nearList().length>=2&&G.standIns.missed===0&&nearList().every(q=>q.d>5||q.detail!=='mid')",
+     "msg": "everybody within 5 m has the detailed head"
+    },
+    {
+     "eval": "window.D=G.standIns.live.filter(e=>e.ch.clip==='sit').sort((a,b)=>a.ch.root.position.distanceTo(G.camera.position)-b.ch.root.position.distanceTo(G.camera.position))[0];lookFrom(D.ch,1.6,0.25,0.1);__game.step(6);window.R=shown(D.ch)",
+     "as": "passenger"
+    },
+    {
+     "shot": "seated",
+     "settle": 0
+    },
+    {
+     "assert": "R&&R.detail!=='mid'&&R.d<2.6&&R.visible",
+     "msg": "the coach passenger has the detailed head"
+    },
+    {
+     "eval": "__game.telemetry().draw",
+     "as": "draw"
+    },
+    {
+     "assert": "__game.telemetry().draw.triangles<=1.5e6",
+     "msg": "inside the triangle budget"
+    }
+   ]
+  },
+  {
+   "name": "p7-face-auto-driver",
+   "about": "The auto-driver from 2 m: a full figure with the detailed head, the built-in one hidden.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0"
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "__game.debug.teleport(-440,-100,0);window.V=G.vehicleSys.spawn('auto',-476,-120,0,{driver:'ai'});V.ctrl.brake=1;__game.debug.cam(-474,1.6,-124,205,0,45);__game.step(12);1"
+    },
+    {
+     "eval": "window.D=G.standIns.live.find(e=>e.key===V&&e.seat===0);D?(lookFrom(D.ch,2,1.35),__game.step(6),window.R=shown(D.ch),R):(window.R=null)",
+     "as": "driver"
+    },
+    {
+     "shot": "driver",
+     "settle": 0
+    },
+    {
+     "assert": "R&&R.detail!=='mid'&&R.d<2.6&&R.visible",
+     "msg": "the auto-driver has the detailed head at 2 m"
+    },
+    {
+     "assert": "V.hideDriver===true",
+     "msg": "the built-in figure is hidden"
+    },
+    {
+     "eval": "__game.debug.cam(-440,1.6,-100,0,0,45);__game.step(6);1"
+    },
+    {
+     "assert": "V.hideDriver===false&&!G.standIns.live.some(e=>e.key===V)",
+     "msg": "the built-in figure is back when the camera leaves"
+    }
+   ]
+  },
+  {
+   "name": "p7-face-bus-driver",
+   "about": "The bus-driver from 2.2 m: a full figure with the detailed head, the built-in one hidden.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0"
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "__game.debug.teleport(-440,-100,0);window.V=G.vehicleSys.spawn('bus',-476,-120,0,{driver:'ai'});V.ctrl.brake=1;__game.debug.cam(-474,1.6,-124,205,0,45);__game.step(12);1"
+    },
+    {
+     "eval": "window.D=G.standIns.live.find(e=>e.key===V&&e.seat===0);D?(lookFrom(D.ch,2.2,0.1),__game.step(6),window.R=shown(D.ch),R):(window.R=null)",
+     "as": "driver"
+    },
+    {
+     "shot": "driver",
+     "settle": 0
+    },
+    {
+     "assert": "R&&R.detail!=='mid'&&R.d<2.6&&R.visible",
+     "msg": "the bus-driver has the detailed head at 2 m"
+    },
+    {
+     "assert": "V.hideDriver===true",
+     "msg": "the built-in figure is hidden"
+    },
+    {
+     "eval": "__game.debug.cam(-440,1.6,-100,0,0,45);__game.step(6);1"
+    },
+    {
+     "assert": "V.hideDriver===false&&!G.standIns.live.some(e=>e.key===V)",
+     "msg": "the built-in figure is back when the camera leaves"
+    }
+   ]
+  },
+  {
+   "name": "p7-face-scooter-rider",
+   "about": "The scooter-rider from 2 m: a full figure with the detailed head, the built-in one hidden.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0"
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "__game.debug.teleport(-440,-100,0);window.V=G.vehicleSys.spawn('scooter',-476,-120,0,{driver:'ai'});V.ctrl.brake=1;__game.debug.cam(-474,1.6,-124,205,0,45);__game.step(12);1"
+    },
+    {
+     "eval": "window.D=G.standIns.live.find(e=>e.key===V&&e.seat===0);D?(lookFrom(D.ch,2,0.6),__game.step(6),window.R=shown(D.ch),R):(window.R=null)",
+     "as": "driver"
+    },
+    {
+     "shot": "driver",
+     "settle": 0
+    },
+    {
+     "assert": "R&&R.detail!=='mid'&&R.d<2.6&&R.visible",
+     "msg": "the scooter-rider has the detailed head at 2 m"
+    },
+    {
+     "assert": "V.hideDriver===true",
+     "msg": "the built-in figure is hidden"
+    },
+    {
+     "eval": "__game.debug.cam(-440,1.6,-100,0,0,45);__game.step(6);1"
+    },
+    {
+     "assert": "V.hideDriver===false&&!G.standIns.live.some(e=>e.key===V)",
+     "msg": "the built-in figure is back when the camera leaves"
+    }
+   ]
+  },
+  {
+   "name": "p7-face-vendor",
+   "about": "A vendor and a constable from 2 m, given their bodies at once.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "(()=>{const P=G.player.pos;window.N=['vendor','cop','thug'].map((r,i)=>G.pedSys.spawn(r,P.x+i*0.9-0.9,P.z-4,Math.PI,{state:'stand',mission:true,persistent:true}));__game.step(4);lookFrom(N[0].character,2);__game.step(6);window.R=shown(N[0].character);return R})()",
+     "as": "vendor"
+    },
+    {
+     "shot": "vendor",
+     "settle": 0
+    },
+    {
+     "assert": "R&&R.detail!=='mid'&&R.d<2.6&&R.visible",
+     "msg": "the vendor has the detailed head at 2 m"
+    },
+    {
+     "assert": "N.every(p=>p.character.detail!=='mid')",
+     "msg": "so have the constable and the gang member beside them"
+    }
+   ]
+  },
+  {
+   "name": "p7-idle",
+   "about": "The player standing: hands at the sides, weight on one leg.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "step": 240
+    },
+    {
+     "eval": "side(3,1.05,180);__game.step(2);1"
+    },
+    {
+     "shot": "front",
+     "settle": 0
+    },
+    {
+     "eval": "side(3,1.05,90);__game.step(2);1"
+    },
+    {
+     "shot": "side",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{const L=bone('handL'),R=bone('handR'),h=bone('hips'),tl=bone('thighL'),tr=bone('thighR');const out=(q,t)=>+Math.hypot(q.x-t.x,q.z-t.z).toFixed(3);return window.R={dyL:+(L.y-tl.y).toFixed(3),dyR:+(R.y-tr.y).toFixed(3),outL:out(L,tl),outR:out(R,tr),hipShift:+C.cur[51].toFixed(3),hipRoll:+C.cur[2].toFixed(3)}})()",
+     "as": "idle"
+    },
+    {
+     "assert": "Math.max(R.dyL,R.dyR)<0.02&&Math.min(R.dyL,R.dyR)>-0.3",
+     "msg": "both wrists hang at or below the hip joint"
+    },
+    {
+     "assert": "R.outL<0.2&&R.outR<0.2",
+     "msg": "and within 20 cm of it"
+    },
+    {
+     "assert": "Math.abs(R.hipRoll)>0.02",
+     "msg": "the weight is on one leg"
+    }
+   ]
+  },
+  {
+   "name": "p7-jump",
+   "about": "A standing jump: crouch, push-off, apex, landing.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "step": 60
+    },
+    {
+     "eval": "window.Y0=G.player.pos.y;window.foot=()=>Math.min(bone('footL').y,bone('footR').y)-Y0;window.F0=foot();window.HY0=bone('hips').y-Y0;side(4.4,1.5,90);__game.step(2);key('Space',1);__game.step(6);key('Space',0);window.R={crouch:+(HY0-(bone('hips').y-Y0)).toFixed(3)};1"
+    },
+    {
+     "shot": "crouch",
+     "settle": 0
+    },
+    {
+     "step": 9
+    },
+    {
+     "shot": "push-off",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{let a=0,n=0,kn=0;while(n++<60){__game.step(1);const f=foot();kn=Math.max(kn,bone('shinR').y-bone('shinL').y);if(f<a-0.004)break;a=Math.max(a,f)}R.apex=+(a-F0).toFixed(3);R.knee=+kn.toFixed(3);return R})()",
+     "as": "apex"
+    },
+    {
+     "shot": "apex",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{let n=0;while(__game.telemetry().systems.player.airborne&&n++<60)__game.step(1);let b=0;for(let i=0;i<6;i++){__game.step(1);b=Math.max(b,HY0-(bone('hips').y-G.player.pos.y))}R.land=+b.toFixed(3);return R})()",
+     "as": "land"
+    },
+    {
+     "shot": "landing",
+     "settle": 0
+    },
+    {
+     "assert": "R.crouch>0.08",
+     "msg": "the hips drop before take-off"
+    },
+    {
+     "assert": "R.apex>0.45",
+     "msg": "the lower foot is at least 45 cm up at the top"
+    },
+    {
+     "assert": "R.knee>0.15",
+     "msg": "one knee drives above the other"
+    },
+    {
+     "assert": "R.land>0.06",
+     "msg": "the knees give on landing"
+    }
+   ]
+  },
+  {
+   "name": "p7-punch",
+   "about": "A punch from 1.3 m: the step in, the fist on the face, the flinch and the step back.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "(()=>{const P=G.player;__game.step(20);G.combat.select('fist');window.N=G.pedSys.spawn('thug',P.pos.x,P.pos.z-1.3,Math.PI,{mission:true,persistent:true,state:'stand'});P.heading=0;__game.step(20);P.heading=0;const x=P.pos.x+3,z=P.pos.z-0.8;N.heading=Math.PI;__game.step(1);window.H0=N.health;window.Z0=N.pos.z;window.HD=()=>{const f=eyes(N.character),r=N.character.root.position;return -(f.z-r.z)};window.lean0=HD();__game.debug.cam(x,1.6,z,-90,-6,45);G.input.inject('fire',true);__game.step(3);G.input.inject('fire',false);return {d:P.pos.z-N.pos.z}})()",
+     "as": "start"
+    },
+    {
+     "shot": "wind-up",
+     "settle": 0
+    },
+    {
+     "eval": "(()=>{let n=0;while(N.health===H0&&n++<60)__game.step(1);const f=C.fist(new V3()),t=N.character.face(new V3(),C.root.position);window.R={frames:n,gap:+f.distanceTo(t).toFixed(3),dist:+Math.hypot(N.pos.x-G.player.pos.x,N.pos.z-G.player.pos.z).toFixed(2)};return R})()",
+     "as": "contact"
+    },
+    {
+     "shot": "contact",
+     "settle": 0
+    },
+    {
+     "step": 3
+    },
+    {
+     "shot": "flinch",
+     "settle": 0
+    },
+    {
+     "eval": "R.snap=+(lean0-HD()).toFixed(3);R.snap=Math.abs(R.snap);__game.step(20);R.back=+Math.abs(N.pos.z-Z0).toFixed(3);R",
+     "as": "after"
+    },
+    {
+     "shot": "after",
+     "settle": 0
+    },
+    {
+     "assert": "R.gap<0.15",
+     "msg": "the fist is within 15 cm of the face on the contact frame"
+    },
+    {
+     "assert": "R.snap>0.08",
+     "msg": "the head snaps back"
+    },
+    {
+     "assert": "R.back>0.12",
+     "msg": "and the victim gives ground"
+    }
+   ]
+  },
+  {
+   "name": "p7-door",
+   "about": "Getting into a parked car: the door stands open while the player is at it.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "window.V=G.vehicleSys.spawn('sedan',-477.5,-124,0,{});__game.step(20);key('KeyF',1);__game.step(4);key('KeyF',0);(()=>{let n=0;while(__game.telemetry().systems.player.phase!=='open'&&n++<300)__game.step(1);const c=Math.cos(V.heading);__game.debug.cam(V.pos.x+4.2,1.9,V.pos.z-2.6,-122,-12,45);let m=0,a=0;while(G.player.mode==='entering'&&m++<120){__game.step(1);if(V.doorAngle<a)break;a=V.doorAngle}window.R={door:Math.round(a*180/Math.PI),phase:__game.telemetry().systems.player.phase};return R})()",
+     "as": "door"
+    },
+    {
+     "shot": "door",
+     "settle": 0
+    },
+    {
+     "assert": "R.door>40",
+     "msg": "the door is more than 40 degrees open"
+    },
+    {
+     "assert": "R.phase==='open'||R.phase==='sit'",
+     "msg": "during the entry"
+    },
+    {
+     "step": 60
+    },
+    {
+     "assert": "G.player.mode==='driving'&&V.doorTarget===0",
+     "msg": "and shuts behind them"
+    }
+   ]
+  },
+  {
+   "name": "p7-bail",
+   "about": "Rolling out of a moving car: head and limbs stay apart.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "G.playerSys.enterVehicle(G.vehicleSys.spawn('hatch',-476,-120,0),true);key('KeyW',1);__game.step(150);key('KeyW',0);key('KeyF',1);__game.step(4);key('KeyF',0);__game.step(12);window.R={};window.m=()=>{const h=bone('head'),p=bone('hips'),k=bone('footR'),l=bone('footL');return {headHip:+h.distanceTo(p).toFixed(2),footHip:+Math.max(k.distanceTo(p),l.distanceTo(p)).toFixed(2),low:+Math.min(h.y,p.y,k.y,l.y).toFixed(2)}};side(2.6,0.9,90);__game.step(1);R.a=m();R",
+     "as": "a"
+    },
+    {
+     "shot": "roll-1",
+     "settle": 0
+    },
+    {
+     "eval": "__game.step(10);side(2.6,0.9,90);__game.step(1);R.b=m();R",
+     "as": "b"
+    },
+    {
+     "shot": "roll-2",
+     "settle": 0
+    },
+    {
+     "assert": "R.a.headHip>0.38&&R.b.headHip>0.38",
+     "msg": "the head is clear of the body"
+    },
+    {
+     "assert": "R.a.footHip>0.5&&R.b.footHip>0.5",
+     "msg": "a leg trails"
+    },
+    {
+     "assert": "R.a.low>-0.06&&R.b.low>-0.06",
+     "msg": "nothing sinks into the road"
+    }
+   ]
+  },
+  {
+   "name": "p7-cover",
+   "about": "Behind a parked car, crouched and firing: the body stays outside the panels.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "time": 15,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.eyes=(ch)=>ch.face(new V3());\nwindow.lookFrom=(ch,dist,ang=0.35,up=0.05)=>{const f=eyes(ch),q=ch.root.getWorldQuaternion(ch.root.quaternion.clone()),d=new V3(Math.sin(ang),0,-Math.cos(ang)).applyQuaternion(q);const x=f.x+d.x*dist,z=f.z+d.z*dist;__game.debug.cam(x,f.y+up,z,Math.atan2(f.x-x,-(f.z-z))*180/Math.PI,-Math.atan2(up,dist)*180/Math.PI,45)};\nwindow.nearList=()=>G.standIns.report();window.shown=(ch)=>{const f=eyes(ch);return {detail:ch.detail,outfit:ch.outfit,d:+f.distanceTo(G.camera.position).toFixed(2),visible:ch.root.visible}};1"
+    },
+    {
+     "eval": "window.C=G.player.character;window.bone=(n,ch=C)=>{ch.root.updateMatrixWorld(true);return new V3().setFromMatrixPosition(ch.rig.bones.find(b=>b.name===n).matrixWorld)};window.side=(d=3,h=1.1,a=90,fov=45)=>{const P=G.player,r=P.heading+a*Math.PI/180,x=P.pos.x+Math.sin(r)*d,z=P.pos.z-Math.cos(r)*d;__game.debug.cam(x,P.pos.y+h,z,Math.atan2(P.pos.x-x,-(P.pos.z-z))*180/Math.PI,-3,fov)};window.key=(c,on)=>window.dispatchEvent(new KeyboardEvent(on?\"keydown\":\"keyup\",{code:c,key:c,bubbles:true}));1"
+    },
+    {
+     "eval": "(()=>{const P=G.player;__game.debug.giveAll();window.V=G.vehicleSys.spawn('sedan',-476,-130,0,{parked:true});__game.step(10);__game.debug.teleport(V.pos.x-V.hx-0.45,V.pos.z,90);__game.step(10);G.combat.select('pistol');__game.step(20);G.input.inject('cover',true);__game.step(3);G.input.inject('cover',false);__game.step(40);window.inside=()=>{let worst=9,at='';for(const n of ['hips','spine','chest','head','shinR','shinL','footR','footL']){const b=bone(n);const d=-(b.x-V.pos.x)-V.hx;if(b.y<V.spec.height*0.62&&d<worst||n==='chest'&&d<worst){worst=d;at=n}}return {gap:+worst.toFixed(3),at}};window.R={crouch:inside(),inCover:P.inCover};__game.debug.cam(V.pos.x-V.hx-0.7,1.3,V.pos.z+3.4,0,-6,45);__game.step(2);return R})()",
+     "as": "cover"
+    },
+    {
+     "shot": "crouched",
+     "settle": 0
+    },
+    {
+     "eval": "G.input.inject('aim',true);__game.step(30);R.aim=inside();G.input.inject('fire',true);__game.step(3);G.input.inject('fire',false);R.fire=inside();__game.debug.cam(V.pos.x-V.hx-0.7,1.5,V.pos.z+3.4,0,-6,45);__game.step(1);R",
+     "as": "fire"
+    },
+    {
+     "shot": "firing",
+     "settle": 0
+    },
+    {
+     "assert": "R.inCover===true",
+     "msg": "in cover"
+    },
+    {
+     "assert": "R.crouch.gap>0.12&&R.aim.gap>0.12&&R.fire.gap>0.12",
+     "msg": "every joint is at least 12 cm outside the panels"
+    }
+   ]
+  }
+ ]
+}

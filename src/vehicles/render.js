@@ -479,7 +479,7 @@ export function createVehicleRenderer(G) {
       const T = types[v.type], d2 = v._vd, near = d2 < 90 * 90, D = v.dent;
       const ownDriver = v.driver && v.driver !== 'player';
       let bits = (ownDriver ? 1 : 0) + (!v.destroyed && v.occupants > (v.driver ? 1 : 0) ? 2 : 0) + (v.lost & 1 ? 4 : 0) + (v.lost & 2 ? 8 : 0) + (v.lost & 8 ? 16 : 0) + (v.lost & 16 ? 32 : 0);
-      if (v.driver === 'player') bits += 0; if (v.hideDriver) bits &= ~1;
+      if (v.driver === 'player') bits += 0; if (v.hideDriver) bits &= ~1; if (v.hidePass) bits &= ~2; // drawn as full characters close to the camera (player/standins.js)
       const on = v.lightsOn && !v.destroyed, blink = (t * 1.5 + v.id * 0.37) % 1 < 0.5;
       const head = on && !(v.lost & 4) ? 1 : 0, tail = v.destroyed ? 0 : (on ? 0.3 : 0) + (v.braking ? 0.9 : 0) + (v.speed < -0.4 && v.driver ? 10 : 0);
       const ind = v.destroyed || !blink ? 0 : v.hazard ? 2 : v.indicator || 0;

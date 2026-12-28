@@ -57,8 +57,8 @@ export function createTrains(G, traffic, peds, mat) {
   const sets = {}, paint = G.rng.stream('coach-paint'), close = coachMaterial(() => paint.range(0, 1));
   function setsFor(id) {
     if (sets[id]) return;
-    sets[id] = { near: new Instances(G.scene, nearCoach(LIVERY[id]), close.material, 12, { shadow: true }), far: new Instances(G.scene, farCoach(LIVERY[id]), mat, 60), cab: new Instances(G.scene, cab(LIVERY[id]), mat, 12) };
-    sets[id].near.mesh.receiveShadow = true;
+    sets[id] = { near: new Instances(G.scene, nearCoach(LIVERY[id]), close.material, 12, { shadow: true }), mid: new Instances(G.scene, nearCoach(LIVERY[id], true), close.material, 12, { shadow: true }), far: new Instances(G.scene, farCoach(LIVERY[id]), mat, 60), cab: new Instances(G.scene, cab(LIVERY[id]), mat, 12) };
+    sets[id].near.mesh.receiveShadow = sets[id].mid.mesh.receiveShadow = true; sets[id].near.mesh.userData.shadowGeo = sets[id].mid.mesh.geometry; sets[id].near.mesh.name = 'coach'; sets[id].mid.mesh.name = 'coach-mid';
   }
   const pantos = new Instances(G.scene, pantograph(), mat, 24);
   let aboard = null, hitT = -9, offT = -9, was = 0, coachesDrawn = 0;
@@ -331,7 +331,7 @@ export function createTrains(G, traffic, peds, mat) {
   function draw(night, lamp) {
     if (aboard && aboard.face !== null && P.character?.root) { coachAt(aboard.train, aboard.coach); P.character.root.rotation.set(0, -(C.h + aboard.face), 0); }
     coachesDrawn = 0;
-    for (const id in sets) { const q = sets[id]; q.near.begin(); q.far.begin(); q.cab.begin(); }
+    for (const id in sets) { const q = sets[id]; q.near.begin(); q.mid.begin(); q.far.begin(); q.cab.begin(); }
     pantos.begin(); close.setLamp(0.17 + 0.07 * clamp((G.time.night - 0.2) / 0.5, 0, 1));
     for (const tr of list) {
       const q = sets[tr.line];
@@ -340,7 +340,7 @@ export function createTrains(G, traffic, peds, mat) {
         const d = Math.hypot(C.x - focus.cx, C.z - focus.cz), in_ = d < 30 || traffic.inView(C.x, C.z, 900, 14);
         if (!in_) continue;
         coachesDrawn++;
-        const near = d < 60, low = near && q.near.add(C.x, C.y, C.z, C.h, 1, 1, 1, C.p) >= 0;
+        const near = d < 60, full = d < 24 || (aboard && aboard.train === tr && Math.abs(aboard.coach - c) < 2), low = near && (full ? q.near : q.mid).add(C.x, C.y, C.z, C.h, 1, 1, 1, C.p) >= 0;
         if (!low) q.far.add(C.x, C.y, C.z, C.h, 1, 1, 1, C.p);
         if (c === 0 || c === tr.cars - 1) { const e = c === 0 ? 1 : -1, h = c === 0 ? C.h + Math.PI : C.h; world(C, 0, e * (L / 2 + 0.02), w); q.cab.add(w.x, C.y - e * (L / 2) * Math.sin(C.p), w.z, h, 1, 1, 1, c === 0 ? -C.p : C.p); }
         if (c % 4 === 1 && d < 420) pantos.add(C.x, C.y, C.z, C.h, 1, 1, 1, C.p);
@@ -351,7 +351,7 @@ export function createTrains(G, traffic, peds, mat) {
         }
       }
     }
-    for (const id in sets) { const q = sets[id]; q.near.end(); q.far.end(); q.cab.end(); }
+    for (const id in sets) { const q = sets[id]; q.near.end(); q.mid.end(); q.far.end(); q.cab.end(); }
     pantos.end();
   }
   // Passengers: drawn by the crowd's one call, for the few coaches close enough to look into.

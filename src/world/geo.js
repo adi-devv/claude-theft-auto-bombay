@@ -24,7 +24,7 @@ export class Geo {
     // Colour, layer data and normal are four bytes each: written as one word per vertex.
     this.size = 1024; this.p = new Float32Array(3072); this.nn = new Uint32Array(1024); this.uv = new Float32Array(2048);
     this.co = new Uint32Array(1024); this.da = new Uint32Array(1024); this.ix = new Uint32Array(1536);
-    this.v = 0; this.ni = 0;
+    this.v = 0; this.ni = 0; this.runs = [[], []]; this.deep = 0;
     this.ox = 0; this.oy = 0; this.oz = 0; this.c = 1; this.s = 0; this.stack = [];
     this.st = { layer: L.plain, col: [220, 220, 220], seed: 0, lit: 0, flood: 0 };
   }
@@ -221,6 +221,26 @@ export class Geo {
     for (let i = 0; i < n; i++) this.box(x0, y0 + ((y1 - y0) * i) / n, z0 + ((z1 - z0) * i) / n, x1, y0 + ((y1 - y0) * (i + 1)) / n, z1, 2, { back: false });
   }
   get tris() { return this.ni / 3; }
+  // How broad a finished shape is: its area over its longest side. Balusters and rails come out
+  // well under a metre, walls and domes far above.
+  measure(from) {
+    const { ix, p } = this, n = this.ni; let area = 0, x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    for (let i = from; i < n; i += 3) {
+      const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx;
+      area += Math.sqrt(X * X + Y * Y + Z * Z) * 0.5;
+      for (const q of [a, b, c]) { if (p[q] < x0) x0 = p[q]; if (p[q] > x1) x1 = p[q]; if (p[q + 1] < y0) y0 = p[q + 1]; if (p[q + 1] > y1) y1 = p[q + 1]; if (p[q + 2] < z0) z0 = p[q + 2]; if (p[q + 2] > z1) z1 = p[q + 2]; }
+    }
+    const w = area / (Math.hypot(x1 - x0, y1 - y0, z1 - z0) || 1); if (w >= 1.3) return;
+    const r = this.runs[w < 0.55 ? 1 : 0]; if (r.length && r[r.length - 1] === from) r[r.length - 1] = n; else r.push(from, n);
+  }
+  // Broad shapes first, slight ones last, so a shorter draw range is the same building without
+  // what is under a pixel from there: `lod` = [far, middle, everything] in indices.
+  sorted() {
+    const ix = this.ix.subarray(0, this.ni), cls = new Uint8Array(this.ni / 3), out = new Uint32Array(this.ni); let n = 0; this.lod = [];
+    this.runs.forEach((r, k) => { for (let i = 0; i < r.length; i += 2) cls.fill(k + 1, r[i] / 3, r[i + 1] / 3); });
+    for (let k = 0; k < 3; k++) { for (let t = 0; t < cls.length; t++) if (cls[t] === k) { out[n] = ix[t * 3]; out[n + 1] = ix[t * 3 + 1]; out[n + 2] = ix[t * 3 + 2]; n += 3; } this.lod.push(n); }
+    return out;
+  }
   build() {
     if (!this.v) return null;
     // Views, not copies: the arrays go to the GPU once and are dropped.
@@ -230,7 +250,7 @@ export class Geo {
     g.setAttribute('uv2f', new THREE.BufferAttribute(this.uv.subarray(0, n * 2), 2));
     g.setAttribute('color', new THREE.BufferAttribute(B(this.co, Uint8Array), 4, true));
     g.setAttribute('aData', new THREE.BufferAttribute(B(this.da, Uint8Array), 4, false));
-    const ix = this.ix.subarray(0, this.ni); g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(ix) : ix, 1));
+    const ix = this.sorted(); g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(ix) : ix, 1));
     for (let i = 0; i < n * 3; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (x < lo[0]) lo[0] = x; if (x > hi[0]) hi[0] = x; if (y < lo[1]) lo[1] = y; if (y > hi[1]) hi[1] = y; if (z < lo[2]) lo[2] = z; if (z > hi[2]) hi[2] = z; }
     g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     return g;
@@ -238,3 +258,7 @@ export class Geo {
 }
 // Every shape can be chained, not only walls and boxes. dome() still answers with its top.
 for (const k of ['tri', 'ring', 'cap', 'lathe', 'cyl', 'spire', 'prism', 'gable', 'gableEnds', 'hip', 'archPanel', 'steps']) { const f = Geo.prototype[k]; Geo.prototype[k] = function (...a) { f.apply(this, a); return this; }; }
+// The outermost call of each shape is measured once it is written.
+for (const k of ['quad', 'wall', 'floor', 'ceil', 'box', 'cbox', 'tri', 'cap', 'lathe', 'cyl', 'dome', 'spire', 'prism', 'gable', 'gableEnds', 'hip', 'archPanel', 'steps']) {
+  const f = Geo.prototype[k]; Geo.prototype[k] = function (...a) { if (this.deep) return f.apply(this, a); const n = this.ni; this.deep = 1; const r = f.apply(this, a); this.deep = 0; if (this.ni > n) this.measure(n); return r; };
+}
