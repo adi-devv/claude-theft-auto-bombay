@@ -1342,3 +1342,7 @@ ofc hv traffic its bombay". Three more Opus 5.6 builders (five running, cap six)
 TRAFFIC, SEASONS) were stopped mid-work; none had reported. Their partial edits are in this
 commit, unverified: every changed file parses, nothing else is known about them. The scored
 capture, critic and final report for round 8 have not been done.
+
+**Resumed, then paused again by the user ("pause all").** The five builders were resumed
+from where they had stopped and stopped again some minutes later; none had reported. Their
+partial edits are in this commit, unverified.

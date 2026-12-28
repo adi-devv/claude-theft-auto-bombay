@@ -50,7 +50,7 @@ export function gaitLegs(P, ph, stride, wk, run, spr, bend, wide, dir) {
   const p0 = lerp(0.36 * sm, 0.08, run), q1 = lerp(0.95 * sm, lerp(0.95, 1.08, spr), run), rise = lerp(0.38, 0.36, run), lift = lerp(0.02 + 0.02 * sm, lerp(0.14, 0.24, spr), run);
   const f0 = L * 0.5 + c + rf(p0), f1 = -L * 0.5 + c + rf(-q1), r1 = ss(rise, 1.12, 1);
   const bob = lerp(min(0.028, 0.0078 * stride * stride), -0.03, run); // walking the hips are highest over the foot, running lowest
-  let hip = lerp(0.912 - bend * 0.16 - bob, lerp(0.878, 0.87, spr), run), phR = 0;
+  let hip = lerp(0.917 - bend * 0.16 - bob, lerp(0.878, 0.87, spr), run), phR = 0;
   for (let i = 0; i < 2; i++) {
     let u = ph - 0.25 + (i ? 0 : 0.5); u -= Math.floor(u); if (i) phR = u;
     let f, y, p; at[i * 4 + 3] = u < duty ? 0 : run * 0.6 * min(u - duty, 1 - u); // running, a foot in the air does not hold the hips down

@@ -314,7 +314,7 @@ export default function create(G) {
     if (!best) return;
     let [x, z, ox, oz] = best; if (G.world.map.isLand(x + ox * 9, z + oz * 9)) { ox = -ox; oz = -oz; }
     const k = swell * R.range(0.6, 1.15);
-    for (let i = 0; i < 4; i++) { const t = (i - 1.5) * 1.5; particles.emit('spray', x + ox * 4.5 - oz * t, -0.5, z + oz * 4.5 + ox * t, { count: 8, layer: 1, size: 3.2 * k, up: 5.2 * k, speed: 0.8, life: 2.3, alpha: 1.5, color: 0xc8d0d2, off: 1.4 }); }
+    for (let i = 0; i < 7; i++) { const t = (i - 3) * 0.8; particles.emit('spray', x + ox * 4.5 - oz * t, -0.5, z + oz * 4.5 + ox * t, { count: 8, layer: 1, size: 1.8 * k, up: (6.4 - Math.abs(i - 3) * 0.9) * k, speed: 0.6, life: 2.1, alpha: 2.0, color: 0xdedbd2, off: 0.9 }); }
   }
 
   function render(frameDt) {

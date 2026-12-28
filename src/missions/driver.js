@@ -211,7 +211,7 @@ export function installAutopilot(G, H) {
     timing() { put(); if (ctx().auto.ok) pull('interact'); }, bid() { quick.timing(); },
     sneak() { put(); },
     bearing() { put(); const t = ctx().auto.look; I.injectLook(clamp((wrapAngle(Math.atan2(t.x - P.pos.x, -(t.z - P.pos.z)) - H.camYaw()) / 0.0023) * 0.3, -300, 300), 0); I.inject('interact', true); },
-    escort() { const v = ride(); H.at(v.pos.x + 2, v.pos.z + 2); H.s(30); H.enter(v); },
+    escort() { const q = ctx().data.k.q, v = ride(); if (P.vehicle !== v) H.enter(v); if (q) H.at(q.pos.x + 3, q.pos.z + 3); },
     escape() { H.enter(ctx().data.car); },
     board() { const v = ride(); if (v && P.vehicle !== v) { H.leave(); H.enter(v); } },
     fight() { for (const q of ctx().data.crew.alive) q.damage(999, { by: 'player', weapon: 'shotgun', dirX: 0, dirZ: 1 }); },

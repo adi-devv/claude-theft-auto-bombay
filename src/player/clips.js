@@ -47,12 +47,12 @@ export const FLOOR = { walk: 0.5, run: 1.9, sprint: 3.6, flee: 2.6 };
 const STYLE = [[1.0, 1.05, 0.27, 0.03, 0.9, 0, 0.01, -0.05], [0.97, 0.88, 0.2, 0.015, 1.1, 0, 0.01, -0.055], [0.94, 0.75, 0.24, -0.01, 1.45, 0.03, 0.05, 0.0], [0.76, 0.5, 0.42, 0.13, 1.1, 0.12, 0.035, -0.04],
   [1.0, 1.15, 0.38, 0.05, 0.8, 0, 0.0, -0.05], [0.86, 0.5, 0.3, 0.075, 1.25, 0.05, 0.04, 0.02]]; // 4 hurried, 5 loaded
 // s: the person (characters.js seedInfo): step length, left against right and posture differ a little.
-export const stepOf = (g, v, s) => lerp(STYLE[g || 0][0], 1, ss(1.7, 2.6, v)) * (s?.step || 1);
+export const stepOf = (g, v, s) => lerp(STYLE[g || 0][0] * (s?.short || 1), 1, ss(1.7, 2.6, v)) * (s?.step || 1);
 function gait(ph, v, s, dir = 0) {
   const Y = STYLE[s.g || 0], sty = 1 - ss(1.7, 2.6, v), g1 = s.arm || 1;
   const run = ss(1.9, 3.2, v), spr = ss(3.9, 5.7, v), wk = min(1.2, max(0.2, v / 1.4)), as = s.asym || 0;
-  const w = ph * TAU, sw = sin(w), arm = lerp(0.3 * wk * Y[1], lerp(0.4, 0.62, spr), run) * g1, el = lerp(Y[2], lerp(1.42, 1.52, spr), run);
-  const lean = lerp(0.028 + Y[3] + (s.post || 0), lerp(0.16, 0.265, spr) + (s.post || 0) * 0.5, run), mid = lean * 0.8 - lerp(0.035, 0.16, run); // the arms hang from a leaning back
+  const w = ph * TAU, sw = sin(w), arm = lerp(0.275 * wk * Y[1], lerp(0.4, 0.62, spr), run) * g1, el = lerp(Y[2], lerp(1.42, 1.52, spr), run);
+  const lean = lerp(0.028 + Y[3] + (s.post || 0), lerp(0.16, 0.265, spr) + (s.post || 0) * 0.5, run), mid = lean * 0.8 - lerp(0.055, 0.16, run); // the arms hang from a leaning back
   const out = lerp(s.female || s.wide ? max(Y[7], -0.02) : Y[7], s.female || s.wide ? 0.085 : 0.06, run); // the shoulders are wider than the hips: hanging arms come in a little
   set(B.armR, mid - arm * (1 + as) * sw, 0, out); set(B.armL, mid + arm * (1 - as) * sw, 0, -out);
   const lag = sin(w - 0.6) * lerp(0.12 * min(1, wk), 0.15, run); // the elbow follows the shoulder, the hand the elbow
