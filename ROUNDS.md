@@ -1080,3 +1080,24 @@ Top 3 for round 7: (1) a camera that never ends up inside geometry, outdoors or 
 trains and stations; (2) faces on every person and driver within 5 m, and punch, jump, door
 and bail-out animation that reads; (3) police that ram and show up in frame at four and five
 stars, mission 4 passing on every seed, nothing stuck at Ballard, triangles back under 1.5 M.
+
+## Round 7 — the critic's list only: camera, faces, budgets, police (28 Dec 2026)
+
+### Round 7 log (weekly limit 75% at launch, stop at 80%)
+
+A lean round: four Opus 5.6 builders, one pass each, hard budget 240k tokens, each given a
+subset of round 6's critic list and nothing else. Brief shared by all four is in the commit
+message of this round; ownership for this round:
+
+- VIEW (`src/camera`, `src/ui`): critic #1 camera inside geometry, the `on-foot` scenario
+  ending in a metro hall, #9 HUD overlaps.
+- PEOPLE (`src/player`, crowd and body code, driver figures): #2 blank faces within 5 m,
+  #8 punch, jump, idle, door and bail-out animation.
+- LOOK (`src/world`, `src/render`, headlights): #4 triangles back under budget and rain
+  cost, #3 materials, black openings, trees, backdrop, #10 wet reflections and headlights.
+- LIFE (police, traffic, missions): #5 rams and police in frame, #7 mission 4 on seed 7,
+  #6 nothing stuck at Ballard, CST board.
+
+Orchestrator confirmed before briefing: the camera behind the café counter
+(`door-cafe/door-cafe-walk.png`) and the `on-foot` scenario ending inside the Vidhan Bhavan
+metro concourse (`on-foot/sprint.png`) are real.
