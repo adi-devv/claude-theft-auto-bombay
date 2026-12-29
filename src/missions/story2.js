@@ -9,7 +9,10 @@
 const F = 'Firoza', K = 'Kabir', D = 'Professor D’Mello', S = 'Savitri', V = 'Shroff', I = 'Inspector Kamat';
 
 export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked, S: Do, by }) {
-  const { kerb, lane, roadDist, along, scene } = kit;
+  const { kerb, lane, roadDist, along, scene, craft } = kit, G = kit.G;
+  // The wall side of a kerb place, looking back at the road.
+  const inward = (p, m) => { const q = kit.kerbBy(p), l = Math.hypot(q.x - p.x, q.z - p.z) || 1, x = (q.x - p.x) / l, z = (q.z - p.z) / l; return { x: q.x + x * m, z: q.z + z * m, heading: Math.atan2(-x, z) }; };
+  const inRoom = (x, z, heading = 0) => { const b = G.world.interiors.inside.bounds; return { x: (b.minX + b.maxX) / 2 + x, z, heading }; };
   const GANG = { cars: 1, type: 'suv', first: 8, rest: [4, 6], ram: 4, power: 0.3, life: 60 };
 
   const arrive = (c, p, text, r = 9) => (c.dist(p) < r + 14 && !c.slow ? 'Brake (S) and stop on the marker' : text);
@@ -67,13 +70,18 @@ export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked, S: Do, by }
     stages: [
       board('taxi', 'taxi', lane('vn1', 0.76, 1)),
       stop('taxi', 'Collect the Professor from the Town Hall', cafe, hall, { label: 'Town Hall', chat: [[F, 'Thirty steps up to that library. He counts them daily.'], [K, 'What does he do for excitement?'], [F, 'Counts them going down.']] }),
-      Do.talk({
-        name: 'the Professor', who: D, as: 'prof', key: 'm6.manner', at: () => by(hall),
-        lines: [[D, 'Is this the taxi? The map is from 1911. It is fragile.'], [K, 'So is the taxi, Professor.'], [D, 'I have not been outside in daylight since the trams stopped.']],
+      Do.rummage({
+        room: 'library', place: 'the Town Hall library', goal: 'Climb to the library in the Town Hall', look: 'Search the plan chests for the sheet of 1911', id: 'map', finds: 'paper', who: D, key: 'm6.manner',
+        // Four plan chests between the reading tables, off the middle aisle.
+        spots: () => [[-3.1, 1], [-3.1, -1], [3.8, 1], [3.8, -1]].map(([z, s], i) => ({ ...inRoom(s * 1.75, z, (-s * Math.PI) / 2), name: ['Harbour, 1880', 'Drains', 'Trams', 'Fort and bunders'][i] })),
+        inside(c) { c.data.old = c.person('mission', inRoom(0.7, -4.6, Math.PI), { name: D }); c.banter([[D, 'Shh! Oh. It is only a taxi. I filed the 1911 sheet myself.'], [K, 'Wonderful. Where?'], [D, 'In a drawer.']]); },
+        nothing: [[D, 'Not that one! That is the harbour before it was wet.'], [D, 'Drains. Magnificent drains. Keep looking.'], [K, 'Tram tickets. Four thousand tram tickets.'], [D, 'Warm, Mr. Sawant. Warm!']],
+        lines: [[D, 'That is she! 1911. Do not breathe on her.'], [K, 'It has to go in my taxi, Professor.'], [D, 'I have not been outside in daylight since the trams stopped.']],
         choice: { prompt: 'The Professor is nervous', options: [{ id: 'kind', text: 'Promise to drive like a grandmother' }, { id: 'quick', text: 'Tell him we are being watched. Hurry!' }] },
         then(c, id) { c.data.sheet = id === 'quick' ? 0.8 : 1; c.banter(id === 'quick' ? [[D, 'Watched? By whom? Is it the Asiatic Society?']] : [[D, 'My grandmother raced tongas, Mr. Sawant.']]); },
+        leave(c) { const q = c.data.old, i = c.peds.indexOf(q); if (i >= 0) c.peds.splice(i, 1); q?.remove?.(); { const P = c.player, h = P.heading; c.data.prof = c.person('mission', { x: P.pos.x + Math.cos(h) * 1.1, z: P.pos.z + Math.sin(h) * 1.1, heading: h }, { name: D }); } },
       }),
-      Do.escort({ name: 'the Professor', who: 'prof', enter(c) { c.banter([[D, 'That kerbstone is 1890. That one is a disgrace.']]); } }),
+      Do.escort({ name: 'the Professor', who: 'prof', ducks: [[[D, 'What was that?'], [K, 'A pigeon, Professor.']]], enter(c) { c.banter([[D, 'That kerbstone is 1890. That one is a disgrace.']]); } }),
       stop('taxi', 'Drive the old map gently to Flora Fountain', hall, flora, { kind: 'fragile', label: 'Flora Fountain',
         chat: [[D, 'Must you use the horn?'], [K, 'It is how we say good evening.']],
         each(c) { sheet(c); if (c.data.sheet <= 0) return 'Too many knocks: the map is in pieces'; } }),
@@ -133,10 +141,11 @@ export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked, S: Do, by }
       stop('van', 'Back the van up to the harbour wall', auction, jetty, { label: 'The catch', lost: 'The van was wrecked', enter(c) { c.data.ice = 1; },
         chat: [[S, 'You drive like my third cousin.'], [K, 'Is that good?'], [S, 'He drives a boat.']] }),
       Do.timing({
-        goal: 'Load the catch: press E when the bar turns green', needle: 'The winch', done: 'Crates aboard', label: 'The winch', place: 'the winch', n: 5, wide: 0.16, at: () => by(jetty), lax: true,
-        enter(c) { c.data.ice = 1; c.banter([[S, 'Wait for the swing. Then grab. Not before! NOT before!']]); },
-        hit(c, n) { if (n === 2) c.banter([[S, 'Pomfret, surmai. And one very angry crab.']]); if (n === 4) c.banter([[K, 'The crab is loose.'], [S, 'The crab is management.']]); },
-        slip(c, n) { c.data.knocks = Math.min(0.3, (c.data.knocks || 0) + 0.04); if (n < 3) c.banter([[S, 'In the CRATE, Kabby! Not in the harbour!']]); },
+        goal: 'Load the catch: press E when the bar turns green', needle: 'The winch', done: 'Crates aboard', label: 'The winch', place: 'the winch', n: 5, wide: 0.16, see: (c) => c.data.winch?.root.position, at: () => by(jetty), lax: true,
+        check(c) { const k = c.data.k; if (k?.v !== undefined) c.data.winch?.swing(k.v); },
+        enter(c) { c.data.ice = 1; c.data.winch = craft.winch(craft.rel(inward(jetty, 0), 0.4, 0, 2.6)); c.banter([[S, 'Wait for the swing. Then grab. Not before! NOT before!']]); },
+        hit(c, n) { c.data.winch.land(); c.player.character?.gesture?.('give'); if (n === 2) c.banter([[S, 'Pomfret, surmai. And one very angry crab.']]); if (n === 4) c.banter([[K, 'The crab is loose.'], [S, 'The crab is management.']]); },
+        slip(c, n) { c.data.winch.slip(); c.data.knocks = Math.min(0.3, (c.data.knocks || 0) + 0.04); if (n < 3) c.banter([[S, 'In the CRATE, Kabby! Not in the harbour!']]); },
       }),
       stop('van', 'Get the catch to Crawford Market before the ice melts', jetty, crawford, { kind: 'fragile', label: 'Crawford Market', hold: 2, chat: [[S, 'Every bump is one fish I must apologise to.'], [K, 'What do you say to them?'], [S, 'Sorry. In Marathi. They understand.']], late: 'You ran out of time and the ice melted', lost: 'The van was wrecked with the catch inside',
         enter(c) { c.data.full = c.timer; },
@@ -145,7 +154,7 @@ export function buildChapterTwo({ kit, cafe, home, pursuit, wrecked, S: Do, by }
         leave(c) { c.data.bonus = Math.round(c.data.ice * 20) * 250; },
       }),
       Do.bid({
-        goal: 'Sell the catch at the auction', at: () => by(crawford), lax: true,
+        goal: 'Sell the catch at the auction', floor: () => inward(crawford, 1.5), at: () => { const p = craft.rel(inward(crawford, 1.5), 2.3, 0, -0.6); return { x: p.x, z: p.z }; }, lax: true,
         lots: [{ name: 'pomfret', from: 6000, yes: ['Auctioneer', 'Pomfret, gone! To the gentleman with no eyebrows.'], no: [S, 'They walked off! Greedy, Kabby. Greedy.'] }, { name: 'surmai', from: 4000, yes: ['Auctioneer', 'Surmai, sold! Do not smell it, madam, BUY it.'], no: [S, 'Half price? My grandmother is watching!'] }, { name: 'angry crab', from: 1500, yes: ['Auctioneer', 'One crab, sold! Sir, count your fingers.'], no: [K, 'Nobody wants the crab. The crab knows.'] }],
         enter(c) { c.banter([['Auctioneer', 'Fresh from the Koli wharf! WHICH wharf? THE wharf!']]); },
         leave(c) { c.data.bonus = (c.data.bonus || 0) + Math.round(c.data.takings / 10); c.banter([[S, 'A bill of sale! With today’s date!'], [V, 'Paper gets lost, madam. Boys?']]); },

@@ -16,7 +16,7 @@
    "eval": "__game.G.missions.engine.autopilot(H)"
   },
   {
-   "eval": "(() => { const G = __game.G;\n  H.to = (k, ms = 50000) => { const t = performance.now(); while (!H.over && H.run() && H.stage() < k && performance.now() - t < ms) if (H.gen.next().done) { H.over = true; H.s(2); } H.idle = 0; return { stage: H.stage(), over: H.over, seen: H.seen, text: H.run() && H.run().c.objective, ev: H.ev.filter((e) => e[0] !== 'crime').slice(-4), at: [G.player.pos.x | 0, +G.player.pos.y.toFixed(1), G.player.pos.z | 0], hp: G.player.health | 0, notes: H.log.notes.slice(-3) }; };\n  H.on = (k, n) => { for (let i = 0; i < n && !H.over && H.stage() <= k; i++) if (H.gen.next().done) H.over = true; };\n  // One cutscene on the screen: the job is picked up at a checkpoint; k < 0 plays the closing scene there.\n  H.cut = (id, name, k, n) => { G.scenes.skip(true); G.missions.abort(); G.world.interiors.inside && __game.debug.teleport(-650, -870, 0); H.s(20); G.stats.choices = { 'm8.necklace': 'return', 'm9.sparrow': 'deal', 'm9.medal': 'leave', 'm10.ira': 'truth', 'm10.out': 'glide' };\n    if (k === 0) { const d = G.missions.list.find((q) => q.id === id); __game.debug.teleport(d.start.x, d.start.z, 0); H.s(20); } G.missions.start(id, k ? { stage: Math.abs(k), old: {} } : null); const r = H.run(), on = () => H.run() && H.run().c.held && H.run().c.scenes.at(-1) === name; if (k < 0) { H.s(5); r.c.held = null; r.c.scene(r.def.closing(r.c)); }\n    if (name === 'm9-mid') { r.def.stages[2].enter(r.c); } for (let i = 0; i < 90 && !on(); i++) H.s(3); H.s(n); return { on: !!on(), stage: H.stage(), at: [G.player.pos.x | 0, G.player.pos.y | 0, G.player.pos.z | 0], ev: H.ev.slice(-3) }; };\n  H.go8 = (id, done) => { G.missions.setDone(['m1_delivery','m2_chase','m3_tail','m4_heist','m5_finale','m6_maproom','m7_ice','m8_wedding','m9_colonel'].slice(0, done)); return H.begin(id); };\n})()"
+   "eval": "(() => { const G = __game.G;\n  H.to = (k, ms = 50000) => { const t = performance.now(); while (!H.over && H.run() && H.stage() < k && performance.now() - t < ms) if (H.gen.next().done) { H.over = true; H.s(2); } H.idle = 0; return { stage: H.stage(), over: H.over, seen: H.seen, text: H.run() && H.run().c.objective, ev: H.ev.filter((e) => e[0] !== 'crime').slice(-4), at: [G.player.pos.x | 0, +G.player.pos.y.toFixed(1), G.player.pos.z | 0], hp: G.player.health | 0, notes: H.log.notes.slice(-3) }; };\n  // Which option the scripted player takes, by the key of the choice still to come.\n  H.wants = (list) => { const base = G.scenes; const set = new Set(list); const has = (o) => o.find((q) => set.has(q.id)); for (const how of ['play', 'talk']) { const f = base[how]; base[how] = (spec) => { const c = how === 'talk' ? spec.choice : (spec.shots || []).map((q) => q.choice).find(Boolean), o = c && has(c.options); G.params.choice = o ? o.id : undefined; return f(spec); }; } return true; };\n  // Fail the job where it stands, then take the offer to try again, with the key.\n  H.again = (id) => { const at = H.stage(); for (const a of ['interact', 'forward', 'back', 'left', 'right', 'sprint', 'fire']) G.input.inject(a, false); H.s(3); G.missions.fail('test'); H.s(120); const p = G.missions.prompt?.text || G.mission.prompt || ''; H.tap('interact'); H.s(30); const back = H.stage(); H.over = false; H.idle = 0; if (H.run()) H.play(H.driven[id]()); return { at, back, on: !!H.run(), prompt: p, pos: [G.player.pos.x | 0, G.player.pos.z | 0], inside: G.world.interiors.inside?.id || null }; };\n  H.on = (k, n) => { for (let i = 0; i < n && !H.over && H.stage() <= k; i++) if (H.gen.next().done) H.over = true; };\n  // One cutscene on the screen: the job is picked up at a checkpoint; k < 0 plays the closing scene there.\n  H.cut = (id, name, k, n) => { G.scenes.skip(true); G.missions.abort(); G.world.interiors.inside && __game.debug.teleport(-650, -870, 0); H.s(20); G.stats.choices = { 'm8.necklace': 'return', 'm9.sparrow': 'deal', 'm9.medal': 'leave', 'm10.ira': 'truth', 'm10.out': 'glide' };\n    if (k === 0) { const d = G.missions.list.find((q) => q.id === id); __game.debug.teleport(d.start.x, d.start.z, 0); H.s(20); } G.missions.start(id, k ? { stage: Math.abs(k), old: {} } : null); const r = H.run(), on = () => H.run() && H.run().c.held && H.run().c.scenes.at(-1) === name; if (k < 0) { H.s(5); r.c.held = null; r.c.scene(r.def.closing(r.c)); }\n    for (let i = 0; i < 90 && !on(); i++) H.s(3); H.s(n); return { on: !!on(), stage: H.stage(), at: [G.player.pos.x | 0, G.player.pos.y | 0, G.player.pos.z | 0], ev: H.ev.slice(-3) }; };\n  H.go8 = (id, done) => { G.missions.setDone(['m1_delivery','m2_chase','m3_tail','m4_heist','m5_finale','m6_maproom','m7_ice','m8_wedding','m9_colonel'].slice(0, done)); return H.begin(id); };\n})()"
   }
  ],
  "scenarios": [
@@ -70,7 +70,7 @@
      "shot": "pickpocket"
     },
     {
-     "eval": "(() => { const r = H.to(12); H.on(12, 620); return r; })()",
+     "eval": "(() => { const r = H.to(12); H.on(12, 860); return r; })()",
      "as": "at-truck"
     },
     {
@@ -175,7 +175,7 @@
      "shot": "pickpocket"
     },
     {
-     "eval": "(() => { const r = H.to(12); H.on(12, 620); return r; })()",
+     "eval": "(() => { const r = H.to(12); H.on(12, 860); return r; })()",
      "as": "at-truck"
     },
     {
@@ -252,32 +252,60 @@
      "shot": "terrace"
     },
     {
-     "eval": "(() => { const r = H.to(4); H.on(4, 60); return r; })()",
+     "eval": "(() => { const r = H.to(2); H.on(2, 25); return r; })()",
+     "as": "at-gossip"
+    },
+    {
+     "shot": "gossip"
+    },
+    {
+     "eval": "(() => { const r = H.to(3); H.on(3, 25); return r; })()",
+     "as": "at-haggle"
+    },
+    {
+     "shot": "haggle"
+    },
+    {
+     "eval": "(() => { const r = H.to(11); H.on(11, 60); return r; })()",
      "as": "at-dog"
     },
     {
      "shot": "dog"
     },
     {
-     "eval": "(() => { const r = H.to(5); H.on(5, 25); return r; })()",
-     "as": "at-watchmen"
+     "eval": "(() => { const r = H.to(12); H.on(12, 130); return r; })()",
+     "as": "at-rounds"
     },
     {
-     "shot": "watchmen"
+     "shot": "rounds"
     },
     {
-     "eval": "(() => { const r = H.to(9); H.on(9, 25); return r; })()",
+     "eval": "(() => { const r = H.to(14); H.on(14, 90); return r; })()",
+     "as": "at-hall"
+    },
+    {
+     "shot": "hall"
+    },
+    {
+     "eval": "(() => { const r = H.to(15); H.on(15, 30); return r; })()",
+     "as": "at-doors"
+    },
+    {
+     "shot": "doors"
+    },
+    {
+     "eval": "(() => { const r = H.to(18); H.on(18, 25); return r; })()",
      "as": "at-safe"
     },
     {
      "shot": "safe"
     },
     {
-     "eval": "(() => { const r = H.to(13); H.on(13, 60); return r; })()",
-     "as": "at-slope"
+     "eval": "(() => { const r = H.to(19); H.on(19, 25); return r; })()",
+     "as": "at-timelock"
     },
     {
-     "shot": "slope"
+     "shot": "timelock"
     },
     {
      "eval": "H.over ? null : H.to(99)",
@@ -304,8 +332,8 @@
      "msg": "the mission is passed by key presses"
     },
     {
-     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm9_colonel' && [\"talk\",\"snap\",\"search\",\"dog\",\"sneak\",\"hold\",\"timing\",\"combo\"].every((k) => r.kinds.includes(k)); })()",
-     "msg": "stage kinds visited: talk, snap, search, dog, sneak, hold, timing, combo"
+     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm9_colonel' && [\"talk\",\"snap\",\"overhear\",\"search\",\"dog\",\"prowl\",\"hold\",\"creep\",\"timing\",\"crank\",\"combo\"].every((k) => r.kinds.includes(k)); })()",
+     "msg": "stage kinds visited: talk, snap, overhear, search, dog, prowl, hold, creep, timing, crank, combo"
     },
     {
      "assert": "(() => { const k = __game.G.missions.engine.report.kinds.filter((q) => q !== 'skipped'); return k.filter((q) => ['drive', 'pursuit', 'procession', 'fragile'].includes(q)).length <= k.length / 4; })()",
@@ -316,7 +344,7 @@
      "msg": "opening, middle and closing cutscenes played"
     },
     {
-     "assert": "(() => { const p = {\"m9.garden\":\"bees\",\"m9.sparrow\":\"deal\",\"m9.medal\":\"leave\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
+     "assert": "(() => { const p = {\"m9.garden\":\"bees\",\"m9.way\":\"wall\",\"m9.sparrow\":\"deal\",\"m9.medal\":\"leave\",\"m9.exit\":\"wall\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
      "msg": "the choices are in the save"
     },
     {
@@ -350,32 +378,60 @@
      "shot": "terrace"
     },
     {
-     "eval": "(() => { const r = H.to(4); H.on(4, 60); return r; })()",
+     "eval": "(() => { const r = H.to(2); H.on(2, 25); return r; })()",
+     "as": "at-gossip"
+    },
+    {
+     "shot": "gossip"
+    },
+    {
+     "eval": "(() => { const r = H.to(3); H.on(3, 25); return r; })()",
+     "as": "at-haggle"
+    },
+    {
+     "shot": "haggle"
+    },
+    {
+     "eval": "(() => { const r = H.to(11); H.on(11, 60); return r; })()",
      "as": "at-dog"
     },
     {
      "shot": "dog"
     },
     {
-     "eval": "(() => { const r = H.to(5); H.on(5, 25); return r; })()",
-     "as": "at-watchmen"
+     "eval": "(() => { const r = H.to(12); H.on(12, 130); return r; })()",
+     "as": "at-rounds"
     },
     {
-     "shot": "watchmen"
+     "shot": "rounds"
     },
     {
-     "eval": "(() => { const r = H.to(9); H.on(9, 25); return r; })()",
+     "eval": "(() => { const r = H.to(14); H.on(14, 90); return r; })()",
+     "as": "at-hall"
+    },
+    {
+     "shot": "hall"
+    },
+    {
+     "eval": "(() => { const r = H.to(15); H.on(15, 30); return r; })()",
+     "as": "at-doors"
+    },
+    {
+     "shot": "doors"
+    },
+    {
+     "eval": "(() => { const r = H.to(18); H.on(18, 25); return r; })()",
      "as": "at-safe"
     },
     {
      "shot": "safe"
     },
     {
-     "eval": "(() => { const r = H.to(13); H.on(13, 60); return r; })()",
-     "as": "at-slope"
+     "eval": "(() => { const r = H.to(19); H.on(19, 25); return r; })()",
+     "as": "at-timelock"
     },
     {
-     "shot": "slope"
+     "shot": "timelock"
     },
     {
      "eval": "H.over ? null : H.to(99)",
@@ -402,8 +458,8 @@
      "msg": "the mission is passed by key presses"
     },
     {
-     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm9_colonel' && [\"talk\",\"snap\",\"search\",\"dog\",\"sneak\",\"hold\",\"timing\",\"combo\"].every((k) => r.kinds.includes(k)); })()",
-     "msg": "stage kinds visited: talk, snap, search, dog, sneak, hold, timing, combo"
+     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm9_colonel' && [\"talk\",\"snap\",\"overhear\",\"search\",\"dog\",\"prowl\",\"hold\",\"creep\",\"timing\",\"crank\",\"combo\"].every((k) => r.kinds.includes(k)); })()",
+     "msg": "stage kinds visited: talk, snap, overhear, search, dog, prowl, hold, creep, timing, crank, combo"
     },
     {
      "assert": "(() => { const k = __game.G.missions.engine.report.kinds.filter((q) => q !== 'skipped'); return k.filter((q) => ['drive', 'pursuit', 'procession', 'fragile'].includes(q)).length <= k.length / 4; })()",
@@ -414,7 +470,7 @@
      "msg": "opening, middle and closing cutscenes played"
     },
     {
-     "assert": "(() => { const p = {\"m9.garden\":\"bees\",\"m9.sparrow\":\"deal\",\"m9.medal\":\"leave\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
+     "assert": "(() => { const p = {\"m9.garden\":\"bees\",\"m9.way\":\"wall\",\"m9.sparrow\":\"deal\",\"m9.medal\":\"leave\",\"m9.exit\":\"wall\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
      "msg": "the choices are in the save"
     },
     {
@@ -448,6 +504,13 @@
      "shot": "gate"
     },
     {
+     "eval": "(() => { const r = H.to(3); H.on(3, 25); return r; })()",
+     "as": "at-valet"
+    },
+    {
+     "shot": "valet"
+    },
+    {
      "eval": "(() => { const r = H.to(5); H.on(5, 25); return r; })()",
      "as": "at-forecourt"
     },
@@ -455,28 +518,49 @@
      "shot": "forecourt"
     },
     {
-     "eval": "(() => { const r = H.to(6); H.on(6, 70); return r; })()",
+     "eval": "(() => { const r = H.to(6); H.on(6, 110); return r; })()",
+     "as": "at-lift"
+    },
+    {
+     "shot": "lift"
+    },
+    {
+     "eval": "(() => { const r = H.to(7); H.on(7, 70); return r; })()",
      "as": "at-cameras"
     },
     {
      "shot": "cameras"
     },
     {
-     "eval": "(() => { const r = H.to(7); H.on(7, 25); return r; })()",
+     "eval": "(() => { const r = H.to(8); H.on(8, 25); return r; })()",
      "as": "at-ira"
     },
     {
      "shot": "ira"
     },
     {
-     "eval": "(() => { const r = H.to(10); H.on(10, 25); return r; })()",
+     "eval": "(() => { const r = H.to(12); H.on(12, 25); return r; })()",
+     "as": "at-tapes"
+    },
+    {
+     "shot": "tapes"
+    },
+    {
+     "eval": "(() => { const r = H.to(15); H.on(15, 25); return r; })()",
+     "as": "at-alarm"
+    },
+    {
+     "shot": "alarm"
+    },
+    {
+     "eval": "(() => { const r = H.to(16); H.on(16, 25); return r; })()",
      "as": "at-stair"
     },
     {
      "shot": "stair"
     },
     {
-     "eval": "(() => { const r = H.to(12); H.on(12, 160); return r; })()",
+     "eval": "(() => { const r = H.to(18); H.on(18, 160); return r; })()",
      "as": "at-glide"
     },
     {
@@ -507,8 +591,8 @@
      "msg": "the mission is passed by key presses"
     },
     {
-     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm10_aasmaan' && [\"fragile\",\"talk\",\"sneak\",\"cameras\",\"timing\",\"climb\",\"glide\"].every((k) => r.kinds.includes(k)); })()",
-     "msg": "stage kinds visited: fragile, talk, sneak, cameras, timing, climb, glide"
+     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm10_aasmaan' && [\"fragile\",\"talk\",\"combo\",\"sneak\",\"crank\",\"cameras\",\"search\",\"timing\",\"climb\",\"glide\"].every((k) => r.kinds.includes(k)); })()",
+     "msg": "stage kinds visited: fragile, talk, combo, sneak, crank, cameras, search, timing, climb, glide"
     },
     {
      "assert": "(() => { const k = __game.G.missions.engine.report.kinds.filter((q) => q !== 'skipped'); return k.filter((q) => ['drive', 'pursuit', 'procession', 'fragile'].includes(q)).length <= k.length / 4; })()",
@@ -553,6 +637,13 @@
      "shot": "gate"
     },
     {
+     "eval": "(() => { const r = H.to(3); H.on(3, 25); return r; })()",
+     "as": "at-valet"
+    },
+    {
+     "shot": "valet"
+    },
+    {
      "eval": "(() => { const r = H.to(5); H.on(5, 25); return r; })()",
      "as": "at-forecourt"
     },
@@ -560,28 +651,49 @@
      "shot": "forecourt"
     },
     {
-     "eval": "(() => { const r = H.to(6); H.on(6, 70); return r; })()",
+     "eval": "(() => { const r = H.to(6); H.on(6, 110); return r; })()",
+     "as": "at-lift"
+    },
+    {
+     "shot": "lift"
+    },
+    {
+     "eval": "(() => { const r = H.to(7); H.on(7, 70); return r; })()",
      "as": "at-cameras"
     },
     {
      "shot": "cameras"
     },
     {
-     "eval": "(() => { const r = H.to(7); H.on(7, 25); return r; })()",
+     "eval": "(() => { const r = H.to(8); H.on(8, 25); return r; })()",
      "as": "at-ira"
     },
     {
      "shot": "ira"
     },
     {
-     "eval": "(() => { const r = H.to(10); H.on(10, 25); return r; })()",
+     "eval": "(() => { const r = H.to(12); H.on(12, 25); return r; })()",
+     "as": "at-tapes"
+    },
+    {
+     "shot": "tapes"
+    },
+    {
+     "eval": "(() => { const r = H.to(15); H.on(15, 25); return r; })()",
+     "as": "at-alarm"
+    },
+    {
+     "shot": "alarm"
+    },
+    {
+     "eval": "(() => { const r = H.to(16); H.on(16, 25); return r; })()",
      "as": "at-stair"
     },
     {
      "shot": "stair"
     },
     {
-     "eval": "(() => { const r = H.to(12); H.on(12, 160); return r; })()",
+     "eval": "(() => { const r = H.to(18); H.on(18, 160); return r; })()",
      "as": "at-glide"
     },
     {
@@ -612,8 +724,8 @@
      "msg": "the mission is passed by key presses"
     },
     {
-     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm10_aasmaan' && [\"fragile\",\"talk\",\"sneak\",\"cameras\",\"timing\",\"climb\",\"glide\"].every((k) => r.kinds.includes(k)); })()",
-     "msg": "stage kinds visited: fragile, talk, sneak, cameras, timing, climb, glide"
+     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm10_aasmaan' && [\"fragile\",\"talk\",\"combo\",\"sneak\",\"crank\",\"cameras\",\"search\",\"timing\",\"climb\",\"glide\"].every((k) => r.kinds.includes(k)); })()",
+     "msg": "stage kinds visited: fragile, talk, combo, sneak, crank, cameras, search, timing, climb, glide"
     },
     {
      "assert": "(() => { const k = __game.G.missions.engine.report.kinds.filter((q) => q !== 'skipped'); return k.filter((q) => ['drive', 'pursuit', 'procession', 'fragile'].includes(q)).length <= k.length / 4; })()",
@@ -687,7 +799,7 @@
      "shot": "pickpocket"
     },
     {
-     "eval": "(() => { const r = H.to(12); H.on(12, 620); return r; })()",
+     "eval": "(() => { const r = H.to(12); H.on(12, 860); return r; })()",
      "as": "at-truck"
     },
     {
@@ -743,54 +855,56 @@
    ]
   },
   {
-   "name": "alt-m9-fight",
+   "name": "alt-m9-gate",
    "about": "m9_colonel driven start to finish.",
    "params": {
     "manual": 1,
     "time": 20,
     "pos": "chowpatty",
-    "seed": 1,
-    "choice": "fight"
+    "seed": 1
    },
    "steps": [
+    {
+     "eval": "H.wants([\"gate\",\"fight\",\"terrace\",\"truth\"])"
+    },
     {
      "eval": "H.go8('m9_colonel', 8)",
      "as": "started"
     },
     {
-     "eval": "(() => { const r = H.to(1); H.on(1, 25); return r; })()",
-     "as": "at-terrace"
+     "eval": "(() => { const r = H.to(6); H.on(6, 25); return r; })()",
+     "as": "at-key"
     },
     {
-     "shot": "terrace"
+     "shot": "key"
     },
     {
-     "eval": "(() => { const r = H.to(4); H.on(4, 60); return r; })()",
-     "as": "at-dog"
+     "eval": "(() => { const r = H.to(8); H.on(8, 25); return r; })()",
+     "as": "at-drive"
     },
     {
-     "shot": "dog"
+     "shot": "drive"
     },
     {
-     "eval": "(() => { const r = H.to(5); H.on(5, 25); return r; })()",
-     "as": "at-watchmen"
+     "eval": "(() => { const r = H.to(12); H.on(12, 130); return r; })()",
+     "as": "at-rounds"
     },
     {
-     "shot": "watchmen"
+     "shot": "rounds"
     },
     {
-     "eval": "(() => { const r = H.to(9); H.on(9, 25); return r; })()",
-     "as": "at-safe"
+     "eval": "(() => { const r = H.to(17); H.on(17, 25); return r; })()",
+     "as": "at-fight"
     },
     {
-     "shot": "safe"
+     "shot": "fight"
     },
     {
-     "eval": "(() => { const r = H.to(13); H.on(13, 60); return r; })()",
-     "as": "at-slope"
+     "eval": "(() => { const r = H.to(25); H.on(25, 40); return r; })()",
+     "as": "at-washing"
     },
     {
-     "shot": "slope"
+     "shot": "washing"
     },
     {
      "eval": "H.over ? null : H.to(99)",
@@ -817,8 +931,8 @@
      "msg": "the mission is passed by key presses"
     },
     {
-     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm9_colonel' && [\"fight\",\"timing\"].every((k) => r.kinds.includes(k)); })()",
-     "msg": "stage kinds visited: fight, timing"
+     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm9_colonel' && [\"search\",\"sneak\",\"prowl\",\"fight\",\"timing\"].every((k) => r.kinds.includes(k)); })()",
+     "msg": "stage kinds visited: search, sneak, prowl, fight, timing"
     },
     {
      "assert": "(() => { const k = __game.G.missions.engine.report.kinds.filter((q) => q !== 'skipped'); return k.filter((q) => ['drive', 'pursuit', 'procession', 'fragile'].includes(q)).length <= k.length / 4; })()",
@@ -829,7 +943,94 @@
      "msg": "opening, middle and closing cutscenes played"
     },
     {
-     "assert": "(() => { const p = {\"m9.sparrow\":\"fight\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
+     "assert": "(() => { const p = {\"m9.way\":\"gate\",\"m9.sparrow\":\"fight\",\"m9.exit\":\"terrace\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
+     "msg": "the choices are in the save"
+    },
+    {
+     "assert": "__game.G.world.interiors.inside === null && __game.G.player.mode === 'foot' && __game.G.player.pos.y < 40 && !__game.G.world.interiors.list.some((q) => q.private)",
+     "msg": "back outdoors, on the ground, with no private door left behind"
+    },
+    {
+     "shot": "end"
+    }
+   ]
+  },
+  {
+   "name": "alt-m9-servants",
+   "about": "m9_colonel driven start to finish.",
+   "params": {
+    "manual": 1,
+    "time": 20,
+    "pos": "chowpatty",
+    "seed": 7
+   },
+   "steps": [
+    {
+     "eval": "H.wants([\"servants\",\"take\"])"
+    },
+    {
+     "eval": "H.go8('m9_colonel', 8)",
+     "as": "started"
+    },
+    {
+     "eval": "(() => { const r = H.to(9); H.on(9, 25); return r; })()",
+     "as": "at-cook"
+    },
+    {
+     "shot": "cook"
+    },
+    {
+     "eval": "(() => { const r = H.to(10); H.on(10, 60); return r; })()",
+     "as": "at-pots"
+    },
+    {
+     "shot": "pots"
+    },
+    {
+     "eval": "(() => { const r = H.to(11); H.on(11, 60); return r; })()",
+     "as": "at-dog"
+    },
+    {
+     "shot": "dog"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end0"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end1"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end2"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end3"
+    },
+    {
+     "eval": "({ report: __game.G.missions.engine.report, notes: H.log.notes, took: H.log.took, ev: H.ev.filter((e) => e[0] !== 'crime') })",
+     "as": "report"
+    },
+    {
+     "assert": "H.had('mission:passed') && !H.had('mission:failed')",
+     "msg": "the mission is passed by key presses"
+    },
+    {
+     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm9_colonel' && [\"dog\",\"creep\",\"crank\"].every((k) => r.kinds.includes(k)); })()",
+     "msg": "stage kinds visited: dog, creep, crank"
+    },
+    {
+     "assert": "(() => { const k = __game.G.missions.engine.report.kinds.filter((q) => q !== 'skipped'); return k.filter((q) => ['drive', 'pursuit', 'procession', 'fragile'].includes(q)).length <= k.length / 4; })()",
+     "msg": "at most a quarter of the stages are driving"
+    },
+    {
+     "assert": "(() => { const s = __game.G.missions.engine.report.scenes; return [\"m9-open\",\"m9-mid\",\"m9-sparrow\",\"m9-colonel\",\"m9-close\"].every((q) => s.includes(q)); })()",
+     "msg": "opening, middle and closing cutscenes played"
+    },
+    {
+     "assert": "(() => { const p = {\"m9.way\":\"servants\",\"m9.medal\":\"take\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
      "msg": "the choices are in the save"
     },
     {
@@ -848,55 +1049,29 @@
     "manual": 1,
     "time": 20,
     "pos": "chowpatty",
-    "seed": 1,
-    "choice": "car"
+    "seed": 1
    },
    "steps": [
+    {
+     "eval": "H.wants([\"threat\",\"car\"])"
+    },
     {
      "eval": "H.go8('m10_aasmaan', 9)",
      "as": "started"
     },
     {
-     "eval": "(() => { const r = H.to(2); H.on(2, 25); return r; })()",
-     "as": "at-gate"
+     "eval": "(() => { const r = H.to(9); H.on(9, 60); return r; })()",
+     "as": "at-threat"
     },
     {
-     "shot": "gate"
+     "shot": "threat"
     },
     {
-     "eval": "(() => { const r = H.to(5); H.on(5, 25); return r; })()",
-     "as": "at-forecourt"
+     "eval": "(() => { const r = H.to(20); H.on(20, 25); return r; })()",
+     "as": "at-getaway"
     },
     {
-     "shot": "forecourt"
-    },
-    {
-     "eval": "(() => { const r = H.to(6); H.on(6, 70); return r; })()",
-     "as": "at-cameras"
-    },
-    {
-     "shot": "cameras"
-    },
-    {
-     "eval": "(() => { const r = H.to(7); H.on(7, 25); return r; })()",
-     "as": "at-ira"
-    },
-    {
-     "shot": "ira"
-    },
-    {
-     "eval": "(() => { const r = H.to(10); H.on(10, 25); return r; })()",
-     "as": "at-stair"
-    },
-    {
-     "shot": "stair"
-    },
-    {
-     "eval": "(() => { const r = H.to(12); H.on(12, 160); return r; })()",
-     "as": "at-glide"
-    },
-    {
-     "shot": "glide"
+     "shot": "getaway"
     },
     {
      "eval": "H.over ? null : H.to(99)",
@@ -923,8 +1098,8 @@
      "msg": "the mission is passed by key presses"
     },
     {
-     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm10_aasmaan' && [\"climb\",\"board\",\"pursuit\"].every((k) => r.kinds.includes(k)); })()",
-     "msg": "stage kinds visited: climb, board, pursuit"
+     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm10_aasmaan' && [\"fight\",\"climb\",\"board\",\"pursuit\"].every((k) => r.kinds.includes(k)); })()",
+     "msg": "stage kinds visited: fight, climb, board, pursuit"
     },
     {
      "assert": "(() => { const k = __game.G.missions.engine.report.kinds.filter((q) => q !== 'skipped'); return k.filter((q) => ['drive', 'pursuit', 'procession', 'fragile'].includes(q)).length <= k.length / 4; })()",
@@ -935,7 +1110,7 @@
      "msg": "opening, middle and closing cutscenes played"
     },
     {
-     "assert": "(() => { const p = {\"m10.out\":\"car\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
+     "assert": "(() => { const p = {\"m10.out\":\"car\",\"m10.ira\":\"threat\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
      "msg": "the choices are in the save"
     },
     {
@@ -954,55 +1129,29 @@
     "manual": 1,
     "time": 20,
     "pos": "chowpatty",
-    "seed": 1,
-    "choice": "talk"
+    "seed": 1
    },
    "steps": [
+    {
+     "eval": "H.wants([\"colonel\",\"joke\",\"talk\"])"
+    },
     {
      "eval": "H.go8('m10_aasmaan', 9)",
      "as": "started"
     },
     {
-     "eval": "(() => { const r = H.to(2); H.on(2, 25); return r; })()",
-     "as": "at-gate"
-    },
-    {
-     "shot": "gate"
-    },
-    {
-     "eval": "(() => { const r = H.to(5); H.on(5, 25); return r; })()",
-     "as": "at-forecourt"
-    },
-    {
-     "shot": "forecourt"
-    },
-    {
-     "eval": "(() => { const r = H.to(6); H.on(6, 70); return r; })()",
-     "as": "at-cameras"
-    },
-    {
-     "shot": "cameras"
-    },
-    {
-     "eval": "(() => { const r = H.to(7); H.on(7, 25); return r; })()",
-     "as": "at-ira"
-    },
-    {
-     "shot": "ira"
-    },
-    {
      "eval": "(() => { const r = H.to(10); H.on(10, 25); return r; })()",
-     "as": "at-stair"
+     "as": "at-milk"
     },
     {
-     "shot": "stair"
+     "shot": "milk"
     },
     {
-     "eval": "(() => { const r = H.to(12); H.on(12, 160); return r; })()",
-     "as": "at-glide"
+     "eval": "(() => { const r = H.to(21); H.on(21, 25); return r; })()",
+     "as": "at-nerve"
     },
     {
-     "shot": "glide"
+     "shot": "nerve"
     },
     {
      "eval": "H.over ? null : H.to(99)",
@@ -1029,8 +1178,8 @@
      "msg": "the mission is passed by key presses"
     },
     {
-     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm10_aasmaan' && [\"climb\",\"timing\"].every((k) => r.kinds.includes(k)); })()",
-     "msg": "stage kinds visited: climb, timing"
+     "assert": "(() => { const r = __game.G.missions.engine.report; return r.id === 'm10_aasmaan' && [\"search\",\"climb\",\"timing\"].every((k) => r.kinds.includes(k)); })()",
+     "msg": "stage kinds visited: search, climb, timing"
     },
     {
      "assert": "(() => { const k = __game.G.missions.engine.report.kinds.filter((q) => q !== 'skipped'); return k.filter((q) => ['drive', 'pursuit', 'procession', 'fragile'].includes(q)).length <= k.length / 4; })()",
@@ -1041,12 +1190,273 @@
      "msg": "opening, middle and closing cutscenes played"
     },
     {
-     "assert": "(() => { const p = {\"m10.out\":\"talk\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
+     "assert": "(() => { const p = {\"m10.out\":\"talk\",\"m10.ira\":\"joke\",\"m10.gate\":\"colonel\"}, s = __game.G.save.snapshot().stats.choices; return Object.keys(p).every((k) => s[k] === p[k]); })()",
      "msg": "the choices are in the save"
     },
     {
      "assert": "__game.G.world.interiors.inside === null && __game.G.player.mode === 'foot' && __game.G.player.pos.y < 40 && !__game.G.world.interiors.list.some((q) => q.private)",
      "msg": "back outdoors, on the ground, with no private door left behind"
+    },
+    {
+     "shot": "end"
+    }
+   ]
+  },
+  {
+   "name": "retry-m8",
+   "about": "m8_wedding: failed twice, retried from its checkpoints, finished.",
+   "params": {
+    "manual": 1,
+    "time": 20,
+    "pos": "chowpatty",
+    "seed": 1
+   },
+   "steps": [
+    {
+     "eval": "H.go8('m8_wedding', 7)",
+     "as": "started"
+    },
+    {
+     "eval": "H.to(5)"
+    },
+    {
+     "eval": "H.to(5)"
+    },
+    {
+     "eval": "H.to(5)"
+    },
+    {
+     "eval": "H.to(5)",
+     "as": "to5"
+    },
+    {
+     "eval": "(H.rt = H.again('m8_wedding'))",
+     "as": "retry5"
+    },
+    {
+     "assert": "H.rt.on && H.rt.at === 5 && H.rt.back > 0 && H.rt.back <= 5",
+     "msg": "stage 5: failed, retried from a checkpoint with the key"
+    },
+    {
+     "shot": "retry5"
+    },
+    {
+     "eval": "H.to(12)"
+    },
+    {
+     "eval": "H.to(12)"
+    },
+    {
+     "eval": "H.to(12)"
+    },
+    {
+     "eval": "H.to(12)",
+     "as": "to12"
+    },
+    {
+     "eval": "(H.rt = H.again('m8_wedding'))",
+     "as": "retry12"
+    },
+    {
+     "assert": "H.rt.on && H.rt.at === 12 && H.rt.back > 0 && H.rt.back <= 12",
+     "msg": "stage 12: failed, retried from a checkpoint with the key"
+    },
+    {
+     "shot": "retry12"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end0"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end1"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end2"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end3"
+    },
+    {
+     "assert": "H.had('mission:passed')",
+     "msg": "passed after two retries"
+    },
+    {
+     "shot": "end"
+    }
+   ]
+  },
+  {
+   "name": "retry-m9",
+   "about": "m9_colonel: failed twice, retried from its checkpoints, finished.",
+   "params": {
+    "manual": 1,
+    "time": 20,
+    "pos": "chowpatty",
+    "seed": 1
+   },
+   "steps": [
+    {
+     "eval": "H.go8('m9_colonel', 8)",
+     "as": "started"
+    },
+    {
+     "eval": "H.to(12)"
+    },
+    {
+     "eval": "H.to(12)"
+    },
+    {
+     "eval": "H.to(12)"
+    },
+    {
+     "eval": "H.to(12)",
+     "as": "to12"
+    },
+    {
+     "eval": "(H.rt = H.again('m9_colonel'))",
+     "as": "retry12"
+    },
+    {
+     "assert": "H.rt.on && H.rt.at === 12 && H.rt.back > 0 && H.rt.back <= 12",
+     "msg": "stage 12: failed, retried from a checkpoint with the key"
+    },
+    {
+     "shot": "retry12"
+    },
+    {
+     "eval": "H.to(18)"
+    },
+    {
+     "eval": "H.to(18)"
+    },
+    {
+     "eval": "H.to(18)"
+    },
+    {
+     "eval": "H.to(18)",
+     "as": "to18"
+    },
+    {
+     "eval": "(H.rt = H.again('m9_colonel'))",
+     "as": "retry18"
+    },
+    {
+     "assert": "H.rt.on && H.rt.at === 18 && H.rt.back > 0 && H.rt.back <= 18",
+     "msg": "stage 18: failed, retried from a checkpoint with the key"
+    },
+    {
+     "shot": "retry18"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end0"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end1"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end2"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end3"
+    },
+    {
+     "assert": "H.had('mission:passed')",
+     "msg": "passed after two retries"
+    },
+    {
+     "shot": "end"
+    }
+   ]
+  },
+  {
+   "name": "retry-m10",
+   "about": "m10_aasmaan: failed twice, retried from its checkpoints, finished.",
+   "params": {
+    "manual": 1,
+    "time": 20,
+    "pos": "chowpatty",
+    "seed": 1
+   },
+   "steps": [
+    {
+     "eval": "H.go8('m10_aasmaan', 9)",
+     "as": "started"
+    },
+    {
+     "eval": "H.to(7)"
+    },
+    {
+     "eval": "H.to(7)"
+    },
+    {
+     "eval": "H.to(7)"
+    },
+    {
+     "eval": "H.to(7)",
+     "as": "to7"
+    },
+    {
+     "eval": "(H.rt = H.again('m10_aasmaan'))",
+     "as": "retry7"
+    },
+    {
+     "assert": "H.rt.on && H.rt.at === 7 && H.rt.back > 0 && H.rt.back <= 7",
+     "msg": "stage 7: failed, retried from a checkpoint with the key"
+    },
+    {
+     "shot": "retry7"
+    },
+    {
+     "eval": "H.to(16)"
+    },
+    {
+     "eval": "H.to(16)"
+    },
+    {
+     "eval": "H.to(16)"
+    },
+    {
+     "eval": "H.to(16)",
+     "as": "to16"
+    },
+    {
+     "eval": "(H.rt = H.again('m10_aasmaan'))",
+     "as": "retry16"
+    },
+    {
+     "assert": "H.rt.on && H.rt.at === 16 && H.rt.back > 0 && H.rt.back <= 16",
+     "msg": "stage 16: failed, retried from a checkpoint with the key"
+    },
+    {
+     "shot": "retry16"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end0"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end1"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end2"
+    },
+    {
+     "eval": "H.over ? null : H.to(99)",
+     "as": "end3"
+    },
+    {
+     "assert": "H.had('mission:passed')",
+     "msg": "passed after two retries"
     },
     {
      "shot": "end"
@@ -1146,7 +1556,7 @@
      "shot": "1-m9-mid"
     },
     {
-     "eval": "H.cut('m9_colonel', 'm9-sparrow', 7, 120)",
+     "eval": "H.cut('m9_colonel', 'm9-sparrow', 16, 120)",
      "as": "cut2"
     },
     {
@@ -1157,7 +1567,7 @@
      "shot": "2-m9-sparrow"
     },
     {
-     "eval": "H.cut('m9_colonel', 'm9-colonel', 11, 120)",
+     "eval": "H.cut('m9_colonel', 'm9-colonel', 21, 120)",
      "as": "cut3"
     },
     {
@@ -1168,7 +1578,7 @@
      "shot": "3-m9-colonel"
     },
     {
-     "eval": "H.cut('m9_colonel', 'm9-close', -13, 120)",
+     "eval": "H.cut('m9_colonel', 'm9-close', -22, 120)",
      "as": "cut4"
     },
     {
@@ -1204,7 +1614,7 @@
      "shot": "0-m10-open"
     },
     {
-     "eval": "H.cut('m10_aasmaan', 'm10-mid', 9, 150)",
+     "eval": "H.cut('m10_aasmaan', 'm10-mid', 14, 150)",
      "as": "cut1"
     },
     {
@@ -1215,7 +1625,7 @@
      "shot": "1-m10-mid"
     },
     {
-     "eval": "H.cut('m10_aasmaan', 'm10-mid', 9, 800)",
+     "eval": "H.cut('m10_aasmaan', 'm10-mid', 14, 800)",
      "as": "cut2"
     },
     {
@@ -1226,7 +1636,7 @@
      "shot": "2-m10-mid"
     },
     {
-     "eval": "H.cut('m10_aasmaan', 'm10-roof', 11, 150)",
+     "eval": "H.cut('m10_aasmaan', 'm10-roof', 17, 150)",
      "as": "cut3"
     },
     {
@@ -1237,7 +1647,7 @@
      "shot": "3-m10-roof"
     },
     {
-     "eval": "H.cut('m10_aasmaan', 'm10-roof', 11, 520)",
+     "eval": "H.cut('m10_aasmaan', 'm10-roof', 17, 520)",
      "as": "cut4"
     },
     {
@@ -1248,7 +1658,7 @@
      "shot": "4-m10-roof"
     },
     {
-     "eval": "H.cut('m10_aasmaan', 'm10-close', -16, 120)",
+     "eval": "H.cut('m10_aasmaan', 'm10-close', -22, 120)",
      "as": "cut5"
     },
     {

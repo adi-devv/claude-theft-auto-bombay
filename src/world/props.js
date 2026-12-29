@@ -212,7 +212,7 @@ export function createProps(G, F, group, out) {
     // The fountain, the horse, the Tilak statue and the station front keep their foreground.
     for (const [x, z, r] of [[32, 410, 4], [-302, -106, 9], [-316, -106, 9], [-288, -106, 9], ...(out.statue ? [[out.statue[0], out.statue[1], 9]] : []), ...CLEAR.slice(3).map((c) => [c[0], c[1], 7])]) for (let a = -r; a <= r; a += 4) for (let b = -r; b <= r; b += 4) take(x + a, z + b, 3);
     // No tree, lamp or cart in front of a mansion's gateway.
-    for (const e of map.ESTATES) { const ux = (e.gate.x - e.drive.x) / 8, uz = (e.gate.z - e.drive.z) / 8; for (let o = -6; o <= 6; o += 2) for (const d of [1, 4]) take(e.gate.x + ux * d - uz * o, e.gate.z + uz * d + ux * o, 1.6); }
+    for (const e of map.ESTATES) { const ux = (e.gate.x - e.drive.x) / 8, uz = (e.gate.z - e.drive.z) / 8; for (let o = -6; o <= 6; o += 2) for (const d of [1, 4, 7, 10]) take(e.gate.x + ux * d - uz * o, e.gate.z + uz * d + ux * o, 1.6); }
     // ---- signals first: they own their corners ----
     for (const nd of roadnet.nodes.values()) {
       if (nd.kind !== 'signal' || nd.phases.length < 2) continue;

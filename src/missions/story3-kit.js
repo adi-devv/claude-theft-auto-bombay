@@ -3,7 +3,7 @@
 // Nothing here costs anything while no mission of that chapter runs. Owner: PLAY.
 import * as THREE from 'three';
 
-const RAD = Math.PI / 180, TAU = Math.PI * 2;
+const ROOMS = ['study', 'kadamba_in', 'aasmaan_in'], RAD = Math.PI / 180, TAU = Math.PI * 2;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // A place on an estate in the compound's own frame: x to the right, z from the gate (−hz) to the
@@ -27,7 +27,7 @@ function shape(list) {
 }
 
 export function chapterKit(G, kit, Do) {
-  const P = G.player, things = new Set(), up = { pad: null }; let hooked = false;
+  const P = G.player, things = new Set(), up = { pad: null, door: null }; let hooked = false;
   const toy = (o) => { things.add(o); G.scene.add(o); return o; };
   const bin = (o) => { if (!o) return; things.delete(o); G.scene.remove(o); o.traverse?.((q) => q.geometry?.dispose?.()); };
   // Whatever the chapter changed is put back when a job ends, however it ends.
@@ -35,6 +35,8 @@ export function chapterKit(G, kit, Do) {
     for (const o of [...things]) bin(o);
     const high = up.pad && Math.abs(P.pos.y - up.pad.y) < 30; up.pad = null;
     if (P.mode === 'cutscene' && !G.scenes?.active) P.mode = 'foot';
+    const I = G.world.interiors, room = I?.inside; if (I) for (let i = I.list.length - 1; i >= 0; i--) if (I.list[i].private) I.list.splice(i, 1);
+    if (room && ROOMS.includes(room.id) && up.door && P.health > 0) G.playerSys?.teleport?.(up.door.x, up.door.z, up.door.heading); // these rooms have no door of their own
     if (high && P.health > 0) { const g = estate(G, 'aasmaan').at(-14, -42); G.playerSys?.teleport?.(g.x, g.z, g.heading); }
   }
   function hook() {
@@ -64,13 +66,13 @@ export function chapterKit(G, kit, Do) {
       }
       if (I.inside || I.list.some((q) => q.private)) { if (c.t > 6) return { fail: 'The door would not open' }; return; }
       if (P.vehicle) G.playerSys?.exitVehicle?.(true); if (P.wanted) c.wanted(0);
-      I.list.push({ id, name: '', private: true, door: { x: 1e6, z: 1e6, heading: 0 } }); I.enter(id);
+      G.ui?.clearSubtitles?.(); up.door = { x: P.pos.x, z: P.pos.z, heading: P.heading }; I.list.push({ id, name: '', private: true, door: { x: 1e6, z: 1e6, heading: 0 } }); I.enter(id);
     },
   });
-  const go = (p) => { if (P.vehicle) G.playerSys?.exitVehicle?.(true); G.playerSys?.teleport?.(p.x, p.z, p.heading || 0); };
+  const go = (p) => { G.ui?.clearSubtitles?.(); if (P.vehicle) G.playerSys?.exitVehicle?.(true); G.playerSys?.teleport?.(p.x, p.z, p.heading || 0); };
 
   // A stage that only happens if something was decided earlier.
-  const when = (ok, st) => ({ ...st, timer: undefined,
+  const when = (ok, st) => ({ ...st, timer: undefined, get kind() { const c = G.missions?.run?.c; return c && !ok(c) ? 'skipped' : st.kind; },
     enter(c) { c.data.off = !ok(c); if (c.data.off) { c.kinds[c.kinds.length - 1] = 'skipped'; c.objectiveText('…'); return; } if (st.timer) c.timer = typeof st.timer === 'function' ? st.timer(c) : st.timer; st.enter?.(c); },
     step: (c, dt) => (c.data.off ? true : st.step(c, dt)) });
 
@@ -135,7 +137,7 @@ export function chapterKit(G, kit, Do) {
     d.update(0); return d;
   }
   const dog = (o) => kind(o, 'dog',
-    (c, k) => { const p = o.at(c), d = (k.d = c.data.dog = dogAt(p)); k.n = 0; k.mad = 0; k.cool = 0; k.m = c.mark({ x: d.x, z: d.z }, { kind: 'target', label: o.name, route: true, radius: 1, beam: false }); },
+    (c, k) => { const p = o.at(c), d = (k.d = c.data.dog = dogAt(p)); k.n = o.start?.(c) || 0; k.mad = 0; k.cool = 0; k.m = c.mark({ x: d.x, z: d.z }, { kind: 'target', label: o.name, route: true, radius: 1, beam: false }); },
     (c, dt, k) => {
       const d = k.d, r = Math.hypot(d.x - P.pos.x, d.z - P.pos.z), quick = P.speed > 4, eating = d.eat > 0; d.eat = Math.max(0, d.eat - dt); k.cool -= dt;
       k.mad = clamp(k.mad + (eating ? -0.4 : r < 3.2 ? 0.7 : r < 9 && quick ? 0.55 : r < 9 ? 0.05 : -0.2) * dt, 0, 1);
@@ -163,6 +165,68 @@ export function chapterKit(G, kit, Do) {
       if (k.sus >= 1) return { fail: 'A camera caught you and the lift was locked' }; return near(c, k.p, 2);
     });
 
+  // Watchmen on their rounds: go from one dark place to the next while they walk away. In a dark
+  // place nobody sees you. Each guard's walk is a fixed there-and-back, so the wait can be learned.
+  const beat = (m, t) => { // where a guard is, and which way he looks, `t` seconds in
+    const [a, b] = m.pts, L = Math.hypot(b.x - a.x, b.z - a.z), T = L / m.speed + 1.6, u = (((t + (m.from || 0)) % (2 * T)) + 2 * T) % (2 * T), back = u > T, w = Math.min(1, ((back ? u - T : u) * m.speed) / L), p = back ? b : a, q = back ? a : b;
+    return { x: p.x + (q.x - p.x) * w, z: p.z + (q.z - p.z) * w, h: Math.atan2(q.x - p.x, -(q.z - p.z)) };
+  };
+  const sees = (g, h, p) => { const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz); return d < 10 && Math.abs(wrap(Math.atan2(dx, -dz) - h)) < 0.65 ? 1.15 - d / 14 : 0; };
+  const prowl = (o) => kind(o, 'prowl',
+    (c, k) => {
+      k.stops = o.stops(c); k.n = 0; k.t = 0; k.sus = 0; k.last = { x: P.pos.x, z: P.pos.z }; k.men = o.men(c);
+      for (const m of k.men) { const s = beat(m, 0); m.q = c.person('mission', { x: s.x, z: s.z, heading: s.h }, {}); m.m = c.mark({ x: s.x, z: s.z }, { kind: 'target', label: 'Watchman', beam: false, route: false, glyph: 'person', radius: 0.8 }); }
+      k.m = c.mark(k.stops[0], { radius: 1.6, label: k.stops[0].name });
+    },
+    (c, dt, k) => {
+      const s = k.stops[k.n], dark = (p) => [k.last, ...k.stops.slice(0, k.n + 1)].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.9), hid = dark(P.pos); let seen = 0;
+      for (const m of k.men) {
+        const to = beat(m, c.t + 0.5); if (m.q && !c.alive(m.q)) return { fail: 'You hurt a watchman and the whole house heard' };
+        c.walkPed(m.q, to, m.speed); const at = m.q?.pos || to; m.m.x = at.x; m.m.z = at.z; if (!hid) seen = Math.max(seen, sees(at, to.h, P.pos));
+      }
+      k.sus = clamp(k.sus + (seen ? (seen * dt) / 1.7 : -dt / 5), 0, 1);
+      const L = Math.hypot(s.x - P.pos.x, s.z - P.pos.z); let bad = 0; for (let q = 0; q < L / 4; q += 0.25) { const u = (q * 4) / Math.max(0.1, L), p = { x: P.pos.x + (s.x - P.pos.x) * u, z: P.pos.z + (s.z - P.pos.z) * u }; if (!dark(p)) for (const m of k.men) { const b = beat(m, c.t + q); bad += sees(b, b.h, p) * 0.25; } }
+      c.auto.go = !hid || bad < 0.45; const here = near(c, s, 1.9), hold = s.hold && here;
+      c.bar('sus', seen ? 'A torch is on you' : hid ? 'In the dark' : 'Suspicion', k.sus, k.sus > 0.5 ? 'hibiscus' : 'lamp', `${k.n} of ${k.stops.length}`);
+      if (s.hold) c.bar('job', s.bar, k.t / s.hold, 'sea'); else c.nobar('job');
+      c.objectiveText(out(seen ? 'Get into a dark place before the meter fills' : hold ? s.text : bad >= 0.45 ? `Wait. A torch will cross the way to ${s.name}` : `Now: go to ${s.name}`));
+      if (k.sus >= 1) return { fail: o.caught };
+      if (!here) return; if (s.hold) { if (G.input.down('interact')) k.t += dt; if (k.t < s.hold) return; }
+      sfx('checkpoint'); if (s.line) c.banter([s.line]); k.t = 0; k.n++; c.unmark(k.m); if (k.n >= k.stops.length) return true; k.m = c.mark(k.stops[k.n], { radius: 1.6, label: k.stops[k.n].name });
+    });
+
+  // An old house at night: some boards creak, running is loud, and the hall clock covers both while it strikes.
+  const CH = 9, creep = (o) => kind(o, 'creep',
+    (c, k) => { k.p = o.to(c); k.noise = 0; k.boards = o.boards(c); for (const b of k.boards) c.mark(b, { kind: 'target', label: 'Creaky board', beam: false, route: false, blip: false, radius: 0.9 }); c.mark(k.p, { radius: 1.5, label: o.label }); },
+    (c, dt, k) => {
+      const u = c.t % CH, loud = u > CH - 3.6, left = loud ? CH - u : 0, z = P.pos.z, on = k.boards.some((b) => Math.abs(z - b.z) < 0.8), v = P.speed; if (loud && !k.was) sfx('tick', 1); if (loud && G.time.step % 45 === 0) sfx('tick', 0.9); k.was = loud;
+      const loudly = !loud && ((on && v > 0.4) || v > 3.6); k.noise = clamp(k.noise + (loudly ? dt / (on ? 0.6 : 1.1) : -dt / 5), 0, 1);
+      const ahead = k.boards.some((b) => z - b.z > 0.8 && z - b.z < 1.7); c.auto.go = on || !ahead || left > 1.9;
+      c.bar('noise', loudly ? 'The boards are complaining' : 'Noise', k.noise, k.noise > 0.5 ? 'hibiscus' : 'lamp'); c.bar('clock', loud ? 'The clock is striking: cross NOW' : 'The hall clock', loud ? left / 3.6 : u / (CH - 3.6), loud ? 'leaf' : 'sea', loud ? 'NOW' : 'wait');
+      c.objectiveText(on || ahead ? (loud ? 'Cross the creaky board now' : 'Creaky board. Wait for the clock to strike') : o.goal);
+      if (k.noise >= 1) return { fail: o.caught }; return near(c, k.p, 1.8);
+    });
+
+  // Hold E and let go in the green: wheels, levers, a lift with opinions.
+  const crank = (o) => kind(o, 'crank',
+    (c, k) => { k.p = o.at(c); k.n = 0; k.v = 0; k.miss = 0; k.lock = true; c.mark(k.p, { radius: 1.8, label: o.label }); },
+    (c, dt, k) => {
+      const n = typeof o.n === 'function' ? o.n(c) : o.n, here = near(c, k.p, 2.8), w = o.wide || 0.09, mid = 0.62 + 0.26 * Math.sin(k.n * 2.3 + 0.5), ok = Math.abs(k.v - mid) < w, down = here && G.input.down('interact');
+      c.auto.hold = here && !k.lock && k.v < mid; if (k.lock) { if (!G.input.down('interact')) k.lock = false; } else if (down && k.v < 1) k.v += dt * (0.42 + k.n * 0.05);
+      c.bar('pull', o.pull, k.v, ok ? 'leaf' : 'lamp', ok ? 'LET GO' : `stop at ${Math.round(mid * 100)}`); c.bar('count', o.done, k.n / n, 'sea', `${k.n} of ${n}`); c.objectiveText(here ? o.goal : `Go back to ${o.place}`);
+      if (k.lock || !(k.v > 0) || (down && k.v < 1)) return; k.lock = true; k.v = 0;
+      if (ok) { k.n++; sfx('checkpoint'); o.hit?.(c, k.n); } else { k.miss++; sfx('deny'); o.slip?.(c, k.miss); } return k.n >= n;
+    });
+
+  // Bunty's truck across a lane: a body on the van with drums, brass and marigolds.
+  function bandTruck(v) {
+    const Y = '#ffd23f', O = '#ff7a1f', L = [[0, 1.35, 0.35, 2.3, 1.9, 3.9, '#c8303a'], [0, 2.36, 0.35, 2.5, 0.14, 4.1, Y], [1.17, 1.5, 0.35, 0.05, 0.8, 3, '#fff3d0'], [-1.17, 1.5, 0.35, 0.05, 0.8, 3, '#fff3d0']];
+    for (const [x, z, c] of [[-0.5, -0.7, '#2f6fd0'], [0.55, 0.3, '#2f9b56'], [-0.45, 1.4, '#d03a8a']]) L.push([x, 2.85, z, 0.85, 0.85, 0.85, c], [x, 3.3, z, 0.95, 0.07, 0.95, '#f6ead2']);
+    for (let i = 0; i < 16; i++) for (const x of [-1.24, 1.24]) L.push([x, 2.25 - Math.abs(Math.sin(i * 0.6)) * 0.35, -1.5 + i * 0.25, 0.16, 0.16, 0.2, i % 2 ? O : Y]);
+    L.push([0.5, 3.3, 1.7, 0.16, 1.1, 0.16, '#d9a93c', 0.4], [0.5, 3.95, 1.45, 0.9, 0.7, 0.3, '#d9a93c', 0.4]);
+    const o = toy(shape(L)); o.position.copy(v.pos); return () => { o.position.set(v.pos.x, v.pos.y ?? 0, v.pos.z); o.position.y = G.world.groundY(v.pos.x, v.pos.z) || 0; o.rotation.y = -v.heading; };
+  }
+
   // Up a stair with people behind you.
   const climb = (o) => kind(o, 'climb',
     (c, k) => { k.p = o.to(c); c.mark(k.p, { radius: 1.8, label: o.label }); k.crew = c.crew(o.men(c), { health: 60 }); k.z0 = P.pos.z; },
@@ -184,20 +248,20 @@ export function chapterKit(G, kit, Do) {
   }
   const glide = (o) => kind(o, 'glide',
     (c, k) => {
-      const q = pad(), t = (k.to = o.to(c)); up.pad = null; k.h = Math.atan2(t.x - q.x, -(t.z - q.z)); k.x = q.x + Math.sin(k.h) * 11; k.z = q.z - Math.cos(k.h) * 11; k.y = q.y + 1; k.v = 9; k.bank = 0; k.y0 = k.y; k.kites = 0;
+      const q = pad(), t = (k.to = o.to(c)); up.pad = null; k.h = Math.atan2(t.x - q.x, -(t.z - q.z)); k.x = q.x + Math.sin(k.h) * 11; k.z = q.z - Math.cos(k.h) * 11; k.y = q.y + 1; k.v = 9; k.bank = 0; k.y0 = k.y; k.kites = 0; k.turn = o.turn?.(c) || 0.75;
       k.g = toy(wing()); c.mark(t, { radius: 9, label: o.label });
       k.air = [[0.22, -26], [0.42, 24], [0.62, -18], [0.8, 14]].map(([u, s]) => { const x = k.x + (t.x - k.x) * u + Math.cos(k.h) * s, z = k.z + (t.z - k.z) * u + Math.sin(k.h) * s; return { x, z, m: c.mark({ x, z }, { y: k.y0 * (1 - u * 0.86), kind: 'target', label: 'Kite', route: false, beam: false, radius: 4 }) }; });
     },
     (c, dt, k) => {
       const I = G.input, s = (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0), f = (I.down('forward') ? 1 : 0) - (I.down('back') ? 1 : 0), d = Math.hypot(k.to.x - k.x, k.to.z - k.z), g = G.world.groundY(k.x, k.z) || 0;
-      k.bank += (s - k.bank) * Math.min(1, dt * 2.5); k.h += k.bank * 0.75 * dt; k.v += (13 + f * 4 - k.v) * Math.min(1, dt); const sink = clamp((k.y - (G.world.groundY(k.to.x, k.to.z) || 0)) / (d / 13 + 1.5), 2, 9) * (1 + f * 0.18);
+      k.bank += (s - k.bank) * Math.min(1, dt * 2.5); k.h += k.bank * k.turn * dt; k.v += (13 + f * 4 - k.v) * Math.min(1, dt); const up0 = k.y - (G.world.groundY(k.to.x, k.to.z) || 0), sink = d < 34 ? clamp(up0 / 1.3, 5, 16) : clamp(up0 / (d / 13 + 1.5), 2, 9) * (1 + f * 0.18); // over the beach it comes down, whichever way it points
       k.x += Math.sin(k.h) * k.v * dt; k.z -= Math.cos(k.h) * k.v * dt; k.y -= sink * dt;
       for (const a of [...k.air]) if (Math.hypot(a.x - k.x, a.z - k.z) < 13) { k.air.splice(k.air.indexOf(a), 1); c.unmark(a.m); k.kites++; c.data.bonus = (c.data.bonus || 0) + 2500; sfx('checkpoint'); if (k.kites === 1) c.banter([['Kabir', 'Kai po che! Somebody’s kite. Sorry, somebody.']]); }
       P.mode = 'cutscene'; P.pos.set(k.x, Math.max(g, k.y), k.z); P.heading = wrap(k.h); P.vel.set(0, 0, 0); P.speed = 0; k.g.position.set(k.x, P.pos.y + 1.5, k.z); k.g.rotation.set(0.08 - f * 0.12, -k.h, -k.bank * 0.4, 'YXZ');
       c.bar('high', 'Height', (k.y - g) / 200, 'sea', `${Math.max(0, Math.round(k.y - g))} m`); c.objectiveText(`${o.goal}: A and D steer, W dives, S slows`);
       if (k.y > g + 0.1) return;
-      bin(k.g); P.mode = 'foot'; G.playerSys?.teleport?.(k.x, k.z, P.heading); if (d > 45) return { fail: 'You came down in the wrong place and the police were quicker' }; c.data.kites = k.kites; return true;
+      bin(k.g); P.mode = 'foot'; G.playerSys?.teleport?.(k.x, k.z, P.heading); if (d > 60) return { fail: 'You came down in the wrong place and the police were quicker' }; c.data.kites = k.kites; return true;
     });
 
-  return { mandap, hook, roof, keepOn, pad, spot, indoors, go, when, meet, call, sfx, rocket, overhear, snap, dog, cameras, climb, glide, near, out };
+  return { mandap, hook, roof, keepOn, pad, spot, indoors, go, when, meet, call, sfx, rocket, overhear, snap, dog, cameras, climb, glide, near, out, prowl, creep, crank, bandTruck };
 }

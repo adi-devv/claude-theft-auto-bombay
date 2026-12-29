@@ -1426,3 +1426,58 @@ re-running the scenarios that had failed), TRAFFIC (was installing its patch int
 `src/ai/traffic.js` from a private copy: the file in the tree may hold only part of it),
 HILL (was waiting on its last test runs), MANSION (set-pieces seen; one scenario,
 `alt-m10-talk`, failing). Their partial edits are in this commit, unverified.
+
+**Resumed by the user (29 Dec; the weekly limit had reset: 9%).** MISSIONS, TRAFFIC, HILL
+and MANSION resumed where they stopped.
+
+- MANSION reported (184,098 tokens as notified): `m8_wedding`, `m9_colonel`,
+  `m10_aasmaan` play start to finish; `mansion8` full 6/6 (seeds 1, 7), alt 4/4, cuts 3/3;
+  `missions8` 7/7, smoke 4/4, `scenes8` 9/9; 39 programs, 342 draw calls at most. Too
+  short: driver times m8 7–9 min, m9 about 1, m10 about 3. `driven-*` 3 of 7 run passed
+  (TRAFFIC was mid-edit; m1-seed7 crashed at `driver.js:182`). Not tested: checkpoints,
+  triangles, human play; the band truck is in no shot. Files: new `src/missions/{story3,
+  story3-kit,driver3}.js`, `src/world/rooms-private.js`; edited `src/world/interiors.js`,
+  `src/missions/{engine,story,driver,cast,scenes}.js`.
+- MANSION sent back (150k budget) to lengthen m9 and m10 with real stages, show the band
+  truck, test checkpoint retry and report triangles.
+
+- MANSION follow-up reported: `mansion8` 17/17 (across several runs between edits). m9 up
+  to 17 stages a route (27 defined), m10 up to 17 (23 defined); m8's band truck blocks the
+  getaway lane (seen); checkpoint retry passes twice a mission and exposed a real bug, now
+  fixed (failing inside a private room trapped the player). Driver times, dialogue
+  skipped: m8 about 6.5 min, m9 2–3, m10 3–5; human length (8–10 min) is the builder's
+  estimate, nobody has played them. Set-piece triangles 338k–954k outdoors; draw calls
+  ≤355; shader programs reached 40, the limit. Not seen on screen: Ira's threat fight and
+  milk search, m9's fuse box; fast play leaves subtitles behind the action.
+
+- Token count as notified: MANSION 353,435 (whole task).
+- HILL reported: `hill8` 24/24; no road under 7 m; all 64 roads driven both ways at
+  50 km/h without contact; Aasmaan House and seven mansions on Malabar Hill (screenshots
+  viewed); `drive` 39/39, `landmarks` 67/67, `world` 76/77 then the failure fixed. Fixed:
+  missing parking bays, a lamp in a gateway, wall stubs trapping walkers. Failing, not
+  attributed (traffic.js was changing too): `driven-m1-seed2026`, `driven-m4-seed7` (dies
+  to gunfire since the wall fix), `life` `soak-regal`, `signals`, `traffic-gunfire`,
+  `life7` `chase7-5-fort-1947`. Unverified: load time; `view-map-overview` peaks at 1.45 M
+  triangles (limit 1.5 M). Files: `src/world/{mapdata,roadnet,hill,buildings,props,
+  lm-hero,index,ground,geo,field}.js`, `harness/lib/hill8-probe.js`; small edits in
+  `src/ai/traffic.js`, `src/vehicles/{index,physics}.js` (slopes).
+
+- MISSIONS reported: seven story missions reworked and playable end to end; `missions8`
+  7/7, smoke 4/4, `driven-m2`/`driven-m5` on all seeds on the current tree; the other
+  `driven-*`, `mission-*`, `balance`, `side-*` passed before its last driver edits. Added:
+  scenes, talks, recorded choices, banter; stages sneak, safe-cracking, foot chase, escort,
+  search, bearings, auction; side jobs open with a talk and a choice. Weak: nobody has
+  played it; m3 and m4 just under 6 min; the safe is a pavement marker and most pictures
+  show the arrival, not the activity; no boat leg, train leg or room search; five `guide`
+  scenarios not investigated. Files: `src/missions/{story,story2,engine,cast,guide,driver,
+  jobs,index}.js`.
+- SETPIECE (Opus 5.6, 300k budget) started on exactly those weaknesses: visible, physical
+  set-pieces; boat, train and room-search legs; the `guide` suite rewritten to the user's
+  rule (authorised: idle-guidance assertions replaced by assertions of the new rule); all
+  21 `driven-*` passing.
+
+**TRAFFIC report (Opus).** Installed. Marine Drive at 18:30 over one minute, vehicles within 80 m each way: old code decayed from 43/39 to 5/22, new code ends at 30/22. Passing: smoke 4/4, `traffic-gunfire`, `signals`, `soak-regal`, `chase7-5-fort-1947`, density 3/3, `small-hours`, wanted 9/9; `traffic8` hill 3/3, Marine and Karve drives 6/6, `night-1-2026`. Density 0 now gives 0 vehicles; HILL's garage cars kept. Still failing: `traffic8` 2x limit on `evening-1-1947` (Marine Drive at NCPA x3.2, at VN x2.1) and `noon-2-7` (SB Singh Road x2.3); `traffic8-night-1-7` (under 3 moving one way on a main road); **regressions** `soak-marine-vn` (a car sits still over 15 s) and the 4-star chases `chase7-4-marine-2026`, `chase7-4-fort-1947`, `life8-chase-4-marine-2026` (the two fort-7 chases that used to fail now pass). Only 13 of 39 `traffic8` scenarios were run; traffic step about 7% slower in a noisy Node test; buses about 1% on Marine Drive. Files: `src/ai/traffic.js`, `src/ai/nav.js`, `harness/scenarios/traffic8.json`. Sent back for the regressions (never regress).
+
+**My own small edits.** MAPUI leftovers: the blue road plate above the minimap no longer shows (the name sits under the map), and the world map pin is amber like the map's (`src/ui/hud.js`, `src/ui/glyphs.js`).
+
+**Paused a fourth time at the user's word (29 Dec).** TRAFFIC was stopped during its follow-up on the regressions: it had said `soak-marine-vn` and the hill set pass on its latest code, with the 4-star chases still being rerun, so those are unconfirmed. SETPIECE was stopped while waiting on its own test runs and has not reported. Nothing here is checked as a whole; it goes to `wip/round-8`, not `main`. TRAFFIC's first-pass token count: 226,846.

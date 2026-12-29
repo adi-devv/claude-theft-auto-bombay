@@ -22,14 +22,14 @@ H.clusters = (slots) => { const S = new Map(slots.map((s) => [s.join(), s])), ou
 
 // One car down the kerb lane of every road, both ways, at 50 km/h, reporting every contact.
 let car = null; const hits = [];
-G.events.on('vehicle:collision', (e) => { if (e.a === car || e.b === car) hits.push(e.tag || (e.a && e.b ? 'vehicle' : 'static')); });
+G.events.on('vehicle:collision', (e) => { if (e.a === car || e.b === car) { const o = e.a === car ? e.b : e.a; hits.push(e.tag || (o ? `vehicle ${o.type} by ${o.driver?.kind || o.driver} [${[...(o.tags || [])]}] ${o.speed?.toFixed(1)}` : 'static')); } });
 import('/src/missions/driver.js').then(({ createDriver, lanePath }) => {
   const VS = G.vehicleSys;
   H.run = (stops, kmh = 50, o = {}) => { // [{x,z}...] → what happened on the way
     const pts = lanePath(net, stops, { vmax: kmh / 3.6 }), a = pts[0], b = pts[1], h = Math.atan2(b.x - a.x, -(b.z - a.z)), v0 = Math.min(a.v, kmh / 3.6);
     if (car) VS.despawn(car); car = VS.spawn(o.type || 'sedan', a.x, a.z, h, { driver: 'ai', tags: ['mission'] }); car.vel.set(Math.sin(h) * v0, 0, -Math.cos(h) * v0); car.speed = v0; hits.length = 0;
     const D = createDriver(G, car, pts, { cruise: kmh / 3.6, avoid: false }), hp = car.health, draw = G.render.render; G.render.render = () => {}; let top = 0, t = 0, yMax = -9, dip = 0;
-    for (; t < 60 * 240 && !D.done; t++) { D.update(1 / 60); if (t % 30 === 0) { G.player.pos.set(car.pos.x, 60, car.pos.z); } window.__game.step(1); top = Math.max(top, car.speed * 3.6); yMax = Math.max(yMax, car.pos.y); dip = Math.max(dip, Math.abs(car.pos.y - W.groundY(car.pos.x, car.pos.z))); if (hits.length) break; }
+    for (; t < 60 * 240 && !D.done; t++) { D.update(1 / 60); if (t % 10 === 0) for (const q of [...G.traffic.agents]) if (q.role === 'traffic') G.traffic.removeAgent(q); /* the road itself is on trial: moving traffic off, parked cars stay */ if (t % 30 === 0) { G.player.pos.set(car.pos.x, 60, car.pos.z); } window.__game.step(1); top = Math.max(top, car.speed * 3.6); yMax = Math.max(yMax, car.pos.y); dip = Math.max(dip, Math.abs(car.pos.y - W.groundY(car.pos.x, car.pos.z))); if (hits.length) break; }
     G.render.render = draw;
     return { ok: D.done && !hits.length && car.health >= hp, hits: [...new Set(hits)], top: Math.round(top), t: +(t / 60).toFixed(1), len: Math.round(pts[pts.length - 1].s), y: +yMax.toFixed(1), dip: +dip.toFixed(2), x: Math.round(car.pos.x), z: Math.round(car.pos.z) };
   };

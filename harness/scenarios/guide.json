@@ -1,644 +1,656 @@
 {
- "suite": "guide",
- "defaults": {
-  "seed": 1947,
-  "freeze": 1
- },
- "before": [
-  {
-   "eval": "(() => {\n  const g = __game, G = g.G, H = window.H = {};\n  H.s = (n) => g.step(n);\n  H.at = (x, z, h = 0) => {\n    const p = G.player, v = p.vehicle;\n    if (v) { v.pos.x = x; v.pos.z = z; if (v.vel) v.vel.set(0, 0, 0); v.heading = h; v.yawRate = 0; v.tipped = false; v.speed = 0; p.pos.x = x; p.pos.z = z; }\n    else g.debug.teleport(x, z, h * 180 / Math.PI);\n  };\n  H.enter = (v) => {\n    const p = G.player;\n    if (G.playerSys && G.playerSys.enterVehicle) { G.playerSys.enterVehicle(v, true); H.s(2); }\n    if (p.vehicle !== v) { p.vehicle = v; p.mode = 'driving'; v.driver = 'player'; }\n    return p.vehicle === v;\n  };\n  H.leave = () => { const p = G.player, v = p.vehicle; if (!v) return; if (G.playerSys && G.playerSys.exitVehicle) { G.playerSys.exitVehicle(true); H.s(2); } if (p.vehicle) { p.vehicle = null; p.mode = 'foot'; v.driver = null; } };\n  H.spawn = (type) => { const p = G.player, v = G.vehicleSys && G.vehicleSys.spawn(type, p.pos.x, p.pos.z, p.heading, {}); if (v) H.enter(v); return !!v; };\n  H.goal = () => G.markers.find((m) => !m.fixed && m.route !== false && m.kind !== 'waypoint') || G.markers.find((m) => !m.fixed && m.kind !== 'waypoint');\n  H.until = (fn, max = 3600, each) => { let n = 0; while (!fn() && n < max) { if (each) each(n); H.s(5); n += 5; } return fn(); };\n  H.run = () => G.missions.run;\n  H.stage = () => (H.run() ? H.run().i : -1);\n  H.keep = () => { G.player.health = 100; };\n  H.auto = {\n    // Finishes whatever is left: every marked place is visited, every crew dealt with, the law sent home.\n    rest() {\n      while (H.run()) {\n        const i = H.stage(), c = H.run().c; H.keep();\n        if (!H.until(() => H.stage() !== i, 3000, () => {\n          H.keep(); const st = H.run().def.stages[i], crew = c.data.crew && c.data.crew.alive; if (crew && crew.length) { for (const q of crew) q.damage(999, { by: 'player', weapon: 'shotgun', dirX: 0, dirZ: 1 }); return; }\n          if (/police/.test(st.goal) && G.player.wanted && !c.units.length) g.debug.setWanted(0);\n          const m = H.goal(); if (m) H.at(m.x, m.z);\n        })) return 'stuck at ' + i;\n      }\n    },\n    m1_delivery() { const c = H.run().c; if (G.vehicleSys) H.enter(c.data.taxi); H.s(5); return H.auto.rest(); },\n    m2_chase() {\n      const c = H.run().c; if (G.vehicleSys) H.enter(c.vehicles[0]); H.s(5);\n      const car = c.data.car, back = (d) => H.at(car.pos.x - Math.sin(car.heading) * d, car.pos.z + Math.cos(car.heading) * d, car.heading);\n      if (!H.until(() => H.stage() === 2, 3000, () => back(9))) return 'never caught: ' + JSON.stringify(c.bars);\n      H.until(() => Math.abs(car.speed) < 1, 900); H.leave(); H.until(() => H.stage() === 3, 600, () => back(4));\n      return H.auto.rest();\n    },\n    m3_tail() {\n      const c = H.run().c; if (G.vehicleSys) H.enter(c.vehicles[0]); H.s(5);\n      const car = c.data.car, d = c.data.drv, behind = (m) => { let k = d.i; while (k > 0 && d.pts[d.i].s - d.pts[k].s < m) k--; const q = d.pts[k]; if (k === 0) { const a = d.pts[0], b = d.pts[2], l = Math.hypot(b.x - a.x, b.z - a.z), e = m - (d.pts[d.i].s); H.at(a.x - (b.x - a.x) / l * e, a.z - (b.z - a.z) / l * e); } else H.at(q.x, q.z); };\n      if (!H.until(() => H.stage() !== 1, 12000, () => behind(45))) return 'tail never ended ' + d.progress + ' ' + JSON.stringify(c.bars);\n      if (!H.run()) return 'failed in tail';\n      H.until(() => H.stage() === 3, 1200, () => behind(30));\n      return H.auto.rest();\n    },\n    m4_heist() {\n      const c = H.run().c; let m = H.goal(); H.at(m.x, m.z); H.s(5);\n      G.input.inject('interact', true); H.until(() => H.stage() === 2, 900); G.input.inject('interact', false);\n      if (H.stage() !== 2) return 'lock: ' + JSON.stringify(c.bars);\n      H.wanted = G.player.wanted; H.keep();\n      if (G.vehicleSys) H.enter(c.data.car); H.s(10); H.keep();\n      if (H.stage() !== 3) return 'car';\n      H.at(-300, 300); H.until(() => c.data.hot, 1200); H.started = G.player.wanted; g.debug.setWanted(0); H.s(80); if (H.stage() !== 4) return 'heat ' + G.player.wanted;\n      return H.auto.rest();\n    },\n    m5_finale() {\n      const c = H.run().c; let m = H.goal(); H.at(m.x, m.z); H.s(3); if (H.stage() !== 1) return 'shed';\n      H.crew = c.data.crew.men.length; for (const k of [2, 3]) { H.until(() => H.stage() === k, 400, () => { H.keep(); for (const q of c.data.crew.alive) q.damage(999, { by: 'player', weapon: 'shotgun', dirX: 0, dirZ: 1 }); }); if (H.stage() !== k) return 'crew ' + k; }\n      c.data.car.health = 300; H.s(3); if (H.stage() !== 4) return 'khemka';\n      return H.auto.rest();\n    },\n  };\n  H.ev = []; for (const e of ['mission:passed', 'mission:failed', 'player:wasted', 'player:busted', 'player:respawn', 'game:saved', 'explosion', 'crime']) G.events.on(e, (p) => H.ev.push([e, p && (p.reason || p.reward || p.type || p.kind || null)]));\n  H.had = (e) => H.ev.some((q) => q[0] === e);\n})()"
+  "suite": "guide",
+  "defaults": {
+    "seed": 1947,
+    "freeze": 1
   },
-  {
-   "eval": "(() => {\n  // A driver that only presses keys: G.input.inject is the harness end of the keyboard path.\n  // It follows the road network, stops at red lights, brakes for whatever will be in its way,\n  // goes round what does not move, backs out when wedged and gets back in when thrown out.\n  const G = __game.G, I = G.input, net = G.world.roadnet, K = { forward: 0, back: 0, left: 0, right: 0, jump: 0, sprint: 0 };\n  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), head = (x, z) => Math.atan2(x, -z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));\n  const press = (o) => { for (const k in K) { const v = !!o[k]; if (K[k] !== v) { K[k] = v; I.inject(k, v); } } };\n  const L = H.log = { bumps: 0, runover: 0, stuck: 0, reds: 0, passes: 0, refits: 0, dist: 0, top: 0, notes: [] };\n  G.events.on('vehicle:collision', (e) => { const v = G.player.vehicle; if (v && (e.a === v || e.b === v) && e.impulse / v.spec.mass > 0.7) { L.bumps++; if (L.notes.length < 14) { const o = e.a === v ? e.b : e.a; L.notes.push(`${H.stage()}:${G.time.t | 0}s dv${(e.impulse / v.spec.mass).toFixed(1)} at ${v.speed.toFixed(0)} with ${o ? `${o.type}/${o.driver}/${o.speed.toFixed(0)}` : `wall ${[...new Set(G.world.colliders.query(e.x, e.z, 0.6).map((q) => q.tag))].join('+')}`} @${v.pos.x | 0},${v.pos.z | 0}`); } } });\n  G.events.on('ped:runover', (e) => { if (e.by === 'player') { L.runover++; L.notes.push(`${H.stage()}:ran over ${e.ped.role} ${G.world.surface(e.ped.pos.x, e.ped.pos.z)} at ${G.player.speed.toFixed(1)} @${e.ped.pos.x | 0},${e.ped.pos.z | 0} side ${(H.dbg || {}).side}/${(H.dbg || {}).wantSide} b ${JSON.stringify((H.dbg || {}).block)}`); } });\n  G.events.on('wanted:changed', (e) => { if (e.stars > e.prev && L.notes.length < 24) L.notes.push(`${H.stage()}:${G.time.t | 0}s stars ${e.prev}>${e.stars} after ${L.crime}`); }); G.events.on('crime', (e) => { if (e.by === 'player' || e.by === G.player) L.crime = e.type; });\n  G.events.on('player:damaged', (e) => { const who = e.by && e.by.role ? `${e.by.role}/${e.by.hostile ? 'hostile' : ''}/${e.by.state}` : typeof e.by; L.by = L.by || {}; L.by[who] = (L.by[who] || 0) + 1; if (G.player.health < 40 && L.notes.length < 24) L.notes.push(`${H.stage()}:${G.time.t | 0}s hp ${G.player.health | 0} ${e.kind} by ${who}`); L.hurt = L.hurt || {}; L.hurt[e.kind] = Math.round((L.hurt[e.kind] || 0) + e.amount); });\n  H.tap = (a) => { I.inject(a, true); H.s(2); I.inject(a, false); H.s(2); };\n  H.key = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); H.s(1); window.dispatchEvent(new KeyboardEvent('keyup', { code })); H.s(1); };\n  H.camYaw = () => { const d = G.camera.getWorldDirection(H.tmpV || (H.tmpV = G.camera.position.clone())); return Math.atan2(d.x, -d.z); };\n  H.walk = function* (get, near, opt = {}) {\n    let jam = 0, lx = 1e9, lz = 1e9, dodge = 0;\n    for (let i = 0; i < (opt.max || 1500); i++) {\n      const t = get(), p = G.player.pos; if (!t || Math.hypot(t.x - p.x, t.z - p.z) < near || (opt.done && opt.done())) break;\n      if (G.player.mode !== 'foot') { press({}); H.s(6); yield; if (G.player.mode === 'driving') break; continue; }\n      if (i % 10 === 9) { if (Math.hypot(p.x - lx, p.z - lz) < 0.35) { jam++; dodge = 14; } lx = p.x; lz = p.z; }\n      const off = dodge-- > 0 ? (jam % 2 ? 1.2 : -1.2) : 0;\n      const a = wrap(head(t.x - p.x, t.z - p.z) + off - H.camYaw());\n      press({ forward: Math.abs(a) < 1.2, back: Math.abs(a) > 1.95, right: a > 0.4 && a < 2.75, left: a < -0.4 && a > -2.75, sprint: opt.run });\n      H.s(3); yield;\n    }\n    press({}); H.s(4);\n  };\n  H.board = function* (v, tries = 6) {\n    for (let k = 0; k < tries && G.player.vehicle !== v && H.run(); k++) {\n      yield* H.walk(() => { const h = v.heading, o = v.hx + 0.7, sx = Math.cos(h), sz = Math.sin(h), d = (s) => Math.hypot(v.pos.x + sx * o * s - G.player.pos.x, v.pos.z + sz * o * s - G.player.pos.z), s = d(1) < d(-1) ? 1 : -1; return { x: v.pos.x + sx * o * s, z: v.pos.z + sz * o * s }; }, 0.9, { max: 500, run: H.hurry });\n      H.tap('enterExit'); for (let i = 0; i < 50 && G.player.mode !== 'driving'; i++) { H.s(6); yield; }\n      if (G.player.mode === 'driving' && G.player.vehicle !== v) break; // took another one: fine\n    }\n    if (!G.player.vehicle) L.notes.push('could not board on foot');\n    return !!G.player.vehicle;\n  };\n  // Thrown off, or out of the car: get up, take the last vehicle or the nearest one standing still.\n  H.remount = function* (last) {\n    L.refits++; press({});\n    for (let i = 0; i < 80 && (G.player.mode !== 'foot' || i < 10); i++) { H.s(6); yield; if (!H.run()) return false; }\n    const p = G.player.pos, ok = (v) => v && v !== H.skip && !v.destroyed && v.health > 200 && G.vehicles.includes(v) && !v.spec.water, d = (v) => Math.hypot(v.pos.x - p.x, v.pos.z - p.z);\n    let v = ok(last) && d(last) < 60 ? last : null;\n    if (!v) v = G.vehicles.filter((q) => ok(q) && Math.abs(q.speed) < 3 && q.type !== 'bus' && q.driver !== 'mission').sort((a, b) => d(a) - d(b))[0];\n    return v ? yield* H.board(v, 4) : false;\n  };\n\n  // Will (x, z) be inside object o, grown by m, at time t?\n  const hits = (o, x, z, t, m) => { const vx = o.vel ? o.vel.x : 0, vz = o.vel ? o.vel.z : 0, dx = x - o.pos.x - vx * t, dz = z - o.pos.z - vz * t; if (!o.spec) return dx * dx + dz * dz < (m + 0.45) ** 2; const s = Math.sin(o.heading), c = Math.cos(o.heading); return Math.abs(dx * c + dz * s) < o.hx + m && Math.abs(dx * s - dz * c) < o.hz + m; };\n\n  // get() -> { x, z } to stop at; opt.cruise m/s; opt.pts a fixed path; opt.speed() a live speed; opt.done(); opt.run = jumps red lights\n  H.go = function* (get, opt = {}) {\n    let pts = null, at = null, i = 0, stuck = 0, rev = 0, revDir = 0, side = 0, wantSide = 0, sideT = 0, n = 0, hold = 0, redT = 0, last = null, home = 1e9, ax = 1e9, az = 0, an = 0;\n    const done = opt.done || (() => false), kit = G.missions.engine.kit;\n    while (!done() && n++ < 14000 && H.run()) {\n      const v = G.player.vehicle;\n      if (!v || v.tipped || ((v.onFire || v.health < 160) && !opt.free)) { if (v) { if (!v.tipped) { L.notes.push('left a burning car'); yield* H.stopCar(); } H.tap('enterExit'); H.s(20); } if (opt.free || !(yield* H.remount(last))) { L.notes.push('on foot, nothing to drive'); break; } pts = null; continue; }\n      last = v;\n      const t = get(), px = v.pos.x, pz = v.pos.z; if (!t) break;\n      // Half a minute in one spot: nudge past whatever is standing there, as anyone would.\n      if (Math.hypot(px - ax, pz - az) > 12) { ax = px; az = pz; an = n; }\n      if (!opt.free && n - an > 1800) { // wedged for good: leave it, walk to the road, take another\n        L.notes.push('left a wedged car'); an = n; ax = 1e9; H.skip = v; yield* H.stopCar(); H.tap('enterExit'); for (let q = 0; q < 30 && G.player.mode !== 'foot'; q++) { H.s(6); yield; }\n        yield* H.walk(() => net.nearest(G.player.pos.x, G.player.pos.z, 200), 3, { run: true, max: 400 }); yield* H.remount(null); pts = null; at = null; continue;\n      } const shove = !opt.free && n - an > (G.player.wanted > 1 ? 120 : 500) && (n - an) % 260 > 110;\n      const sp = v.speed, left = Math.hypot(t.x - px, t.z - pz), sh = Math.sin(v.heading), ch = Math.cos(v.heading);\n      // --- the path ---\n      if (opt.free) { if (!at || at.x !== t.x || at.z !== t.z) { pts = [{ x: px, z: pz, s: 0, v: 30 }, { x: t.x, z: t.z, s: 1e3, v: 30 }]; at = { ...t }; i = 0; } }\n      else if (opt.pts && home > 14) {\n        let b = 0, bd = 1e9; opt.pts.forEach((q, k) => { if (opt.upto && k > opt.upto() + 2) return; const e = Math.hypot(q.x - px, q.z - pz); if (e < bd) { bd = e; b = k; } });\n        home = bd;\n        if (bd <= 14) { pts = opt.pts; i = b; } else if (!pts || pts === opt.pts || n % 80 === 0) { const q = opt.pts[Math.min(opt.pts.length - 1, b + 4)]; pts = kit.path([{ x: px, z: pz }, q], { lane: 1, vmax: 25, grip: 4.5 }); i = 0; }\n      } else if (!opt.pts && (!at || Math.hypot(t.x - at.x, t.z - at.z) > 3 || !pts || !pts[i] || Math.hypot(pts[i].x - px, pts[i].z - pz) > 16 + Math.abs(side))) {\n        pts = kit.path([{ x: px, z: pz }, t], { lane: 0, vmax: 25, grip: 4.5 }); at = { x: t.x, z: t.z }; i = 0;\n      }\n      if (!pts || !pts.length) { pts = [{ x: px, z: pz, s: 0, v: 8 }, { x: t.x, z: t.z, s: Math.max(1, left), v: 8 }]; i = 0; }\n      if (!opt.free) { let b = 1e9; for (let k = i, m = Math.min(pts.length, i + 14); k < m; k++) { const e = Math.hypot(pts[k].x - px, pts[k].z - pz); if (e < b - 0.01) { b = e; i = k; } } if (opt.pts && pts === opt.pts && b > 22) home = 1e9; }\n      L.dist += Math.abs(sp) * 0.05; L.top = Math.max(L.top, sp);\n      let want = opt.cruise || 12.5; for (let k = i; k < pts.length && pts[k].s - pts[i].s < 3 + sp * 0.8; k++) want = Math.min(want, Math.max(4.5, pts[k].v * 0.78)); if (opt.speed) want = Math.min(want, opt.speed());\n      if (!opt.speed) want = Math.min(want, Math.sqrt(2 * 2.8 * Math.max(0, left - 3)));\n      const near = !opt.speed && (left < 9 || i >= pts.length - 2);\n\n      // --- what is ahead along the path, two metres at a time ---\n      const reach = 11 + Math.max(0, sp) * 1.1 + sp * sp / 7, way = [];\n      let cx = px, cz = pz, d = 0, k = Math.min(i + 1, pts.length - 1), hx = sh, hz = -ch, stopAt = null;\n      while (k < pts.length && (pts[k].x - px) * sh - (pts[k].z - pz) * ch < 1 && k < i + 4) k++;\n      if (near || k >= pts.length) { const l = Math.max(left, 0.1); for (d = 2; d < Math.min(left, reach); d += 2) way.push({ x: px + (t.x - px) * d / l, z: pz + (t.z - pz) * d / l, d, hx: (t.x - px) / l, hz: (t.z - pz) / l }); }\n      else for (; k < pts.length && d < reach; k++) {\n        const e = Math.hypot(pts[k].x - cx, pts[k].z - cz); if (e < 0.2) continue; hx = (pts[k].x - cx) / e; hz = (pts[k].z - cz) / e;\n        for (let q = Math.min(2, e); q <= e + 0.01 && d + q < reach; q += 2) { const f = side + (wantSide - side) * Math.min(1, (d + q) / 9); way.push({ x: cx + hx * q - hz * f, z: cz + hz * q + hx * f, d: d + q, hx, hz }); }\n        cx = pts[k].x; cz = pts[k].z; d += e; if (pts[k].stop && !stopAt) stopAt = { p: pts[k], d };\n      }\n      const look2 = (list, m, tMax) => { // the first thing the path runs into: { o, d, f = its speed along the path }\n        let best = null;\n        for (const o of list) {\n          if (o === v || o === opt.ignore || (shove && o.spec && Math.abs(o.speed) < 1.5) || (o.driver === 'mission' && o.tags.has('gang')) || (opt.run && G.player.wanted > 1 && ((o.tags && o.tags.has('police')) || o.role === 'cop')) || (o.spec ? o.destroyed && false : !(o.health > 0)) || Math.hypot(o.pos.x - px, o.pos.z - pz) > reach + 12) continue;\n          for (const w of way) {\n            if (best && w.d >= best.d) break;\n            const along = o.vel ? o.vel.x * w.hx + o.vel.z * w.hz : 0, across = o.vel ? Math.abs(o.vel.x * w.hz - o.vel.z * w.hx) : 0;\n            const ta = Math.min(tMax, Math.max(0, w.d - v.hz) / Math.max(sp, 3)), lead = along > 0.5 && across < along * 0.7;\n            if (hits(o, w.x, w.z, 0, m) || (!lead && across + Math.max(0, -along) > 0.3 && hits(o, w.x, w.z, ta, m))) { best = { o, d: w.d, f: lead ? along : 0 }; break; }\n          }\n        }\n        return best;\n      };\n      const cut = v.hx + (Math.abs(sp) < 2 ? 0.25 : 0.4); let b1 = look2(G.vehicles, cut, 3); const b2 = opt.free ? null : look2(G.peds, cut + 0.35, 3.2);\n      // Something solid standing in the road: a stall, a barrier, a tree.\n      if (!opt.free && !shove) for (const w of way) if (w.d > v.hz + 1 && G.world.colliders.blocked(w.x, w.z, v.hx * 0.8)) { if (!b1 || w.d < b1.d) b1 = { o: { type: 'wall', pos: w, health: 1 }, d: w.d, f: 0 }; break; }\n      const slow = (b, pad) => { const gap = b.d - v.hz - pad; want = Math.min(want, b.f > 0.5 ? Math.max(0, b.f + (gap - 2 - sp * 0.4) * 0.6) : Math.sqrt(2 * 3.2 * Math.max(0, gap))); return gap; };\n      let block = null;\n      if (b1) { slow(b1, 1.6); block = b1; } if (b2) { slow(b2, 1.8); if (!block || b2.d < block.d) block = b2; }\n\n      // --- signals ---\n      let red = false;\n      if (stopAt && !opt.free) {\n        const c = net.signal(stopAt.p.stop.node, stopAt.p.stop.road, G.time.t), sd = stopAt.d - v.hz - 1;\n        if (c !== 'green') {\n          if (opt.run) want = Math.min(want, 8 + sd * 0.15);\n          else if (!stopAt.p.ran && !(c === 'amber' && sd < sp * sp / 8)) { red = true; want = Math.min(want, Math.sqrt(2 * 2.8 * Math.max(0, sd))); if (Math.abs(sp) < 0.6) { if (!redT) L.reds++; redT += 0.05; } if (redT > 24 && sd < 8 && !block) { stopAt.p.ran = true; redT = 0; } }\n        } else redT = 0;\n      }\n\n      // --- going round something that does not move ---\n      const still = block && Math.hypot(block.o.vel ? block.o.vel.x : 0, block.o.vel ? block.o.vel.z : 0) < 0.6;\n      hold = block && Math.abs(sp) < 0.8 && rev <= 0 ? hold + 0.05 : Math.max(0, hold - 0.1);\n      // Somebody standing at the kerb (a vendor by his stall): ease round early, as anyone would.\n      const early = still && !opt.free && !near && !wantSide && !block.o.spec && block.o.role && block.d < 30 && rev <= 0 && n % 4 === 0;\n      if (early || (hold > (red ? 26 : still ? (opt.run ? 1.6 : 3) : opt.run ? 4 : 7) && !opt.free)) {\n        const from = side, ok = (f) => { // is the lane at offset f free for 20 m, and is it road?\n          for (const w of way) {\n            if (w.d < (early ? Math.min(9, block.d - 3) : 4) || w.d > (hold > 9 ? 12 : early ? block.d + 7 : 22)) continue; // short of patience, a gap one car long will do\n            const g = f - (side + (wantSide - side) * Math.min(1, w.d / 9)), x = w.x - w.hz * g, z = w.z + w.hx * g;\n            if (G.world.surface(x, z) !== 'road' || G.world.colliders.blocked(x, z, v.hx + 0.1)) return false;\n            for (const list of [G.vehicles, G.peds]) for (const o of list) { if (o === v || !(o.health > 0)) continue; if (hits(o, x, z, 0, cut) || hits(o, x, z, Math.min(4, w.d / 4), cut)) return false; }\n          }\n          return true;\n        };\n        const pick = (early ? [1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, 3.3, -3.3] : [3.3, -3.3, 2.2, -2.2, 5, -5, 6.6, -6.6, 0]).filter((f) => Math.abs(f - from) > (early ? 0.8 : 1) && ok(f))[0];\n        if (pick !== undefined) { wantSide = pick; sideT = early ? 1.2 + block.d / Math.max(4, sp) : 7; L.passes++; hold = 0; if (!early && block && block.d - v.hz < 4) { rev = 1.5; revDir = 0; } }\n        else if (!early && hold > (opt.run ? 11 : 20)) { rev = 1.8; revDir = n % 2 ? 1 : -1; hold = 6; L.stuck++; }\n      }\n      // About to clip a lamp post or a kerb stone on a corner: give it a little more room.\n      if (!wantSide && !opt.free && !near && rev <= 0 && sp > 1) {\n        const clip = (f, a, b) => way.some((w) => { if (w.d < a || w.d > b) return false; const g = f - side * Math.max(0, 1 - w.d / 9); return G.world.colliders.blocked(w.x - w.hz * g, w.z + w.hx * g, v.hx + 0.45); });\n        const at = way.find((w) => w.d > 2 && w.d < 15 && G.world.colliders.blocked(w.x, w.z, v.hx + 0.45));\n        if (at) { const f = [0.7, -0.7, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5].find((q) => !clip(side + q, 2, at.d + 5)); if (f !== undefined) { wantSide = side + f; sideT = 1 + at.d / Math.max(4, sp); } }\n      }\n      if (wantSide && (sideT -= Math.min(1, Math.abs(sp) / 4) * 0.05) <= 0) { wantSide = 0; }\n      side += clamp(wantSide - side, -0.05 * Math.max(0.6, Math.abs(sp) * 0.35), 0.05 * Math.max(0.6, Math.abs(sp) * 0.35));\n      if (wantSide) want = Math.min(want, Math.abs(wantSide) < 3 ? 8.5 : 6);\n\n      // --- the pedals and the wheel ---\n      let j = i; const look = 3.8 + Math.max(0, sp) * 0.5; while (j < pts.length - 1 && pts[j].s - pts[i].s < look) j++;\n      const a0 = pts[Math.max(0, j - 1)], b0 = pts[j], l0 = Math.hypot(b0.x - a0.x, b0.z - a0.z) || 1;\n      let tx = b0.x - (b0.z - a0.z) / l0 * side, tz = b0.z + (b0.x - a0.x) / l0 * side; if (near) { tx = t.x; tz = t.z; }\n      const err = wrap(head(tx - px, tz - pz) - v.heading); if (Math.abs(err) > 0.6) want = Math.min(want, 5);\n      if (want > 1.5 && Math.abs(sp) < 0.4 && rev <= 0) stuck += 0.05; else stuck = Math.max(0, stuck - 0.1);\n      if (stuck > 1.6) { rev = 1.7 + (L.stuck % 3) * 0.6; revDir = (err > 0 ? -1 : 1) * (L.stuck % 3 === 2 ? -1 : 1); stuck = 0; L.stuck++; }\n      const u = clamp(err * 2.4, -1, 1), ph = ((n % 5) + 0.5) / 5;\n      if (rev > 0) { // look behind first\n        rev -= 0.05; let clear = true; for (const list of [G.vehicles, G.peds]) for (const o of list) if (o !== v && o.health > 0) for (const q of [1.2, 2.6]) if (!(o.tags && (o.tags.has('gang') || o.tags.has('police'))) && hits(o, px - sh * (v.hz + q), pz + ch * (v.hz + q), 0, v.hx)) clear = false;\n        if (!clear) rev = Math.min(rev, 0.1);\n        press(clear && sp > -3 ? { back: 1, left: revDir < 0, right: revDir > 0 } : { jump: Math.abs(sp) > 0.3 });\n      } else press({ forward: sp < want - 0.3, back: sp > want + 0.9 || (want < 0.8 && sp > 0.4), jump: want < 0.3 && Math.abs(sp) < 0.6 && !opt.free, right: u > 0 && u > ph, left: u < 0 && -u > ph });\n      H.dbg = { n, i, of: pts.length, sp: +sp.toFixed(1), want: +want.toFixed(1), left: left | 0, red, hold: +hold.toFixed(1), side: +side.toFixed(1), wantSide, rev: +rev.toFixed(1), block: block && [block.o.type || block.o.role, block.o.driver, +block.d.toFixed(1), +block.f.toFixed(1)], mode: G.player.mode };\n      H.s(3); yield;\n    }\n    press({});\n  };\n\n  // On foot with a gun: close to `range`, put the crosshair on the target, fire.\n  H.fight = function* (alive) {\n    if (G.player.vehicle) { H.tap('enterExit'); for (let i = 0; i < 30 && G.player.mode !== 'foot'; i++) { H.s(6); yield; } }\n    let gun = 0, blind = 0, resting = false;\n    for (let n = 0; n < 6000 && H.run(); n++) {\n      const p = G.player, list = alive(); if (!list.length || p.health <= 0) break;\n      if (p.mode !== 'foot') { press({}); H.s(6); yield; continue; }\n      // Badly hurt: a tiffin if there is one near, otherwise out of range until the breath comes back.\n      const near = Math.min(...list.map((o) => Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z)));\n      if (p.health < 40 && p.armour < 5) resting = true; if (p.health >= 49 || n > 5400) resting = false;\n      if (resting) {\n        const food = G.pickups.filter((o) => o.kind === 'health' && Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 45).sort((a, b) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) - Math.hypot(b.x - p.pos.x, b.z - p.pos.z))[0];\n        const o = list.reduce((a, b) => (Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z) ? a : b)), b = food ? wrap(head(food.x - p.pos.x, food.z - p.pos.z) - H.camYaw()) : wrap(head(p.pos.x - o.pos.x, p.pos.z - o.pos.z) - H.camYaw());\n        I.inject('fire', false); I.inject('aim', false); if (food || near < 62) press({ sprint: 1, forward: Math.abs(b) < 1.2, back: Math.abs(b) > 1.95, right: b > 0.4 && b < 2.75, left: b < -0.4 && b > -2.75 }); else press({}); H.s(3); yield; L.rests = (L.rests || 0) + 1; continue;\n      }\n      const q = list.sort((a, b) => Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) - Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z))[0];\n      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz), seen = !G.world.colliders.raycast(p.pos.x, 1.45, p.pos.z, dx, 0, dz, d - 0.6, (s) => !s.low), T = seen && G.combat.trace(p.pos.x, 1.45, p.pos.z, dx / d, (q.pos.y + 1.2 - 1.45) / d, dz / d, d + 1, null), open = seen && !(T.kind === 'vehicle' && T.t < d - 0.8);\n      blind = open ? 0 : blind + 1; const dry = p.weapons.pistol.clip + p.weapons.pistol.ammo <= 0;\n      const id = (d < 9 || dry) && p.weapons.shotgun.owned && p.weapons.shotgun.clip + p.weapons.shotgun.ammo > 0 ? 3 : 2; if (gun !== id) { gun = id; I.inject('weapon' + id, true); H.s(2); I.inject('weapon' + id, false); }\n      // Put the crosshair on the chest, as seen from the camera.\n      const e = G.camera.position, v = G.camera.getWorldDirection(H.tmpV || (H.tmpV = e.clone())), cx = q.pos.x - e.x, cz = q.pos.z - e.z, cy = (q.pos.y || 0) + 1.15 - e.y;\n      const a = wrap(head(cx, cz) - Math.atan2(v.x, -v.z)), b1 = Math.atan2(cy, Math.hypot(cx, cz)) - Math.asin(clamp(v.y, -1, 1)); I.injectLook(clamp(a / 0.0023 * 0.45, -300, 300), clamp(-b1 / 0.0023 * 0.45, -120, 120));\n      const go = !seen || d > 44 || blind > 90 || (dry && d > 11), on = Math.abs(a) < Math.max(0.018, 0.4 / d) && Math.abs(b1) < 0.06; I.inject('aim', seen && d < 50); I.inject('fire', open && d < 48 && on && n % 6 < 3);\n      const bomb = G.vehicles.find((v) => !v.destroyed && (v.onFire || v.health < 200) && Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 11);\n      if (bomb) { const b = wrap(head(p.pos.x - bomb.pos.x, p.pos.z - bomb.pos.z) - H.camYaw()); I.inject('fire', false); I.inject('aim', false); press({ sprint: 1, forward: Math.abs(b) < 1.2, back: Math.abs(b) > 1.95, right: b > 0.4 && b < 2.75, left: b < -0.4 && b > -2.75 }); H.s(3); yield; continue; }\n      const s = ((n / 24) | 0) % 2; press(go ? { forward: 1, left: blind > 90 && s, right: blind > 90 && !s } : { left: s, right: !s, back: d < 26 }); // keep moving, keep the distance\n      H.s(3); yield;\n    }\n    I.inject('fire', false); I.inject('aim', false); press({});\n  };\n\n  // Runs a script for up to `ms` of real time per call, so no single harness call blocks for minutes.\n  H.play = (gen) => { H.gen = gen; H.over = false; H.t0 = G.time.t; H.log.took = null; };\n  H.pump = (ms = 55000) => { const t = performance.now(); while (!H.over && performance.now() - t < ms) { if (H.gen.next().done) { H.over = true; L.took = Math.round(G.time.t - H.t0); L.health = Math.round(G.player.health); press({}); H.s(2); } } return { over: H.over, report: H.over ? G.missions.engine.report : undefined, impacts: __game.telemetry().systems.audio.impacts, stage: H.stage(), timer: H.run() ? H.run().c.timer : null, at: [G.player.pos.x | 0, G.player.pos.z | 0], hp: G.player.health | 0, stars: G.player.wanted, bars: H.run() ? H.run().c.bars.map((b) => [b.id, +b.value.toFixed(2)]) : [], simT: Math.round(G.time.t - H.t0), dbg: H.over ? undefined : H.dbg, ...L, ev: H.ev.filter((e) => e[0] !== 'crime') }; };\n  // Drives (or walks) to the marked goal of every stage left.\n  H.finish = function* () { while (H.run()) { const s = H.stage(); const hot = H.run().c.units.length > 0; yield* H.go(() => H.goal(), { done: () => H.stage() !== s, run: hot || H.rush, cruise: hot ? 17 : H.rush ? 14.5 : 12.5 }); H.left && H.left.push(+(H.run() ? H.run().c.timer || 0 : 0).toFixed(1)); if (H.stage() === s) { L.notes.push('gave up at stage ' + s); break; } } };\n  H.stopCar = function* () { for (let i = 0; i < 100 && G.player.vehicle && Math.abs(G.player.vehicle.speed) > 0.4; i++) { press({ back: G.player.vehicle.speed > 0.4, jump: 1 }); H.s(3); yield; } press({}); };\n  H.driven = {\n    *m1_delivery() { const c = H.run().c; H.left = []; H.rush = true; for (let k = 0; k < 4 && H.run() && H.stage() === 0; k++) { if (G.player.vehicle && G.player.vehicle.type !== 'taxi') { yield* H.stopCar(); H.tap('enterExit'); for (let i = 0; i < 40 && G.player.mode !== 'foot'; i++) { H.s(6); yield; } } yield* H.board(c.data.taxi); H.s(6); yield; } H.kept = c.kept.map((q) => [q.key, q.driven, q.restored, q.cleared]); yield* H.finish(); H.spill = c.data.spill; },\n    // Into the nearest garage, a respray, and out again with no beacons.\n    *garage(s) { const shop = H.goal(); let paid = false; while (H.stage() === s && H.run()) {\n        yield* H.go(() => shop, { cruise: 18, run: true, done: () => H.stage() !== s || (Math.hypot(shop.x - G.player.pos.x, shop.z - G.player.pos.z) < 5.8 && Math.abs(G.player.speed) < 2.5) });\n        if (H.stage() !== s) break; yield* H.stopCar();\n        H.tap('interact'); if (G.ui.menu === 'shop') { H.key('Digit2'); paid = true; H.shop = G.shops.stock(G.shops.list.find((q) => q.kind === 'garage')).map((q) => q.off); H.tap('pause'); } H.s(20); yield;\n        if (++H.tries > 6) break;\n      } H.respray = paid; },\n    *m2_chase() {\n      H.rush = true;\n      const c = H.run().c, { car, drv } = c.data, gap = () => Math.hypot(car.pos.x - G.player.pos.x, car.pos.z - G.player.pos.z); H.gap = [];\n      yield* H.board(c.vehicles[0]); for (let i = 0; i < 40 && H.stage() === 0; i++) { H.s(6); yield; }\n      while (H.stage() === 1 && H.run()) { const n0 = L.refits; yield* H.go(() => car.pos, { cruise: 26, run: true, ignore: car, pts: drv.pts, upto: () => drv.i, done: () => H.stage() !== 1, speed: () => { const g = gap(); if (G.time.step % 120 < 3) H.gap.push(Math.round(g)); return Math.max(0, Math.abs(car.speed) + (g - 9.5) * 0.4); } }); if (H.stage() === 1 && L.refits - n0 < 1) break; }\n      yield* H.go(() => car.pos, { cruise: 8, run: true, ignore: car, done: () => H.stage() !== 2 || (gap() < 8 && Math.abs(car.speed) < 1), speed: () => Math.max(1.5, (gap() - 6) * 0.6) });\n      if (H.stage() === 2) { yield* H.stopCar(); H.tap('enterExit'); for (let i = 0; i < 40 && G.player.mode !== 'foot'; i++) { H.s(6); yield; } yield* H.walk(() => car.pos, 3.4, { done: () => H.stage() !== 2, max: 700 }); }\n      yield* H.finish();\n    },\n    *m3_tail() {\n      H.rush = true;\n      const c = H.run().c; yield* H.board(c.vehicles[0]); for (let i = 0; i < 40 && H.stage() === 0; i++) { H.s(6); yield; }\n      const car = c.data.car, drv = c.data.drv, gap = () => Math.hypot(car.pos.x - G.player.pos.x, car.pos.z - G.player.pos.z); H.gap = [];\n      yield* H.go(() => car.pos, { cruise: 17, run: true, ignore: car, pts: drv.pts, upto: () => drv.i, done: () => H.stage() !== 1, speed: () => { const g = gap(); if (G.time.step % 120 < 3) H.gap.push(Math.round(g)); return Math.max(0, Math.abs(car.speed) + (g - 45) * 0.35); } });\n      H.sus = JSON.stringify(c.bars);\n      if (H.stage() === 2) { yield* H.stopCar(); for (let i = 0; i < 1500 && H.stage() === 2; i++) { H.s(3); yield; if (gap() > 52) { yield* H.go(() => car.pos, { cruise: 6, ignore: car, done: () => H.stage() !== 2 || gap() < 40 }); yield* H.stopCar(); } } }\n      yield* H.finish();\n    },\n    *m4_heist() {\n      const c = H.run().c; H.hurry = true; const door = H.goal(); yield* H.walk(() => door, 1.6, { done: () => H.stage() !== 0 });\n      I.inject('interact', true); for (let i = 0; i < 400 && H.stage() === 1; i++) { H.s(3); yield; } I.inject('interact', false); H.s(3);\n      H.stars = G.player.wanted; yield* H.board(c.data.car); for (let i = 0; i < 20 && H.stage() === 2; i++) { H.s(6); yield; }\n      yield* H.driven.garage(3); yield* H.finish();\n    },\n    *m5_finale() {\n      const c = H.run().c; H.left = []; yield* H.board(c.vehicles[0]); yield* H.go(() => H.goal(), { done: () => H.stage() !== 0, cruise: 14 });\n      const crew = () => (c.data.crew ? c.data.crew.alive : []);\n      if (H.stage() === 1) yield* H.stopCar(); while (H.run() && (H.stage() === 1 || H.stage() === 2)) { yield* H.fight(crew); H.s(6); yield; if (G.player.health <= 0) break; } H.after = { hp: G.player.health, armour: G.player.armour, stars: G.player.wanted, t: Math.round(G.time.t - H.t0) };\n      H.hurry = true; if (H.stage() === 3 && !G.player.vehicle) yield* H.remount(c.vehicles[0]);\n      const { car, drv } = c.data, gap = () => Math.hypot(car.pos.x - G.player.pos.x, car.pos.z - G.player.pos.z);\n      if (H.stage() === 3) yield* H.go(() => car.pos, { cruise: 22, run: true, ignore: car, pts: drv.pts, upto: () => drv.i, done: () => H.stage() !== 3, speed: () => Math.max(0, Math.abs(car.speed) + (gap() - 9.5) * 0.4) });\n      if (H.stage() === 4) { // up to within range of the jetty, then on foot\n        const j = { x: 184, z: 520 }, n = net.nearest(j.x, j.z, 200), kerb = { x: n.x, z: n.z }, far = () => Math.hypot(j.x - G.player.pos.x, j.z - G.player.pos.z), s4 = () => H.stage() !== 4; let jam = 0;\n        yield* H.go(() => kerb, { cruise: 15, run: true, done: () => s4() || far() < 46 || (far() < 90 && (jam = Math.abs(G.player.speed) < 0.5 ? jam + 1 : 0) > 120) }); H.parked = G.player.vehicle;\n        yield* H.stopCar(); for (let k = 0; k < 8 && H.run() && H.stage() === 4 && G.player.health > 0; k++) { yield* H.fight(crew); H.s(6); yield; }\n        H.after2 = { hp: G.player.health, armour: G.player.armour };\n        if (H.stage() === 5) { if (G.player.vehicle) { yield* H.stopCar(); H.tap('enterExit'); H.s(60); } yield* H.walk(() => j, 2, { done: () => H.stage() !== 5, run: true, max: 2500 }); }\n      }\n      if (H.stage() === 6) { for (const q of (c.data.way || []).filter((_, k) => k % 4 === 0)) yield* H.walk(() => q, 5, { run: true, max: 160 }); yield* H.board(c.data.out, 4); H.s(6); }\n      if (H.run() && !G.player.vehicle) yield* H.remount(H.parked);\n      if (H.stage() === 6) yield* H.driven.garage(6);\n      yield* H.finish();\n    },\n    *m6_maproom() { const c = H.run().c; H.left = []; H.rush = true; for (let k = 0; k < 4 && H.run() && H.stage() === 0; k++) { yield* H.board(c.data.car); H.s(6); yield; } yield* H.finish(); },\n    *m7_ice() { yield* H.driven.m6_maproom(); },\n    *s_yacht() {\n      const c = H.run().c, v = c.data.boat; if (!v) { L.notes.push('no boat'); return; }\n      // Stand on the nearest dry spot to the hull, as a player walking the steps would, and press F.\n      let dry = null, bd = 1e9; const h = v.heading, gap = (x, z) => { const dx = x - v.pos.x, dz = z - v.pos.z, a = Math.abs(dx * Math.cos(h) + dz * Math.sin(h)) - v.hx, b = Math.abs(dx * Math.sin(h) - dz * Math.cos(h)) - v.hz; return Math.hypot(Math.max(0, a), Math.max(0, b)); };\n      for (let x = -40; x <= 40; x += 0.5) for (let z = -40; z <= 40; z += 0.5) { const X = v.pos.x + x, Z = v.pos.z + z; if (G.world.surface(X, Z) === 'water' || G.world.colliders.blocked(X, Z, 0.4)) continue; const g = gap(X, Z); if (g < bd) { bd = g; dry = { x: X, z: Z }; } }\n      H.reach = { gap: bd, at: dry, boat: [v.pos.x, v.pos.z] }; __game.debug.teleport(dry.x, dry.z, Math.atan2(v.pos.x - dry.x, -(v.pos.z - dry.z)) * 180 / Math.PI); H.s(20);\n      H.tap('enterExit'); for (let i = 0; i < 40 && H.stage() === 0; i++) { H.s(6); yield; }\n      H.reach.got = G.player.vehicle && G.player.vehicle.type;\n      if (H.stage() === 0) { if (G.player.vehicle) H.leave(); L.notes.push('F did not board from ' + bd.toFixed(1) + ' m; seated by the harness'); H.enter(v); H.s(10); }\n      H.stars = G.player.wanted;\n      yield* H.go(() => H.goal(), { free: true, cruise: 14, done: () => !H.run() });\n    },\n  };\n  H.tries = 0;\n  // Stand at the giver's spot with what the story has paid so far, and take the job.\n  H.begin = (id) => {\n    H.cash = G.player.cash; const d = G.missions.list.find((q) => q.id === id) || G.missions.side && G.missions.engine && null, k = { m2_chase: 3500, m3_tail: 11500, m4_heist: 26500, m5_finale: 101500 }[id];\n    if (k) { G.player.cash = k; H.cash = k; }\n    if (d) { __game.debug.teleport(d.start.x, d.start.z, d.start.heading * 180 / Math.PI); H.s(10); }\n    const ok = __game.debug.startMission(id); H.s(30); if (ok) H.play(H.driven[id]()); return ok;\n  };\n})()"
-  },
-  {
-   "eval": "__game.G.missions.engine.autopilot(H)"
-  }
- ],
- "after": [],
- "scenarios": [
-  {
-   "name": "fresh-start",
-   "about": "A new game says where to go, how far, and shows the first keys.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20
-   },
-   "steps": [
+  "before": [
     {
-     "eval": "(() => { const G = __game.G; H.s(60); H.s(30); return [__game.telemetry().systems.missions.guide, __game.telemetry().systems.ui.gps, __game.telemetry().systems.ui.pointer, __game.telemetry().systems.ui.hints]; })()",
-     "as": "start"
+      "eval": "(() => {\n  const g = __game, G = g.G, H = window.H = {};\n  H.s = (n) => g.step(n);\n  H.at = (x, z, h = 0) => {\n    const p = G.player, v = p.vehicle;\n    if (v) { v.pos.x = x; v.pos.z = z; if (v.vel) v.vel.set(0, 0, 0); v.heading = h; v.yawRate = 0; v.tipped = false; v.speed = 0; p.pos.x = x; p.pos.z = z; }\n    else g.debug.teleport(x, z, h * 180 / Math.PI);\n  };\n  H.enter = (v) => {\n    const p = G.player;\n    if (G.playerSys && G.playerSys.enterVehicle) { G.playerSys.enterVehicle(v, true); H.s(2); }\n    if (p.vehicle !== v) { p.vehicle = v; p.mode = 'driving'; v.driver = 'player'; }\n    return p.vehicle === v;\n  };\n  H.leave = () => { const p = G.player, v = p.vehicle; if (!v) return; if (G.playerSys && G.playerSys.exitVehicle) { G.playerSys.exitVehicle(true); H.s(2); } if (p.vehicle) { p.vehicle = null; p.mode = 'foot'; v.driver = null; } };\n  H.spawn = (type) => { const p = G.player, v = G.vehicleSys && G.vehicleSys.spawn(type, p.pos.x, p.pos.z, p.heading, {}); if (v) H.enter(v); return !!v; };\n  H.goal = () => G.markers.find((m) => !m.fixed && m.route !== false && m.kind !== 'waypoint') || G.markers.find((m) => !m.fixed && m.kind !== 'waypoint');\n  H.until = (fn, max = 3600, each) => { let n = 0; while (!fn() && n < max) { if (each) each(n); H.s(5); n += 5; } return fn(); };\n  H.run = () => G.missions.run;\n  H.stage = () => (H.run() ? H.run().i : -1);\n  H.keep = () => { G.player.health = 100; };\n  H.auto = {\n    // Finishes whatever is left: every marked place is visited, every crew dealt with, the law sent home.\n    rest() {\n      while (H.run()) {\n        const i = H.stage(), c = H.run().c; H.keep();\n        if (!H.until(() => H.stage() !== i, 3000, () => {\n          H.keep(); const st = H.run().def.stages[i], crew = c.data.crew && c.data.crew.alive; if (crew && crew.length) { for (const q of crew) q.damage(999, { by: 'player', weapon: 'shotgun', dirX: 0, dirZ: 1 }); return; }\n          if (/police/.test(st.goal) && G.player.wanted && !c.units.length) g.debug.setWanted(0);\n          const m = H.goal(); if (m) H.at(m.x, m.z);\n        })) return 'stuck at ' + i;\n      }\n    },\n    m1_delivery() { const c = H.run().c; if (G.vehicleSys) H.enter(c.data.taxi); H.s(5); return H.auto.rest(); },\n    m2_chase() {\n      const c = H.run().c; if (G.vehicleSys) H.enter(c.vehicles[0]); H.s(5);\n      const car = c.data.car, back = (d) => H.at(car.pos.x - Math.sin(car.heading) * d, car.pos.z + Math.cos(car.heading) * d, car.heading);\n      if (!H.until(() => H.stage() === 2, 3000, () => back(9))) return 'never caught: ' + JSON.stringify(c.bars);\n      H.until(() => Math.abs(car.speed) < 1, 900); H.leave(); H.until(() => H.stage() === 3, 600, () => back(4));\n      return H.auto.rest();\n    },\n    m3_tail() {\n      const c = H.run().c; if (G.vehicleSys) H.enter(c.vehicles[0]); H.s(5);\n      const car = c.data.car, d = c.data.drv, behind = (m) => { let k = d.i; while (k > 0 && d.pts[d.i].s - d.pts[k].s < m) k--; const q = d.pts[k]; if (k === 0) { const a = d.pts[0], b = d.pts[2], l = Math.hypot(b.x - a.x, b.z - a.z), e = m - (d.pts[d.i].s); H.at(a.x - (b.x - a.x) / l * e, a.z - (b.z - a.z) / l * e); } else H.at(q.x, q.z); };\n      if (!H.until(() => H.stage() !== 1, 12000, () => behind(45))) return 'tail never ended ' + d.progress + ' ' + JSON.stringify(c.bars);\n      if (!H.run()) return 'failed in tail';\n      H.until(() => H.stage() === 3, 1200, () => behind(30));\n      return H.auto.rest();\n    },\n    m4_heist() {\n      const c = H.run().c; let m = H.goal(); H.at(m.x, m.z); H.s(5);\n      G.input.inject('interact', true); H.until(() => H.stage() === 2, 900); G.input.inject('interact', false);\n      if (H.stage() !== 2) return 'lock: ' + JSON.stringify(c.bars);\n      H.wanted = G.player.wanted; H.keep();\n      if (G.vehicleSys) H.enter(c.data.car); H.s(10); H.keep();\n      if (H.stage() !== 3) return 'car';\n      H.at(-300, 300); H.until(() => c.data.hot, 1200); H.started = G.player.wanted; g.debug.setWanted(0); H.s(80); if (H.stage() !== 4) return 'heat ' + G.player.wanted;\n      return H.auto.rest();\n    },\n    m5_finale() {\n      const c = H.run().c; let m = H.goal(); H.at(m.x, m.z); H.s(3); if (H.stage() !== 1) return 'shed';\n      H.crew = c.data.crew.men.length; for (const k of [2, 3]) { H.until(() => H.stage() === k, 400, () => { H.keep(); for (const q of c.data.crew.alive) q.damage(999, { by: 'player', weapon: 'shotgun', dirX: 0, dirZ: 1 }); }); if (H.stage() !== k) return 'crew ' + k; }\n      c.data.car.health = 300; H.s(3); if (H.stage() !== 4) return 'khemka';\n      return H.auto.rest();\n    },\n  };\n  H.ev = []; for (const e of ['mission:passed', 'mission:failed', 'player:wasted', 'player:busted', 'player:respawn', 'game:saved', 'explosion', 'crime']) G.events.on(e, (p) => H.ev.push([e, p && (p.reason || p.reward || p.type || p.kind || null)]));\n  H.had = (e) => H.ev.some((q) => q[0] === e);\n})()"
     },
     {
-     "shot": "start",
-     "settle": 600
+      "eval": "(() => {\n  // A driver that only presses keys: G.input.inject is the harness end of the keyboard path.\n  // It follows the road network, stops at red lights, brakes for whatever will be in its way,\n  // goes round what does not move, backs out when wedged and gets back in when thrown out.\n  const G = __game.G, I = G.input, net = G.world.roadnet, K = { forward: 0, back: 0, left: 0, right: 0, jump: 0, sprint: 0 };\n  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), head = (x, z) => Math.atan2(x, -z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));\n  const press = (o) => { for (const k in K) { const v = !!o[k]; if (K[k] !== v) { K[k] = v; I.inject(k, v); } } };\n  const L = H.log = { bumps: 0, runover: 0, stuck: 0, reds: 0, passes: 0, refits: 0, dist: 0, top: 0, notes: [] };\n  G.events.on('vehicle:collision', (e) => { const v = G.player.vehicle; if (v && (e.a === v || e.b === v) && e.impulse / v.spec.mass > 0.7) { L.bumps++; if (L.notes.length < 14) { const o = e.a === v ? e.b : e.a; L.notes.push(`${H.stage()}:${G.time.t | 0}s dv${(e.impulse / v.spec.mass).toFixed(1)} at ${v.speed.toFixed(0)} with ${o ? `${o.type}/${o.driver}/${o.speed.toFixed(0)}` : `wall ${[...new Set(G.world.colliders.query(e.x, e.z, 0.6).map((q) => q.tag))].join('+')}`} @${v.pos.x | 0},${v.pos.z | 0}`); } } });\n  G.events.on('ped:runover', (e) => { if (e.by === 'player') { L.runover++; L.notes.push(`${H.stage()}:ran over ${e.ped.role} ${G.world.surface(e.ped.pos.x, e.ped.pos.z)} at ${G.player.speed.toFixed(1)} @${e.ped.pos.x | 0},${e.ped.pos.z | 0} side ${(H.dbg || {}).side}/${(H.dbg || {}).wantSide} b ${JSON.stringify((H.dbg || {}).block)}`); } });\n  G.events.on('wanted:changed', (e) => { if (e.stars > e.prev && L.notes.length < 24) L.notes.push(`${H.stage()}:${G.time.t | 0}s stars ${e.prev}>${e.stars} after ${L.crime}`); }); G.events.on('crime', (e) => { if (e.by === 'player' || e.by === G.player) L.crime = e.type; });\n  G.events.on('player:damaged', (e) => { const who = e.by && e.by.role ? `${e.by.role}/${e.by.hostile ? 'hostile' : ''}/${e.by.state}` : typeof e.by; L.by = L.by || {}; L.by[who] = (L.by[who] || 0) + 1; if (G.player.health < 40 && L.notes.length < 24) L.notes.push(`${H.stage()}:${G.time.t | 0}s hp ${G.player.health | 0} ${e.kind} by ${who}`); L.hurt = L.hurt || {}; L.hurt[e.kind] = Math.round((L.hurt[e.kind] || 0) + e.amount); });\n  H.tap = (a) => { I.inject(a, true); H.s(2); I.inject(a, false); H.s(2); };\n  H.key = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); H.s(1); window.dispatchEvent(new KeyboardEvent('keyup', { code })); H.s(1); };\n  H.camYaw = () => { const d = G.camera.getWorldDirection(H.tmpV || (H.tmpV = G.camera.position.clone())); return Math.atan2(d.x, -d.z); };\n  H.walk = function* (get, near, opt = {}) {\n    let jam = 0, lx = 1e9, lz = 1e9, dodge = 0;\n    for (let i = 0; i < (opt.max || 1500); i++) {\n      const t = get(), p = G.player.pos; if (!t || Math.hypot(t.x - p.x, t.z - p.z) < near || (opt.done && opt.done())) break;\n      if (G.player.mode !== 'foot') { press({}); H.s(6); yield; if (G.player.mode === 'driving') break; continue; }\n      if (i % 10 === 9) { if (Math.hypot(p.x - lx, p.z - lz) < 0.35) { jam++; dodge = 14; } lx = p.x; lz = p.z; }\n      const off = dodge-- > 0 ? (jam % 2 ? 1.2 : -1.2) : 0;\n      const a = wrap(head(t.x - p.x, t.z - p.z) + off - H.camYaw());\n      press({ forward: Math.abs(a) < 1.2, back: Math.abs(a) > 1.95, right: a > 0.4 && a < 2.75, left: a < -0.4 && a > -2.75, sprint: opt.run });\n      H.s(3); yield;\n    }\n    press({}); H.s(4);\n  };\n  H.board = function* (v, tries = 6) {\n    for (let k = 0; k < tries && G.player.vehicle !== v && H.run(); k++) {\n      yield* H.walk(() => { const h = v.heading, o = v.hx + 0.7, sx = Math.cos(h), sz = Math.sin(h), d = (s) => Math.hypot(v.pos.x + sx * o * s - G.player.pos.x, v.pos.z + sz * o * s - G.player.pos.z), s = d(1) < d(-1) ? 1 : -1; return { x: v.pos.x + sx * o * s, z: v.pos.z + sz * o * s }; }, 0.9, { max: 500, run: H.hurry });\n      H.tap('enterExit'); for (let i = 0; i < 50 && G.player.mode !== 'driving'; i++) { H.s(6); yield; }\n      if (G.player.mode === 'driving' && G.player.vehicle !== v) break; // took another one: fine\n    }\n    if (!G.player.vehicle) L.notes.push('could not board on foot');\n    return !!G.player.vehicle;\n  };\n  // Thrown off, or out of the car: get up, take the last vehicle or the nearest one standing still.\n  H.remount = function* (last) {\n    L.refits++; press({});\n    for (let i = 0; i < 80 && (G.player.mode !== 'foot' || i < 10); i++) { H.s(6); yield; if (!H.run()) return false; }\n    const p = G.player.pos, ok = (v) => v && v !== H.skip && !v.destroyed && v.health > 200 && G.vehicles.includes(v) && !v.spec.water, d = (v) => Math.hypot(v.pos.x - p.x, v.pos.z - p.z);\n    let v = ok(last) && d(last) < 60 ? last : null;\n    if (!v) v = G.vehicles.filter((q) => ok(q) && Math.abs(q.speed) < 3 && q.type !== 'bus' && q.driver !== 'mission').sort((a, b) => d(a) - d(b))[0];\n    return v ? yield* H.board(v, 4) : false;\n  };\n\n  // Will (x, z) be inside object o, grown by m, at time t?\n  const hits = (o, x, z, t, m) => { const vx = o.vel ? o.vel.x : 0, vz = o.vel ? o.vel.z : 0, dx = x - o.pos.x - vx * t, dz = z - o.pos.z - vz * t; if (!o.spec) return dx * dx + dz * dz < (m + 0.45) ** 2; const s = Math.sin(o.heading), c = Math.cos(o.heading); return Math.abs(dx * c + dz * s) < o.hx + m && Math.abs(dx * s - dz * c) < o.hz + m; };\n\n  // get() -> { x, z } to stop at; opt.cruise m/s; opt.pts a fixed path; opt.speed() a live speed; opt.done(); opt.run = jumps red lights\n  H.go = function* (get, opt = {}) {\n    let pts = null, at = null, i = 0, stuck = 0, rev = 0, revDir = 0, side = 0, wantSide = 0, sideT = 0, n = 0, hold = 0, redT = 0, last = null, home = 1e9, ax = 1e9, az = 0, an = 0;\n    const done = opt.done || (() => false), kit = G.missions.engine.kit;\n    while (!done() && n++ < 14000 && H.run()) {\n      const v = G.player.vehicle;\n      if (!v || v.tipped || ((v.onFire || v.health < 160) && !opt.free)) { if (v) { if (!v.tipped) { L.notes.push('left a burning car'); yield* H.stopCar(); } H.tap('enterExit'); H.s(20); } if (opt.free || !(yield* H.remount(last))) { L.notes.push('on foot, nothing to drive'); break; } pts = null; continue; }\n      last = v;\n      const t = get(), px = v.pos.x, pz = v.pos.z; if (!t) break;\n      // Half a minute in one spot: nudge past whatever is standing there, as anyone would.\n      if (Math.hypot(px - ax, pz - az) > 12) { ax = px; az = pz; an = n; }\n      if (!opt.free && n - an > 1800) { // wedged for good: leave it, walk to the road, take another\n        L.notes.push('left a wedged car'); an = n; ax = 1e9; H.skip = v; yield* H.stopCar(); H.tap('enterExit'); for (let q = 0; q < 30 && G.player.mode !== 'foot'; q++) { H.s(6); yield; }\n        yield* H.walk(() => net.nearest(G.player.pos.x, G.player.pos.z, 200), 3, { run: true, max: 400 }); yield* H.remount(null); pts = null; at = null; continue;\n      } const shove = !opt.free && n - an > (G.player.wanted > 1 ? 120 : 500) && (n - an) % 260 > 110;\n      const sp = v.speed, left = Math.hypot(t.x - px, t.z - pz), sh = Math.sin(v.heading), ch = Math.cos(v.heading);\n      // --- the path ---\n      if (opt.free) { if (!at || at.x !== t.x || at.z !== t.z) { pts = [{ x: px, z: pz, s: 0, v: 30 }, { x: t.x, z: t.z, s: 1e3, v: 30 }]; at = { ...t }; i = 0; } }\n      else if (opt.pts && home > 14) {\n        let b = 0, bd = 1e9; opt.pts.forEach((q, k) => { if (opt.upto && k > opt.upto() + 2) return; const e = Math.hypot(q.x - px, q.z - pz); if (e < bd) { bd = e; b = k; } });\n        home = bd;\n        if (bd <= 14) { pts = opt.pts; i = b; } else if (!pts || pts === opt.pts || n % 80 === 0) { const q = opt.pts[Math.min(opt.pts.length - 1, b + 4)]; pts = kit.path([{ x: px, z: pz }, q], { lane: 1, vmax: 25, grip: 4.5 }); i = 0; }\n      } else if (!opt.pts && (!at || Math.hypot(t.x - at.x, t.z - at.z) > 3 || !pts || !pts[i] || Math.hypot(pts[i].x - px, pts[i].z - pz) > 16 + Math.abs(side))) {\n        pts = kit.path([{ x: px, z: pz }, t], { lane: 0, vmax: 25, grip: 4.5 }); at = { x: t.x, z: t.z }; i = 0;\n      }\n      if (!pts || !pts.length) { pts = [{ x: px, z: pz, s: 0, v: 8 }, { x: t.x, z: t.z, s: Math.max(1, left), v: 8 }]; i = 0; }\n      if (!opt.free) { let b = 1e9; for (let k = i, m = Math.min(pts.length, i + 14); k < m; k++) { const e = Math.hypot(pts[k].x - px, pts[k].z - pz); if (e < b - 0.01) { b = e; i = k; } } if (opt.pts && pts === opt.pts && b > 22) home = 1e9; }\n      L.dist += Math.abs(sp) * 0.05; L.top = Math.max(L.top, sp);\n      let want = opt.cruise || 12.5; for (let k = i; k < pts.length && pts[k].s - pts[i].s < 3 + sp * 0.8; k++) want = Math.min(want, Math.max(4.5, pts[k].v * 0.78)); if (opt.speed) want = Math.min(want, opt.speed());\n      if (!opt.speed) want = Math.min(want, Math.sqrt(2 * 2.8 * Math.max(0, left - 3)));\n      const near = !opt.speed && (left < 9 || i >= pts.length - 2);\n\n      // --- what is ahead along the path, two metres at a time ---\n      const reach = 11 + Math.max(0, sp) * 1.1 + sp * sp / 7, way = [];\n      let cx = px, cz = pz, d = 0, k = Math.min(i + 1, pts.length - 1), hx = sh, hz = -ch, stopAt = null;\n      while (k < pts.length && (pts[k].x - px) * sh - (pts[k].z - pz) * ch < 1 && k < i + 4) k++;\n      if (near || k >= pts.length) { const l = Math.max(left, 0.1); for (d = 2; d < Math.min(left, reach); d += 2) way.push({ x: px + (t.x - px) * d / l, z: pz + (t.z - pz) * d / l, d, hx: (t.x - px) / l, hz: (t.z - pz) / l }); }\n      else for (; k < pts.length && d < reach; k++) {\n        const e = Math.hypot(pts[k].x - cx, pts[k].z - cz); if (e < 0.2) continue; hx = (pts[k].x - cx) / e; hz = (pts[k].z - cz) / e;\n        for (let q = Math.min(2, e); q <= e + 0.01 && d + q < reach; q += 2) { const f = side + (wantSide - side) * Math.min(1, (d + q) / 9); way.push({ x: cx + hx * q - hz * f, z: cz + hz * q + hx * f, d: d + q, hx, hz }); }\n        cx = pts[k].x; cz = pts[k].z; d += e; if (pts[k].stop && !stopAt) stopAt = { p: pts[k], d };\n      }\n      const look2 = (list, m, tMax) => { // the first thing the path runs into: { o, d, f = its speed along the path }\n        let best = null;\n        for (const o of list) {\n          if (o === v || o === opt.ignore || (shove && o.spec && Math.abs(o.speed) < 1.5) || (o.driver === 'mission' && o.tags.has('gang')) || (opt.run && G.player.wanted > 1 && ((o.tags && o.tags.has('police')) || o.role === 'cop')) || (o.spec ? o.destroyed && false : !(o.health > 0)) || Math.hypot(o.pos.x - px, o.pos.z - pz) > reach + 12) continue;\n          for (const w of way) {\n            if (best && w.d >= best.d) break;\n            const along = o.vel ? o.vel.x * w.hx + o.vel.z * w.hz : 0, across = o.vel ? Math.abs(o.vel.x * w.hz - o.vel.z * w.hx) : 0;\n            const ta = Math.min(tMax, Math.max(0, w.d - v.hz) / Math.max(sp, 3)), lead = along > 0.5 && across < along * 0.7;\n            if (hits(o, w.x, w.z, 0, m) || (!lead && across + Math.max(0, -along) > 0.3 && hits(o, w.x, w.z, ta, m))) { best = { o, d: w.d, f: lead ? along : 0 }; break; }\n          }\n        }\n        return best;\n      };\n      const cut = v.hx + (Math.abs(sp) < 2 ? 0.25 : 0.4); let b1 = look2(G.vehicles, cut, 3); const b2 = opt.free ? null : look2(G.peds, cut + 0.35, 3.2);\n      // Something solid standing in the road: a stall, a barrier, a tree.\n      if (!opt.free && !shove) for (const w of way) if (w.d > v.hz + 1 && G.world.colliders.blocked(w.x, w.z, v.hx * 0.8)) { if (!b1 || w.d < b1.d) b1 = { o: { type: 'wall', pos: w, health: 1 }, d: w.d, f: 0 }; break; }\n      const slow = (b, pad) => { const gap = b.d - v.hz - pad; want = Math.min(want, b.f > 0.5 ? Math.max(0, b.f + (gap - 2 - sp * 0.4) * 0.6) : Math.sqrt(2 * 3.2 * Math.max(0, gap))); return gap; };\n      let block = null;\n      if (b1) { slow(b1, 1.6); block = b1; } if (b2) { slow(b2, 1.8); if (!block || b2.d < block.d) block = b2; }\n\n      // --- signals ---\n      let red = false;\n      if (stopAt && !opt.free) {\n        const c = net.signal(stopAt.p.stop.node, stopAt.p.stop.road, G.time.t), sd = stopAt.d - v.hz - 1;\n        if (c !== 'green') {\n          if (opt.run) want = Math.min(want, 8 + sd * 0.15);\n          else if (!stopAt.p.ran && !(c === 'amber' && sd < sp * sp / 8)) { red = true; want = Math.min(want, Math.sqrt(2 * 2.8 * Math.max(0, sd))); if (Math.abs(sp) < 0.6) { if (!redT) L.reds++; redT += 0.05; } if (redT > 24 && sd < 8 && !block) { stopAt.p.ran = true; redT = 0; } }\n        } else redT = 0;\n      }\n\n      // --- going round something that does not move ---\n      const still = block && Math.hypot(block.o.vel ? block.o.vel.x : 0, block.o.vel ? block.o.vel.z : 0) < 0.6;\n      hold = block && Math.abs(sp) < 0.8 && rev <= 0 ? hold + 0.05 : Math.max(0, hold - 0.1);\n      // Somebody standing at the kerb (a vendor by his stall): ease round early, as anyone would.\n      const early = still && !opt.free && !near && !wantSide && !block.o.spec && block.o.role && block.d < 30 && rev <= 0 && n % 4 === 0;\n      if (early || (hold > (red ? 26 : still ? (opt.run ? 1.6 : 3) : opt.run ? 4 : 7) && !opt.free)) {\n        const from = side, ok = (f) => { // is the lane at offset f free for 20 m, and is it road?\n          for (const w of way) {\n            if (w.d < (early ? Math.min(9, block.d - 3) : 4) || w.d > (hold > 9 ? 12 : early ? block.d + 7 : 22)) continue; // short of patience, a gap one car long will do\n            const g = f - (side + (wantSide - side) * Math.min(1, w.d / 9)), x = w.x - w.hz * g, z = w.z + w.hx * g;\n            if (G.world.surface(x, z) !== 'road' || G.world.colliders.blocked(x, z, v.hx + 0.1)) return false;\n            for (const list of [G.vehicles, G.peds]) for (const o of list) { if (o === v || !(o.health > 0)) continue; if (hits(o, x, z, 0, cut) || hits(o, x, z, Math.min(4, w.d / 4), cut)) return false; }\n          }\n          return true;\n        };\n        const pick = (early ? [1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, 3.3, -3.3] : [3.3, -3.3, 2.2, -2.2, 5, -5, 6.6, -6.6, 0]).filter((f) => Math.abs(f - from) > (early ? 0.8 : 1) && ok(f))[0];\n        if (pick !== undefined) { wantSide = pick; sideT = early ? 1.2 + block.d / Math.max(4, sp) : 7; L.passes++; hold = 0; if (!early && block && block.d - v.hz < 4) { rev = 1.5; revDir = 0; } }\n        else if (!early && hold > (opt.run ? 11 : 20)) { rev = 1.8; revDir = n % 2 ? 1 : -1; hold = 6; L.stuck++; }\n      }\n      // About to clip a lamp post or a kerb stone on a corner: give it a little more room.\n      if (!wantSide && !opt.free && !near && rev <= 0 && sp > 1) {\n        const clip = (f, a, b) => way.some((w) => { if (w.d < a || w.d > b) return false; const g = f - side * Math.max(0, 1 - w.d / 9); return G.world.colliders.blocked(w.x - w.hz * g, w.z + w.hx * g, v.hx + 0.45); });\n        const at = way.find((w) => w.d > 2 && w.d < 15 && G.world.colliders.blocked(w.x, w.z, v.hx + 0.45));\n        if (at) { const f = [0.7, -0.7, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5].find((q) => !clip(side + q, 2, at.d + 5)); if (f !== undefined) { wantSide = side + f; sideT = 1 + at.d / Math.max(4, sp); } }\n      }\n      if (wantSide && (sideT -= Math.min(1, Math.abs(sp) / 4) * 0.05) <= 0) { wantSide = 0; }\n      side += clamp(wantSide - side, -0.05 * Math.max(0.6, Math.abs(sp) * 0.35), 0.05 * Math.max(0.6, Math.abs(sp) * 0.35));\n      if (wantSide) want = Math.min(want, Math.abs(wantSide) < 3 ? 8.5 : 6);\n\n      // --- the pedals and the wheel ---\n      let j = i; const look = 3.8 + Math.max(0, sp) * 0.5; while (j < pts.length - 1 && pts[j].s - pts[i].s < look) j++;\n      const a0 = pts[Math.max(0, j - 1)], b0 = pts[j], l0 = Math.hypot(b0.x - a0.x, b0.z - a0.z) || 1;\n      let tx = b0.x - (b0.z - a0.z) / l0 * side, tz = b0.z + (b0.x - a0.x) / l0 * side; if (near) { tx = t.x; tz = t.z; }\n      const err = wrap(head(tx - px, tz - pz) - v.heading); if (Math.abs(err) > 0.6) want = Math.min(want, 5);\n      if (want > 1.5 && Math.abs(sp) < 0.4 && rev <= 0) stuck += 0.05; else stuck = Math.max(0, stuck - 0.1);\n      if (stuck > 1.6) { rev = 1.7 + (L.stuck % 3) * 0.6; revDir = (err > 0 ? -1 : 1) * (L.stuck % 3 === 2 ? -1 : 1); stuck = 0; L.stuck++; }\n      const u = clamp(err * 2.4, -1, 1), ph = ((n % 5) + 0.5) / 5;\n      if (rev > 0) { // look behind first\n        rev -= 0.05; let clear = true; for (const list of [G.vehicles, G.peds]) for (const o of list) if (o !== v && o.health > 0) for (const q of [1.2, 2.6]) if (!(o.tags && (o.tags.has('gang') || o.tags.has('police'))) && hits(o, px - sh * (v.hz + q), pz + ch * (v.hz + q), 0, v.hx)) clear = false;\n        if (!clear) rev = Math.min(rev, 0.1);\n        press(clear && sp > -3 ? { back: 1, left: revDir < 0, right: revDir > 0 } : { jump: Math.abs(sp) > 0.3 });\n      } else press({ forward: sp < want - 0.3, back: sp > want + 0.9 || (want < 0.8 && sp > 0.4), jump: want < 0.3 && Math.abs(sp) < 0.6 && !opt.free, right: u > 0 && u > ph, left: u < 0 && -u > ph });\n      H.dbg = { n, i, of: pts.length, sp: +sp.toFixed(1), want: +want.toFixed(1), left: left | 0, red, hold: +hold.toFixed(1), side: +side.toFixed(1), wantSide, rev: +rev.toFixed(1), block: block && [block.o.type || block.o.role, block.o.driver, +block.d.toFixed(1), +block.f.toFixed(1)], mode: G.player.mode };\n      H.s(3); yield;\n    }\n    press({});\n  };\n\n  // On foot with a gun: close to `range`, put the crosshair on the target, fire.\n  H.fight = function* (alive) {\n    if (G.player.vehicle) { H.tap('enterExit'); for (let i = 0; i < 30 && G.player.mode !== 'foot'; i++) { H.s(6); yield; } }\n    let gun = 0, blind = 0, resting = false;\n    for (let n = 0; n < 6000 && H.run(); n++) {\n      const p = G.player, list = alive(); if (!list.length || p.health <= 0) break;\n      if (p.mode !== 'foot') { press({}); H.s(6); yield; continue; }\n      // Badly hurt: a tiffin if there is one near, otherwise out of range until the breath comes back.\n      const near = Math.min(...list.map((o) => Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z)));\n      if (p.health < 40 && p.armour < 5) resting = true; if (p.health >= 49 || n > 5400) resting = false;\n      if (resting) {\n        const food = G.pickups.filter((o) => o.kind === 'health' && Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 45).sort((a, b) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) - Math.hypot(b.x - p.pos.x, b.z - p.pos.z))[0];\n        const o = list.reduce((a, b) => (Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z) ? a : b)), b = food ? wrap(head(food.x - p.pos.x, food.z - p.pos.z) - H.camYaw()) : wrap(head(p.pos.x - o.pos.x, p.pos.z - o.pos.z) - H.camYaw());\n        I.inject('fire', false); I.inject('aim', false); if (food || near < 62) press({ sprint: 1, forward: Math.abs(b) < 1.2, back: Math.abs(b) > 1.95, right: b > 0.4 && b < 2.75, left: b < -0.4 && b > -2.75 }); else press({}); H.s(3); yield; L.rests = (L.rests || 0) + 1; continue;\n      }\n      const q = list.sort((a, b) => Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) - Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z))[0];\n      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz), seen = !G.world.colliders.raycast(p.pos.x, 1.45, p.pos.z, dx, 0, dz, d - 0.6, (s) => !s.low), T = seen && G.combat.trace(p.pos.x, 1.45, p.pos.z, dx / d, (q.pos.y + 1.2 - 1.45) / d, dz / d, d + 1, null), open = seen && !(T.kind === 'vehicle' && T.t < d - 0.8);\n      blind = open ? 0 : blind + 1; const dry = p.weapons.pistol.clip + p.weapons.pistol.ammo <= 0;\n      const id = (d < 9 || dry) && p.weapons.shotgun.owned && p.weapons.shotgun.clip + p.weapons.shotgun.ammo > 0 ? 3 : 2; if (gun !== id) { gun = id; I.inject('weapon' + id, true); H.s(2); I.inject('weapon' + id, false); }\n      // Put the crosshair on the chest, as seen from the camera.\n      const e = G.camera.position, v = G.camera.getWorldDirection(H.tmpV || (H.tmpV = e.clone())), cx = q.pos.x - e.x, cz = q.pos.z - e.z, cy = (q.pos.y || 0) + 1.15 - e.y;\n      const a = wrap(head(cx, cz) - Math.atan2(v.x, -v.z)), b1 = Math.atan2(cy, Math.hypot(cx, cz)) - Math.asin(clamp(v.y, -1, 1)); I.injectLook(clamp(a / 0.0023 * 0.45, -300, 300), clamp(-b1 / 0.0023 * 0.45, -120, 120));\n      const go = !seen || d > 44 || blind > 90 || (dry && d > 11), on = Math.abs(a) < Math.max(0.018, 0.4 / d) && Math.abs(b1) < 0.06; I.inject('aim', seen && d < 50); I.inject('fire', open && d < 48 && on && n % 6 < 3);\n      const bomb = G.vehicles.find((v) => !v.destroyed && (v.onFire || v.health < 200) && Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 11);\n      if (bomb) { const b = wrap(head(p.pos.x - bomb.pos.x, p.pos.z - bomb.pos.z) - H.camYaw()); I.inject('fire', false); I.inject('aim', false); press({ sprint: 1, forward: Math.abs(b) < 1.2, back: Math.abs(b) > 1.95, right: b > 0.4 && b < 2.75, left: b < -0.4 && b > -2.75 }); H.s(3); yield; continue; }\n      const s = ((n / 24) | 0) % 2; press(go ? { forward: 1, left: blind > 90 && s, right: blind > 90 && !s } : { left: s, right: !s, back: d < 26 }); // keep moving, keep the distance\n      H.s(3); yield;\n    }\n    I.inject('fire', false); I.inject('aim', false); press({});\n  };\n\n  // Runs a script for up to `ms` of real time per call, so no single harness call blocks for minutes.\n  H.play = (gen) => { H.gen = gen; H.over = false; H.t0 = G.time.t; H.log.took = null; };\n  H.pump = (ms = 55000) => { const t = performance.now(); while (!H.over && performance.now() - t < ms) { if (H.gen.next().done) { H.over = true; L.took = Math.round(G.time.t - H.t0); L.health = Math.round(G.player.health); press({}); H.s(2); } } return { over: H.over, report: H.over ? G.missions.engine.report : undefined, impacts: __game.telemetry().systems.audio.impacts, stage: H.stage(), timer: H.run() ? H.run().c.timer : null, at: [G.player.pos.x | 0, G.player.pos.z | 0], hp: G.player.health | 0, stars: G.player.wanted, bars: H.run() ? H.run().c.bars.map((b) => [b.id, +b.value.toFixed(2)]) : [], simT: Math.round(G.time.t - H.t0), dbg: H.over ? undefined : H.dbg, ...L, ev: H.ev.filter((e) => e[0] !== 'crime') }; };\n  // Drives (or walks) to the marked goal of every stage left.\n  H.finish = function* () { while (H.run()) { const s = H.stage(); const hot = H.run().c.units.length > 0; yield* H.go(() => H.goal(), { done: () => H.stage() !== s, run: hot || H.rush, cruise: hot ? 17 : H.rush ? 14.5 : 12.5 }); H.left && H.left.push(+(H.run() ? H.run().c.timer || 0 : 0).toFixed(1)); if (H.stage() === s) { L.notes.push('gave up at stage ' + s); break; } } };\n  H.stopCar = function* () { for (let i = 0; i < 100 && G.player.vehicle && Math.abs(G.player.vehicle.speed) > 0.4; i++) { press({ back: G.player.vehicle.speed > 0.4, jump: 1 }); H.s(3); yield; } press({}); };\n  H.driven = {\n    *m1_delivery() { const c = H.run().c; H.left = []; H.rush = true; for (let k = 0; k < 4 && H.run() && H.stage() === 0; k++) { if (G.player.vehicle && G.player.vehicle.type !== 'taxi') { yield* H.stopCar(); H.tap('enterExit'); for (let i = 0; i < 40 && G.player.mode !== 'foot'; i++) { H.s(6); yield; } } yield* H.board(c.data.taxi); H.s(6); yield; } H.kept = c.kept.map((q) => [q.key, q.driven, q.restored, q.cleared]); yield* H.finish(); H.spill = c.data.spill; },\n    // Into the nearest garage, a respray, and out again with no beacons.\n    *garage(s) { const shop = H.goal(); let paid = false; while (H.stage() === s && H.run()) {\n        yield* H.go(() => shop, { cruise: 18, run: true, done: () => H.stage() !== s || (Math.hypot(shop.x - G.player.pos.x, shop.z - G.player.pos.z) < 5.8 && Math.abs(G.player.speed) < 2.5) });\n        if (H.stage() !== s) break; yield* H.stopCar();\n        H.tap('interact'); if (G.ui.menu === 'shop') { H.key('Digit2'); paid = true; H.shop = G.shops.stock(G.shops.list.find((q) => q.kind === 'garage')).map((q) => q.off); H.tap('pause'); } H.s(20); yield;\n        if (++H.tries > 6) break;\n      } H.respray = paid; },\n    *m2_chase() {\n      H.rush = true;\n      const c = H.run().c, { car, drv } = c.data, gap = () => Math.hypot(car.pos.x - G.player.pos.x, car.pos.z - G.player.pos.z); H.gap = [];\n      yield* H.board(c.vehicles[0]); for (let i = 0; i < 40 && H.stage() === 0; i++) { H.s(6); yield; }\n      while (H.stage() === 1 && H.run()) { const n0 = L.refits; yield* H.go(() => car.pos, { cruise: 26, run: true, ignore: car, pts: drv.pts, upto: () => drv.i, done: () => H.stage() !== 1, speed: () => { const g = gap(); if (G.time.step % 120 < 3) H.gap.push(Math.round(g)); return Math.max(0, Math.abs(car.speed) + (g - 9.5) * 0.4); } }); if (H.stage() === 1 && L.refits - n0 < 1) break; }\n      yield* H.go(() => car.pos, { cruise: 8, run: true, ignore: car, done: () => H.stage() !== 2 || (gap() < 8 && Math.abs(car.speed) < 1), speed: () => Math.max(1.5, (gap() - 6) * 0.6) });\n      if (H.stage() === 2) { yield* H.stopCar(); H.tap('enterExit'); for (let i = 0; i < 40 && G.player.mode !== 'foot'; i++) { H.s(6); yield; } yield* H.walk(() => car.pos, 3.4, { done: () => H.stage() !== 2, max: 700 }); }\n      yield* H.finish();\n    },\n    *m3_tail() {\n      H.rush = true;\n      const c = H.run().c; yield* H.board(c.vehicles[0]); for (let i = 0; i < 40 && H.stage() === 0; i++) { H.s(6); yield; }\n      const car = c.data.car, drv = c.data.drv, gap = () => Math.hypot(car.pos.x - G.player.pos.x, car.pos.z - G.player.pos.z); H.gap = [];\n      yield* H.go(() => car.pos, { cruise: 17, run: true, ignore: car, pts: drv.pts, upto: () => drv.i, done: () => H.stage() !== 1, speed: () => { const g = gap(); if (G.time.step % 120 < 3) H.gap.push(Math.round(g)); return Math.max(0, Math.abs(car.speed) + (g - 45) * 0.35); } });\n      H.sus = JSON.stringify(c.bars);\n      if (H.stage() === 2) { yield* H.stopCar(); for (let i = 0; i < 1500 && H.stage() === 2; i++) { H.s(3); yield; if (gap() > 52) { yield* H.go(() => car.pos, { cruise: 6, ignore: car, done: () => H.stage() !== 2 || gap() < 40 }); yield* H.stopCar(); } } }\n      yield* H.finish();\n    },\n    *m4_heist() {\n      const c = H.run().c; H.hurry = true; const door = H.goal(); yield* H.walk(() => door, 1.6, { done: () => H.stage() !== 0 });\n      I.inject('interact', true); for (let i = 0; i < 400 && H.stage() === 1; i++) { H.s(3); yield; } I.inject('interact', false); H.s(3);\n      H.stars = G.player.wanted; yield* H.board(c.data.car); for (let i = 0; i < 20 && H.stage() === 2; i++) { H.s(6); yield; }\n      yield* H.driven.garage(3); yield* H.finish();\n    },\n    *m5_finale() {\n      const c = H.run().c; H.left = []; yield* H.board(c.vehicles[0]); yield* H.go(() => H.goal(), { done: () => H.stage() !== 0, cruise: 14 });\n      const crew = () => (c.data.crew ? c.data.crew.alive : []);\n      if (H.stage() === 1) yield* H.stopCar(); while (H.run() && (H.stage() === 1 || H.stage() === 2)) { yield* H.fight(crew); H.s(6); yield; if (G.player.health <= 0) break; } H.after = { hp: G.player.health, armour: G.player.armour, stars: G.player.wanted, t: Math.round(G.time.t - H.t0) };\n      H.hurry = true; if (H.stage() === 3 && !G.player.vehicle) yield* H.remount(c.vehicles[0]);\n      const { car, drv } = c.data, gap = () => Math.hypot(car.pos.x - G.player.pos.x, car.pos.z - G.player.pos.z);\n      if (H.stage() === 3) yield* H.go(() => car.pos, { cruise: 22, run: true, ignore: car, pts: drv.pts, upto: () => drv.i, done: () => H.stage() !== 3, speed: () => Math.max(0, Math.abs(car.speed) + (gap() - 9.5) * 0.4) });\n      if (H.stage() === 4) { // up to within range of the jetty, then on foot\n        const j = { x: 184, z: 520 }, n = net.nearest(j.x, j.z, 200), kerb = { x: n.x, z: n.z }, far = () => Math.hypot(j.x - G.player.pos.x, j.z - G.player.pos.z), s4 = () => H.stage() !== 4; let jam = 0;\n        yield* H.go(() => kerb, { cruise: 15, run: true, done: () => s4() || far() < 46 || (far() < 90 && (jam = Math.abs(G.player.speed) < 0.5 ? jam + 1 : 0) > 120) }); H.parked = G.player.vehicle;\n        yield* H.stopCar(); for (let k = 0; k < 8 && H.run() && H.stage() === 4 && G.player.health > 0; k++) { yield* H.fight(crew); H.s(6); yield; }\n        H.after2 = { hp: G.player.health, armour: G.player.armour };\n        if (H.stage() === 5) { if (G.player.vehicle) { yield* H.stopCar(); H.tap('enterExit'); H.s(60); } yield* H.walk(() => j, 2, { done: () => H.stage() !== 5, run: true, max: 2500 }); }\n      }\n      if (H.stage() === 6) { for (const q of (c.data.way || []).filter((_, k) => k % 4 === 0)) yield* H.walk(() => q, 5, { run: true, max: 160 }); yield* H.board(c.data.out, 4); H.s(6); }\n      if (H.run() && !G.player.vehicle) yield* H.remount(H.parked);\n      if (H.stage() === 6) yield* H.driven.garage(6);\n      yield* H.finish();\n    },\n    *m6_maproom() { const c = H.run().c; H.left = []; H.rush = true; for (let k = 0; k < 4 && H.run() && H.stage() === 0; k++) { yield* H.board(c.data.car); H.s(6); yield; } yield* H.finish(); },\n    *m7_ice() { yield* H.driven.m6_maproom(); },\n    *s_yacht() {\n      const c = H.run().c, v = c.data.boat; if (!v) { L.notes.push('no boat'); return; }\n      // Stand on the nearest dry spot to the hull, as a player walking the steps would, and press F.\n      let dry = null, bd = 1e9; const h = v.heading, gap = (x, z) => { const dx = x - v.pos.x, dz = z - v.pos.z, a = Math.abs(dx * Math.cos(h) + dz * Math.sin(h)) - v.hx, b = Math.abs(dx * Math.sin(h) - dz * Math.cos(h)) - v.hz; return Math.hypot(Math.max(0, a), Math.max(0, b)); };\n      for (let x = -40; x <= 40; x += 0.5) for (let z = -40; z <= 40; z += 0.5) { const X = v.pos.x + x, Z = v.pos.z + z; if (G.world.surface(X, Z) === 'water' || G.world.colliders.blocked(X, Z, 0.4)) continue; const g = gap(X, Z); if (g < bd) { bd = g; dry = { x: X, z: Z }; } }\n      H.reach = { gap: bd, at: dry, boat: [v.pos.x, v.pos.z] }; __game.debug.teleport(dry.x, dry.z, Math.atan2(v.pos.x - dry.x, -(v.pos.z - dry.z)) * 180 / Math.PI); H.s(20);\n      H.tap('enterExit'); for (let i = 0; i < 40 && H.stage() === 0; i++) { H.s(6); yield; }\n      H.reach.got = G.player.vehicle && G.player.vehicle.type;\n      if (H.stage() === 0) { if (G.player.vehicle) H.leave(); L.notes.push('F did not board from ' + bd.toFixed(1) + ' m; seated by the harness'); H.enter(v); H.s(10); }\n      H.stars = G.player.wanted;\n      yield* H.go(() => H.goal(), { free: true, cruise: 14, done: () => !H.run() });\n    },\n  };\n  H.tries = 0;\n  // Stand at the giver's spot with what the story has paid so far, and take the job.\n  H.begin = (id) => {\n    H.cash = G.player.cash; const d = G.missions.list.find((q) => q.id === id) || G.missions.side && G.missions.engine && null, k = { m2_chase: 3500, m3_tail: 11500, m4_heist: 26500, m5_finale: 101500 }[id];\n    if (k) { G.player.cash = k; H.cash = k; }\n    if (d) { __game.debug.teleport(d.start.x, d.start.z, d.start.heading * 180 / Math.PI); H.s(10); }\n    const ok = __game.debug.startMission(id); H.s(30); if (ok) H.play(H.driven[id]()); return ok;\n  };\n})()"
     },
     {
-     "assert": "/^Next: /.test(document.querySelector('.job .name').textContent) && /Meet Firoza at/.test(document.querySelector('.job .obj').textContent) && /\\d/.test(document.querySelector('.job .far').textContent) && getComputedStyle(document.querySelector('.job')).display === 'block'",
-     "msg": "the line names the mission, the contact, the place and the distance"
-    },
-    {
-     "assert": "__game.telemetry().systems.ui.gps.points > 4 && __game.telemetry().systems.ui.pointer.on",
-     "msg": "a route is drawn and the world pointer is up"
-    },
-    {
-     "assert": "__game.telemetry().systems.ui.hints.includes('walk') && __game.telemetry().systems.ui.hints.includes('run')",
-     "msg": "the first keys are shown"
-    },
-    {
-     "eval": "(() => { const G = __game.G; G.input.inject('forward', true); G.input.inject('sprint', true); H.s(70); G.input.inject('forward', false); G.input.inject('sprint', false); H.s(10); return G.stats; })()",
-     "as": "moved"
-    },
-    {
-     "assert": "!__game.telemetry().systems.ui.hints.includes('walk') && !__game.telemetry().systems.ui.hints.includes('run') && __game.G.save.snapshot().stats.hint_walk === 9",
-     "msg": "a hint clears once done and is in the save"
-    },
-    {
-     "eval": "(() => { const G = __game.G; H.s(60 * 170); return G.stats.hint_look; })()",
-     "as": "ignored"
-    },
-    {
-     "assert": "!__game.telemetry().systems.ui.hints.includes('look') && __game.G.stats.hint_look === 3",
-     "msg": "a hint that is ignored stops after three showings"
+      "eval": "__game.G.missions.engine.autopilot(H)"
     }
-   ]
-  },
-  {
-   "name": "follow-the-line",
-   "about": "Following the drawn route and nothing else reaches the first mission.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20
-   },
-   "steps": [
+  ],
+  "after": [],
+  "scenarios": [
     {
-     "eval": "(() => { const G = __game.G; const gps = G.ui.map.gps; H.s(60); const from = gps.dist; let n = 0; while (n++ < 400 && !/^Talk to Firoza/.test(G.missions.prompt.text)) { const p = G.player.pos, t = gps.target; if (!t) return 'no target'; let to = t; if (gps.pts) to = gps.pts.find((q) => Math.hypot(q.x - p.x, q.z - p.z) > 8) || t; const d = Math.hypot(to.x - p.x, to.z - p.z), k = Math.min(1, 9 / d); H.at(p.x + (to.x - p.x) * k, p.z + (to.z - p.z) * k); H.s(50); } const at = G.missions.prompt.text; H.tap('interact'); H.s(20); return { at, hops: n, from, card: __game.telemetry().systems.ui.start }; })()",
-     "as": "walk"
+      "name": "fresh-start",
+      "about": "A new game says where to go, how far, and shows the first keys.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.s(60); H.s(30); return [__game.telemetry().systems.missions.guide, __game.telemetry().systems.ui.gps, __game.telemetry().systems.ui.pointer, __game.telemetry().systems.ui.hints]; })()",
+          "as": "start"
+        },
+        {
+          "shot": "start",
+          "settle": 600
+        },
+        {
+          "assert": "!__game.G.mission.id && !__game.G.mission.objective && getComputedStyle(document.querySelector('.job')).display === 'none' && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length && __game.G.markers.some((m) => m.mission === 'm1_delivery' && m.blip)",
+          "msg": "before a mission nothing guides: no line, route, pointer or key hints, only the giver’s marker and blip"
+        },
+        {
+          "eval": "(() => { const G = __game.G; __game.debug.startMission('m1_delivery'); H.until(() => !G.scenes?.active && !H.run().c.held, 600); H.s(60); return [G.mission.objective, __game.telemetry().systems.ui.hints, __game.telemetry().systems.ui.pointer]; })()",
+          "as": "started"
+        },
+        {
+          "assert": "__game.G.mission.id === 'm1_delivery' && getComputedStyle(document.querySelector('.job')).display === 'block' && /taxi/.test(document.querySelector('.job .obj').textContent) && __game.G.markers.some((m) => m.kind === 'target' && m.label === 'Taxi') && __game.telemetry().systems.ui.pointer.on",
+          "msg": "the moment it starts the line, the marker and the world pointer are up"
+        },
+        {
+          "assert": "__game.telemetry().systems.ui.hints.includes('walk') && __game.telemetry().systems.ui.hints.includes('run')",
+          "msg": "the first keys are shown"
+        },
+        {
+          "eval": "(() => { const G = __game.G; G.input.inject('forward', true); G.input.inject('sprint', true); H.s(70); G.input.inject('forward', false); G.input.inject('sprint', false); H.s(10); return G.stats; })()",
+          "as": "moved"
+        },
+        {
+          "assert": "!__game.telemetry().systems.ui.hints.includes('walk') && !__game.telemetry().systems.ui.hints.includes('run') && __game.G.save.snapshot().stats.hint_walk === 9",
+          "msg": "a hint clears once done and is in the save"
+        },
+        {
+          "eval": "(() => { const G = __game.G; H.s(60 * 170); return G.stats.hint_look; })()",
+          "as": "ignored"
+        },
+        {
+          "assert": "!__game.telemetry().systems.ui.hints.includes('look') && __game.G.stats.hint_look === 3",
+          "msg": "a hint that is ignored stops after three showings"
+        },
+        {
+          "eval": "(() => { const G = __game.G; G.missions.engine.abort(); H.s(90); return [G.mission.objective, __game.telemetry().systems.ui.hints]; })()",
+          "as": "ended"
+        },
+        {
+          "assert": "!__game.G.mission.id && !__game.G.mission.objective && getComputedStyle(document.querySelector('.job')).display === 'none' && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "and all of it goes when the mission ends"
+        }
+      ]
     },
     {
-     "assert": "__game.G.missions.active === 'm1_delivery'",
-     "msg": "the route ends at Firoza and E starts the mission"
+      "name": "follow-the-line",
+      "about": "Following the drawn route and nothing else reaches the first mission.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.s(60); H.none = (!__game.G.mission.id && !__game.G.mission.objective && getComputedStyle(document.querySelector('.job')).display === 'none' && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length); const m = G.markers.find((q) => q.mission === 'm1_delivery'); G.input.inject('forward', false); __game.debug.teleport(m.x + 9, m.z, 0); H.s(20); let n = 0; while (n++ < 400 && !/^Talk to Firoza/.test(G.missions.prompt.text)) { const p = G.player.pos, h = Math.atan2(m.x - p.x, -(m.z - p.z)); __game.debug.teleport(p.x + Math.sin(h) * 0.5, p.z - Math.cos(h) * 0.5, 0); H.s(3); } const said = G.missions.prompt.text; H.tap('interact'); H.s(40); return [said, G.missions.active, n]; })()",
+          "as": "walk"
+        },
+        {
+          "assert": "H.none && __game.G.missions.active === 'm1_delivery'",
+          "msg": "no route or line leads to Firoza; at her marker E starts the mission"
+        },
+        {
+          "assert": "/Hot Tiffin/.test(__game.telemetry().systems.ui.start) && /three hot dinners/.test(__game.telemetry().systems.ui.start) && /First/.test(__game.telemetry().systems.ui.start)",
+          "msg": "the title card says who wants what, and the first step"
+        },
+        {
+          "shot": "card",
+          "settle": 600
+        },
+        {
+          "eval": "(() => { const G = __game.G; H.enter(H.run().c.data.taxi); H.s(480); return __game.telemetry().systems.ui; })()",
+          "as": "drive"
+        },
+        {
+          "shot": "first-drive",
+          "settle": 600
+        },
+        {
+          "assert": "/dinner 1 of 3/.test(document.querySelector('.job .obj').textContent) && __game.telemetry().systems.ui.hints.includes('gas') && document.querySelector('.job .clk').textContent === 'Time left' && /%/.test(document.querySelector('.bar em').textContent)",
+          "msg": "driving keys, a labelled clock and a meter with a unit"
+        },
+        {
+          "eval": "(() => { const G = __game.G; H.leave(); H.s(30); return G.mission.objective; })()",
+          "as": "out"
+        },
+        {
+          "assert": "/Get back in the taxi/.test(__game.G.mission.objective) && __game.G.missions.guide.view.target.label === 'Your taxi'",
+          "msg": "out of the taxi, the line and the marker lead back to it"
+        }
+      ]
     },
     {
-     "assert": "/Hot Tiffin/.test(__game.telemetry().systems.ui.start) && /three hot dinners/.test(__game.telemetry().systems.ui.start) && /First/.test(__game.telemetry().systems.ui.start)",
-     "msg": "the title card says who wants what, and the first step"
+      "name": "lines-m1_delivery",
+      "about": "Every step of m1_delivery has a line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([]); __game.debug.startMission('m1_delivery'); H.s(10); (H.auto.m1_delivery || H.auto.rest)(); H.s(150); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+          "as": "lines"
+        },
+        {
+          "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
+          "msg": "every step was seen and none was without a line"
+        },
+        {
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+        },
+        {
+          "shot": "passed",
+          "settle": 600
+        },
+        {
+          "assert": "document.querySelector('.ticket').textContent.length > 20 && !/Press E|Next:|Meet /.test(document.querySelector('.ticket').textContent) && __game.G.markers.some((m) => m.mission && m.mission !== 'm1_delivery' && m.blip)",
+          "msg": "the ticket gives the result and no directions; the next giver has a marker and a blip"
+        }
+      ]
     },
     {
-     "shot": "card",
-     "settle": 600
+      "name": "lines-m2_chase",
+      "about": "Every step of m2_chase has a line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\"]); __game.debug.startMission('m2_chase'); H.s(10); (H.auto.m2_chase || H.auto.rest)(); H.s(150); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+          "as": "lines"
+        },
+        {
+          "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
+          "msg": "every step was seen and none was without a line"
+        },
+        {
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+        },
+        {
+          "shot": "passed",
+          "settle": 600
+        },
+        {
+          "assert": "document.querySelector('.ticket').textContent.length > 20 && !/Press E|Next:|Meet /.test(document.querySelector('.ticket').textContent) && __game.G.markers.some((m) => m.mission && m.mission !== 'm2_chase' && m.blip)",
+          "msg": "the ticket gives the result and no directions; the next giver has a marker and a blip"
+        }
+      ]
     },
     {
-     "eval": "(() => { const G = __game.G; H.enter(H.run().c.data.taxi); H.s(480); return __game.telemetry().systems.ui; })()",
-     "as": "drive"
+      "name": "lines-m3_tail",
+      "about": "Every step of m3_tail has a line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\"]); __game.debug.startMission('m3_tail'); H.s(10); (H.auto.m3_tail || H.auto.rest)(); H.s(150); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+          "as": "lines"
+        },
+        {
+          "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
+          "msg": "every step was seen and none was without a line"
+        },
+        {
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+        },
+        {
+          "shot": "passed",
+          "settle": 600
+        },
+        {
+          "assert": "document.querySelector('.ticket').textContent.length > 20 && !/Press E|Next:|Meet /.test(document.querySelector('.ticket').textContent) && __game.G.markers.some((m) => m.mission && m.mission !== 'm3_tail' && m.blip)",
+          "msg": "the ticket gives the result and no directions; the next giver has a marker and a blip"
+        }
+      ]
     },
     {
-     "shot": "first-drive",
-     "settle": 600
+      "name": "lines-m4_heist",
+      "about": "Every step of m4_heist has a line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\"]); __game.debug.startMission('m4_heist'); H.s(10); (H.auto.m4_heist || H.auto.rest)(); H.s(150); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+          "as": "lines"
+        },
+        {
+          "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
+          "msg": "every step was seen and none was without a line"
+        },
+        {
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+        },
+        {
+          "shot": "passed",
+          "settle": 600
+        },
+        {
+          "assert": "document.querySelector('.ticket').textContent.length > 20 && !/Press E|Next:|Meet /.test(document.querySelector('.ticket').textContent) && __game.G.markers.some((m) => m.mission && m.mission !== 'm4_heist' && m.blip)",
+          "msg": "the ticket gives the result and no directions; the next giver has a marker and a blip"
+        }
+      ]
     },
     {
-     "assert": "/dinner 1 of 3/.test(document.querySelector('.job .obj').textContent) && __game.telemetry().systems.ui.hints.includes('gas') && document.querySelector('.job .clk').textContent === 'Time left' && /%/.test(document.querySelector('.bar em').textContent)",
-     "msg": "driving keys, a labelled clock and a meter with a unit"
+      "name": "lines-m5_finale",
+      "about": "Every step of m5_finale has a line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\"]); __game.debug.startMission('m5_finale'); H.s(10); (H.auto.m5_finale || H.auto.rest)(); H.s(150); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+          "as": "lines"
+        },
+        {
+          "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
+          "msg": "every step was seen and none was without a line"
+        },
+        {
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+        },
+        {
+          "shot": "passed",
+          "settle": 600
+        },
+        {
+          "assert": "document.querySelector('.ticket').textContent.length > 20 && !/Press E|Next:|Meet /.test(document.querySelector('.ticket').textContent) && __game.G.markers.some((m) => m.mission && m.mission !== 'm5_finale' && m.blip)",
+          "msg": "the ticket gives the result and no directions; the next giver has a marker and a blip"
+        }
+      ]
     },
     {
-     "eval": "(() => { const G = __game.G; H.leave(); H.s(30); return G.mission.objective; })()",
-     "as": "out"
+      "name": "lines-m6_maproom",
+      "about": "Every step of m6_maproom has a line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\"]); __game.debug.startMission('m6_maproom'); H.s(10); (H.auto.m6_maproom || H.auto.rest)(); H.s(150); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+          "as": "lines"
+        },
+        {
+          "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
+          "msg": "every step was seen and none was without a line"
+        },
+        {
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+        },
+        {
+          "shot": "passed",
+          "settle": 600
+        },
+        {
+          "assert": "document.querySelector('.ticket').textContent.length > 20 && !/Press E|Next:|Meet /.test(document.querySelector('.ticket').textContent) && __game.G.markers.some((m) => m.mission && m.mission !== 'm6_maproom' && m.blip)",
+          "msg": "the ticket gives the result and no directions; the next giver has a marker and a blip"
+        }
+      ]
     },
     {
-     "assert": "/Get back in the taxi/.test(__game.G.mission.objective) && __game.G.missions.guide.view.target.label === 'Your taxi'",
-     "msg": "out of the taxi, the line and the marker lead back to it"
+      "name": "lines-m7_ice",
+      "about": "Every step of m7_ice has a line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\"]); __game.debug.startMission('m7_ice'); H.s(10); (H.auto.m7_ice || H.auto.rest)(); H.s(150); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
+          "as": "lines"
+        },
+        {
+          "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
+          "msg": "every step was seen and none was without a line"
+        },
+        {
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+        },
+        {
+          "shot": "passed",
+          "settle": 600
+        },
+        {
+          "assert": "document.querySelector('.ticket').textContent.length > 20 && !/Press E|Next:|Meet /.test(document.querySelector('.ticket').textContent) && __game.G.markers.some((m) => m.mission && m.mission !== 'm7_ice' && m.blip)",
+          "msg": "the ticket gives the result and no directions; the next giver has a marker and a blip"
+        }
+      ]
+    },
+    {
+      "name": "lines-j_dabba",
+      "about": "Side job j_dabba: card and first line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "gateway"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; __game.debug.startMission('j_dabba'); H.s(30); return __game.telemetry().systems.ui; })()",
+          "as": "ui"
+        },
+        {
+          "shot": "started",
+          "settle": 600
+        },
+        {
+          "assert": "__game.telemetry().systems.missions.active === 'j_dabba' && document.querySelector('.job .obj').textContent.length > 12 && __game.telemetry().systems.ui.start.length > 60",
+          "msg": "the job explains itself"
+        }
+      ]
+    },
+    {
+      "name": "lines-j_sights",
+      "about": "Side job j_sights: card and first line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "gateway"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; __game.debug.startMission('j_sights'); H.s(30); return __game.telemetry().systems.ui; })()",
+          "as": "ui"
+        },
+        {
+          "shot": "started",
+          "settle": 600
+        },
+        {
+          "assert": "__game.telemetry().systems.missions.active === 'j_sights' && document.querySelector('.job .obj').textContent.length > 12 && __game.telemetry().systems.ui.start.length > 60",
+          "msg": "the job explains itself"
+        }
+      ]
+    },
+    {
+      "name": "lines-j_launch",
+      "about": "Side job j_launch: card and first line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "gateway"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; __game.debug.startMission('j_launch'); H.s(30); return __game.telemetry().systems.ui; })()",
+          "as": "ui"
+        },
+        {
+          "shot": "started",
+          "settle": 600
+        },
+        {
+          "assert": "__game.telemetry().systems.missions.active === 'j_launch' && document.querySelector('.job .obj').textContent.length > 12 && __game.telemetry().systems.ui.start.length > 60",
+          "msg": "the job explains itself"
+        }
+      ]
+    },
+    {
+      "name": "lines-s_yacht",
+      "about": "Side job s_yacht: card and first line.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "gateway"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; __game.debug.startMission('s_yacht'); H.s(30); return __game.telemetry().systems.ui; })()",
+          "as": "ui"
+        },
+        {
+          "shot": "started",
+          "settle": 600
+        },
+        {
+          "assert": "__game.telemetry().systems.missions.active === 's_yacht' && document.querySelector('.job .obj').textContent.length > 12 && __game.telemetry().systems.ui.start.length > 60",
+          "msg": "the job explains itself"
+        }
+      ]
+    },
+    {
+      "name": "tail-target",
+      "about": "A moving target: its own blip, an arrow when it is behind, meters with units.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "cst"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; G.missions.setDone(['m1_delivery','m2_chase']); __game.debug.startMission('m3_tail'); H.s(20); H.enter(H.run().c.data.hatch); H.s(400); const v = H.run().c.data.car; H.at(v.pos.x - Math.sin(v.heading) * 45, v.pos.z + Math.cos(v.heading) * 45, v.heading); H.s(30); return [__game.telemetry().systems.ui.pointer, G.mission.objective]; })()",
+          "as": "behind"
+        },
+        {
+          "shot": "tail",
+          "settle": 600
+        },
+        {
+          "assert": "__game.G.markers.some((m) => m.moving && m.route !== false) && __game.telemetry().systems.ui.gps && [...document.querySelectorAll('.bar em')].some((e) => / m$/.test(e.textContent))",
+          "msg": "moving marker, a route and a distance in metres"
+        },
+        {
+          "eval": "(() => { const G = __game.G; const v = H.run().c.data.car; H.at(v.pos.x - Math.sin(v.heading) * 45, v.pos.z + Math.cos(v.heading) * 45, v.heading + Math.PI); H.s(60); H.s(30); return __game.telemetry().systems.ui.pointer; })()",
+          "as": "ahead"
+        },
+        {
+          "shot": "arrow",
+          "settle": 600
+        },
+        {
+          "assert": "__game.telemetry().systems.ui.pointer.on && __game.telemetry().systems.ui.pointer.edge",
+          "msg": "an arrow points to a target out of sight"
+        }
+      ]
+    },
+    {
+      "name": "fail-retry",
+      "about": "A failure says why, what to change, and E starts again.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; __game.debug.startMission('m1_delivery'); H.s(20); H.enter(H.run().c.data.taxi); H.s(20); H.run().c.timer = 0.1; H.s(60); return [document.querySelector('.ticket').textContent, __game.telemetry().systems.missions.guide]; })()",
+          "as": "failed"
+        },
+        {
+          "shot": "failed",
+          "settle": 600
+        },
+        {
+          "assert": "/ran out of time/.test(document.querySelector('.ticket').textContent) && /Follow the route/.test(document.querySelector('.ticket').textContent) && /Try again/.test(document.querySelector('.ticket').textContent)",
+          "msg": "reason, advice and the retry key"
+        },
+        {
+          "assert": "/E\\s*Try again/.test(document.querySelector('.ticket').textContent) && getComputedStyle(document.querySelector('.job')).display === 'none' && !__game.telemetry().systems.ui.hints.length",
+          "msg": "the offer is on the ticket, not on the line"
+        },
+        {
+          "eval": "(() => { const G = __game.G; H.tap('interact'); H.s(20); return [G.missions.active, G.mission.objective]; })()",
+          "as": "again"
+        },
+        {
+          "assert": "__game.G.missions.active === 'm1_delivery' && __game.G.mission.stage === 0",
+          "msg": "E restarts the mission"
+        }
+      ]
+    },
+    {
+      "name": "armed-hints",
+      "about": "The first gun brings its keys.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; for (const k of ['walk','run','look']) G.stats['hint_' + k] = 9; G.combat.give('pistol', 24, true); G.player.weapon = 'pistol'; H.s(60); H.quiet = __game.telemetry().systems.ui.hints.length === 0; __game.debug.startMission('m5_finale'); H.until(() => !G.scenes?.active && !H.run().c.held, 600); G.player.weapon = 'pistol'; H.seenKeys = new Set(); for (let i = 0; i < 90; i++) { H.s(30); H.keep(); for (const k of __game.telemetry().systems.ui.hints) H.seenKeys.add(k); } return __game.telemetry().systems.ui.hints; })()",
+          "as": "up"
+        },
+        {
+          "shot": "armed",
+          "settle": 600
+        },
+        {
+          "assert": "H.quiet && ['aim','fire','reload','cover'].every((k) => H.seenKeys.has(k))",
+          "msg": "nothing while idle; aim, fire, reload and cover once on the job"
+        }
+      ]
+    },
+    {
+      "name": "missions-page",
+      "about": "The pause menu lists every job and sets a route.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 20,
+        "pos": "flora"
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; G.missions.setDone(['m1_delivery']); H.s(30); G.ui.openPause(); G.ui.menus.act('missions'); return G.missions.board(); })()",
+          "as": "board"
+        },
+        {
+          "shot": "missions",
+          "settle": 600
+        },
+        {
+          "assert": "document.querySelectorAll('.mrow.done').length === 1 && document.querySelectorAll('.mrow.locked').length >= 5 && /Locked: finish/.test(document.querySelector('.pane').textContent) && document.querySelectorAll('[data-way]').length >= 6",
+          "msg": "done, open and locked, with the way to unlock"
+        },
+        {
+          "eval": "(() => { const G = __game.G; document.querySelector('[data-way=\"j_dabba\"]').click(); G.ui.close(); H.s(90); return __game.telemetry().systems.missions.guide; })()",
+          "as": "routed"
+        },
+        {
+          "shot": "routed",
+          "settle": 600
+        },
+        {
+          "assert": "__game.telemetry().systems.ui.gps.points > 2 && /Dabba Dash/.test(__game.G.missions.guide.view.title) && getComputedStyle(document.querySelector('.job')).display === 'none'",
+          "msg": "asked for on the missions page, a route is drawn to it; still no mission line"
+        },
+        {
+          "eval": "(() => { const G = __game.G; G.ui.openMap(); return 1; })()",
+          "as": "map"
+        },
+        {
+          "shot": "map",
+          "settle": 600
+        },
+        {
+          "assert": "(() => { const l = document.querySelector('.legend'); return l.scrollHeight <= l.clientHeight + 2 && l.querySelectorAll('img').length >= 18; })()",
+          "msg": "the legend fits and names every blip"
+        }
+      ]
+    },
+    {
+      "name": "beacon-day",
+      "about": "The light column from about 260 m.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 13
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.idle = G.missions.guide.pick() === null && !__game.telemetry().systems.ui.pointer?.on; __game.debug.startMission('m1_delivery'); H.until(() => !G.scenes?.active && !H.run().c.held, 600); H.s(10); const m = G.missions.guide.pick(); for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const n = G.world.roadnet.nearest(m.x + x * 260, m.z + z * 260, 80); if (n) { H.at(n.x, n.z, Math.atan2(m.x - n.x, -(m.z - n.z))); break; } } H.s(720); H.s(30); return [__game.telemetry().systems.ui.pointer, Math.hypot(m.x - G.player.pos.x, m.z - G.player.pos.z)]; })()",
+          "as": "p"
+        },
+        {
+          "shot": "beacon",
+          "settle": 600
+        },
+        {
+          "assert": "H.idle && __game.telemetry().systems.ui.pointer.on && __game.telemetry().systems.ui.pointer.x > 0",
+          "msg": "no pointer while idle; on the job it is up"
+        }
+      ]
+    },
+    {
+      "name": "beacon-night",
+      "about": "The light column from about 260 m.",
+      "params": {
+        "manual": 1,
+        "traffic": 0,
+        "peds": 0,
+        "time": 1
+      },
+      "steps": [
+        {
+          "eval": "(() => { const G = __game.G; H.idle = G.missions.guide.pick() === null && !__game.telemetry().systems.ui.pointer?.on; __game.debug.startMission('m1_delivery'); H.until(() => !G.scenes?.active && !H.run().c.held, 600); H.s(10); const m = G.missions.guide.pick(); for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const n = G.world.roadnet.nearest(m.x + x * 260, m.z + z * 260, 80); if (n) { H.at(n.x, n.z, Math.atan2(m.x - n.x, -(m.z - n.z))); break; } } H.s(720); H.s(30); return [__game.telemetry().systems.ui.pointer, Math.hypot(m.x - G.player.pos.x, m.z - G.player.pos.z)]; })()",
+          "as": "p"
+        },
+        {
+          "shot": "beacon",
+          "settle": 600
+        },
+        {
+          "assert": "H.idle && __game.telemetry().systems.ui.pointer.on && __game.telemetry().systems.ui.pointer.x > 0",
+          "msg": "no pointer while idle; on the job it is up"
+        }
+      ]
     }
-   ]
-  },
-  {
-   "name": "lines-m1_delivery",
-   "about": "Every step of m1_delivery has a line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([]); __game.debug.startMission('m1_delivery'); H.s(10); (H.auto.m1_delivery || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
-     "as": "lines"
-    },
-    {
-     "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
-     "msg": "every step was seen and none was without a line"
-    },
-    {
-     "assert": "H.lines.every((q) => q[1].length > 8) && document.querySelector('.job .obj').textContent.length > 8",
-     "msg": "every line is a sentence, and one is up afterwards"
-    },
-    {
-     "shot": "passed",
-     "settle": 600
-    },
-    {
-     "assert": "/Next:/.test(document.querySelector('.ticket').textContent)",
-     "msg": "the ticket points at what is next"
-    }
-   ]
-  },
-  {
-   "name": "lines-m2_chase",
-   "about": "Every step of m2_chase has a line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\"]); __game.debug.startMission('m2_chase'); H.s(10); (H.auto.m2_chase || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
-     "as": "lines"
-    },
-    {
-     "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
-     "msg": "every step was seen and none was without a line"
-    },
-    {
-     "assert": "H.lines.every((q) => q[1].length > 8) && document.querySelector('.job .obj').textContent.length > 8",
-     "msg": "every line is a sentence, and one is up afterwards"
-    },
-    {
-     "shot": "passed",
-     "settle": 600
-    },
-    {
-     "assert": "/Next:/.test(document.querySelector('.ticket').textContent)",
-     "msg": "the ticket points at what is next"
-    }
-   ]
-  },
-  {
-   "name": "lines-m3_tail",
-   "about": "Every step of m3_tail has a line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\"]); __game.debug.startMission('m3_tail'); H.s(10); (H.auto.m3_tail || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
-     "as": "lines"
-    },
-    {
-     "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
-     "msg": "every step was seen and none was without a line"
-    },
-    {
-     "assert": "H.lines.every((q) => q[1].length > 8) && document.querySelector('.job .obj').textContent.length > 8",
-     "msg": "every line is a sentence, and one is up afterwards"
-    },
-    {
-     "shot": "passed",
-     "settle": 600
-    },
-    {
-     "assert": "/Next:/.test(document.querySelector('.ticket').textContent)",
-     "msg": "the ticket points at what is next"
-    }
-   ]
-  },
-  {
-   "name": "lines-m4_heist",
-   "about": "Every step of m4_heist has a line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\"]); __game.debug.startMission('m4_heist'); H.s(10); (H.auto.m4_heist || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
-     "as": "lines"
-    },
-    {
-     "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
-     "msg": "every step was seen and none was without a line"
-    },
-    {
-     "assert": "H.lines.every((q) => q[1].length > 8) && document.querySelector('.job .obj').textContent.length > 8",
-     "msg": "every line is a sentence, and one is up afterwards"
-    },
-    {
-     "shot": "passed",
-     "settle": 600
-    },
-    {
-     "assert": "/Next:/.test(document.querySelector('.ticket').textContent)",
-     "msg": "the ticket points at what is next"
-    }
-   ]
-  },
-  {
-   "name": "lines-m5_finale",
-   "about": "Every step of m5_finale has a line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\"]); __game.debug.startMission('m5_finale'); H.s(10); (H.auto.m5_finale || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
-     "as": "lines"
-    },
-    {
-     "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
-     "msg": "every step was seen and none was without a line"
-    },
-    {
-     "assert": "H.lines.every((q) => q[1].length > 8) && document.querySelector('.job .obj').textContent.length > 8",
-     "msg": "every line is a sentence, and one is up afterwards"
-    },
-    {
-     "shot": "passed",
-     "settle": 600
-    },
-    {
-     "assert": "/Next:/.test(document.querySelector('.ticket').textContent)",
-     "msg": "the ticket points at what is next"
-    }
-   ]
-  },
-  {
-   "name": "lines-m6_maproom",
-   "about": "Every step of m6_maproom has a line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\"]); __game.debug.startMission('m6_maproom'); H.s(10); (H.auto.m6_maproom || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
-     "as": "lines"
-    },
-    {
-     "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
-     "msg": "every step was seen and none was without a line"
-    },
-    {
-     "assert": "H.lines.every((q) => q[1].length > 8) && document.querySelector('.job .obj').textContent.length > 8",
-     "msg": "every line is a sentence, and one is up afterwards"
-    },
-    {
-     "shot": "passed",
-     "settle": 600
-    },
-    {
-     "assert": "/Next:/.test(document.querySelector('.ticket').textContent)",
-     "msg": "the ticket points at what is next"
-    }
-   ]
-  },
-  {
-   "name": "lines-m7_ice",
-   "about": "Every step of m7_ice has a line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; H.lines = []; H.blank = 0; H.noMark = {}; G.events.on('mission:stage', (e) => H.lines.push([e.stage, e.objective])); { const s0 = H.s; H.s = (n) => { for (let k = 0; k < n; k += 5) { s0(Math.min(5, n - k)); const r = H.run(); if (!r) continue; if (['taxi', 'van'].includes(r.c.data.car?.type)) { if (!G.player.vehicle && !H.onFoot()) H.enter(r.c.data.car); } const o = G.mission.objective; if (!o || !o.trim()) H.blank++; if (!H.lines.some((q) => q[0] === r.i && q[1] === o)) H.lines.push([r.i, o]); if (!G.missions.guide.pick()) H.noMark[r.i] = (H.noMark[r.i] || 0) + 1; } }; } G.missions.setDone([\"m1_delivery\",\"m2_chase\",\"m3_tail\",\"m4_heist\",\"m5_finale\",\"m6_maproom\"]); __game.debug.startMission('m7_ice'); H.s(10); (H.auto.m7_ice || H.auto.rest)(); H.s(30); return { lines: H.lines, blank: H.blank, noMark: H.noMark, ev: H.ev }; })()",
-     "as": "lines"
-    },
-    {
-     "assert": "H.had('mission:passed') && H.blank === 0 && new Set(H.lines.map((q) => q[0])).size === __game.G.missions.engine.report.stages.length",
-     "msg": "every step was seen and none was without a line"
-    },
-    {
-     "assert": "H.lines.every((q) => q[1].length > 8) && document.querySelector('.job .obj').textContent.length > 8",
-     "msg": "every line is a sentence, and one is up afterwards"
-    },
-    {
-     "shot": "passed",
-     "settle": 600
-    },
-    {
-     "assert": "/Next:/.test(document.querySelector('.ticket').textContent)",
-     "msg": "the ticket points at what is next"
-    }
-   ]
-  },
-  {
-   "name": "lines-j_dabba",
-   "about": "Side job j_dabba: card and first line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "gateway"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; __game.debug.startMission('j_dabba'); H.s(30); return __game.telemetry().systems.ui; })()",
-     "as": "ui"
-    },
-    {
-     "shot": "started",
-     "settle": 600
-    },
-    {
-     "assert": "__game.telemetry().systems.missions.active === 'j_dabba' && document.querySelector('.job .obj').textContent.length > 12 && __game.telemetry().systems.ui.start.length > 60",
-     "msg": "the job explains itself"
-    }
-   ]
-  },
-  {
-   "name": "lines-j_sights",
-   "about": "Side job j_sights: card and first line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "gateway"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; __game.debug.startMission('j_sights'); H.s(30); return __game.telemetry().systems.ui; })()",
-     "as": "ui"
-    },
-    {
-     "shot": "started",
-     "settle": 600
-    },
-    {
-     "assert": "__game.telemetry().systems.missions.active === 'j_sights' && document.querySelector('.job .obj').textContent.length > 12 && __game.telemetry().systems.ui.start.length > 60",
-     "msg": "the job explains itself"
-    }
-   ]
-  },
-  {
-   "name": "lines-j_launch",
-   "about": "Side job j_launch: card and first line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "gateway"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; __game.debug.startMission('j_launch'); H.s(30); return __game.telemetry().systems.ui; })()",
-     "as": "ui"
-    },
-    {
-     "shot": "started",
-     "settle": 600
-    },
-    {
-     "assert": "__game.telemetry().systems.missions.active === 'j_launch' && document.querySelector('.job .obj').textContent.length > 12 && __game.telemetry().systems.ui.start.length > 60",
-     "msg": "the job explains itself"
-    }
-   ]
-  },
-  {
-   "name": "lines-s_yacht",
-   "about": "Side job s_yacht: card and first line.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "gateway"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; __game.debug.startMission('s_yacht'); H.s(30); return __game.telemetry().systems.ui; })()",
-     "as": "ui"
-    },
-    {
-     "shot": "started",
-     "settle": 600
-    },
-    {
-     "assert": "__game.telemetry().systems.missions.active === 's_yacht' && document.querySelector('.job .obj').textContent.length > 12 && __game.telemetry().systems.ui.start.length > 60",
-     "msg": "the job explains itself"
-    }
-   ]
-  },
-  {
-   "name": "tail-target",
-   "about": "A moving target: its own blip, an arrow when it is behind, meters with units.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "cst"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; G.missions.setDone(['m1_delivery','m2_chase']); __game.debug.startMission('m3_tail'); H.s(20); H.enter(H.run().c.data.hatch); H.s(400); const v = H.run().c.data.car; H.at(v.pos.x - Math.sin(v.heading) * 45, v.pos.z + Math.cos(v.heading) * 45, v.heading); H.s(30); return [__game.telemetry().systems.ui.pointer, G.mission.objective]; })()",
-     "as": "behind"
-    },
-    {
-     "shot": "tail",
-     "settle": 600
-    },
-    {
-     "assert": "__game.G.markers.some((m) => m.moving && m.route !== false) && __game.telemetry().systems.ui.gps && [...document.querySelectorAll('.bar em')].some((e) => / m$/.test(e.textContent))",
-     "msg": "moving marker, a route and a distance in metres"
-    },
-    {
-     "eval": "(() => { const G = __game.G; const v = H.run().c.data.car; H.at(v.pos.x - Math.sin(v.heading) * 45, v.pos.z + Math.cos(v.heading) * 45, v.heading + Math.PI); H.s(60); H.s(30); return __game.telemetry().systems.ui.pointer; })()",
-     "as": "ahead"
-    },
-    {
-     "shot": "arrow",
-     "settle": 600
-    },
-    {
-     "assert": "__game.telemetry().systems.ui.pointer.on && __game.telemetry().systems.ui.pointer.edge",
-     "msg": "an arrow points to a target out of sight"
-    }
-   ]
-  },
-  {
-   "name": "fail-retry",
-   "about": "A failure says why, what to change, and E starts again.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; __game.debug.startMission('m1_delivery'); H.s(20); H.enter(H.run().c.data.taxi); H.s(20); H.run().c.timer = 0.1; H.s(60); return [document.querySelector('.ticket').textContent, __game.telemetry().systems.missions.guide]; })()",
-     "as": "failed"
-    },
-    {
-     "shot": "failed",
-     "settle": 600
-    },
-    {
-     "assert": "/ran out of time/.test(document.querySelector('.ticket').textContent) && /red route/.test(document.querySelector('.ticket').textContent) && /Try again/.test(document.querySelector('.ticket').textContent)",
-     "msg": "reason, advice and the retry key"
-    },
-    {
-     "assert": "/Press E to try again/.test(document.querySelector('.job .obj').textContent)",
-     "msg": "the line offers the retry"
-    },
-    {
-     "eval": "(() => { const G = __game.G; H.tap('interact'); H.s(20); return [G.missions.active, G.mission.objective]; })()",
-     "as": "again"
-    },
-    {
-     "assert": "__game.G.missions.active === 'm1_delivery' && __game.G.mission.stage === 0",
-     "msg": "E restarts the mission"
-    }
-   ]
-  },
-  {
-   "name": "armed-hints",
-   "about": "The first gun brings its keys.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; for (const k of ['walk','run','look']) G.stats['hint_' + k] = 9; G.combat.give('pistol', 24, true); G.player.weapon = 'pistol'; H.s(60); return __game.telemetry().systems.ui.hints; })()",
-     "as": "up"
-    },
-    {
-     "shot": "armed",
-     "settle": 600
-    },
-    {
-     "assert": "['aim','fire','reload','cover'].every((k) => __game.telemetry().systems.ui.hints.includes(k))",
-     "msg": "aim, fire, reload and cover"
-    }
-   ]
-  },
-  {
-   "name": "missions-page",
-   "about": "The pause menu lists every job and sets a route.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 20,
-    "pos": "flora"
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; G.missions.setDone(['m1_delivery']); H.s(30); G.ui.openPause(); G.ui.menus.act('missions'); return G.missions.board(); })()",
-     "as": "board"
-    },
-    {
-     "shot": "missions",
-     "settle": 600
-    },
-    {
-     "assert": "document.querySelectorAll('.mrow.done').length === 1 && document.querySelectorAll('.mrow.locked').length >= 5 && /Locked: finish/.test(document.querySelector('.pane').textContent) && document.querySelectorAll('[data-way]').length >= 6",
-     "msg": "done, open and locked, with the way to unlock"
-    },
-    {
-     "eval": "(() => { const G = __game.G; document.querySelector('[data-way=\"j_dabba\"]').click(); G.ui.close(); H.s(90); return __game.telemetry().systems.missions.guide; })()",
-     "as": "routed"
-    },
-    {
-     "shot": "routed",
-     "settle": 600
-    },
-    {
-     "assert": "/Dabba Dash/.test(document.querySelector('.job .name').textContent) && __game.telemetry().systems.ui.gps.points > 2",
-     "msg": "the line and the route now lead to it"
-    },
-    {
-     "eval": "(() => { const G = __game.G; G.ui.openMap(); return 1; })()",
-     "as": "map"
-    },
-    {
-     "shot": "map",
-     "settle": 600
-    },
-    {
-     "assert": "(() => { const l = document.querySelector('.legend'); return l.scrollHeight <= l.clientHeight + 2 && l.querySelectorAll('img').length >= 18; })()",
-     "msg": "the legend fits and names every blip"
-    }
-   ]
-  },
-  {
-   "name": "beacon-day",
-   "about": "The light column from about 260 m.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 13
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; const m = G.missions.guide.pick(); for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const n = G.world.roadnet.nearest(m.x + x * 260, m.z + z * 260, 80); if (n) { H.at(n.x, n.z, Math.atan2(m.x - n.x, -(m.z - n.z))); break; } } H.s(120); H.s(30); return [__game.telemetry().systems.ui.pointer, Math.hypot(m.x - G.player.pos.x, m.z - G.player.pos.z)]; })()",
-     "as": "p"
-    },
-    {
-     "shot": "beacon",
-     "settle": 600
-    },
-    {
-     "assert": "__game.telemetry().systems.ui.pointer.on && __game.telemetry().systems.ui.pointer.x > 0",
-     "msg": "the pointer is up"
-    }
-   ]
-  },
-  {
-   "name": "beacon-night",
-   "about": "The light column from about 260 m.",
-   "params": {
-    "manual": 1,
-    "traffic": 0,
-    "peds": 0,
-    "time": 1
-   },
-   "steps": [
-    {
-     "eval": "(() => { const G = __game.G; const m = G.missions.guide.pick(); for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const n = G.world.roadnet.nearest(m.x + x * 260, m.z + z * 260, 80); if (n) { H.at(n.x, n.z, Math.atan2(m.x - n.x, -(m.z - n.z))); break; } } H.s(120); H.s(30); return [__game.telemetry().systems.ui.pointer, Math.hypot(m.x - G.player.pos.x, m.z - G.player.pos.z)]; })()",
-     "as": "p"
-    },
-    {
-     "shot": "beacon",
-     "settle": 600
-    },
-    {
-     "assert": "__game.telemetry().systems.ui.pointer.on && __game.telemetry().systems.ui.pointer.x > 0",
-     "msg": "the pointer is up"
-    }
-   ]
-  }
- ]
+  ]
 }

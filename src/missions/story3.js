@@ -31,8 +31,19 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
     step(c, dt) { const here = T.near(c, o.at(c), 2.6); if (here && G.input.down('interact')) c.data.work += dt / o.secs; c.bar('work', o.bar, c.data.work, 'lamp'); c.objectiveText(T.out(here ? o.goal : o.away)); if (c.data.work >= 1) { T.sfx('stage'); o.leave?.(c); return true; } } });
   const fed = (c, text) => { c.player.health = Math.min(100, c.player.health + 50); c.toast(text, 'good'); };
 
+  // Two people with fists, politely one after the other, with something to eat before each.
+  const brawl = (o) => ({
+    kind: 'fight', quiet: true, goal: o.goal,
+    enter(c) { fed(c, o.food[0]); c.data.field = T.spot(0, o.z || 0); c.data.crew = c.crew([T.spot(...o.men[0])], { health: 45 }); c.data.next = 1; c.banter([o.lines[0]]); },
+    step(c) {
+      if (c.data.next && c.t > 0.5 && !c.data.crew.alive.length) { c.data.next = 0; fed(c, o.food[1]); c.data.crew = c.crew([T.spot(...o.men[1])], { health: 45 }); c.banter([o.lines[1]]); return; }
+      const left = c.data.crew.alive; c.objectiveText(`${o.goal}: ${left.length + c.data.next} left`); c.unmark(); for (const q of left) c.mark(q, { kind: 'target', label: o.name, beam: false, radius: 0.8, route: false, glyph: 'person' });
+      if (c.t > 0.5 && !left.length) { c.callOff(); c.banter([o.lines[2]]); return true; }
+    },
+  });
+
   // ------------------------------------------------------------------ m8: the wedding
-  const gate8 = outside(bagh), truck = lane('wk1', 0.55, 1, 1);
+  const gate8 = outside(bagh), truck = (() => { const [id, f] = kit.near({ x: -1052, z: -850 }), a = lane(id, f, 1), b = lane(id, f, -1), d = (p) => Math.abs(Math.sin((p.heading - Math.atan2(-1012 + 1060, 905 - 838)) / 2)); return d(a) < d(b) ? a : b; })();
   // The wedding on the lawn: a mandap, garlands, a table of food, and people who came for it.
   const party = (c) => {
     if (c.data.party) return; c.data.party = true; T.mandap(bagh.at(13, -7.4, Math.PI), bagh.at(-6.5, -3.6));
@@ -131,12 +142,15 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
         step(c) { if (wrecked(c.data.car)) return { fail: 'The getaway car was wrecked' }; return c.riding(); },
       },
       pursuit({
-        goal: 'Get down Walkeshwar Road, round the band’s truck', label: 'Chowpatty', to: beach, near: 12,
+        goal: 'Get down the hill to Chowpatty, round the band’s truck', label: 'Chowpatty', to: beach, near: 12,
         gang: (c) => ({ cars: c.picked('m8.gate') === 'bribe' ? 1 : 2, type: 'suv', first: 9, rest: [4, 6], ram: 4, power: 0.3, life: 70 }),
-        enter(c) { c.vehicle('van', truck, truck.heading + 1.15, { color: 0xc8303a }); c.clear(truck, 14); },
+        enter(c) {
+          const v = c.vehicle('van', truck, truck.heading + 1.25, { color: 0xc8303a }); c.data.truck = T.bandTruck(v); c.clear(truck, 16); c.mark(truck, { kind: 'target', label: 'Bunty’s truck', beam: false, route: false, radius: 3 });
+          const h = truck.heading; for (const [f, s] of [[5, 5.6], [2.5, 6.4], [-1, 6]]) c.person('mission', { x: truck.x + Math.sin(h) * f - Math.cos(h) * s, z: truck.z - Math.cos(h) * f - Math.sin(h) * s, heading: h - HALF }, {});
+        },
         lines: [[M, 'Keep LEFT of the truck! Mind the tuba!'], [K, 'Which one is the tuba?'], [M, 'The one that sounds like you are reversing over it!'], [U, 'Two crores round your neck, driver! Stop!']],
         timer: 200, late: 'You ran out of time and Mahesh’s men closed the hill road',
-        check: (c) => wrecked(c.data.car) && 'They wrecked the groom’s car',
+        check: (c) => { c.data.truck?.(); return wrecked(c.data.car) && 'They wrecked the groom’s car'; },
       }),
       {
         ...T.meet({
@@ -158,7 +172,9 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
   const wall9 = kadamba.at(-23.5, 1, Math.PI), wallOut = kadamba.at(-11, kadamba.hz + 2.2, Math.PI);
   // Round the outside of the wall to Savitri's fish van, in the lane past the east corner.
   const van9 = (() => { const p = kadamba.at(-34, -kadamba.hz - 5), [id, f] = kit.near(p); return lane(id, f, 1); })(), kerb9 = by(van9);
-  const window9 = () => kadamba.at(-10.2, 9);
+  const window9 = () => kadamba.at(-10.2, 9), kitchen9 = () => kadamba.at(-19.5, 21.5), gate9 = () => kadamba.at(kadamba.gx, -kadamba.hz - 3.4);
+  const way = (id) => (c) => (c.picked('m9.way') || 'wall') === id, leaving = (id) => (c) => (c.picked('m9.exit') || 'wall') === id, roof9 = () => sagar.at(-25, 2);
+  const vanAt = (c) => (leaving('terrace')(c) ? outside(sagar) : van9), kerbAt = (c) => by(vanAt(c));
   const m9 = {
     id: 'm9_colonel', title: 'The Colonel Sleeps at Ten', giver: N, reward: 60000, start: door9, place: 'Sagar Mahal, Malabar Hill',
     why: 'Nalini built the safe in Kadamba. Papers inside it could empty Kabir’s own lane in Dhobi Talao.',
@@ -168,7 +184,7 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
       { cam: 'them', anim: 'handover', lines: [[N, 'Rajvansh keeps papers there. The buying-up of Dhobi Talao.'], [K, 'My Dhobi Talao? The tailor’s shop?'], [N, 'Your whole lane, Kabir. Signed by people who died in 1950.']] },
       { cam: 'me', anim: 'point', lines: [[N, 'First, look. From next door. Three photographs.'], c.picked('m8.necklace') === 'return' ? [N, 'Dadi Wadhwani rang ahead. The neighbours will let you in.'] : [N, 'Smile at the gardener. You have no friends up here yet.']] },
     ]); },
-    closing: (c) => scene('m9-close', kerb9, V, [
+    closing: (c) => scene('m9-close', kerbAt(c), V, [
       { cam: 'wide', anim: 'laugh', lines: [[V, 'You smell of dog and old paper. Get in the van!'], [K, 'It smells of surmai.'], [V, 'Then nobody will notice the dog.']] },
       { cam: 'them', lines: [[K, 'Forty names. Every one a neighbour. Every one “sold”.'], [V, 'And the real deed?'], [K, 'It says here: Aasmaan House. Service floor.']] },
       { cam: 'me', mine: 'look-around', lines: [c.picked('m9.medal') === 'take' ? [K, 'I have a dead man’s medal in my pocket. It is heavy.'] : [K, 'The Colonel’s medal is still on his desk. I slept through nothing.'], [V, 'Philosophy later. The van is on a no-parking.']] },
@@ -184,10 +200,26 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
       T.snap({
         goal: 'Go to the corner of the terrace and look over the wall', quiet: true, at: () => sagar.at(-25, 2),
         shots: () => [
-          { ...kadamba.at(kadamba.gx, -kadamba.hz), name: 'the gate', line: [N, 'Good. Gate locked at ten. He locks it himself.'] },
-          { ...kadamba.at(-11, 1), name: 'the dog', line: [N, 'Heavens. Is that a dog or a sofa?'] },
+          { ...kadamba.at(kadamba.gx, -kadamba.hz), name: 'the gate', line: [N, 'He hides the spare key outside. Under something. He always did.'] },
+          { ...kadamba.at(-11, 1), name: 'the dog', line: [N, 'Read the bowl. “Brigadier. NO KHEEMA.” So: kheema.'] },
           { ...kadamba.at(-8, 9), name: 'the study window', line: [N, 'There. That latch was bad in 1971. He never listens.'] },
         ],
+      }),
+      T.overhear({
+        quiet: true,
+        groups: () => [
+          { ...sagar.at(sagar.gx, -12), name: 'the cook and the postman', lines: [['Cook', 'Colonel sahib sleeps at ten. The house wakes at eleven.'], ['Postman', 'What house wakes?'], ['Cook', 'The FLOOR. Three boards. You can hear them in Pune.'], ['Cook', 'I cross only when the big clock strikes.']] },
+          { ...sagar.at(sagar.gx + 2, -sagar.hz - 3.2), name: 'the two watchmen', lines: [[W, 'You take the back lawn. I take the side.'], ['Other watchman', 'You ALWAYS take the side.'], [W, 'The side has no frogs.'], ['Other watchman', 'We turn at the ends, like the navy. Nobody looks behind.']] },
+        ],
+        enter: (c) => c.banter([[N, 'Now the staff. Staff know everything. Stand near, look bored.']]),
+      }),
+      Do.timing({
+        goal: 'Haggle for the kheema: press E when he wavers and the bar turns green', needle: 'His price', done: 'Discount', label: 'The kheema man', place: 'the kheema man', n: 3, wide: 0.16, r: 3.4, quiet: true, at: () => sagar.at(-12.5, -sagar.hz - 3.4),
+        check: (c) => c.data.k.miss >= 7 && 'The kheema man cycled away, insulted',
+        enter(c) { c.person('mission', sagar.at(-11, -sagar.hz - 3.4, HALF), {}); c.banter([['Kheema man', 'Half a kilo? For whom? You are one thin person.'], [K, 'It is for a Brigadier.']]); },
+        hit(c, n) { c.banter([[[K, 'Four hundred? Is the goat famous?']], [['Kheema man', 'Three fifty. My children will write to you.']], [['Kheema man', 'Three hundred! Take it. Take my cycle also!']]][n - 1]); },
+        slip(c, n) { if (n < 4) c.banter([['Kheema man', ['On this hill? Four fifty.', 'You insulted the goat. Extra.', 'Now I am charging for the bag.'][n - 1]]]); },
+        leave(c) { c.player.cash = Math.max(0, c.player.cash - 300); },
       }),
       {
         kind: 'listen', quiet: true, goal: 'Wait for dark',
@@ -196,28 +228,70 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
           T.go(p); clock(25.2);
           c.scene({ id: 'm9-mid', skippable: true, end: p, shots: [
             { fade: 'in', cam: { at: 'wide:player', look: 'player', move: 'pull' }, actors: [{ who: 'player', at: p, anim: 'look-around' }], lines: [[K, 'One in the morning. Half a kilo of kheema. My mother would be proud.']] },
-            { cam: { at: 'close:player', move: 'push' }, actors: [{ who: 'player', anim: 'phone' }, { who: N, at: q, anim: 'talk' }], lines: [[N, 'The wall has one bad stone. I noticed it in 1971.'], [K, 'Did you fix anything in 1971?'], [N, 'The safe, Kabir. I fixed the safe.']] },
-          ] });
+            { cam: { at: 'close:player', move: 'push' }, actors: [{ who: 'player', anim: 'phone' }, { who: N, at: q, anim: 'talk' }], lines: [[N, 'Three ways in. The wall has one bad stone.'], [N, 'The gate has a key. The cook has a kitchen, and a price.'], [K, 'Which one did you use in 1971?'], [N, 'I was INVITED, Kabir.']],
+              choice: { prompt: 'The way into Kadamba', options: [{ id: 'wall', text: 'The wall. Find the loose stone' }, { id: 'gate', text: 'The gate. Find the hidden key, meet more watchmen' }, { id: 'servants', text: 'The servants’ door. Pay the cook’s price' }] } },
+          ] }, 'm9.way', (r, id) => { if (id === 'gate') T.go(gate9()); if (id === 'servants') T.go(kitchen9()); });
         },
         step: () => true,
       },
-      Do.search({
+      T.when(way('wall'), Do.search({
         goal: 'Find the loose stone in the wall', quiet: true, at: null,
         spots: () => [-10, -1, 9].map((z, i) => ({ ...kadamba.at(-27.2, z), name: ['By the drain', 'Under the creeper', 'Behind the bins'][i] })),
         nothing: [[K, 'A drain. A very thorough drain.'], [K, 'Something in this creeper has teeth.'], [K, 'Bins. The rich throw away whole chairs.']],
         leave(c) { T.go(wall9); c.banter([[K, 'And over. Quiet knees. Good knees.']]); },
-      }),
+      })),
+      T.when(way('gate'), Do.search({
+        goal: 'Find the spare key outside the gate', quiet: true, at: null,
+        spots: () => [[-6.2, 'The doormat'], [6.4, 'The milk box'], [10.5, 'The stone lion']].map(([x, name]) => ({ ...kadamba.at(kadamba.gx + x, -kadamba.hz - 2), name })),
+        nothing: [[K, 'A doormat outside a wall. The rich are lonely.'], [K, 'Milk. Nine kinds. One is from a nut.'], [K, 'A lion. His mouth is full of old bus tickets.']],
+        leave: (c) => c.banter([[K, 'One key, one ribbon, one label: “NOT the gate key”.'], [N, 'That is the gate key.']]),
+      })),
+      T.when(way('gate'), work({ goal: 'Hold E to turn the key slowly', away: 'Take the key to the gate', bar: 'The old lock', secs: 3, label: 'The gate', at: gate9, quiet: true, enter: (c) => c.banter([[N, 'Half a turn. Cough. Then the other half.']]) })),
+      T.when(way('gate'), Do.sneak({
+        goal: 'Through the gate and up the drive while the gate man looks away', label: 'The dark of the drive', to: () => kadamba.at(-19.4, -3), quiet: true, caught: 'The gate man rang the big brass bell',
+        watch: () => [{ ...kadamba.at(-11, -5), face: kadamba.h, period: 9 }], enter: (c) => c.banter([['Gate man', 'Who is there? If it is a frog, say so.']]),
+      })),
+      T.when(way('servants'), T.meet({
+        name: 'the cook', who: 'Cook', quiet: true, at: () => kadamba.at(-21, 21.5, Math.PI),
+        lines: [['Cook', 'You are the bored man from the pavement.'], [K, 'I need five minutes in the house.'], ['Cook', 'I need nine pots washed. God has sent us each other.']],
+      })),
+      T.when(way('servants'), Do.timing({
+        goal: 'Wash the pots quietly: press E when the bar turns green', needle: 'The scrubber', done: 'Pots', label: 'The pots', place: 'the pots', n: 5, wide: 0.15, r: 3.4, quiet: true, at: () => kadamba.at(-20, 22),
+        check: (c) => c.data.k.miss >= 7 && 'You dropped the big pot and it rolled past every window',
+        hit(c, n) { if (n === 2) c.banter([['Cook', 'You have done this before.'], [K, 'I have a mother.']]); if (n === 5) c.banter([['Cook', 'Kitchen is open. The dog likes you already. You smell of dal.']]); },
+        slip(c, n) { if (n < 4) c.banter([['Cook', ['Shh! That is the loud pot.', 'Scrub, do not wrestle.', 'He will wake and ask for soup!'][n - 1]]]); },
+      })),
       T.dog({
-        name: 'Brigadier', quiet: true, at: () => kadamba.at(-11, 1, Math.PI + HALF),
+        name: 'Brigadier', quiet: true, at: (c) => (way('servants')(c) ? kadamba.at(-11, 20.5, Math.PI + HALF) : kadamba.at(-11, 1, Math.PI + HALF)), start: (c) => (way('servants')(c) ? 1 : 0),
         enter: (c) => c.banter([[K, 'Hello, sir. Permission to approach, sir.']]),
         fed: (c, n) => c.banter([[[K, 'One for you. Not the hand. The KHEEMA.']], [[K, 'Two. We are becoming acquainted.']], [[K, 'Three. At ease, Brigadier.']]][n - 1]),
       }),
-      Do.sneak({
-        goal: 'Slip along the side of the house to the study window', label: 'Study window', to: window9, quiet: true, caught: 'The watchman’s torch found you',
-        watch: () => [{ ...kadamba.at(-13.4, 17), face: kadamba.h, period: 9 }, { ...kadamba.at(-1.5, -7), face: kadamba.h - HALF, period: 10 }],
-        enter: (c) => c.banter([[W, 'Brigadier? Why are you smiling, Brigadier?'], ['Other watchman', 'Dogs do not smile. You need tea.']]),
-      }),
-      work({ goal: 'Hold E to work the bad latch', away: 'Go back to the study window', bar: 'The latch', secs: 5, label: 'Study window', at: window9, quiet: true, enter: (c) => c.banter([[N, 'Lift, then left, then apologise to it.']]) }),
+      T.when((c) => !way('servants')(c), T.prowl({
+        goal: 'Go round the house from dark to dark', quiet: true, caught: 'The watchman’s torch found you',
+        stops: () => [
+          { ...kadamba.at(-11.2, 2.6), name: 'the rain barrel' },
+          { ...kadamba.at(-12.4, 15.6), name: 'the back of the garage', line: [W, 'Brigadier? Why are you smiling, Brigadier?'] },
+          { ...kadamba.at(-19.5, 22.4), name: 'the water tank', line: ['Other watchman', 'Dogs do not smile. You need tea.'] },
+          { ...kadamba.at(1, 23.6), name: 'the fuse box', hold: 2.6, bar: 'The porch fuse', text: 'Hold E to pull the porch fuse', line: [W, 'Light gone! Is it the light company or ghosts?'] },
+          { ...kadamba.at(-11.4, 22.6), name: 'the frog pond', line: ['Other watchman', 'Light company. Ghosts pay their bills.'] },
+          { ...window9(), name: 'the study window' },
+        ],
+        men: (c) => [
+          { pts: [kadamba.at(-8, 24.6), kadamba.at(15, 24.6)], speed: 1.9 }, { pts: [kadamba.at(-10.8, 6), kadamba.at(-10.8, 18.5)], speed: 1.7, from: 5 },
+          { pts: [kadamba.at(-21.5, 5), kadamba.at(-21.5, 19)], speed: 1.6, from: 3 },
+        ].slice(0, way('gate')(c) ? 3 : 2),
+        enter: (c) => c.banter([[N, 'They walk, they turn, they walk. Move when you see their backs.']]),
+      })),
+      T.when((c) => !way('servants')(c), work({ goal: 'Hold E to work the bad latch', away: 'Go back to the study window', bar: 'The latch', secs: 5, label: 'Study window', at: window9, quiet: true, enter: (c) => c.banter([[N, 'Lift, then left, then apologise to it.'], [K, 'It opens into the HALL. You said study.'], [N, 'He has moved the walls. Typical.']]) })),
+      T.indoors('kadamba_in', T.creep({
+        goal: 'Walk down the hall. Do not run', label: 'The three doors', quiet: true, to: () => T.spot(0, -8), boards: () => [6.5, 2, -2.5].map((z) => T.spot(0, z)), caught: 'A board shrieked and the Colonel shouted for his boots',
+        enter: (c) => c.banter([[K, 'Somebody is snoring in B flat.'], [N, 'The Colonel. While he snores, you live.']]),
+      })),
+      T.indoors('kadamba_in', Do.search({
+        goal: 'Find the study', quiet: true, at: null, spots: () => [[-3.3, -9.5, 'The left door'], [0, -11.6, 'The end door'], [3.3, -9.5, 'The right door']].map(([x, z, name]) => ({ ...T.spot(x, z), name })),
+        nothing: [[K, 'Forty stuffed ducks. All looking at me.'], [K, 'The Colonel. In a hairnet. I saw nothing.'], [K, 'A piano with a blanket on it. Like a patient.']],
+        leave: (c) => { T.go(window9()); c.banter([[K, 'Books, a safe, a smell of pipe. Study.']]); },
+      })),
       T.indoors('study', {
         kind: 'listen', quiet: true, goal: 'Somebody is already in here',
         enter(c) {
@@ -230,18 +304,23 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
         },
         step: () => true,
       }),
-      T.when((c) => c.picked('m9.sparrow') === 'fight', T.indoors('study', {
-        kind: 'fight', quiet: true, goal: 'Knock out Sparrow’s two friends, one at a time. Left mouse punches',
-        enter(c) { fed(c, 'You found the Colonel’s brandy and a cheese sandwich'); c.data.field = T.spot(0, 0); c.data.crew = c.crew([T.spot(-3.4, 1)], { health: 45 }); c.data.next = 1; c.banter([['Friend', 'Is this a fight? Nobody told me shoes off.']]); },
-        step(c) { if (c.data.next && c.t > 0.5 && !c.data.crew.alive.length) { c.data.next = 0; fed(c, 'The cheese sandwich had a second half'); c.data.crew = c.crew([T.spot(3.6, 2.6)], { health: 45 }); c.banter([['Other friend', 'I was only holding the bag. Now I am annoyed.']]); return; }
-          const left = c.data.crew.alive; c.objectiveText(`Knock out Sparrow’s friends (left mouse): ${left.length + c.data.next} left`); c.unmark(); for (const q of left) c.mark(q, { kind: 'target', label: 'Friend', beam: false, radius: 0.8, route: false, glyph: 'person' }); if (c.t > 0.5 && !left.length) { c.callOff(); c.banter([[X, 'Fine! FINE. I will hold the torch.']]); return true; } },
-      })),
+      T.when((c) => c.picked('m9.sparrow') === 'fight', T.indoors('study', brawl({
+        goal: 'Knock out Sparrow’s two friends (left mouse punches)', name: 'Friend', men: [[-3.4, 1], [3.6, 2.6]], food: ['You found the Colonel’s brandy and a cheese sandwich', 'The cheese sandwich had a second half'],
+        lines: [['Friend', 'Is this a fight? Nobody told me shoes off.'], ['Other friend', 'I was only holding the bag. Now I am annoyed.'], [X, 'Fine! FINE. I will hold the torch.']],
+      }))),
       T.indoors('study', Do.timing({
         goal: 'Listen to the dial: press E when the bar turns green', needle: 'The dial', done: 'Tumblers', label: 'The safe', place: 'the safe', n: 5, wide: 0.14, r: 2.6, at: () => T.spot(0, -3.1), quiet: true,
         check: (c) => c.data.k.miss >= 7 && 'The dial jammed and the Colonel’s bell rang',
         enter: (c) => c.banter([[N, 'She was my second. Be polite to her.'], [X, 'She talks about safes like my mother talks about sons.']]),
         hit(c, n) { if (n === 2) c.banter([[X, 'How do you know where to stop?'], [K, 'It sighs. Shh.']]); if (n === 4) c.banter([[N, 'One more. She always saves one.']]); },
         slip(c, n) { if (n < 5) c.banter([[N, ['Do not FORCE her.', 'That was the 1974 model, Kabir. Think.', 'My crossword is less stubborn.', 'Breathe out, then turn.'][n - 1]]]); },
+      })),
+      T.indoors('study', T.crank({
+        goal: 'The time lock: hold E to wind it, let go in the green', pull: 'The time lock', done: 'Hours', label: 'The safe', place: 'the safe', n: 3, wide: 0.1, quiet: true, at: () => T.spot(0, -3.1),
+        check: (c) => c.data.k.miss >= 6 && 'The time lock wound itself shut until Monday',
+        enter: (c) => c.banter([[N, 'Now the clock inside. She opens at nine. Tell her it is nine.'], [X, 'You LIE to it? I love this lady.']]),
+        hit(c, n) { c.banter([[[X, 'Three o’clock. Four. She believes you!']], [[N, 'Gently. She was always suspicious after lunch.']], [[K, 'Nine o’clock. Good morning, madam.']]][n - 1]); },
+        slip(c, n) { if (n < 4) c.banter([[N, ['Too far. Now she thinks it is Tuesday.', 'Let go when it is GREEN, Kabir.', 'You have wound her into next month.'][n - 1]]]); },
       })),
       T.indoors('study', T.call({
         who: N, key: 'm9.medal', quiet: true, goal: 'Papers first. Then the desk',
@@ -255,22 +334,36 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
           const p = kadamba.at(-11, 13, Math.PI), q = kadamba.at(-11, 9.4, Math.PI); T.go(p);
           c.scene({ id: 'm9-colonel', skippable: true, end: p, shots: [
             { fade: 'in', cam: { at: `wide:${C}`, look: C, move: 'push' }, actors: [{ who: C, at: q, face: 'player', anim: 'angry' }, { who: 'player', at: p, face: C }], lines: [[C, 'HALT! Who goes there? Friend or bridge partner?'], [K, 'Gas inspection, Colonel.'], [C, 'At half past one? Splendid. Discipline at last.']] },
-            { cam: { at: `over:player`, look: C, move: 'handheld' }, actors: [{ who: C, anim: 'point' }], lines: [[C, 'One moment. We have no gas.'], [C, 'BRIGADIER! Seize him! ... Why is he wagging?']] },
-          ] });
+            { cam: { at: `over:player`, look: C, move: 'handheld' }, actors: [{ who: C, anim: 'point' }], lines: [[C, 'One moment. We have no gas.'], [C, 'BRIGADIER! Seize him! ... Why is he wagging?']],
+              choice: { prompt: 'Out, quickly', options: [{ id: 'wall', text: 'The back wall, and run round to Savitri' }, { id: 'terrace', text: 'Up the trellis and over next door’s washing' }] } },
+          ] }, 'm9.exit');
         },
         step: () => true,
       },
-      work({ goal: 'Hold E to climb the back wall', away: 'Run (Shift) to the back wall', bar: 'Over the wall', secs: 1.4, label: 'Back wall', at: () => kadamba.at(-11, kadamba.hz - 1.7), quiet: true, timer: 45, late: 'The watchmen reached the wall before you', enter: (c) => c.banter([[W, 'Thief! Or a guest! Stop, whichever!']]), leave: () => T.go(wallOut) }),
-      Do.combo({
+      T.when(leaving('wall'), work({ goal: 'Hold E to climb the back wall', away: 'Run (Shift) to the back wall', bar: 'Over the wall', secs: 1.4, label: 'Back wall', at: () => kadamba.at(-11, kadamba.hz - 1.7), quiet: true, timer: 45, late: 'The watchmen reached the wall before you', enter: (c) => c.banter([[W, 'Thief! Or a guest! Stop, whichever!']]), leave: () => T.go(wallOut) })),
+      T.when(leaving('wall'), Do.combo({
         goal: 'Run', beat: 9, quiet: true, timer: 75, late: 'The torches caught up with you among the trees',
         stops: () => [[-28.6, kadamba.hz + 2, 'the corner', [K, 'He threw a SLIPPER. It had a crest on it.']], [-28.8, 2, 'the creeper', [X, 'Left! No. MY left!']], [-28.8, -kadamba.hz + 2, 'the lane', [W, 'Colonel, he went that way! No, that is the postbox!']]].map(([x, z, name, line]) => ({ ...kadamba.at(x, z), name, line })).concat({ ...kerb9, name: 'the fish van', line: [V, 'Kabby! Stop admiring nature!'] }),
         enter: (c) => { c.vehicle('van', van9); },
-      }),
+      })),
+      T.when(leaving('terrace'), work({ goal: 'Hold E to climb the trellis', away: 'Run (Shift) to the trellis by the window', bar: 'Up the trellis', secs: 2.4, label: 'The trellis', at: window9, quiet: true, timer: 45, late: 'The watchmen pulled you off the trellis by one shoe', enter: (c) => c.banter([[W, 'He is on the ROSES! Colonel, he is on the roses!']]), leave: () => T.go(roof9()) })),
+      T.when(leaving('terrace'), Do.timing({
+        goal: 'Swing through the washing: press E when the line comes to you', needle: 'The washing line', done: 'Lines', label: 'The washing', place: 'the washing lines', n: 4, wide: 0.14, r: 3.6, quiet: true, at: roof9, timer: 60, late: 'They came up Sagar Mahal’s stairs with torches',
+        check: (c) => c.data.k.miss >= 6 && 'You were wrapped in a bedsheet and handed over',
+        hit(c, n) { c.banter([[[K, 'Bedsheet.']], [[K, 'Bedsheet. Trousers. Very large trousers.']], [[X, 'I have a pillowcase on my head! Which way?']], [[K, 'Sorry, auntie. Lovely sari, auntie.']]][n - 1]); },
+      })),
+      T.when(leaving('terrace'), Do.combo({
+        goal: 'Run', beat: 9, quiet: true, timer: 60, late: 'The torches caught up with you at Sagar Mahal’s gate',
+        stops: (c) => [{ ...sagar.at(sagar.gx, -12), name: 'the drive', line: ['Gardener', 'The bee man! At NIGHT? Are they night bees?'] }, { ...sagar.at(sagar.gx, -sagar.hz - 2.6), name: 'the gate', line: [K, 'Very bad night bees! Go inside!'] }, { ...kerbAt(c), name: 'the fish van', line: [V, 'Kabby! Take off that pillowcase!'] }],
+        enter: (c) => { c.vehicle('van', vanAt(c)); },
+      })),
     ],
     resume: {
-      ...Object.fromEntries([4, 5, 6].map((k) => [k, () => { clock(25.2); T.go(k === 6 ? window9() : wall9); }])),
-      ...Object.fromEntries([7, 9, 10].map((k) => [k, () => { clock(25.2); T.go(window9()); }])),
-      11: () => { clock(25.5); T.go(kadamba.at(-11, 13)); }, 12: () => { clock(25.5); T.go(kadamba.at(-11, 13)); }, 13: () => { clock(25.5); T.go(wallOut); },
+      2: () => T.go(roof9()), 3: () => T.go(sagar.at(sagar.gx, -sagar.hz - 3)), 4: () => T.go(roof9()),
+      5: () => { clock(25.2); T.go(kadamba.at(-28, -4, Math.PI)); }, 6: () => { clock(25.2); T.go(gate9()); }, 9: () => { clock(25.2); T.go(kitchen9()); },
+      11: (c) => { clock(25.2); T.go(way('servants')(c) ? kitchen9() : way('gate')(c) ? kadamba.at(-19.4, -3) : wall9); }, 12: () => { clock(25.2); T.go(kadamba.at(-11, 1)); },
+      ...Object.fromEntries([13, 14, 15, 16, 18, 19, 20].map((k) => [k, () => { clock(25.2); T.go(window9()); }])),
+      21: () => { clock(25.5); T.go(kadamba.at(-11, 13)); }, 22: () => { clock(25.5); T.go(kadamba.at(-11, 13)); }, 23: () => { clock(25.5); T.go(wallOut); }, 24: () => { clock(25.5); T.go(kadamba.at(-11, 13)); }, 25: () => { clock(25.5); T.go(roof9()); },
     },
   };
 
@@ -295,7 +388,7 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
     ]),
     blown: [[B, 'You fell out of the tallest house in Bombay? STYLISH.'], [K, 'Next time I use the front door. I will ring.']],
     stages: [
-      board('super1', 'the guest’s Garuda', start10),
+      board('super1', 'the guest’s Garuda', start10, { paint: { color: 0xf2b81a } }),
       {
         kind: 'fragile', goal: 'Deliver the Garuda to Aasmaan House without a scratch', wheels: 'super1', lax: true,
         enter(c) { c.data.paint = 1; c.mark(gate10, { radius: 4, label: 'Aasmaan House' }); c.banter([[K, 'Six hundred horses, and all of them are watching me.'], [B, 'Do not touch the red button.'], [K, 'Which red button?'], [B, 'Good. That is the spirit.'], [K, 'It lights up like eight houses that hate each other.']]); },
@@ -311,9 +404,10 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
         choice: { prompt: 'The gate desk is waiting', options: [{ id: 'keys', text: '“The expensive one. He was singing. Shall I wake him?”' }, { id: 'colonel', text: '“Colonel Sorabji sent me about the gas.”' }] },
         then(c, id) { const known = id === 'colonel' && c.picked('m9.medal') === 'leave'; c.data.calm = id === 'keys' || known; c.banter(id === 'keys' ? [[G4, 'God, no. Not the singing. Staff entrance, right side.']] : known ? [[G4, 'He spoke of you! The honest gas man. Go, go.']] : [[G4, 'The Colonel was robbed of a medal. I am watching you.']]); },
       }),
-      walk({
-        goal: 'Walk in through the gate with the champagne crate', label: 'The forecourt', to: () => tower.at(tower.gx, -28.5), quiet: true,
-        enter: (c) => c.banter([[G4, 'Lift with the knees, valet.']]),
+      Do.combo({
+        goal: 'Run', beat: 12, quiet: true, timer: 100, late: 'You ran out of time and the guests called for a real valet',
+        stops: () => [[-14, -29.5, 'the man in white shoes', ['White shoes', 'Mine is the silver one. No, the OTHER silver one.']], [4, -30.6, 'the lady with the parrot', ['Lady', 'Careful with the door. He is asleep.'], 1], [18, -30.4, 'the film producer', ['Producer', 'Valet! You have a face! Can you cry on demand?']], [4, -30.6, 'the parrot', ['Parrot', 'Thief! Thief! Pretty thief!']], [-14, -29.5, 'the head valet', ['Head valet', 'Quick feet. Take this champagne in. Round the side.']]].map(([x, z, name, line]) => ({ ...tower.at(x, z), name, line })),
+        enter(c) { for (const [x, z] of [[-14, -31.2], [5.4, -32.2], [18, -32.2]]) c.person('mission', tower.at(x, z, Math.PI), {}); c.banter([['Head valet', 'New boy! Three guests, three keys. RUN. They tip by speed.']]); },
       }),
       walk({
         goal: 'Cross the forecourt with the champagne crate', label: 'Past the fountain', to: () => tower.at(18.5, -30), quiet: true,
@@ -323,6 +417,13 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
         goal: 'Reach the service door while the footmen look away', label: 'Service door', to: service, quiet: true, caught: 'A footman asked to see your gloves. You have no gloves',
         watch: (c) => [{ ...tower.at(25.5, -12), face: tower.h + Math.PI, period: 9 }, { ...tower.at(28.5, 12), face: tower.h - HALF, period: 11 }].slice(0, c.data.calm === false ? 2 : 1),
       }),
+      T.indoors('aasmaan_in', T.crank({
+        goal: 'The service lift: hold E, let go in the green', pull: 'The lift', done: 'Floors', label: 'The lift lever', place: 'the lift lever', n: 4, wide: 0.09, quiet: true, at: () => T.spot(0, 28),
+        check: (c) => c.data.k.miss >= 6 && 'The lift stopped between floors and rang for a grown-up',
+        enter: (c) => c.banter([['Lift', 'Welcome. This lift is for trolleys and regrets.'], [K, 'A talking lift. Of course.']]),
+        hit(c, n) { c.banter([[['Lift', 'Floor nine. Shoes only.']], [['Lift', 'Floor twenty. The snow room. Please do not eat the snow.']], [['Lift', 'Floor thirty-one. Cars that have never been outside.']], [['Lift', 'Service floor. Walk. Do not sit.']]][n - 1]); },
+        slip(c, n) { if (n < 4) c.banter([['Lift', ['You are heavy-handed. Are you management?', 'Floor eleven and a half. Congratulations.', 'I will tell the trolleys about this.'][n - 1]]]); },
+      })),
       T.indoors('aasmaan_in', T.cameras({
         goal: 'Walk down the corridor and keep off the cameras’ spots', label: 'The lounge', quiet: true, to: () => T.spot(0, -1.5),
         spots: () => [[20, 5], [13, 4.4], [6, 5.6]].map(([z, period]) => ({ ...T.spot(0, z), period })),
@@ -338,6 +439,27 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
           },
         }),
       }),
+      T.when((c) => c.picked('m10.ira') === 'threat', T.indoors('aasmaan_in', brawl({
+        goal: 'Knock out the two security men (left mouse punches)', name: 'Security', z: 6, men: [[-1.5, 9], [1.5, 12]], food: ['A tray of kebabs on the low table. You ate the tray', 'The second plate was hiding behind the first'],
+        lines: [['Security', 'Sir, are you on the list of people we hit?'], ['Other security', 'I left my dinner for this. It was BIRYANI.'], [A, 'Hm. Less boring. Go on, then.']],
+      }))),
+      T.when((c) => c.picked('m10.ira') === 'joke', T.indoors('aasmaan_in', Do.search({
+        goal: 'She wants the milk. Find it', quiet: true, at: null, timer: 90, late: 'Ira got bored and pressed the button', spots: () => [[-3.4, 9, 'The ice bucket'], [3.4, 5, 'The silver trolley'], [-3.2, -6.6, 'The flower fridge']].map(([x, z, name]) => ({ ...T.spot(x, z), name })),
+        nothing: [[A, 'That is ice from Norway. It has a passport.'], [A, 'Caviar. We feed it to the fish.'], [A, 'Orchids. They get a fridge. I get lifts.']],
+        leave: (c) => c.banter([[A, 'MILK. In a glass. Like a person.'], [A, 'Five minutes, milkman. I saw nobody.']]),
+      }))),
+      T.when(ally, T.indoors('aasmaan_in', Do.search({
+        goal: 'Ira: “He tapes the spare key behind a panel.” Find it', quiet: true, at: null, spots: () => [[-3.6, 6, 'The bronze panel'], [3.6, 2, 'The mirror'], [3.4, -7, 'Behind the cushions']].map(([x, z, name]) => ({ ...T.spot(x, z), name })),
+        nothing: [[A, 'No, that one is only gold.'], [K, 'A mirror. I look like a valet who has seen things.'], [A, 'Crumbs. Mine. Do not judge me.']],
+        leave: (c) => c.banter([[A, 'His birthday. The code is always his own birthday.'], [K, 'Mine is my mother’s. It frightens burglars.']]),
+      }))),
+      T.indoors('aasmaan_in', T.crank({
+        goal: 'Wind back the camera tapes: hold E, let go in the green', pull: 'The tape', done: 'Tapes', label: 'The tape cabinet', place: 'the tape cabinet', n: (c) => (ally(c) ? 2 : 4), wide: 0.09, quiet: true, at: () => T.spot(-3.4, 0.6),
+        check: (c) => c.data.k.miss >= 7 && 'The tapes jammed and the desk downstairs looked up',
+        enter: (c) => c.banter([[N, 'Nine cameras, one cabinet. Wind yourself out of the evening.']]),
+        hit(c, n) { c.banter([[[K, 'Goodbye, me in the corridor.']], [[K, 'Goodbye, me and the crate.']], [[K, 'That one is my good side. Pity.']], [[K, 'I was never born.']]][n - 1]); },
+        slip(c, n) { if (n < 4) c.banter([[N, ['Now you walk backwards. Very suspicious.', 'That was a wedding tape. Put it back.', 'Slower, Kabir. It is tape, not kulfi.'][n - 1]]]); },
+      })),
       T.indoors('aasmaan_in', Do.timing({
         goal: 'The vault: press E when the bar turns green', needle: 'The bolts', done: 'Bolts drawn', label: 'The vault', place: 'the vault door', r: 3, wide: 0.13, quiet: true, at: () => T.spot(-3.2, -4.4),
         get n() { return ally(G.missions?.run?.c || { picked: () => null }) ? 3 : 5; }, // Ira has drawn two of them
@@ -357,6 +479,11 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
         },
         step: () => true,
       }),
+      T.indoors('aasmaan_in', Do.search({
+        goal: 'The shutters are coming down. Find the honest alarm panel', quiet: true, at: null, timer: 60, late: 'The shutters closed with you inside', spots: () => [[-3.6, 3.4, 'The left panel'], [3.6, 3.4, 'The right panel'], [3.4, -7.2, 'The panel by the sofa']].map(([x, z, name]) => ({ ...T.spot(x, z), name })),
+        nothing: [['Loudspeaker', 'Thank you. The fountain is now purple.'], ['Loudspeaker', 'Thank you. All forty-one lifts are coming.'], ['Loudspeaker', 'Thank you. Breakfast has been ordered for nine hundred.']],
+        enter: (c) => { T.sfx('alarm', 0.7); c.banter([['Loudspeaker', 'Good morning. There is a thief. Please remain elegant.']]); }, leave: (c) => c.banter([['Loudspeaker', 'Thank you. The roof stair is open.'], [K, 'THANK you.']]),
+      })),
       T.indoors('aasmaan_in', T.climb({
         goal: 'Run (Shift) up the long stair to the helipad', label: 'Roof door', quiet: true, timer: 70, late: 'You ran out of time and they locked the roof door', to: () => T.spot(0, -28.4),
         men: (c) => [[-2, 14], [2, 17], [0, 21], [1.5, 24]].slice(0, c.picked('m10.ira') === 'threat' ? 4 : 2).map(([x, z]) => T.spot(x, z)),
@@ -371,23 +498,26 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
             { fade: 'in', dur: 4.5, cam: { at: { x: high.x, y: q.y + 7, z: high.z }, look: 'player', fov: 60, move: 'push' }, actors: [{ who: 'player', at: at(2, 0), face: at(9, 0), anim: 'look-around' }], lines: [[K, 'So this is what they were buying. The whole morning.']] },
             { cam: { at: { x: cam.x, y: q.y + 2.1, z: cam.z }, look: 'player', fov: 42 }, actors: [{ who: R, at: at(-3.4, 0.5), face: 'player', anim: 'talk' }, { who: 'player', face: R }], lines: [[R, 'Good morning. You are standing on my view.'], [K, 'It goes all the way to my mother’s window.'], [R, 'Not for long. Name a price. Everybody does.']] },
             { cam: { at: 'over:player', look: R, move: 'push' }, actors: [{ who: R, anim: 'point' }, ...(t ? [{ who: A, at: at(-3, -2.6), face: 'player', anim: 'lean' }] : [])], lines: t ? [[A, 'He told me it was empty, Papa. YOU told me it was empty.'], [R, 'Go inside, Ira.'], [A, 'I have been inside for twenty-six years.']] : [[R, 'There are nine men on the stairs. There is one of you.'], [K, 'I noticed. I counted twice.']],
-              choice: { prompt: 'The edge, the garage lift, or the man', options: [{ id: 'glide', text: c.picked('m9.sparrow') === 'deal' ? 'Sparrow’s parcel. It has straps. Jump' : 'That banner has ropes. Jump' }, { id: 'car', text: 'Snatch his keys and take the garage lift' }, { id: 'talk', text: t ? 'Let his daughter finish her sentence' : 'Hold the deed over the edge and negotiate' }] } },
+              choice: { prompt: 'The edge, the garage lift, or the man', options: [{ id: 'glide', text: c.picked('m9.sparrow') === 'deal' ? 'Sparrow’s parcel. It has straps. Jump' : 'That banner has ropes. Jump' }, { id: 'car', text: c.picked('m10.gate') === 'keys' ? 'The garage lift. The Garuda is still where you left it' : 'Snatch his keys and take the garage lift' }, { id: 'talk', text: t ? 'Let his daughter finish her sentence' : 'Hold the deed over the edge and negotiate' }] } },
           ] }, 'm10.out', (r, id) => { if (id === 'car') { T.roof(false); T.go(tower.at(-28, -2)); } });
         },
         step: () => true,
       },
       T.when((c) => c.picked('m10.out') === 'glide', T.glide({
-        goal: 'Glide to Chowpatty beach', label: 'Chowpatty', quiet: true, to: sand,
+        goal: 'Glide to Chowpatty beach', label: 'Chowpatty', quiet: true, to: sand, turn: (c) => (c.picked('m9.sparrow') === 'deal' ? 0.88 : 0.72), // a proper canopy, or a banner
         enter: (c) => c.banter([[K, 'I have made a MISTAKE!'], [R, 'He JUMPED? Nobody jumps! It is in the lease!'], [B, 'I can see you from the garage! Bend your KNEES!'], [K, 'Marine Drive. The Fort. Every pothole. Look at you, Bombay.'], [K, 'Lift, please. Wind, uncle, a little lift.']]),
       })),
       T.when((c) => c.picked('m10.out') === 'car', {
-        kind: 'board', goal: 'Get in Rajvansh’s Vajra', quiet: true,
-        enter(c) { c.keep('car', 'super3', tower.at(-20, -12, Math.PI + 0.5)); c.mark(c.data.car, { kind: 'target', label: 'The Vajra' }); c.banter([[K, 'Fourteen cars. He will not miss one. He will miss this one.']]); },
-        step: (c) => c.riding('super3'),
+        kind: 'board', goal: 'Get in the car by the garage', quiet: true,
+        enter(c) { // the Garuda if the desk still thinks you are its valet; otherwise his own, and he minds
+          const mine = c.picked('m10.gate') === 'keys'; c.data.ouch = 9; c.keep('car', mine ? 'super1' : 'super3', tower.at(-20, -12, Math.PI + 0.5), mine ? { color: 0xf2b81a } : {}); c.mark(c.data.car, { kind: 'target', label: mine ? 'The Garuda' : 'The Vajra' });
+          c.banter([mine ? [B, 'My Garuda! I mean, the guest’s! Bring her HOME, Kabir!'] : [K, 'Fourteen cars. He will not miss one. He will miss this one.']]);
+        },
+        step: (c) => c.riding(c.picked('m10.gate') === 'keys' ? 'super1' : 'super3'),
       }),
       T.when((c) => c.picked('m10.out') === 'car', pursuit({
-        goal: 'Take the Vajra down the hill to Chowpatty', label: 'Chowpatty', to: beach, near: 12, gang: { cars: 2, type: 'suv', first: 8, rest: [3, 5], ram: 5, power: 0.4, life: 70 },
-        lines: [[R, 'Not the VAJRA! Shoot AROUND it!'], [K, 'He loves this car. Finally, a weakness.']], timer: 200, late: 'You ran out of time and they closed the hill road', check: (c) => wrecked(c.data.car) && 'The Vajra was wrecked',
+        goal: 'Take the car down the hill to Chowpatty', label: 'Chowpatty', to: beach, near: 12, gang: (c) => ({ cars: c.picked('m10.gate') === 'keys' ? 1 : 2, type: 'suv', first: 8, rest: [3, 5], ram: 5, power: 0.4, life: 70 }),
+        lines: [[R, 'Not THAT one! Shoot AROUND it!'], [K, 'He loves this car. Finally, a weakness.']], timer: 200, late: 'You ran out of time and they closed the hill road', check: (c) => wrecked(c.data.car) && 'The getaway car was wrecked',
       })),
       T.when((c) => c.picked('m10.out') === 'talk', Do.timing({
         goal: 'Hold his eye: press E when he wavers and the bar turns green', needle: 'His nerve', done: 'Points made', label: 'Rajvansh', place: 'Rajvansh', n: 4, r: 4, quiet: true, get wide() { return ally(G.missions?.run?.c || { picked: () => null }) ? 0.18 : 0.12; },
@@ -402,9 +532,9 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
     ],
     onCollision(c, k) { if (c.data.paint !== undefined && c.player.vehicle?.type === 'super1') { c.data.paint -= k * 1.4; if ((c.data.ouch = (c.data.ouch || 0) + 1) < 4) c.banter([[B, ['I FELT that. In my wallet.', 'She is Italian-ish! She bruises!', 'Tell them it is a pattern.'][c.data.ouch - 1]]]); } },
     resume: {
-      2: (c) => { clock(27.6); c.data.paint = 1; c.ride('car', 'super1', gate10); },
-      ...Object.fromEntries([3, 4, 5, 6, 7, 8, 9, 10].map((k) => [k, () => { clock(27.8); T.go(k < 6 ? tower.at(-14, -40) : service()); }])),
-      11: () => { T.go(service()); }, 16: () => { T.go(ends()); }, // a blown escape goes back to the roof, where the choice is made again
+      2: (c) => { clock(27.6); c.data.paint = 1; c.ride('car', 'super1', gate10, { color: 0xf2b81a }); },
+      ...Object.fromEntries([3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16].map((k) => [k, () => { clock(27.8); T.go(k < 6 ? tower.at(-14, -30) : service()); }])),
+      17: () => { T.go(service()); }, 22: () => { T.go(ends()); }, // a blown escape goes back to the roof, where the choice is made again
     },
   };
   return [m8, m9, m10];

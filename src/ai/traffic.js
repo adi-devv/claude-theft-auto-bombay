@@ -8,7 +8,7 @@ import { DIMS, FarVehicles, learnTypes } from './bodies.js';
 import { clamp, wrap, approach, headingTo, isPlayer, TAU } from './util.js';
 
 const VIEW_FILL = 60; // vehicles put in clear view of the camera when a scene is first filled
-const R_BODY = 135, R_OUT = 330, R_FAR = 560; // avenues are populated out to R_FAR
+const R_BODY = 135, R_OUT = 330, R_FAR = 560, R_SPAWN = 215; // avenues are populated out to R_FAR
 const N_AHEAD = 13;
 
 const CAR_COLORS = [0xe8e8e6, 0xe8e8e6, 0xc9ccd0, 0x8c9196, 0x3a3d42, 0x1a1b1e, 0x7a1518, 0x1f3c78, 0x5b4636, 0xb8a06a, 0x2f5d4a];
@@ -129,7 +129,7 @@ export function createTraffic(G, nav, VS) {
       const t = types[id];
       if (t.water || id === 'police') continue;
       let w = given ? t.traffic || 0 : BASE[id] || 0;
-      if (id === 'auto') w = Math.min(w, 3); // autos are here, but this is taxi country
+      if (id === 'auto') w = Math.min(w, 2.3); // autos are here, but this is taxi country: one in eight at the most
       if (id === 'taxi') w *= 1.2;
       if (id === 'bus') w *= road.lanes < 2 ? 0 : late ? 0.3 : 1;
       if (road.kind === 'avenue') w *= id === 'auto' ? 0.6 : FAST(id) || id === 'suv' ? 1.8 : 1;
@@ -248,14 +248,14 @@ export function createTraffic(G, nav, VS) {
     for (const e of ex) {
       let w = e.road.lanes >= 3 ? 3 : e.road.lanes === 2 ? 2 : e.road.kind === 'lane' ? 0.45 : 0.9;
       const abs = Math.abs(e.angle);
-      w *= e.turn === 'straight' ? 2 : e.turn === 'right' && node.kind === 'signal' ? (leg.road.lanes > 2 ? 0.3 : 0.6) : e.turn === 'uturn' ? 0.02 : 1;
+      w *= nav.along(leg.road, e.road, e.angle) ? 2.4 : e.turn === 'straight' ? 2 : e.turn === 'right' && node.kind === 'signal' ? (leg.road.lanes > 2 ? 0.3 : 0.6) : e.turn === 'uturn' ? 0.02 : 1;
       if (abs > 2.1 && e.turn !== 'back') w *= 0.25; // very acute
       if (a.type === 'bus') w *= e.road.lanes < 2 ? 0.02 : abs > 1.9 ? 0.05 : 1;
       const way = e.road.index * 2 + (e.dir > 0 ? 1 : 0);
       if (congestion[way] > 0.5) w *= 0.12;
-      if (a.role === 'traffic' && aim[way] > 0) { // counting those already on their way there, or everybody makes for the same side street
+      if (a.role === 'traffic' && aim[way] > 0 && node.kind !== 'roundabout' && T.chase < 3) { // (a circle fed all to one exit locks) // counting those already on their way there, or everybody makes for the same side street
         const n = have[way] + due[way] * 0.7, most = e.road.lanes * 2 < leg.road.lanes ? 1 : 3;
-        w *= clamp((aim[way] + 0.5) / (n + 0.5), 0.12, most) ** 2 * clamp((have[way ^ 1] + 1) / (n + 1), 0.3, most);
+        w *= clamp((aim[way] + 0.5) / (n + 0.5), 0.12, most) ** 2 * clamp((have[way ^ 1] + 1) / (n + 1), 0.3, most) * (most > 1 ? 1 : 0.35); // and a side street cannot take what a big road brings
       }
       const far = nav.endNode(e.road, e.dir);
       if (out) w *= Math.hypot(far.x - focus.x, far.z - focus.z) < D0 ? 1.9 : 0.6; // the streets round the viewer are where the city is going
@@ -276,11 +276,12 @@ export function createTraffic(G, nav, VS) {
       const leg = a.legs[a.legs.length - 1];
       const e = chooseExit(a, leg);
       const n = leg.road.lanes, m = e.road.lanes;
-      const want = a.type === 'bus' && e.turn === 'straight' ? 0
+      const on = nav.along(leg.road, e.road, e.angle);
+      const want = on ? (a.type === 'bus' ? 0 : Math.min(leg.lane, m - 1)) : a.type === 'bus' && e.turn === 'straight' ? 0
         : e.turn === 'left' ? 0
         : e.turn === 'right' || e.turn === 'uturn' || e.turn === 'back' ? n - 1 : n >= 3 ? Math.min(leg.lane, n - 2) : leg.lane;
       const fl = want;
-      const tl = e.turn === 'back' ? 0 : e.turn === 'left' || e.turn === 'straight' ? Math.min(fl, m - 1) : Math.max(0, m - 1 - (n - 1 - fl));
+      const tl = on ? Math.min(fl, m - 1) : e.turn === 'back' ? 0 : e.turn === 'left' || e.turn === 'straight' ? Math.min(fl, m - 1) : Math.max(0, m - 1 - (n - 1 - fl));
       leg.want = want;
       if (leg !== a.legs[0]) { leg.lane = Math.min(leg.lane, n - 1); }
       const p = nav.path(leg.road, leg.dir, fl, e.road, e.dir, tl);
@@ -288,7 +289,7 @@ export function createTraffic(G, nav, VS) {
     }
   }
   function replan(a) {
-    if (!a.legs[0].road || a.grant) return;
+    if (!a.legs[0].road || a.grant || nav.endNode(a.legs[0].road, a.legs[0].dir).kind === 'roundabout') return;
     a.legs.length = 1;
     ensurePlan(a);
   }
@@ -413,7 +414,7 @@ export function createTraffic(G, nav, VS) {
     for (const w of st.waiters) {
       if (shutIn(w)) continue;
       if (w.dead || w.stuckT < 2 || w.pedWait || w.grant || w.sig === 'red' || w.benched > now || now - w.shutT < 1.5 /* no room where they are going: nobody waits for them */ || w.legs[1]?.path?.st !== st || mustFilter(w.legs[1].path, now, w)) continue;
-      if (!best || w.stuckT > best.stuckT || (w.stuckT === best.stuckT && w.id < best.id)) best = w;
+      if (!best || w.stuckT > best.stuckT + 0.2 || (w.stuckT > best.stuckT - 0.2 && w.id < best.id)) best = w; // the waits are counted one after another within a step: near enough equal is equal, or two of them wave each other on for ever
     }
     return best;
   }
@@ -1320,9 +1321,11 @@ export function createTraffic(G, nav, VS) {
       if (!a || a.role !== 'traffic' || a.dead) continue;
       const s = slotOf(a);
       const w = Math.floor(s / 12) * 2 + (s & 1);
+      const nx = a.legs[0].road ? a.legs[2] : null, n2 = nx ? nx.road.index * 2 + (nx.dir > 0 ? 1 : 0) : w;
+      const next = !any && n2 !== w && aim[n2] > 0 && have[n2] > aim[n2] && have[n2] > have[n2 ^ 1] * 1.3 + 0.8 && have[w] > have[w ^ 1] * 0.8; // about to join a crowd
       const far = !any && !band[s], full = have[w] > aim[w] * 1.2 + 0.6 || (sums[s] && have[w] > have[w ^ 1] * 1.3 + 0.8);
-      if (far && !(full && aim[w] > 0 && around.has(w >> 1))) continue; // further off only what is on its way into a queue here
-      if (!(cnt[s] > tgt[s] * 1.3 + 0.9 || (full && (sums[s] || far))) || !(any || unseen(a.x, a.z) || Math.hypot(a.x - focus.x, a.z - focus.z) > 300)) continue;
+      if (far && !next && !(full && aim[w] > 0 && around.has(w >> 1))) continue; // further off only what is on its way into a queue here
+      if (!(cnt[s] > tgt[s] * 1.3 + 0.9 || next || (full && (sums[s] || far))) || !(any || unseen(a.x, a.z) || Math.hypot(a.x - focus.x, a.z - focus.z) > 300)) continue;
       cnt[s]--; if (sums[s]) have[w]--; most--; stats.thinned = (stats.thinned || 0) + 1;
       removeAgent(a);
     }
@@ -1337,7 +1340,7 @@ export function createTraffic(G, nav, VS) {
       if (len < 24 || (set[k].way !== undefined && set[k].i * set[k].way > (set[k].way > 0 ? 4 : -1))) continue;
       const at = (road.index * 6 + set[k].i) * 2, less = have[road.index * 2] - have[road.index * 2 + 1] || cnt[at] - cnt[at + 1];
       const u0 = rng.next(), dir = set[k].way ?? (less < 0 ? -1  : less > 0 ? 1 : rng.sign()), lane = rng.int(0, road.lanes - 1), slot = at + (dir > 0 ? 1 : 0);
-      if (cnt[slot] + rng.next() - (set[k].way === undefined ? 0 : 1.5) > tgt[slot] * (mustSee ? 1.6 : 1.1) + 0.35 || (!allowVisible && set[k].way === undefined && have[road.index * 2 + (dir > 0 ? 1 : 0)] > aim[road.index * 2 + (dir > 0 ? 1 : 0)] * 1.2 + 1)) continue;
+      if (cnt[slot] + rng.next() - (set[k].way === undefined ? 0 : 2.5) > tgt[slot] * (mustSee ? 1.25 : 1.1) + 0.35 || (!allowVisible && set[k].way === undefined && have[road.index * 2 + (dir > 0 ? 1 : 0)] > aim[road.index * 2 + (dir > 0 ? 1 : 0)] * 1.2 + 1)) continue;
       const s6 = (len * (set[k].i + u0)) / 6, u = clamp(dir > 0 ? s6 : len - s6, 6, len - 10);
       net.lane(road, dir, lane, dir > 0 ? road.sA + u : road.sB - u, sp);
       const d = Math.hypot(sp.x - focus.x, sp.z - focus.z);
@@ -1441,26 +1444,27 @@ export function createTraffic(G, nav, VS) {
       pieces.push({ road: r, i, w, d, ring }); pieceSum += w;
     }
     holds = clamp(pieceSum / 58, 130, 310);
+    for (const n of net.nodes.values()) if (n.kind === 'roundabout' && Math.hypot(n.x - focus.x, n.z - focus.z) < 110) { if (hourFactor() >= 0.6) holds *= 0.62; break; } // a circle passes fewer cars than a signal
     const hf = hourFactor(), late = clamp((0.62 - hf) / 0.3, 0, 1), all = holds * hf * clamp(hf / 0.6, 0.45, 1);
     tgt.fill(0); aim.fill(0); band.fill(0); sums.fill(0); wanted = 0;
     around.clear();
     for (const p of pieces) if (p.d < 165) around.add(p.road.index);
     for (const p of pieces) {
       const r = p.road, len = (r.sB - r.sA) / 600, main = r.lanes > 1;
-      let q = (all * p.w) / (2 * pieceSum);
+      let q = ((all * p.w) / (2 * pieceSum)) * (r.kind === 'avenue' ? 0.75 : 1); // the drive filled to the brim leaves nobody room to get round a stopped car
       if (late) q *= p.d < 210 ? 1 : 1 - 0.7 * late; // what is left of the traffic by night is where the viewer is
-      if (p.d < 230 && !p.ring) q = Math.max(q, len * (main ? 3.6 - 1.2 * late : 2.2 - 1.1 * late)); // never a dead street
+      if (p.d < 230 && !p.ring) q = Math.max(q, len * (main ? 3.6 - (r.kind === 'avenue' ? 1.2 : 0.8) * late : 2.2 - 1.1 * late)); // never a dead street
       const at = (r.index * 6 + p.i) * 2;
-      tgt[at] = tgt[at + 1] = q; wanted += 2 * q;
+      tgt[at] = tgt[at + 1] = q;
+      wanted += 2 * q;
       band[at] = band[at + 1] = p.d < 165 ? 1 : p.d < 250 ? 2 : 0;
-      if (p.d < 165 || !around.has(r.index)) { sums[at] = sums[at + 1] = 1; aim[r.index * 2] += q; aim[r.index * 2 + 1] += q; }
+      if (p.d < 165 || !around.has(r.index)) { sums[at] = sums[at + 1] = 1; aim[r.index * 2] += tgt[at]; aim[r.index * 2 + 1] += tgt[at + 1]; }
     }
-    for (const n of net.nodes.values()) if (n.kind === 'roundabout' && Math.hypot(n.x - focus.x, n.z - focus.z) < 110) { holds *= 0.75; break; } // a circle passes fewer cars than a signal
   }
   function populate(all, cut = false) {
     if (all || stepN % 120 === 1) measure();
     const hf = hourFactor();
-    const want = Math.round(wanted * density * EMPTY[T.chase]); // a manhunt keeps people off the roads
+    const want = Math.round(Math.min(wanted, holds * hf * clamp(hf / 0.6, 0.45, 1) * (hf < 0.6 ? 1.5 : 1)) * density * EMPTY[T.chase]); // a manhunt keeps people off the roads
     ledger();
     if (all) {
       if (cut) thin(400, true); // somewhere else altogether: nobody saw what was here
@@ -1517,9 +1521,9 @@ export function createTraffic(G, nav, VS) {
         }
       }
     }
-    for (let i = 0; i < 2 && ls > 0 && agents.length < want * 1.05 + 12; i++) spawnRandom(NEAR_IN, R_OUT, false, lacking, ls);
-    if (fs > 0 && agents.length < want * 1.05 + 12) spawnRandom(NEAR_IN, R_OUT, false, feeders, fs);
-    for (let i = 0; i < 3 && agents.length < want; i++) spawnRandom(NEAR_IN, R_OUT, false);
+    for (let i = 0; i < 2 && want > 0 && ls > 0 && agents.length < want + 6; i++) spawnRandom(NEAR_IN, R_OUT, false, lacking, ls);
+    for (let i = 0; i < 2 && want > 0 && fs > 0 && agents.length < want + 6; i++) spawnRandom(NEAR_IN, R_OUT, false, feeders, fs);
+    for (let i = 0; i < (T.chase < 3 ? 3 : 4) && agents.length < want; i++) spawnRandom(T.chase < 3 ? NEAR_IN : R_SPAWN, R_OUT, false); // in a chase nothing joins in between the player and the police
   }
 
   // ---------- parked vehicles ----------

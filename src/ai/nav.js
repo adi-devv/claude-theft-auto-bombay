@@ -12,6 +12,8 @@ export function createNav(G) {
   for (const n of net.nodes.values()) nodeState.set(n.id, { node: n, holders: [], waiters: [] });
 
   const laneY = (road, lane) => -Math.abs(net.laneOffset(road, 1, lane)); // travel frame, + right
+  // The same street carrying on round a bend at a junction, however the angle would class it.
+  const along = (from, to, angle) => from !== to && from.name === to.name && from.lanes === to.lanes && Math.abs(angle) < 1.2;
   const endNode = (road, dir) => net.nodes.get(dir > 0 ? road.b : road.a);
 
   // Minimum turn radius along a polyline, ignoring single-sample noise.
@@ -37,6 +39,7 @@ export function createNav(G) {
       p = { id: pathSeq++, node, st: nodeState.get(node.id), from, fd, fl, to, td, tl, pts, len: Math.max(0.5, pts[pts.length - 1].s), ring: node.kind === 'roundabout', vmax: 0 };
       p.right = wrap(pts[pts.length - 1].heading - pts[0].heading) > 0.6;
       p.left = wrap(pts[pts.length - 1].heading - pts[0].heading) < -0.6;
+      if (!p.ring && along(from, to, wrap(pts[pts.length - 1].heading - pts[0].heading))) p.right = p.left = false;
       if (from === to) { p.right = true; p.left = false; } // turning back: round to the right, whatever the rounding of 180 degrees says
       p.vmax = pathSpeed(pts, Math.min(from.speed, to.speed)) * (p.ring ? 1.18 : 1); // drivers take a circle briskly
       p.a0 = headingTo(pts[0].x - node.x, pts[0].z - node.z);
@@ -148,5 +151,5 @@ export function createNav(G) {
     }
   }
 
-  return { net, path, nextGreen, samplePath, conflicts, cleared, shared, laneY, endNode, nodeState, nodeDist, costVia, costFrom, stops, stopFor: (road, dir) => stopsOn.get(road.index * 2 + (dir > 0 ? 1 : 0)) || null };
+  return { net, along, path, nextGreen, samplePath, conflicts, cleared, shared, laneY, endNode, nodeState, nodeDist, costVia, costFrom, stops, stopFor: (road, dir) => stopsOn.get(road.index * 2 + (dir > 0 ? 1 : 0)) || null };
 }

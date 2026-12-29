@@ -132,7 +132,7 @@ export function createHud(G, root, map) {
         if (name !== callout.roadCand) { callout.roadCand = name; callout.roadT = 0; } else callout.roadT += 0.25;
         if (jumped) callout.roadT = 1;
         if (!name && callout.roadT > 0.7) { callout.road = null; callout.rT = 0; }
-        if (name && name !== callout.road && callout.roadT > 0.7) { callout.road = name; callout.rT = same ? 0 : 4.2; ui.plate.textContent = name; }
+        if (name && name !== callout.road && callout.roadT > 0.7) { callout.road = name; callout.rT = 0; ui.plate.textContent = name; } /* the road name now sits under the map; the blue plate would say it twice */
       }
     },
 

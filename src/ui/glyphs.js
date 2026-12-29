@@ -65,7 +65,7 @@ export const KIND = {
   station: { glyph: 'train', color: '#e7c6ff' },
   stash: { glyph: 'target', color: '#ffb36b', shape: 'diamond' },
   chase: { glyph: 'car', color: '#ff5a4e', shape: 'hex' }, door: { glyph: 'door', color: '#e8d4b0' }, cab: { glyph: 'car', color: '#ffe06a', shape: 'circle' },
-  hospital: { glyph: 'cross', color: '#ffffff', shape: 'cross' }, police: { glyph: 'shield', color: '#6ea6ff', shape: 'shield' }, waypoint: { glyph: 'pin', color: C.orchid, shape: 'pin' },
+  hospital: { glyph: 'cross', color: '#ffffff', shape: 'cross' }, police: { glyph: 'shield', color: '#6ea6ff', shape: 'shield' }, waypoint: { glyph: 'pin', color: '#f2a93b', shape: 'pin' },
 };
 
 // Round 6 weapons (combat/weapons.js): bat, lathi, chopper, katta, Bandobast .38, petrol bomb, SMG, .303.

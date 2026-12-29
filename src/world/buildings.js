@@ -534,7 +534,7 @@ export function createBuildings(G, F, chunkGeo, farGeo, city, later) {
       let from = -1; const N = Math.floor(r.length / 0.5);
       for (let i = 0; i <= N; i++) {
         const p = roadnet.offsetPoint(r, i * 0.5, off); P.push({ x: p.x, z: p.z }); const n0 = F.cellAt(p.x, p.z), over = n0 < 0 || !F.buildable[n0] || F.inKeep(p.x, p.z) || F.outerDist(p.x, p.z) < 0.25, shut = !over && colliders.blocked(p.x, p.z, 0.3);
-        if (over) { if (from > 0 && F.outerDist(p.x, p.z) < 0.25 && i - from < 34) close(from - 1, i); from = -1; } // ran out at a street corner
+        if (over) from = -1; // open at a street corner: bollards only, so nobody on foot is caught behind a stub of wall
         else if (shut) { if (from >= 0 && i - from < 34) close(Math.max(0, from - 1), i); from = -1; }
         else if (from < 0) from = i;
       }
