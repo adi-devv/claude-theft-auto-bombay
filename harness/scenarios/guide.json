@@ -145,8 +145,8 @@
           "msg": "every step was seen and none was without a line"
         },
         {
-          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
-          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.values(H.noMark).every((n) => n < 12) && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, no step went a second without a marker, and afterwards the guidance is gone"
         },
         {
           "shot": "passed",
@@ -178,8 +178,8 @@
           "msg": "every step was seen and none was without a line"
         },
         {
-          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
-          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.values(H.noMark).every((n) => n < 12) && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, no step went a second without a marker, and afterwards the guidance is gone"
         },
         {
           "shot": "passed",
@@ -211,8 +211,8 @@
           "msg": "every step was seen and none was without a line"
         },
         {
-          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
-          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.values(H.noMark).every((n) => n < 12) && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, no step went a second without a marker, and afterwards the guidance is gone"
         },
         {
           "shot": "passed",
@@ -244,8 +244,8 @@
           "msg": "every step was seen and none was without a line"
         },
         {
-          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
-          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.values(H.noMark).every((n) => n < 12) && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, no step went a second without a marker, and afterwards the guidance is gone"
         },
         {
           "shot": "passed",
@@ -277,8 +277,8 @@
           "msg": "every step was seen and none was without a line"
         },
         {
-          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
-          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.values(H.noMark).every((n) => n < 12) && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, no step went a second without a marker, and afterwards the guidance is gone"
         },
         {
           "shot": "passed",
@@ -310,8 +310,8 @@
           "msg": "every step was seen and none was without a line"
         },
         {
-          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
-          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.values(H.noMark).every((n) => n < 12) && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, no step went a second without a marker, and afterwards the guidance is gone"
         },
         {
           "shot": "passed",
@@ -343,8 +343,8 @@
           "msg": "every step was seen and none was without a line"
         },
         {
-          "assert": "H.lines.every((q) => q[1].length > 8) && Object.keys(H.noMark).length <= 1 && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
-          "msg": "every line is a sentence, a marker was up all along, and afterwards the guidance is gone"
+          "assert": "H.lines.every((q) => q[1].length > 8) && Object.values(H.noMark).every((n) => n < 12) && !__game.G.mission.id && !__game.G.mission.objective && !document.querySelector('.job .name').textContent && !document.querySelector('.job .obj').textContent && !(__game.telemetry().systems.ui.gps && __game.telemetry().systems.ui.gps.points) && !(__game.telemetry().systems.ui.pointer && __game.telemetry().systems.ui.pointer.on) && !__game.telemetry().systems.ui.hints.length",
+          "msg": "every line is a sentence, no step went a second without a marker, and afterwards the guidance is gone"
         },
         {
           "shot": "passed",

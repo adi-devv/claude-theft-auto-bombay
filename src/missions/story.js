@@ -385,7 +385,7 @@ export function buildStory(kit) {
   // The office is behind the side door: after a retry the player walks back to it and goes in.
   const byDoor = (inner) => { const st = T3.indoors('study', inner); return { ...st,
     enter(c) { c.data.out = kit.G.world.interiors?.inside?.id !== 'study'; if (!c.data.out) { st.enter(c); return; } c.data.door ||= craft.door(doorAt()); c.mark(house, { radius: 2, label: 'Side door' }); c.objectiveText('Go in by the side door'); },
-    step(c, dt) { if (!c.data.out) return st.step(c, dt); c.objectiveText(c.player.vehicle ? 'Get out of the car (F) and go in by the side door' : 'Go in by the side door'); if (c.at(house, 3.4) && c.player.mode === 'foot') { c.data.out = false; c.t = 0; c.unmark(); c.objective = ''; st.enter(c); } } }; };
+    step(c, dt) { if (!c.data.out) return st.step(c, dt); c.objectiveText(c.player.vehicle ? 'Get out of the car (F) and go in by the side door' : 'Go in by the side door'); if (c.at(house, 3.4) && c.player.mode === 'foot') { c.data.out = false; c.t = 0; c.unmark(); st.enter(c); c.objectiveText('Go in by the side door'); } } }; };
   const study = (z, x = 0, h = 0) => T3.spot(x, z, h);
   const vault = (c, open) => { const v = (c.data.vault = craft.safe({ ...study(-4.1), heading: Math.PI })); if (open) { v.set(5); v.open(); } };
   const m4 = {

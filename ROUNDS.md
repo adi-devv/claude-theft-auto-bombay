@@ -1481,3 +1481,5 @@ and MANSION resumed where they stopped.
 **My own small edits.** MAPUI leftovers: the blue road plate above the minimap no longer shows (the name sits under the map), and the world map pin is amber like the map's (`src/ui/hud.js`, `src/ui/glyphs.js`).
 
 **Paused a fourth time at the user's word (29 Dec).** TRAFFIC was stopped during its follow-up on the regressions: it had said `soak-marine-vn` and the hill set pass on its latest code, with the 4-star chases still being rerun, so those are unconfirmed. SETPIECE was stopped while waiting on its own test runs and has not reported. Nothing here is checked as a whole; it goes to `wip/round-8`, not `main`. TRAFFIC's first-pass token count: 226,846.
+
+**Paused a fifth time at the user's word (29 Dec).** Both builders were resumed and stopped again before either reported: TRAFFIC mid-rerun of the 4-star chases, SETPIECE while waiting on its own test runs. Still unchecked as a whole; saved to `wip/round-8`.
