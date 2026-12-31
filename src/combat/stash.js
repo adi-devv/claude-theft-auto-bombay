@@ -27,14 +27,16 @@ export function createStash(G, { spawnPickup, people }) {
   const net = G.world.roadnet, C = G.world.colliders, found = new Set(), spots = [], dens = [];
 
   // The most shut-in spot off the footpath that can be walked to in a straight line from it.
-  function nook(def, reach = 13) {
+  function nook(def, reach = 13, span = 30) {
     const r = net.road(def.road);
     if (!r) return null;
     const s = r.sA + (r.sB - r.sA) * def.f;
     let best = null, bs = -1e9;
-    for (let ds = -30; ds <= 30; ds += 3) for (const side of [def.side, -def.side]) {
+    let kerb = null;
+    for (let ds = -span; ds <= span; ds += 3) for (const side of [def.side, -def.side]) {
       const q = Math.min(r.sB - 6, Math.max(r.sA + 6, s + ds)), foot = side > 0 ? r.footR : r.footL, a = net.offsetPoint(r, q, side * (r.half + foot * 0.5));
       if (C.blocked(a.x, a.z, 0.5)) continue;
+      if ((!kerb || Math.abs(ds) < kerb.ds) && !['road', 'water', 'rail'].includes(G.world.surface(a.x, a.z))) kerb = { x: a.x, z: a.z, ds: Math.abs(ds) };
       for (let deep = 2; deep <= reach; deep += 1.5) {
         const p = net.offsetPoint(r, q, side * (r.half + foot * 0.5 + deep)), on = G.world.surface(p.x, p.z);
         if (C.blocked(p.x, p.z, 0.7) || C.raycast(a.x, 1, a.z, p.x - a.x, 0, p.z - a.z, Math.hypot(p.x - a.x, p.z - a.z)) ) break;
@@ -45,7 +47,8 @@ export function createStash(G, { spawnPickup, people }) {
         if (score > bs) { bs = score; best = { x: p.x, z: p.z }; }
       }
     }
-    return best;
+    // Round 8 widened the streets and closed the tight lanes: where no nook is left, look further along, then settle for the footpath.
+    return best || (span < 90 ? nook(def, reach, 90) : kerb);
   }
 
   for (const def of STASH) { const at = nook(def); if (at) spots.push({ ...def, x: at.x, z: at.z, live: null }); }

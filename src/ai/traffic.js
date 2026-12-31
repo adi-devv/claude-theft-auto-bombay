@@ -134,7 +134,7 @@ export function createTraffic(G, nav, VS) {
       if (id === 'bus') w *= road.lanes < 2 ? 0 : late ? 0.3 : 1;
       if (road.kind === 'avenue') w *= id === 'auto' ? 0.6 : FAST(id) || id === 'suv' ? 1.8 : 1;
       if (road.kind === 'lane') w *= id === 'scooter' || id === 'bike' ? 1.5 : FAST(id) ? 0.3 : 1;
-      if (FAST(id)) w *= rich === 2 ? (dark ? 3 : 1.8) : rich ? 1 : 0.25;
+      if (FAST(id)) w *= rich === 2 ? (dark ? 3.8 : 1.8) : rich ? 1 : 0.25;
       if (late && id === 'taxi') w *= 1.6;
       if (w > 0) { sum += w; m.push([id, sum]); }
     }
@@ -626,6 +626,7 @@ export function createTraffic(G, nav, VS) {
       if (f < -a.hz - 1 || dx * dx + dz * dz > look * look) return;
       const tight = a.squeezeT > 0 && ped !== G.player, r = tight ? 0.06 : 0.35;
       if (tight) m = 0;
+      else if (a.squeezeT > 0 && Math.hypot(vx, vz) < 0.2) m = 0.03; // the player stands still and we are at a crawl: a hand's breadth is enough to roll past
       let s = test(x, z, r, m);
       if (s < 0 && a.v > 1) s = test(x + vx * 0.9, z + vz * 0.9, r, m - 0.05);
       if (s < a.hz * 0.6) return;
@@ -1357,7 +1358,7 @@ export function createTraffic(G, nav, VS) {
       if (ok) for (const o of G.vehicles) if (Math.hypot(o.pos.x - sp.x, o.pos.z - sp.z) < o.radius + hz + 2) { ok = false; break; }
       if (!ok) continue;
       const a = makeAgent(type, road, dir, lane, u, { bound: set[k].to });
-      a.v = target(a, road) * 0.6; a.vt = a.v;
+      a.v = Math.min(target(a, road) * 0.6, Math.sqrt(2 * a.b * Math.max(0, a.legs[0].len - u - hz - STOP_GAP))); a.vt = a.v; // set down short of a junction: slow enough to stop at its line
       list.push(a); cnt[slot]++; if (sums[slot]) have[road.index * 2 + (dir > 0 ? 1 : 0)]++;
       return a;
     }

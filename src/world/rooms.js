@@ -57,7 +57,7 @@ function cafe(m) {
   shell(k, CAFE, { floor: 'checker', floorCol: '#d9cfb8', wall: '#d9c48e', ceil: '#e8e0c8', dado: deep, dadoH: 1.35 });
   // Beams across the ceiling, and two cast-iron columns.
   k.at().mat('wood', '#5d3a22', 2); for (const z of [-4.5, -1.5, 1.5, 4.5]) k.box(0, H - 0.3, z, W, 0.3, 0.22, 'lrt');
-  for (const [x, z] of [[-2.4, -1.5], [-2.4, 4.6]]) { k.at(x, 0, z).mat('metal', '#3f6a58').lathe(0, 0, 0, [[0.2, 0], [0.2, 0.12], [0.13, 0.2], [0.09, 0.5], [0.08, 3.9], [0.12, 4.0], [0.1, 4.1], [0.24, 4.42], [0.24, 4.5]], 14); k.solid(0, 0, 0.3, 0.3, H); }
+  for (const [x, z] of [[-2.4, 1.5], [-2.4, 4.6]]) { k.at(x, 0, z).mat('metal', '#3f6a58').lathe(0, 0, 0, [[0.2, 0], [0.2, 0.12], [0.13, 0.2], [0.09, 0.5], [0.08, 3.9], [0.12, 4.0], [0.1, 4.1], [0.24, 4.42], [0.24, 4.5]], 14); k.solid(0, 0, 0.3, 0.3, H); }
   // Door wall: a pair of glazed doors between two shop windows.
   const win = (x, z, w, y, h, hd, bars) => { k.at(x, 0, z, hd).mat('window', '#fff8ea').panel(0, y, -0.05, w, h, 0); k.mat('wood', deep, 4); k.box(0, y - 0.08, -0.07, w + 0.2, 0.08, 0.14, 'f').box(0, y + h, -0.07, w + 0.2, 0.1, 0.14, 'f'); for (let i = 0; i <= bars; i++) k.box(-w / 2 + (w * i) / bars, y, -0.07, 0.07, h, 0.08, 'ftu'); k.box(0, y + h * 0.72, -0.07, w, 0.06, 0.08, 'f'); };
   win(-4, Z, 3.6, 1.0, 2.4, 0, 4); win(4, Z, 3.6, 1.0, 2.4, 0, 4); win(0, Z, 1.9, 2.55, 0.85, 0, 2); win(-0.48, Z - 0.03, 0.6, 1.1, 1.25, 0, 1); win(0.48, Z - 0.03, 0.6, 1.1, 1.25, 0, 1);

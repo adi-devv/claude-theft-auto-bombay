@@ -355,7 +355,7 @@ export function separate(list, offWall) {
       if (d > worst) worst = d;
       const ma = a.spec.mass, mb = b.spec.mass, k = (d - 0.005) / (ma + mb), x = hitO.x, z = hitO.z;
       a.pos.x += x * k * mb; a.pos.z += z * k * mb; b.pos.x -= x * k * ma; b.pos.z -= z * k * ma;
-      a.asleep = b.asleep = false;
+      a.asleep = b.asleep = false; a.still = b.still = 0; // stay awake for the next steps too, or a parked car pushed along goes through the next sleeper
       if (offWall && d > 0.03) { offWall(a); offWall(b); }
     }
     if (worst < 0.03) break;
