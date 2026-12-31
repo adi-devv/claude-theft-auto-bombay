@@ -129,7 +129,7 @@ export function createTraffic(G, nav, VS) {
       const t = types[id];
       if (t.water || id === 'police') continue;
       let w = given ? t.traffic || 0 : BASE[id] || 0;
-      if (id === 'auto') w = Math.min(w, 2.3); // autos are here, but this is taxi country: one in eight at the most
+      if (id === 'auto') w = Math.min(w, 3); // autos are here, but this is taxi country
       if (id === 'taxi') w *= 1.2;
       if (id === 'bus') w *= road.lanes < 2 ? 0 : late ? 0.3 : 1;
       if (road.kind === 'avenue') w *= id === 'auto' ? 0.6 : FAST(id) || id === 'suv' ? 1.8 : 1;
@@ -1396,7 +1396,7 @@ export function createTraffic(G, nav, VS) {
   }
 
   let afloat = 0, scared = false;
-  const EMPTY = [1, 1, 1, 0.6, 0.42, 0.28]; // share of the usual traffic by the player's stars
+  const EMPTY = [1, 1, 1, 0.55, 0.3, 0.28]; // share of the usual traffic by the player's stars
   const bodyShare = () => { const h = hourFactor(); return h < 0.6 ? 0.82 * (h / 0.6) ** 2 : Math.min(1, 0.4 + 0.7 * h); }; // the small hours have fewer real cars as well
   function capacity() {
     let mine = 0;

@@ -209,7 +209,7 @@ export function buildStory(kit) {
           const { car, drv } = c.data, d = c.dist(car);
           c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
           // Keeps ahead, but never so far that the chase is hopeless.
-          drv.cruise = Math.min(8 + c.t * 2, d > 230 ? 0.8 : d > 170 ? 3 : d > 110 ? 5 : d > 60 ? 8 : d < 14 ? 15 : 13) * (c.t > TUNE.m2.tire ? 0.8 : 1); // and he tires
+          drv.cruise = Math.min(8 + c.t * 2, d > 230 ? 0.8 : d > 170 ? 3 : d > 110 ? 5 : d > 60 ? 8 : d < 14 ? 15 : 13) * (c.t > TUNE.m2.tire ? Math.max(0.5, 0.8 - (c.t - TUNE.m2.tire) / 500) : 1); // and he tires, more and more
           c.data.press = Math.min(1, Math.max(0, c.data.press + (d < 14 ? dt / 10 : d < 30 ? dt / 32 : -dt / 80)));
           const dmg = 1 - Math.max(0, car.health - 350) / 650;
           c.bar('nerve', 'Sparrow’s nerve (wear it to 0)', 1 - Math.max(c.data.press, dmg), 'hibiscus');

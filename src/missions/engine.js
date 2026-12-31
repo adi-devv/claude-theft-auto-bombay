@@ -502,7 +502,7 @@ export function createStages(kit) {
         const P = c.player, T = G.trains, S = G.missions.trains?.stations.find((q) => q.id === o.to), mark = (p, l) => { if (k.m.label !== l) { c.unmark(k.m); k.m = c.mark(p, { radius: 1.8, label: l }); } k.m.x = p.x; k.m.z = p.z; };
         c.auto.off = false; c.auto.tr = null; if (!T || !S) return true;
         if (P.mode === 'train') {
-          const tr = P.train, at = tr.doorsOpen ? tr.at || tr.station : null; if (!k.rode) { k.rode = true; k.d0 = c.dist(S); if (o.aboard) c.banter(o.aboard); c.unmark(k.m); }
+          const tr = P.train, at = tr.doorsOpen ? tr.at || tr.station : null; if (!k.rode) { k.rode = true; k.d0 = c.dist(S); if (o.aboard) c.banter(o.aboard); c.unmark(k.m); k.m = c.mark({ x: S.start.x, z: S.start.z }, { radius: 1.8, label: S.name, route: false, beam: false }); }
           k.gone = k.gone || Math.abs(tr.speed) > 4; if (k.gone && !k.view && Math.abs(tr.speed) > 9) { k.view = true; if (o.passing) c.banter(o.passing); }
           c.auto.off = at === o.to; c.bar('way', `Next: ${S.name}`, 1 - c.dist(S) / Math.max(1, k.d0), 'sea', at === o.to ? 'HERE' : `${Math.round(c.dist(S))} m`);
           c.objectiveText(at === o.to ? `This is ${S.name}. Press E to get off` : !k.gone ? `Stay aboard. ${S.name} is the first stop` : `Get off at ${S.name}, or lean out of the door and jump (Space) if you dare`); return;

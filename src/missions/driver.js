@@ -193,10 +193,14 @@ export function installAutopilot(G, H) {
       }
     },
     *train(s) {
+      // The platform is two metres wide with a track on both sides: short steps down its middle, no sidestepping.
+      const line = () => ctx().def.stages[s].way.at(-1), tread = function* (z, done) {
+        for (let k = 0; k < 60 && !done(); k++) { const dz = z() - P.pos.z; if (Math.abs(dz) < 0.4) break; yield* H.walk(() => ({ x: line().x, z: P.pos.z + Math.max(-1.5, Math.min(1.5, z() - P.pos.z)) }), 0.3, { max: 9, done }); }
+      };
       for (let i = 0; i < 9000 && H.stage() === s; i++) {
         const a = ctx().auto; if (P.mode === 'train') { if (a.off) { H.tap('interact'); H.s(20); } else H.s(6); yield; continue; }
-        if (a.tr && a.door) { const way = ctx().def.stages[s].way.at(-1); yield* H.walk(() => ({ x: way.x, z: a.door.z }), 0.4, { max: 300, done: () => !ctx()?.auto.tr }); if (ctx()?.auto.tr) yield* H.walk(() => ctx()?.auto.door, 0.3, { max: 60, done: () => P.mode === 'train' }); H.s(3); yield; continue; }
-        const g = spot(); if (g && Math.hypot(g.x - P.pos.x, g.z - P.pos.z) > 1.4) yield* H.walk(spot, 1.2, { max: 120, done: () => H.stage() !== s || P.mode !== 'foot' }); else { H.s(6); yield; }
+        if (a.tr && a.door) { yield* tread(() => a.door.z, () => !ctx()?.auto.tr || P.mode !== 'foot'); if (ctx()?.auto.tr) yield* H.walk(() => ctx()?.auto.door, 0.3, { max: 60, done: () => P.mode === 'train' || !ctx()?.auto.tr }); H.s(3); yield; continue; }
+        const g = spot(), far = g ? Math.hypot(g.x - P.pos.x, g.z - P.pos.z) : 0; if (far > 1.2 && Math.hypot(g.x - line().x, g.z - line().z) < 0.5 && Math.abs(P.pos.x - line().x) < 1.6) { yield* tread(() => spot()?.z ?? P.pos.z, () => H.stage() !== s || P.mode !== 'foot' || !!ctx()?.auto.tr); H.s(6); yield; } else if (far > 1.4) yield* H.walk(spot, 1.2, { max: 120, done: () => H.stage() !== s || P.mode !== 'foot' }); else { H.s(6); yield; }
       }
     },
     *launch(s) {
