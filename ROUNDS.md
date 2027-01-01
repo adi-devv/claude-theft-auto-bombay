@@ -1649,3 +1649,225 @@ other six builders were stopped before reporting: PERF (waiting on an A/B drive)
 green, checking the program count of 40), HILL (about 333,000 tokens used, waiting on its own
 test run), VEHICLES (checking handling numbers against a baseline), TRAFFIC (early). Nothing
 here is checked as a whole; saved to `wip/round-9`. Remote `main` is still the round 8 build.
+
+**Resumed at 1:55 pm, 1 Jan 2027** (the user: "resume in 30 mins"): the six stopped builders
+were told to continue where they stopped.
+
+### Round 9, builder HILL (defect 4) — report, not yet checked by the orchestrator
+
+- Ground height already existed (`hillY`, 17 m, used by physics) and the roads already
+  climbed; kept at 17 m because the `hill8` cameras depend on it. The extra rise is a ridge
+  that cannot be reached.
+- Seen by it: one headland joined to Chowpatty with no islets or water gap; 94 walled plots
+  (39 blocks of flats, 55 bungalows) between the mansions; the tower has a stone wall,
+  portal and varied floors; gardens have turf, beds, hedges and paths.
+- Its checks: `hill9` 20/20; `hill8` 21/21 earlier and 5/5 after the last edit
+  (`hill8-drive-1..3` not rerun); `mansion8` one seed each of m8, m9, m10 and all five
+  alternates (some before the last edit); of `smoke` only `boot-default`.
+- Cost: **over its 450 draw-call allowance** in two views, inside the 600 budget:
+  `hill8-lanes` 454 / 1.08 M → 467 / 1.146 M; `hill8-gates` 452 / 1.07 M → 465 / 1.14 M
+  (496 with its files reverted, so part is other builders'). From Marine Drive 151 / 580 k →
+  136 / 502 k. Costliest hill street 236 / 996 k → 255 / 1.21 M.
+- Weak or unverified: start-up cost of hill code about 180–200 ms, measured on a busy
+  machine; no integrated-graphics frame time; garden shadows still hard-edged; ridge trees
+  crude up close; minimap not checked for the ridge.
+- Files: `src/world/hill.js`, `hill-town.js` (new), `hill-ridge.js` (new), `mapdata.js`
+  (`hillY` only), `harness/scenarios/hill9.json`; one line in `buildings.js`; ridge moved out
+  of `lm-hero.js`.
+- Tokens: about 339,000 (over its 300k budget; it was told to stop new work and report).
+- DETAILS (the rest of defect 10) started in the freed place. Decision: Marine Drive's
+  shape is not changed this round (the critic wants a visible curve); moving the road means
+  moving every lane, lamp, stop and mission point on it.
+
+### Round 9, builder PERF (defect 2), first pass — report, not yet checked by the orchestrator
+
+Its own verdict: hitch causes found and mostly removed; the 16.6 ms and 8 s targets are
+**not shown to be met**. The machine was at or near 100% CPU throughout (five other
+builders), so its numbers are relative only.
+
+- Where late frames come from: the steady lateness is CPU, not GPU (GPU 7–10 ms). Sim plus
+  drawing sits at the 16.7 ms edge, so one late frame forces 2–4 sim steps into the next.
+  Freezes: the first draw of a new shader (one felled lamp post cost 0.6–1.0 s, plus about
+  1.3 s in the driver). City chunks cost 13–56 ms each when built.
+- Changed: every shader is drawn once behind the loading screen (wait capped at 6 s); chunks
+  are built in slices; cheaper road, vehicle and traffic checks; a frame loop that does not
+  double-step on timer jitter (`src/core/pacing.js`, new); body meshes built in a worker.
+- One back-to-back drive pair, base → new: sim step 9.2 → 7.8 ms; world update worst 43 →
+  13 ms; frames over 50 ms 102 of 259 → 46 of 266; shader links during play 1 → 0. In the
+  chase the sim step barely changed and frames over 50 ms went 74/157 → 101/224. Load 14–27 s
+  against 14–30 s (busy machine).
+- Still failing or unverified: gaps of 180–250 ms remain (one trace shows the GPU process
+  waiting with almost no CPU; it suspects the shared GPU); on cold starts the 6 s shader
+  wait ran out with 11–13 shaders left; 1920×1080 not measured.
+- Its checks: 14/14 (`perf9` 5, `smoke` 4, `render`/`render8` 5). Default start 261 calls /
+  931 k → 265 / 957 k; rain drive 307 / 1.06 M → 295 / 1.00 M. Programs reach 40, the limit.
+- Files: `src/main.js`, `src/core/{telemetry,pacing}.js`, `src/render/index.js`,
+  `src/world/index.js`, `harness/scenarios/perf9.json`; small edits in `src/world/roadnet.js`
+  (`surface()`), `src/vehicles/{index,street}.js`, `src/ai/traffic.js`,
+  `src/player/{body,shape-worker}.js`. Telemetry gains `boot`, `frameMs.over50`,
+  `frameMs.worst`.
+
+Orchestrator's call: a sim step of 7.8 ms leaves too little of a 16.7 ms frame. A second
+performance pass (sim cost: traffic, people, physics) runs **after** the other builders
+finish, alone on the machine, starting from a quiet measurement on integrated graphics. It
+is not started now because it would have to edit files that TRAFFIC, PEOPLE and VEHICLES
+are still working in, and because measurements taken beside five builders mean little.
+
+### Round 9, builder VEHICLES (defect 6, taxi part of 10) — report, not yet checked by the orchestrator
+
+- Damage: one 75 km/h hit crumples the struck end, hangs the bumper, smashes that side's
+  lamp and cracks glass; the sedan survives four hits (health 595). `cars9-front`,
+  `-corner`, `-types`, `crash-and-burn`, `damage-look`, `hits-to-destroy` pass.
+- Low-detail car near the player: two causes, the previous frame's camera and a cap of
+  seven full-detail cars that counted cars behind the player. Now no coarse vehicle in view
+  within 30 m; a new half-detail level covers 9–32 m.
+- Taxis are always black and yellow.
+- Its checks: `cars9` 9/9, `smoke` 4/4, 15 handling tests pass (handling code untouched;
+  `sedan2` handbrake yaw read 97 → 124, which it calls noise).
+- Cost, Marine Drive: vehicle triangles 153 k → 171 k; calls 281 → 292; programs 38 → 40
+  (it added none). **Start-up grew**: the half-detail models add about 470 ms, partly offset,
+  roughly +250 ms net by its estimate on a busy machine. This breaks the brief and goes to
+  the second performance pass.
+- Weak: frontal damage barely shows from directly behind; bus creases spread over the whole
+  body; no integrated-graphics frame times. It changed its own check so near and half
+  detail both count as detailed. It notes `traffic.js` still gives buses, police cars and
+  autos random paint.
+- Files: `src/vehicles/{geo,cars,others,boats,render,index}.js`,
+  `harness/scenarios/cars9.json`; small edits in `src/camera/index.js` (`eye()`) and
+  `src/render/index.js` (`lampK`, two places).
+
+### Round 9, builder PEOPLE (defect 3, 9b/9d/9e) — report, not yet checked by the orchestrator
+
+- Faces: modelled eyes, lids and lips; readable at night; seven expressions plus a
+  waiting-for-an-answer look; mouths move while that character's line shows; thicker
+  forearms; separate fingers. Near person 8.5 k → about 9.8 k triangles.
+- No two people closer than 0.45 m at 17 sampled moments (dry and storm, one Causeway spot).
+- Pigeons read as birds standing and flying, same two draw calls. A bat hit folds the
+  victim forward at waist, knees and neck.
+- Its checks: `people9` 6/6 over several runs; 29/29 existing scenarios (`smoke`, `gait8`,
+  nearby people, arms, `scenes8`, `life8`).
+- Cost, round 8 → now, whole tree: lineup 173 → 176 calls, 527 k → 571 k; close-up at night
+  192 → 200, 615 k → 674 k; in-crowd 204 → 193, 878 k → 847 k; cutscene 306 → 305,
+  1182 k → 1117 k.
+- Programs read 40 against 37 in round 8; it traced none to itself. Nobody has owned up to
+  the extra programs: for the combined check.
+- Weak or unverified: `p/r-close-day/face.png` (the player's face) not retaken; load time
+  and build hitches not measured; walking up to someone, the detailed head may wait up to
+  4 s for the worker; teeth harsh in anger and pain; flying pigeons' legs hang.
+- Files: `src/player/{field,mood(new),shape,detail,characters,clips}.js`,
+  `src/ai/{ambient,bird(new),peds,talk}.js`, `src/combat/people.js`,
+  `harness/scenarios/people9.json`. (The edits it saw in `body.js` and `shape-worker.js`
+  are PERF's.)
+
+### Round 9, builder DETAILS (rest of defect 10) — report, not yet checked by the orchestrator
+
+- Chowpatty: 101 lettered stalls (lit at night), boats, kite and balloon sellers, benches,
+  bins, customers, trodden sand, tide line. CST: tarred yard, taxi rank, railings, hawkers,
+  two subway heads, a bus stop; the parasols and planters are gone. Colaba west: sea wall,
+  rocks, tetrapods, a mud landing with boats and nets. Streets: hawker spill, cartons,
+  poster-covered junction boxes, scooters, carts, dogs, cables, patched and stained paving;
+  a car breaks junk and scooters and stays above 40 km/h (`details9-car-clutter`).
+- Its checks: `details9` 18/18; `smoke` 4/4; `arms-hidden`, `tr-cst-walk`, `beacon-day`,
+  `street-smash`, `boat-gateway` and the Chowpatty/CST landmark shots pass; the critic's
+  three cited shots retaken.
+- Cost: clutter 5–6 draw calls and about 6 k triangles per street view (plus 6–12 k of
+  scooters from the existing pool); about 18 ms of start-up layout; programs still 40.
+  Whole views: Chowpatty 268 → 245 calls, 914 k → 870 k; CST 158 → 195, 673 k → 751 k
+  (about 16 parked taxis); Causeway 173 → 199, 784 k → 829 k.
+- Weak or unverified: no frame times (sand and footpath shaders do more per pixel); DN Road
+  still sparser than the Causeway; no wall posters or crows; beached boats and subway heads
+  are solid; it did not drive into a beach stall; the rest of `guide` and `transit` not run.
+- Files: `src/world/clutter.js` (new), `props.js`, `dress.js`, `ground.js`, `shore.js`,
+  `harness/scenarios/details9.json`; edits in `materials.js` (footpath and sand shading) and
+  `signs.js` (eight boards, atlas now 14 rows).
+- HILL's final token figure as notified: 343,517.
+
+### MISSIONS builder report (round 9)
+
+- Final state of all 18 `driven-*` and 11 mansion routes: pass, but never in one unbroken clean run. `driven-m2-seed2026` went pass, fail, pass (script's fixed run length ran out in heavy traffic with the mission still live). Last full pass 63/65; `driven-m3` and `m6-library` failed twice on scripted-player route faults, fixed; 24/24 since on m3, m5, m6, m7, mansion, m6-library.
+- Not re-run after the last `driver.js` edit: smoke 4/4, missions9 5/5, scenes8 9/9, trains 2/2.
+- By eye: mission rooms lit and furnished, seated glide pose, death camera outside vehicles, ten cutscene openings with clear faces; m9 rooms about 190 camera positions, none blocked.
+- Game changes: m3 quarry waits and losing him takes 30 s (was 15); m2 swapping cars in the chase is not a crime; m4 wanted capped at 2 stars; trains wait for a nearby player and a porter pulls the player off the track on the mission platform.
+- Weak: jams still vary timings; `driven-m1-seed7` passes without an m1 change; **41 shader programs in rooms (limit 40)**; platform at 1.44 M triangles (limit 1.5 M).
+- Cost: lobby 16 calls / 44.5k → 16 / 51.6k triangles; no "before" for study 16/45.4k, hall 16/43k, glide ≤169/578k, death ≤222/881k.
+- Files: `src/missions/{engine,story,story3,story3-kit,driver,driver3,scenes}.js`, `src/camera/index.js`, `src/world/rooms-private.js`, `src/ai/trains.js`, `src/player/clips.js` (clip `glide`), `harness/scenarios/missions9.json`. Over the 300k token budget (about 480k across segments, approximate).
+- TRAFFIC builder was cut off by a network error at "three of four pass"; restarted to finish and report.
+
+### Player requests taken mid-round 9 (1 Jan 2027)
+
+- First-person view on foot and in every vehicle; mouse look not smooth anywhere and buggy when seated on Marine Drive → builder VIEW (camera, input, seat code, `view9`).
+- Autorickshaw engine sound was better in earlier rounds; wheel effects look fake → builder FX (vehicle audio, particles, `fx9`). These stay whatever a critic says.
+- Street dialogue: people react to events and chat among themselves, original lines in Bombay street register → builder CHATTER (`src/ai/talk.js`, new barks/lines modules, `chatter9`). Decision: delivered as captions with moving mouths and the existing voice-like sound, since no recorded voices are allowed; stays whatever a critic says.
+- Severe monsoon thunderstorm, waterlogging in low spots, potholes → builder WEATHER (`weather9`). Decision: the map is only South Bombay, so potholes go on the poorer back streets (behind Crawford Market, CST side streets, dock and Colaba back lanes) and never on the showpiece roads. Stays whatever a critic says.
+- Pulled-out driver must be the same person seen in the seat; better pull-out animation → builder JACK (`jack9`). Stays whatever a critic says.
+- Six builders running at once from here (TRAFFIC, VIEW, FX, CHATTER, WEATHER, JACK): the cap.
+- Dialogue must be heard → added to CHATTER. Decision: spoken through the browser's built-in speech with local voices only (no recorded voice files are allowed and no text may leave the machine), with a synthesised babble fallback where no local voice exists; intelligibility cannot be checked by the harness.
+- Queued for a free slot (cap 6): parked scooters scattered and mixed with carts, cycles and e-rickshaws instead of rows of six, cyclists on Marine Drive (DETAILS builder); smooth UI animations and transitions everywhere (new builder, after VIEW and CHATTER since all three edit the pause menu).
+
+### TRAFFIC builder report (round 9)
+
+- Cause of one-sided traffic: spawning judged each road by its total, so a queue at one light stopped the other stretches refilling; long reds left ~300 m holes; cars joined only out of sight, starving the visible direction. Now judged per stretch and direction.
+- Passes on final code: the four cited `traffic8` scenarios plus morning-1-1947 and evening-2-1947, `soak-marine-drive`, `chase7-3`. On earlier tuning only: other `chase7` (17), `life8-chase` 4/4. Other `traffic8`: node simulation only, not the browser.
+- **Fails: `traffic9` 7/12.** marine-1947 (NCPA promenade carriageway sometimes empty, median 3–4), marine-2026 (one carriageway down to 1 car at VN and north), lines-evening-7 and -2026 (MG Road 2.25 and 2.07 against a 2:1 limit), lines-evening-2026 and lines-night-2026 (shader error). The builder loosened two limits in its own `traffic9` after first results (median 6→5; NCPA minimum 1). Marine Drive flow within 1.6:1 on 3 seeds. Nariman Point noon borderline (2.2).
+- **Smoke 2/4** (`boot-default` fps and shader error, `input-path`), passed on its earlier tuning; shared files were being edited by other builders during the run, cause unconfirmed. To rerun when quiet.
+- Cost, round 8 → now (includes other builders' work): evening-1 228/912k → 289/1,113k; noon-2 192/657k → 226/798k; night-1 210/718k → 219/726k; night-2 207/581k → 220/647k. Peak 368 calls. Vehicle cap still 70. Traffic per step on evening-1 2.41 → 1.39 ms (load varied).
+- Files: `src/ai/traffic.js`, `src/ai/nav.js`, `harness/scenarios/traffic9.json`. It found an uncommitted `lookCorridor` edit in `traffic.js` that is not its own: to trace in the combined check.
+- Started from the queue: scooter scatter, carts, e-rickshaws and Marine Drive cyclists (DETAILS builder, second task).
+
+### JACK builder report (round 9, pull-out)
+
+- Cause of the changing person: the cheap seated figure, the close-up driver and the ejected person each had a separate look. All three now come from the vehicle id (`src/player/occupant.js`).
+- Seen working: look records equal seated and on the road for sedan, taxi, auto, bike, bus, police, supercar and a simulated abandonment. Pull-out: handle, grab, haul, stumble, fall, get up; 1.5 s then 0.6 s to sit; bike shove 0.9 s; works from 4 m/s; largest body step 8.5 cm a frame.
+- Checks: `jack9` 10/11 (supercar door handle missed by 18 cm against a 17 cm limit the builder had already raised from 16). `cars9`, `people9`, `smoke` pass. `drive`: 9 failures under GPU contention, 8 passed on retry; **`fleet-perf` still fails (2.5 ms against 1.5)**, cause not separated from machine load. `busted` timed out, passed on retry.
+- Weak or unverified: bus driver passes through the cab side (no door modelled); distant bus passengers do not match; passengers vanish when traffic drivers flee; not tested: live police dismount, boats, mission suites, the driver escaping a slow player.
+- **Incident:** the builder left a syntax error in `src/player/index.js` in the shared tree from 23:09 to 23:18 on 1 Jan, so other builders' runs in that window may have failed falsely (this is the likely source of the "shader error"/boot failures TRAFFIC saw is NOT established; TRAFFIC's were earlier, from 22:04).
+- Hook it wants: `vehicle: v` passed in `traffic.js` `bail()`; it matches by position for now.
+- The shared brief file had gone from the scratchpad (cleared), so this builder and the other late ones worked from ARCHITECTURE.md and ROUNDS.md.
+- Files: `src/player/{occupant,haul}.js` (new), `src/player/{index,clips,characters,standins}.js`, `jack9.json`; outside edits in `src/ai/peds.js`, `src/ai/police.js`, `src/vehicles/render.js` (shirt/skin tint), `src/vehicles/others.js`. 361,434 tokens (target was 200k).
+
+### CHATTER builder report (round 9, street dialogue and speech)
+
+- 925 original lines, 36 triggers (smallest pool 8), 96 two-to-four-turn exchanges. CPU 0.01–0.04 ms a step; caption drawing unmeasured. Two-minute stand on a busy street: about 15 lines, no repeats.
+- Tests: `smoke`, `social`, `people9`, `scenes8` 25/25; `chatter9` 8/9, then the failing on-foot test fixed and passing alone (no full rerun). Some trigger tests retry up to four times.
+- Speech: local voices Heera and Ravi found on this machine; with the CPU at 100% voices took 1–12 s to start, so most lines fell back to the synthesised babble and only one real spoken line completed. **Spoken dialogue is unproven: nobody has heard it, and it needs a retest on an idle machine.**
+- Never seen firing: `theftseen`, `thunder`, `hurt`, `copshoot`. Interaction sounds wired but unchecked.
+- Hooks outside its files: `ai/peds.js`, `ai/manners.js`, `audio/index.js`, `ui/{hud,scene,index,menus,style}.js`, `missions/scenes.js` (waits for speech). Own files: `src/ai/{barks,lines,talk}.js`, `src/audio/voice.js`, `chatter9.json`. It left screenshots in `captures/tmp-chatter9` (to delete before the scored capture).
+- Started from the queue: smooth UI transitions (builder UI-MOTION, `ui9`).
+
+### WEATHER builder report (round 9, storm, waterlogging, potholes)
+
+- `weather9` 10/10, then lamp and reflection edits after which only 6 of its scenarios were rerun (not flood, surf, wade or potholes). Other suites 71/89, all 18 failures passing on rerun: 15 from another builder's half-saved player file, 2 load timeouts, 1 its own daytime-lamp bug (fixed).
+- Flood spots (8): Churchgate subway, CST subway, Lokmanya Tilak Marg, Ballard Pier Road, Kamani Marg, Colaba Market Road, Hazarimal Somani Marg, Maharshi Karve Road; 0.36–0.50 m, full in about 90 s, dry by 270 s.
+- Potholes: Lokmanya Tilak, Hazarimal Somani, Walchand Hirachand, Ballard Pier, Kamani, Wodehouse, Colaba Market, Arthur Bunder.
+- Cost: GPU median rain 2.95 ms / storm 2.55 ms (noisy, busy machine); programs 39–40; at most 3 flood draws; road and particle shaders reused.
+- Looks fake by its own account: night rain thin with the skyline showing through; surf like smoke puffs; wet potholes are pale patches; floodwater domes slightly.
+- Unverified: sound (never heard), start-up cost, water inside low cars. Traffic does not route around floods (`G.world.floodDepth(x,z)` and `floodSpots` are there for it).
+- Files: new `src/world/{flood,potholes}.js`, `weather9.json`; edits in `src/core/{params,state,telemetry}`, `src/render/{sky,index,shared,effects}`, `src/world/{materials,ground,index}`, `src/vehicles/{physics,index}`, `src/player/index`, `src/ai/peds`, `src/audio/index`, `ARCHITECTURE.md`. About 480k tokens across segments (approximate; budget was 300k).
+
+### DETAILS builder, second task (round 9, scooter scatter and cyclists)
+
+- Largest two-wheeler group anywhere is 3 (drivable parked ones included); 331 placed against 536 from the old kerb code alone. Gaps filled with parked bicycles, handcarts, motorbikes and green e-rickshaws; scooters remodelled.
+- 8 cyclists on Marine Drive at 7 am and 6 pm, both ways, legs pedalling, none in storms; a car knocks the rider off; a car at 60 km/h breaks a parked cycle and carries on.
+- Tests: smoke 4/4; every `details9` scenario has passed but not in one run (only 7 rerun after the last scooter reshape).
+- Clutter cost before → after (kinds drawn + shadow-casting kinds; triangles): CST 11+5 → 14+2, 25.9k → 24.2k; Causeway 10+5 → 11+2, 23.8k → 20.0k; Marine Drive 4+4 → 3+1, 3.8k → 2.3k. Cyclists: 2 draw calls, 0.06–0.07 ms a frame.
+- Weak or unverified: bullets pass through cyclists; AI cars ignore them; stopping for the player, steering round people and the lean in bends untested; bins, bollards and sign plates lost their shadows; street layout took 13–25 ms (was 10–11) on a busy machine; no screenshot of Crawford Market's carts.
+- Files: `src/ai/cyclists.js` (new), `src/ai/{index,crowd}.js`, `src/world/{clutter,dress,props}.js`, `src/vehicles/street.js` (one line), `details9.json`. About 320k tokens for this task (budget 150k).
+
+### FX builder report (round 9, autorickshaw sound and wheel effects)
+
+- Auto engine: rounds 1–5 had the good one; round 6 replaced it. Restored; idle/mid/high pulse 35.6/61.3/84.8 Hz as in round 5 (round 8: 9.9/7.9/12.7), spectral centroid 427/842/1127 Hz (round 5: 414/826/1113; round 8: about 2,900). Other vehicles unchanged. Measured, not heard.
+- Wheel effects seen in screenshots: nothing in clean dry driving; smoke and marks from slipping wheels, traffic included (forced slide); rain spray and wet tracks; sand dust. Weak: smoke looks beaded from above; sand grit faint; wheelspin smoke is cosmetic because the physics never spins wheels.
+- Cost: handbrake view 138 → 138 calls, 397,820 → 398,040 triangles, 40 programs (at the limit); nine cars sliding 0.10 ms CPU.
+- Suites: `fx9` 8/8, `cars9` 9/9, `cars` 18/18 on rerun. `drive` 37/39 with both failures passing on rerun, but `handling-auto`'s roll-over failure is unexplained. `smoke` 3/4 on rerun (under 20 fps, machine overloaded). `sound` 7/8: **`sound-events` still fails (player not in car)**; passes on HEAD plus this builder's audio, so the cause is elsewhere in the live tree, untraced.
+- It loosened `sound-engines`: only the scooter must now be thinnest at idle (the old rule contradicted the player's request).
+- Files: `src/audio/{engines,vehicle}.js`, `src/vehicles/{wheelfx,render,index}.js`, `src/render/{effects,index}.js`, `harness/lib/fx9-engine.js`, `harness/scenarios/{fx9,sound}.json`.
+
+### UI-MOTION builder report (round 9, smooth UI transitions)
+
+- Was abrupt, now eased (sampled or seen): pause menu open, close and page change; map open and wheel zoom; shop; notices, objectives, captions, weapon switch, cash, wanted lamps, job card and ticket, respawn fade (also when cut short); radio rows (stills only).
+- Two Escapes 75 ms apart end unpaused (it narrowed the 200 ms repeat guard in `menus.js`); twenty quick presses leave nothing half-faded.
+- HUD cost per frame on the GTX: idle 0.225 → 0.10–0.12 ms; driving 0.228 → 0.215–0.27 ms (level); idle layout reads 4 → 0.03. Idle writes are only the clock and street captions.
+- Tests: `ui9`, `smoke`, `mapui8`, `guide`, `scenes8`, `view9` pass; after a last one-line ammo fix only `ui9-more` was rerun.
+- Weak: `view9-escape` fails when it runs first in a cold browser (first frame stalls about 0.5 s and the Escape tap is lost; looks like `core/input.js` not holding short taps); the first fade in a fresh browser stalls about 0.4 s once and the first map opening about 0.35 s; `?manual=1` switches transitions off, so the manual suites do not exercise them.
+- Not checked in motion: minimap icon and route fades, map drag, hints, cutscene bars, interiors, low-health pulse, reduced motion, title hand-over, integrated graphics. Not changed: loading screen, first/third-person switch, train boarding.
+- Files: new `src/ui/motion.js`; edited `src/ui/{hud,index,map,menus,pointer,scene,style,talk,hints}.js`; `harness/scenarios/ui9.json`.

@@ -20,8 +20,33 @@ function kit(ctx) {
 }
 const stopAll = (all) => all.forEach((x) => { try { x.stop(); } catch { /* already stopped */ } });
 
+// The autorickshaw's engine as it was in rounds 1 to 5, when the player liked it: a sawtooth and a square
+// an octave apart, driven hard, chopped by a sawtooth at the firing rate so that every firing is a
+// separate pop, under one low-pass that opens with the revs. Built only for a voice that needs it.
+function putter(ctx, syn, { gain, filt, osc, loop, set }, to) {
+  const a = osc('sawtooth', 120), b = osc('square', 60), lfo = osc('sawtooth', 30), n = loop(syn.brown), ga = gain(0.34), gb = gain(0.2), nf = filt('bandpass', 260, 0.6), ng = gain(), mixG = gain(1), sh = ctx.createWaveShaper(), trem = gain(1), depth = gain(), lp = filt('lowpass', 900, 0.9);
+  sh.curve = syn.curve;
+  a.connect(ga).connect(mixG); b.connect(gb).connect(mixG); n.connect(nf).connect(ng).connect(mixG); lfo.connect(depth).connect(trem.gain);
+  mixG.connect(sh).connect(trem).connect(lp);
+  const all = [a, b, lfo, n]; all.forEach((x) => x.start());
+  let on = false;
+  return {
+    all,
+    plug(v) { if (v === on) return; on = v; if (v) lp.connect(to); else lp.disconnect(); }, // unplugged, it is not computed
+    // q: { idle, max (firing Hz), sub, thump (how separate the pops are), cut, noise, gain }. Returns the level.
+    update(q, rpm, load, far, dop) {
+      const f = (q.idle + (q.max - q.idle) * rpm) * dop, d = q.thump * (1 - rpm * 0.6);
+      set(a.frequency, f * 2); set(b.frequency, f * 2 * q.sub * 1.006); set(lfo.frequency, f, 0.04);
+      set(depth.gain, -d * 0.5); set(trem.gain, 1 - d * 0.5);
+      set(lp.frequency, (q.cut * (0.7 + rpm * 1.7) + load * q.cut * 0.9) * (1 - far * 0.75));
+      set(ng.gain, q.noise * (1 + load * 2 + rpm)); set(nf.frequency, 180 + rpm * 700);
+      return q.gain * (0.34 + 0.3 * rpm + 0.36 * load);
+    },
+  };
+}
+
 export function createVehicleVoice(syn, out) {
-  const { ctx, rnd } = syn, { gain, filt, osc, loop, set, jump } = kit(ctx);
+  const { ctx, rnd } = syn, K = kit(ctx), { gain, filt, osc, loop, set, jump } = K;
   const waves = (syn.waves ||= {});
   const pan = ctx.createStereoPanner(), master = gain(), dull = filt('lowpass', 9000, 0.5), miss = gain(1), hp = filt('highpass', 40, 0.7);
   const white = loop(syn.white), brown = loop(syn.brown, 0.6);
@@ -50,7 +75,7 @@ export function createVehicleVoice(syn, out) {
   const all = [e, w, so, bo, white, brown, ...hs, s1];
   all.forEach((x) => (x === white || x === brown ? x.start(0, rnd.next() * 1.5) : x.start()));
 
-  let cur = null, prof = null, horn = null, load = 0, gear = 1, coughing = false, pom = 0, pomI = 0, honking = false, hornEnd = 0;
+  let putt = null, cur = null, prof = null, horn = null, load = 0, gear = 1, coughing = false, pom = 0, pomI = 0, honking = false, hornEnd = 0;
 
   // A string of pops down the exhaust: `n` of them over `sec` seconds.
   function pops(n, sec, g) {
@@ -79,6 +104,10 @@ export function createVehicleVoice(syn, out) {
     setType(id, spec) {
       const v = voiceFor(id, spec);
       if (v === cur) return;
+      // The two kinds of engine take turns: whichever is not wanted is unplugged and costs nothing.
+      const was = !!prof?.putter, is = !!v.engine.putter;
+      if (is && !putt) { putt = putter(ctx, syn, K, miss); all.push(...putt.all); }
+      if (is !== was) { putt?.plug(is); if (is) { e.disconnect(drive); e.disconnect(beat); } else { e.connect(drive); e.connect(beat); } }
       cur = v; prof = v.engine; horn = v.horn; load = 0; gear = 1; honking = false;
       e.setPeriodicWave(engineWave(ctx, waves, prof));
       jump(hp.frequency, prof.hp); jump(e.frequency, prof.f[0] / prof.amps.length); jump(miss.gain, 1); jump(pg.gain, 0); jump(vg.gain, 0);
@@ -99,13 +128,14 @@ export function createVehicleVoice(syn, out) {
       set(drive.gain, mix(p.drive[0], p.drive[1], clamp(L * 0.75 + r * 0.25)));
       set(body.frequency, mix(p.cut[0], p.cut[1], r) * (0.62 + 0.55 * L), 0.05);
       set(dull.frequency, Math.min(400 + 11000 * bright * bright, ctx.sampleRate * 0.48));
-      set(ng.gain, p.hiss[2] * (0.5 + 0.5 * r + 0.8 * L) * (1 + dmg));
+      set(ng.gain, p.putter ? 0 : p.hiss[2] * (0.5 + 0.5 * r + 0.8 * L) * (1 + dmg));
       set(ckG.gain, p.clack[2] * (1 - r * 0.35) * (0.8 + 0.5 * L) + dmg * dmg * 0.9);
       if (fire > 0) { set(w.frequency, (650 + 2300 * fire * fire) * dop, 0.1); set(wg.gain, (0.05 + 0.1 * fire) * up1); }
       else if (back && s.speed > 0.4 && !p.wash) { set(w.frequency, (240 + s.speed * 95) * dop); set(wg.gain, 0.11 * up1); }
       else if (p.whine) { const k = p.whine[4]; set(w.frequency, mix(p.whine[1], p.whine[2], r * (1 - k * 0.5) + L * k * 0.5) * dop, 0.05 + k * 0.3); set(wg.gain, p.whine[3] * up1 * 0.6 * (1 - k + k * L) * (0.3 + r), 0.05 + k * 0.25); }
       else set(wg.gain, 0);
-      set(master.gain, Math.max(on, fire > 0 ? 0.4 : 0) * p.gain * mix(p.idle, 1, r) * (1 - 0.5 * (1 - L) * Math.min(1, r * 2.5)) * G);
+      const level = p.putter ? putt.update(p.putter, clamp(s.rpm), L, s.far, dop) : p.gain * mix(p.idle, 1, r) * (1 - 0.5 * (1 - L) * Math.min(1, r * 2.5));
+      set(master.gain, Math.max(on, fire > 0 ? 0.4 : 0) * level * G);
       set(pan.pan, s.pan);
       // Throttle shut at speed: the overrun crackles and the turbo sighs. An upshift under power barks.
       if (on > 0.5) {

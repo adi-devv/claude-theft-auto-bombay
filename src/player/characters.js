@@ -44,6 +44,7 @@ const UPPER = dV(B.armL, B.foreL), FORE = dV(B.foreL, B.handL), L1 = UPPER.lengt
 const mir = (v) => new THREE.Vector3(-v.x, v.y, v.z), UPPER_ = { [B.armL]: UPPER, [B.armR]: mir(UPPER) }, FORE_ = { [B.armL]: FORE, [B.armR]: mir(FORE) }, ARM_R = [B.armR, B.foreR, B.handR], ARM_L = [B.armL, B.foreL, B.handL];
 const TURN_R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), PALM_L = new THREE.Vector3(0.013, -0.075, -0.004), hG = new THREE.Vector3(), hT = new THREE.Vector3(), hQ = new THREE.Quaternion(), hR = new THREE.Quaternion(), hM = new THREE.Matrix4(), qd = new THREE.Quaternion();
 
+const POLE_R = [0.9, -1, 0.5], POLE_L = [-0.9, -1, 0.5];
 export function createCharacters(G) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, blending: THREE.CustomBlending }); // blended so a person in the camera's way fades smoothly; opaque at alpha 1
   material.defines = { ...material.defines, SB_SKIN: '( cSlot < 0.5 ? 0.1 : 0.0 )' }; // how far light bleeds red into skin (render/shared.js)
@@ -137,7 +138,7 @@ export function createCharacters(G) {
       this.curl = Float32Array.from(REST); this.eyeT = r.next() * 4; this.fade = 0; this.grab = 0; this.carry = null; this.remap = null; this.gripped = false; this.lastHold = null; this.holdAt = Float32Array.from([...HOLDS.carry.at, 0, 0]);
       this.from = new Float32Array(POSE_LEN); this.cur = new Float32Array(POSE_LEN); this.tgt = new Float32Array(POSE_LEN);
       const h = o.build?.height ?? (this.female ? r.range(0.9, 0.97) : r.range(0.95, 1.05)), w = o.build?.width ?? r.range(0.97, 1.05) * (o.gait === undefined ? 1 : (BUILD[o.gait] || BUILD[0]).w);
-      this.mark = null; this.flex = 0; this.flexK = 1; this.jolt = 0; this.joltD = 1; this.bars = null; this.scale = h; this.root.scale.set(h * w, h, h * w);
+      this.mark = null; this.flex = 0; this.flexK = 1; this.jolt = 0; this.joltD = 1; this.bars = null; this.clutch = null; this.keepLid = false; this.scale = h; this.root.scale.set(h * w, h, h * w);
       { const s = this.seedInfo, q = (k) => (s.o * k) % 1, me = o.role === 'player'; s.arm = 0.85 + q(7) * 0.3; if (/^sari/.test(this.outfit)) s.short = 0.86; s.step = me ? 1 : 0.95 + q(11) * 0.1; s.asym = (q(17) - 0.5) * 0.16; s.post = me ? 0 : (q(23) - 0.5) * 0.05; } // everybody walks a little differently (clips.js gait)
       this.feet = new Footing(); this.act = null; this.actT = 0; this.actD = 1; this.nextAct = 4 + ((this.seedInfo.o * 13) % 1) * 14; this.over = new Float32Array(POSE_LEN); this.place = null;
       this.gaze = { x: 0, y: 0, z: 0, want: 0, w: 0, yaw: 0, pitch: 0 }; this.sway = { v: 0, h: NaN, f: 0, s: 0 };
@@ -265,12 +266,13 @@ export function createCharacters(G) {
       bones[B.fingR].rotation.z = -cu[0]; bones[B.tipR].rotation.z = -cu[1]; bones[B.fingL].rotation.z = cu[2]; const trig = HOLD_OF[this.clip] || this.carry === 'long' && CARRY[this.clip] ? (this.clip.startsWith('fire') && this.t < 0.12 ? 1 : 0.55) : -1; // the first finger lies along the guard and closes on the trigger
       bones[B.indR].rotation.z = trig < 0 ? -cu[0] : -0.62 * trig - 0.1; bones[B.indTipR].rotation.z = trig < 0 ? -cu[1] : -1.1 * trig; bones[B.tipL].rotation.z = cu[3];
       // `carry: 'long'` keeps a long gun across the body in both hands while standing and moving.
-      if ((this.clip === 'sitBike') !== !!this.lid?.visible) this.helmet(this.clip === 'sitBike');
+      { const on = this.clip === 'sitBike' || this.keepLid; if (on !== !!this.lid?.visible) this.helmet(on); }
       const hold = HOLD_OF[this.clip] || ((this.clip === 'cover' || this.clip === 'coverHigh') && this.rig.grips.right.children.some((q) => q.visible) ? (this.clip === 'coverHigh' ? (this.carry === 'long' ? 'carry' : 'ready') : this.carry === 'long' ? 'coverLong' : 'cover') : this.carry === 'long' && CARRY[this.clip] ? 'carry' : null); this.grab += ((hold ? 1 : 0) - this.grab) * Math.min(1, dt * (hold ? 13 : 9) + (dt === 0 ? 1 : 0));
       if (hold) this.lastHold = hold;
       if (this.lastHold && this.grab > 0.02) this.holdGun(HOLDS[this.lastHold], dt);
       if (this.bars && this.clip === 'sitBike') this.holdBars(Math.min(1, this.fadeT / this.fadeD));
       if (this.mark && this.clip === 'punch') this.landFist();
+      if (this.clutch) this.takeHold();
       if (this.clip === 'arrest') this.handsOnHead(Math.min(1, this.fadeT / this.fadeD));
       // Eyes: a blink every few seconds, slow glances, shut when dead.
       this.eyeT += dt; const cyc = 2.4 + (this.seedInfo.o % 1) * 2.6, bl = this.eyeT % cyc, e = aux(this);
@@ -301,6 +303,15 @@ export function createCharacters(G) {
         hR.setFromRotationMatrix(s > 0 ? hM.makeBasis(N.negate(), F.negate(), v3.negate()) : hM.makeBasis(N, F.negate(), v3)).premultiply(root.quaternion);
         hT.set(s * x, y, z).applyQuaternion(root.quaternion).add(root.position).add(v4.set(s * -0.03, -0.088, -0.004).multiplyScalar(-k).applyQuaternion(hR));
         this.reach(s > 0 ? ARM_R : ARM_L, hT, hR, [s * 0.9, -1, 0.5], w);
+      }
+    }
+    // Hands on something in the world: `clutch` is { R, L: where the palms go, wR, wL: how firmly } (player/haul.js).
+    takeHold() {
+      const H = this.clutch, b = this.rig.bones; this.root.updateMatrixWorld(true);
+      for (const s of [1, -1]) {
+        const w = s > 0 ? H.wR : H.wL; if (!(w > 0.01)) continue;
+        b[s > 0 ? B.handR : B.handL].getWorldQuaternion(hR); hT.copy(s > 0 ? H.R : H.L).add(v1.set(0, 0.085, 0).multiplyScalar(this.scale).applyQuaternion(hR));
+        this.reach(s > 0 ? ARM_R : ARM_L, hT, hR, s > 0 ? POLE_R : POLE_L, w);
       }
     }
     // The knees take a landing; k by how hard it was.
@@ -371,7 +382,7 @@ export function createCharacters(G) {
     }
   }
 
-  function create({ seed, role = 'civilian', build = null, palette = null, outfit = null } = {}) {
+  function create({ seed, role = 'civilian', build = null, palette = null, outfit = null, helmet = false } = {}) {
     const r = makeStream((((seed ?? auto++ * 7919) >>> 0) ^ Math.imul(G.rng.seed + 1, 2654435761)) >>> 0);
     for (let i = 0; i < 3; i++) r.next();
     let name = outfit || lookFor(role, r), gait = role === 'civilian' || role === 'vendor' ? (name === 'shirtOld' ? 3 : r.pick([0, 0, 1, 1, 1, 2, 3])) : role === 'player' ? undefined : 0;
@@ -390,7 +401,7 @@ export function createCharacters(G) {
     rig.mesh.geometry = role === 'player' ? rig.full : rig.mid;
     rig.mesh.visible = true; rig.mesh.position.set(0, 0, 0); rig.mesh.quaternion.identity(); rig.mesh.name = `person-${name}`;
     stats.live++; stats.created++;
-    const ch = new Character(rig, { build, still: role === 'player', gait, near: role === 'player' }, r);
+    const ch = new Character(rig, { build, still: role === 'player', gait, near: role === 'player' }, r); ch.keepLid = helmet;
     G.scene.add(ch.root); people.add(ch); aux(ch)[12] = aux(ch)[8] = 0; aux(ch)[15] = 1; features(ch, name, role === 'player', r);
     return ch;
   }

@@ -72,7 +72,7 @@ function farFigure(q) {
   return g;
 }
 
-export const POSE = { stand: 0, sit: 1, aim: 2, cower: 3, handsUp: 4, talk: 5 };
+export const POSE = { stand: 0, sit: 1, aim: 2, cower: 3, handsUp: 4, talk: 5, cycle: 7 }; // 6 is sit, cross-legged
 
 export class Crowd {
   constructor(G, cap) {
@@ -98,16 +98,18 @@ void limb(inout vec3 p, inout vec3 n) {
     if (g == 3.0 || g == 4.0) p.z -= 0.0;
     up = 0.05 * amt + amp * 0.85 * sty.x * st; lo = 0.06 + amp * (0.12 + (1.05 + 0.4 * jog) * pow(max(0.0, cos(ph) * sgn), 1.5));
     if (pose == 1.0) { up = 1.45; lo = 1.4; } else if (pose == 6.0) { up = 1.35 + 0.1 * sgn; lo = 2.35; } else if (pose == 3.0) { up = 1.9; lo = 2.2; }
+    else if (pose == 7.0) { float a = ph + (l == 1.0 ? 0.0 : 3.14159), fw = 0.22 + 0.165 * sin(a), dn = 0.585 - 0.165 * cos(a), D = fw * fw + dn * dn; up = atan(fw, dn) + acos(clamp((D - 0.0085) / (0.84 * sqrt(D)), -1.0, 1.0)); lo = 3.14159 - acos(clamp((0.3613 - D) / 0.3612, -1.0, 1.0)); } // the foot follows its pedal (cyclists.js)
     turn(p, n, 0.5, -0.004, -lo * aBend.y); turn(p, n, 0.92, 0.0, up * aBend.x);
     if (pose == 6.0) p.x += 0.16 * -sgn * aBend.y + 0.12 * sgn * aBend.x;
   } else if (l > 2.5) {
     up = 0.02 + sty.w - 0.12 * jog + amp * 0.52 * sty.y * st; lo = 0.1 + sty.z + amp * 0.15 + 1.05 * jog + 0.14 * amp * st;
-    if (sit) { up = 0.42; lo = 0.85; } if (pose == 2.0) { up = 1.45; lo = 0.15; } if (pose == 3.0) { up = 2.3; lo = 1.8; } if (pose == 4.0) { up = 2.75; lo = 0.55; } if (pose == 5.0 && l == 3.0) { up = 0.5 + 0.2 * st; lo = 1.3 + 0.3 * st; }
+    if (sit) { up = 0.42; lo = 0.85; } if (pose == 2.0) { up = 1.45; lo = 0.15; } if (pose == 3.0) { up = 2.3; lo = 1.8; } if (pose == 4.0) { up = 2.75; lo = 0.55; } if (pose == 7.0) { up = 1.12; lo = 0.16; } if (pose == 5.0 && l == 3.0) { up = 0.5 + 0.2 * st; lo = 1.3 + 0.3 * st; }
     if (pose == 0.0) p.x -= sign(p.x) * max(0.0, 1.425 - p.y) * aBend.x * (woman || kurta || gt == 2.0 ? 0.05 : 0.1); // hanging arms come in to the hips
     turn(p, n, 1.14, 0.015, lo * aBend.y); turn(p, n, 1.425, 0.01, up * aBend.x);
   }
   if (pose == 0.0) { float upb = max(0.0, p.y - 1.0); p.z -= upb * sty.w * 1.1; p.x += upb * 0.03 * amt * cos(ph) * (gt == 2.0 ? 2.0 : 1.0); }
   if (sit) p.y -= 0.08;
+  if (pose == 7.0 && (l < 0.5 || l > 2.5)) turn(p, n, 0.92, 0.0, -0.2 * smoothstep(0.86, 1.1, p.y + 2.0 * step(2.5, l)));
   if (pose == 3.0) { float b = 1.0 - aBend.x * step(l, 2.5) * step(0.5, l); p.y -= 0.42; p.z -= max(0.0, p.y - 0.5) * 0.55 * b; }
 }`)
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -147,10 +149,10 @@ vColor.rgb = aTint > 4.5 ? instanceColor.rgb * 0.8 : aTint > 3.5 ? aCol4 : aTint
     return t;
   }
   begin() { this.near.begin(); for (const t of this.tiers) t.set.begin(); const c = this.G.camera; this.zoom = Math.tan((c?.fov || 55) * 0.00873) * 1.92; const m = c?.matrixWorld.elements; this.fx = m ? -m[8] : 0; this.fz = m ? -m[10] : 0; this.wide = c ? 1.25 * Math.hypot(1, this.zoom / 1.92, this.zoom / 1.92 * (c.aspect || 1.78)) : 0; }
-  add(x, y, z, heading, scale, look, phase, amp, pose, lie = 0, own = false) { // `own`: the caller gives this one a full character itself (peds.js)
+  add(x, y, z, heading, scale, look, phase, amp, pose, lie = 0, own = false, roll = 0) { // `own`: the caller gives this one a full character itself (peds.js)
     if (!own && this.near.take(x, y, z, heading, scale, look, pose)) return;
     const c0 = this.G.camera?.position; if (c0 && this.fx * this.fx + this.fz * this.fz > 0.5) { const dx = x - c0.x, dz = z - c0.z; if ((dx * this.fx + dz * this.fz + 3) * this.wide < Math.hypot(dx, dz) * Math.hypot(this.fx, this.fz)) return; } // outside the picture (they cast no shadow)
-    const who = traitsOf(look), gait = look.uniform ? 0 : who.gait, bd = BUILD[gait], wd = scale * bd.w, e = this.G.camera?.position, d = e ? Math.hypot(x - e.x, y - e.y, z - e.z) * this.zoom : 0, q = this.tiers[d < 28 ? 0 : d < 70 ? 1 : 2], i = q.set.add(x, y + (lie ? 0.16 : 0), z, heading, wd, scale * bd.h, wd, lie, 0);
+    const who = traitsOf(look), gait = look.uniform ? 0 : who.gait, bd = BUILD[gait], wd = scale * bd.w, e = this.G.camera?.position, d = e ? Math.hypot(x - e.x, y - e.y, z - e.z) * this.zoom : 0, q = this.tiers[d < 28 ? 0 : d < 70 ? 1 : 2], i = q.set.add(x, y + (lie ? 0.16 : 0), z, heading, wd, scale * bd.h, wd, lie, roll);
     if (i < 0) return;
     const kurta = who.kurta && !look.skirt && !look.female && !look.uniform; // the same choices characters.js makes
     const t = look.top, b = kurta ? KURTA_LEG : look.bottom, sk = SKIN_LIN[who.skin], hr = HAIR_LIN[who.hair], a = q.anim.array, c = q.col2.array;

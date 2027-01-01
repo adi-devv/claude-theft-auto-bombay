@@ -2,6 +2,7 @@
 // plaza crowds), cricket matches, fear, fights, injury and death; plus the shared `hunt`
 // behaviour used by police officers and hostile characters. Owner: LIFE.
 import * as THREE from 'three';
+import { occupantOf, carLeftAt } from '../player/occupant.js';
 import { Crowd, POSE, createFootpaths, makeLook, KHAKI, ELITE, WHITES } from './crowd.js';
 import { Instances, clamp, wrap, approach, turnTo, headingTo, isPlayer, num, TAU } from './util.js';
 import { traitsOf } from '../player/looks.js';
@@ -9,6 +10,7 @@ import { strideLength } from '../player/clips.js';
 import { pointInPoly } from '../world/mapdata.js';
 import { createTalk } from './talk.js';
 import { createManners } from './manners.js';
+import { createBarks } from './barks.js';
 
 const CHAR_IN = 40, CHAR_OUT = 47, CHAR_MAX = 24, CHAR_FIRST = 3, R_WALK = 105, R_SLOT = 100;
 const CAP = 230, WALKERS = 74, SLOTTED = 72, STROLLERS = 58; // people simulated around the viewer
@@ -51,7 +53,7 @@ export function createPeds(G, nav, traffic) {
       health: o.health ?? (role === 'cop' ? 100 : role === 'thug' ? 100 : 60), character: null,
       hostile: !!o.hostile, armed: o.weapon || (typeof o.armed === 'string' ? o.armed : o.armed ? 'pistol' : false), weapon: o.weapon || (typeof o.armed === 'string' ? o.armed : o.armed ? 'pistol' : null), radius: 0.35,
       seed: o.seed ?? r.int(1, 1e6), look: o.look || (role === 'cop' ? (o.elite ? ELITE : KHAKI) : role === 'cricketer' ? WHITES : makeLook(r)),
-      scale: r.range(0.93, 1.06), pace: r.range(1.05, 1.55), brave: r.next(),
+      scale: o.figure?.build.height ?? r.range(0.93, 1.06), figure: o.figure || null, haul: o.haul || null, pace: r.range(1.05, 1.55), brave: r.next(),
       onRoad: false, chatT: 0, partner: null, afterChat: null, handsT: 0, sayT: 0, scoldT: 0, was: '', brolly: null, persist: o.persist ?? (role === 'mission' || role === 'thug' || !!o.hostile), elite: !!o.elite,
       edge: null, slot: null, match: null, clip: '', clipT: 0, y: 0, phase: r.range(0, 6), amp: 0,
       t: 0, dx: 0, dz: 0, run: 0, fx: 0, fz: 0, ax: 0, az: 0, dead: false, gone: false, stuckT: 0, dodgeT: 0,
@@ -74,6 +76,8 @@ export function createPeds(G, nav, traffic) {
 
   // Public: spawn someone who lives until removed (missions) or until out of sight (everyone else).
   function spawn(role, x, z, heading, o = {}) {
+    const car = o.vehicle || (role === 'driver' && !o.look ? carLeftAt(G, x, z) : null); // the one who sat in it, not a stranger
+    if (car && !o.elite) { const q = occupantOf(G, car, o.seat || 0, role === 'cop'); o = { ...o, look: q.look || o.look, seed: q.figure.seed, figure: q.figure }; }
     if (peds.length > CAP + 24) dropFarthest();
     const p = make(role, x, z, heading, o);
     if (o.state === 'pulledOut') { p.t = 1.5; p.state = 'pulledOut'; p.persist = false; }
@@ -129,7 +133,7 @@ export function createPeds(G, nav, traffic) {
     const hex = (c) => new THREE.Color(c[0], c[1], c[2]).getHex(THREE.LinearSRGBColorSpace);
     try {
       const f = p.look.female, crowdRole = p.role === 'civilian' || p.role === 'driver';
-      p.character = G.characters.create((p.name && G.scenes?.lookOf(p.name)) || {
+      p.character = G.characters.create((p.name && G.scenes?.lookOf(p.name)) || p.figure || {
         build: { height: p.scale }, seed: p.seed, role: p.elite ? 'cop' : p.role,
         outfit: !crowdRole ? null : p.look.skirt ? 'sari' : f ? (p.seed % 2 ? 'salwar' : 'jeansW') : null,
         palette: p.elite ? { top: 0x14161a, bottom: 0x14161a, cap: 0x0a0b0d, belt: 0x050506, shoe: 0x0a0a0a, accent: 0x3a3f46 } : crowdRole ? { top: hex(p.look.top), bottom: hex(p.look.bottom) } : null,
@@ -307,7 +311,7 @@ export function createPeds(G, nav, traffic) {
   function stepWalk(p, dt, near) {
     const e = p.edge;
     if (!e) { p.state = 'return'; return; }
-    let speed = p.pace * (G.weather.rain > 0.4 ? 1.35 : 1);
+    let speed = p.pace * (G.weather.rain > 0.4 ? 1.35 : 1); const deep = G.weather.flood > 0 ? G.world.floodDepth(p.pos.x, p.pos.z) : 0; if (deep > 0.05) speed *= 1 - 0.65 * Math.min(1, deep / 0.4); // wading
     if (e.type === 2) {
       if (!e.go) {
         e.wait += dt;
@@ -1069,6 +1073,10 @@ export function createPeds(G, nav, traffic) {
       if ((stepN + p.id) % 3) return;
       dt *= 3;
     }
+    if (p.haul) { // being dragged out of a vehicle (player/haul.js)
+      if (p.haul(p, dt)) return;
+      p.haul = null; if (p.state === 'pulledOut') p.t = 0;
+    }
     p.dx = p.dz = 0;
     let face = p.tx;
     switch (p.state) {
@@ -1088,7 +1096,7 @@ export function createPeds(G, nav, traffic) {
         if (p.t <= 0) after(p);
         break;
       case 'pulledOut':
-        p.t -= dt; play(p, 'pulledOut');
+        p.t -= dt; if (p.t > 0) play(p, 'pulledOut');
         if (p.t <= 0) { p.fx = P.pos.x; p.fz = P.pos.z; p.after = p.brave > 0.72 ? 'fight' : 'flee'; after(p); }
         break;
       case 'dead': p.t += dt; p.vel.multiplyScalar(1 - 3.2 * dt); break;
@@ -1278,7 +1286,7 @@ export function createPeds(G, nav, traffic) {
     if (unarmed && G.combat?.attachWeapon) { unarmed = false; for (const p of peds) if (p.armed && p.character) G.combat.attachWeapon(p, p.weapon); } // made before combat existed
     for (const m of matches) m.update(dt);
     for (let i = peds.length - 1; i >= 0; i--) { const p = peds[i]; if (p) step(p, dt); }
-    manners.update(dt); talk.update(dt);
+    manners.update(dt); talk.update(dt); barks.update(dt);
     if (stepN & 1) keepApart(); else if (stepN % 6 === 0) keepApartFar();
     if (G.time.t < bubbleT && P.mode === 'foot') for (const p of peds) { // and nobody strolls into them while they get their bearings
       const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, d = Math.hypot(dx, dz);
@@ -1322,6 +1330,6 @@ export function createPeds(G, nav, traffic) {
       return { view, crowding: crowding(), nearest: +nearest.toFixed(2), total: peds.length, characters: nChars, crowd: peds.length - nChars, moving, byState, byRole, atWall: peds.filter((q) => (q.state === 'stroll' || q.state === 'idle') && !q.slot && Math.hypot(q.vel.x, q.vel.z) < 0.2 && col.blocked(q.pos.x, q.pos.z, 0.9)).length, strayOnRoad: onRoad, inWall, water, bad: bad.slice(0, 8), slots: slots.length, slotR, matches: matches.map((m) => ({ live: m.live, players: m.team.length, balls: m.balls })), ...stats };
     },
   };
-  const manners = S.manners = createManners(G, S, stats), talk = S.talk = G.talk = createTalk(G, S, stats);
+  const manners = S.manners = createManners(G, S, stats), talk = S.talk = G.talk = createTalk(G, S, stats), barks = S.barks = G.barks = createBarks(G, S, stats);
   return S;
 }

@@ -91,7 +91,7 @@ export function createTelemetry(G) {
           colliders: G.world.colliders.count,
         },
         time: { t: +G.time.t.toFixed(2), step: G.time.step, frame: G.time.frame, clock: +G.time.clock.toFixed(2), hours: +G.time.hours.toFixed(2), night: +G.time.night.toFixed(2), phase: G.time.phase, paused: G.time.paused, date: G.calendar.date.key, season: G.calendar.live ? G.calendar.season : null },
-        weather: { kind: G.weather.kind, rain: +G.weather.rain.toFixed(2), wetness: +G.weather.wetness.toFixed(2), haze: +G.weather.haze.toFixed(2) },
+        weather: { kind: G.weather.kind, rain: +G.weather.rain.toFixed(2), wetness: +G.weather.wetness.toFixed(2), haze: +G.weather.haze.toFixed(2), severe: +G.weather.severe.toFixed(2), flood: +G.weather.flood.toFixed(2) },
         mission: { id: G.mission.id, stage: G.mission.stage, objective: G.mission.objective },
         systems,
         events: G.events.recent(),

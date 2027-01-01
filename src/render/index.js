@@ -144,7 +144,8 @@ export default function create(G) {
     G.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
     const t0 = performance.now();
     if (mats.size !== seen) { seen = mats.size; dress(); compileAll(); mark(); }
-    else if (idle()) { firstDraws(); mark(); } // whatever has been compiled by now
+    // Whatever has been compiled by now; not while the city is being uploaded, which would have to queue behind it.
+    else if (G.systems.world?.ok && idle()) { firstDraws(); mark(); }
     loadMs += performance.now() - t0;
   }
   // Tell the light patch which pixels of a person are skin (detail.js names its slot cSlot). Done
@@ -179,6 +180,9 @@ export default function create(G) {
     });
     if (!pick.length) return;
     for (const P of progs) { P.getUniforms(); P.getAttributes(); } // these wait for the driver: all of them before the first draw, not one behind each
+    // The same for textures: the walls' array is many megabytes and would wait behind every draw before it.
+    const tex = (t) => { if (t?.isTexture && !t.isRenderTargetTexture && t.version > 0 && t.image) renderer.initTexture(t); };
+    for (const o of pick) for (const m of [].concat(o.material)) { for (const k in m) tex(m[k]); const u = renderer.properties.get(m).uniforms; for (const k in u) tex(u[k]?.value); }
     const chosen = new Set(pick);
     G.scene.traverse((o) => { if (!chosen.has(o) && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) { hide.push(o, o.layers.mask); o.layers.mask = 0; } });
     for (const o of pick) {
@@ -218,7 +222,7 @@ export default function create(G) {
   // The last thing before the first frame: wait for the driver here, behind the loading screen, and
   // not in the first seconds of play. Without blocking, and not for ever: on a machine so busy that
   // the driver is still at it after `most` ms, the game starts and the rest comes as it is seen.
-  async function settle(most = 12000) {
+  async function settle(most = 6000) {
     const t0 = performance.now(), nap = () => new Promise((r) => setTimeout(r, 12));
     if (!warmed) { G.camera.updateMatrixWorld(); warmUp(); }
     for (let calm = 0; calm < 2 && performance.now() - t0 < most; await nap()) if (idle()) { const n = drawn.size; firstDraws(); mark(); calm = waiting || drawn.size > n ? 0 : calm + 1; }
@@ -319,7 +323,7 @@ export default function create(G) {
           if (opts?.spill) spillLight(x, z, { reach: opts.spill, color, power: opts.spillPower ?? 0.4 });
           return glows.add(x, y, z, color, size, opts);
         },
-        particles: { emit: (kind, x, y, z, opts) => particles.emit(kind, x, y, z, opts) },
+        particles: particles, // emit(kind, x, y, z, opts) and puff(...)
         decal: (kind, x, z, rot, size, len) => decals.add(kind, x, z, rot, size, len),
         // The same decals on a wall with outward normal (nx, nz).
         decalWall: (kind, x, y, z, nx, nz, size, rot) => decals.wall(kind, x, y, z, nx, nz, size, rot),
@@ -348,9 +352,9 @@ export default function create(G) {
         bolt.next -= dt;
         if (bolt.next <= 0) {
           const r = G.rng.stream('lightning');
-          bolt.next = r.range(5, 16); bolt.t = 0; bolt.power = r.range(0.4, 1); bolt.az = (bolt.power * 977.13) % 1; // no extra draw: seeds replay as before
+          bolt.next = r.range(5, 16) * (1 - 0.45 * G.weather.severe); bolt.t = 0; bolt.power = r.range(0.4, 1); bolt.az = (bolt.power * 977.13) % 1; // no extra draw: seeds replay as before
           // Where it struck: the same bearing the sky draws it at, as far off as the thunder is late.
-          const delay = r.range(0.6, 3.5), e = G.camera.matrixWorld.elements;
+          const delay = r.range(0.35, 5), e = G.camera.matrixWorld.elements;
           const az = Math.atan2(-e[8], e[10]) + (bolt.az < 0.5 ? -1 : 1) * (0.08 + ((bolt.az * 2) % 1) * 0.42), far = delay * 343;
           G.events.emit('lightning', { power: bolt.power, delay, bearing: az, x: G.camera.position.x + Math.sin(az) * far, z: G.camera.position.z - Math.cos(az) * far });
         }
@@ -363,7 +367,7 @@ export default function create(G) {
   // Monsoon swell breaking on the Marine Drive tetrapods: a burst of spray every second or two
   // somewhere along the stretch of wall near the viewer.
   function surf(dt) {
-    const swell = S.d[1]; if (swell < 0.35 || (surfT -= dt) > 0 || G.world?.interiors?.inside) return;
+    const sev = G.weather.severe, swell = Math.max(S.d[1], 1.35 * sev); if (swell < 0.35 || (surfT -= dt) > 0 || G.world?.interiors?.inside) return;
     const R = G.rng.stream('surf'), c = G.camera.position; surfT = R.range(0.5, 1.7) / swell;
     if (!wall) { // points along the parapet, with the seaward normal
       wall = []; const net = G.world.roadnet;
@@ -374,7 +378,7 @@ export default function create(G) {
     if (!best) return;
     let [x, z, ox, oz] = best; if (G.world.map.isLand(x + ox * 9, z + oz * 9)) { ox = -ox; oz = -oz; }
     const k = swell * R.range(0.6, 1.15);
-    for (let i = 0; i < 7; i++) { const t = (i - 3) * 0.8; particles.emit('spray', x + ox * 4.5 - oz * t, -0.5, z + oz * 4.5 + ox * t, { count: 8, layer: 1, size: 1.8 * k, up: (6.4 - Math.abs(i - 3) * 0.9) * k, speed: 0.6, life: 2.1, alpha: 2.0, color: 0xdedbd2, off: 0.9 }); }
+    for (let i = 0; i < 7; i++) { const t = (i - 3) * 0.8; particles.emit('surf', x + ox * 4.5 - oz * t, -0.5, z + oz * 4.5 + ox * t, { count: 8, layer: 1, size: 1.8 * k, up: (6.4 - Math.abs(i - 3) * 0.9) * k, speed: 0.6 + sev * 0.9, dirX: -ox * 1.5 * sev, dirZ: -oz * 1.5 * sev, life: 2.1 + sev * 0.5, alpha: 2.0, color: 0xdedbd2, off: 0.9 }); }
   }
 
   function render(frameDt) {
@@ -432,7 +436,7 @@ export default function create(G) {
     cam.layers.disable(SHADOW_LAYER);
     if (G.scene.environment !== sky.envMap || frameNo % 30 === 0) sky.refreshEnv();
     clock.begin();
-    post.render(G.scene, cam, { exposure: expo, wet: room ? 0 : W.wetness, night: room ? 0 : G.time.night, time: G.time.t, aoTaps: gov.scale < 1 || W.rain > 0.2 ? 5 : 8, ssrOn: !room && q !== 'low' && (W.wetness > 0.05 || !!G.world.nearSea) });
+    post.render(G.scene, cam, { exposure: expo, wet: room ? 0 : W.wetness, night: room ? 0 : G.time.night, time: G.time.t, aoTaps: W.severe > 0.5 ? 4 : gov.scale < 1 || W.rain > 0.2 ? 5 : 8, ssrOn: !room && q !== 'low' && (W.wetness > 0.05 || !!G.world.nearSea) });
     clock.end();
   }
 }

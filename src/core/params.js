@@ -47,7 +47,9 @@ export function parseParams(search) {
     cam: cam && cam.length >= 5 && cam.every((n) => !isNaN(n))
       ? { x: cam[0], y: cam[1], z: cam[2], yaw: (cam[3] * Math.PI) / 180, pitch: (cam[4] * Math.PI) / 180, fov: cam[5] || 55 }
       : null,
+    view: { far: 1, close: 2, fp: 3 }[q.get('cam')] ?? 0, // cam=fp: start in first person
     freeze: q.get('freeze') === '1',
+    flood: clamp(num(q.get('flood'), 0), 0, 1), // how far the low spots are already under water
     drift: q.get('drift') === '1' || (live && !given), // the weather changes by itself
     traffic: clamp(num(q.get('traffic'), 1), 0, 1),
     peds: clamp(num(q.get('peds'), 1), 0, 1),

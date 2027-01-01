@@ -1,21 +1,31 @@
-// G.cameraSys: chase, on-foot orbit, over-shoulder aim, bonnet, train and cinematic cameras.
+// G.cameraSys: chase, on-foot orbit, over-shoulder aim, first-person, bonnet, train and cinematic cameras.
 // The arm is kept clear of walls and of vehicles; people in the way are faded, not avoided.
 // The rig is simulated at the fixed step (so aimRay is deterministic) and interpolated per
 // frame. Yaw is a heading (0 = north, clockwise); pitch > 0 looks up.
+// The mouse is not interpolated: the part of a step's turn that came from the hand is shown whole,
+// and what the hand has done since that step is added at every frame (see frame()).
 import * as THREE from 'three';
 import { DIM } from '../vehicles/coach.js';
+import { B } from '../player/field.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const SENS = 0.0023;
+const FIRST = 3, ORDER = [FIRST, 2, 0, 1]; // the views: 0 behind, 1 far behind, 2 close (on foot) or bonnet, 3 first person; C goes 0 → 3 → 1 → 2
+// The driver's eye from the seat, by type: [across, up, back].
+const EYES = { car: [0, 0.74, -0.1], bike: [0, 0.78, -0.2], taxi: [0, 0.68, -0.12], auto: [0, 0.64, -0.1], bus: [0, 0.6, -0.25], sports: [0, 0.66, -0.05], sports3: [0, 0.58, -0.02], super1: [0, 0.67, -0.06], boat: [0, 0.84, -0.1] };
 
 export default function create(G) {
   const P = G.player, I = G.input;
   let forced = null;              // mode requested through setMode, null = automatic
-  let mode = 'foot', cycle = 0, yaw = P.heading, pitch = -0.12, lookT = 9, offYaw = 0, offPitch = 0;
+  let mode = 'foot', cycle = G.params.view ?? 0, ride = 0, fp = false, yaw = P.heading, pitch = -0.12, lookT = 9, offYaw = 0, offPitch = 0;
   let arm = 5, fov = 58, trauma = 0, t = 0, side = 0.4, back = false, orbit = 0, hid = false;
-  const piv = new THREE.Vector3().copy(P.pos), now = { p: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 58 }, was = { p: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 58 };
+  const piv = new THREE.Vector3().copy(P.pos), rig = () => ({ p: new THREE.Vector3(), c: new THREE.Vector3(), arm: 0, shift: 0, tilt: 0, bob: 0, yaw: 0, pitch: 0, roll: 0, fov: 58, hy: 0, hp: 0 }), now = rig(), was = rig(), scratch = rig();
+  const copyRig = (a, b) => { for (const k in b) if (b[k].isVector3) a[k].copy(b[k]); else a[k] = b[k]; };
+  // The hand on the mouse, for the step: gain 0 when the mouse does not turn this view; w and v are the angles it moves, each within its limits.
+  const hand = { k: 0, w: 0, wlo: 0, whi: 0, v: 0, lo: 0, hi: 0 };
+  const grip = (k, w, wlo, whi, v, lo, hi) => { hand.k = k; hand.w = w; hand.wlo = wlo; hand.whi = whi; hand.v = v; hand.lo = lo; hand.hi = hi; };
   const want = new THREE.Vector3(), dir = new THREE.Vector3(), rayO = new THREE.Vector3(), rayD = new THREE.Vector3();
   let sideShift = 0, fresh = true, snapNext = true, ax = 0, slowAy = 0, frameTo = null, frameT = 0, avoid = true, wasTrain = false, offTrain = false; // offTrain: just got off, so look along the platform, clear of the coaches either side
 
@@ -34,7 +44,7 @@ export default function create(G) {
   function gather(x, z, r) {
     n = 0; const C = G.world.colliders;
     if (C) for (const s of C.query(x, z, r, near)) {
-      if (s.y1 < 0.35) continue;
+      if (s.y1 < 0.35 || (P.sitting && s.y1 < P.pos.y + 0.15)) continue; // what one sits on, and whatever is no higher, is never in the way
       if (s.type === 'circle') { if (s.r > 0.09) put(s.x, s.z, 1, 0, s.r * 0.9, s.r * 0.9, s.y0, s.y1, solid(s)); continue; }
       put(s.x, s.z, s.cos, s.sin, s.hx, s.hz, s.y0, s.y1, solid(s));
       const R = ROOF[s.tag]; if (R && avoid) put(s.x, s.z, s.cos, s.sin, s.hx + R[0], s.hz + R[1], R[2], R[3], true);
@@ -88,21 +98,40 @@ export default function create(G) {
   }
   // Where to put the lens when straight behind will not do: swing aside, rise, or both, by as
   // little as shows the whole of the player from far enough off. Turned to, not jumped to.
-  const seat = { yaw: 0, up: 0, wait: 0 }, SWING = [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.3, -1.3, 1.65, -1.65, 2.05, -2.05, 2.5, -2.5, 3.1], RISE = [0, 0.25, 0.5, 0.75], HIGH = [0, 0.25, 0.5, 0.75, 0.95],  eye = new THREE.Vector3(), look2 = new THREE.Vector3();
-  let offY = 0, lift = 0;
-  function seek(dt, o, cy, cp, len, need, now_, { swing = 11, low = 1, floor = -1.25, rise = RISE, keen = 1 } = {}) { // keen: how little it minds swinging and rising
+  const seat = { yaw: 0, up: 0, wait: 0 }, SWING = [0, 0.3, -0.3, 0.65, -0.65, 0.95, -0.95, 1.3, -1.3, 1.65, -1.65, 2.05, -2.05, 2.5, -2.5, 3.1], RISE = [0, 0.25, 0.5, 0.75], HIGH = [0, 0.25, 0.5, 0.75, 0.95],  eye = new THREE.Vector3(), look2 = new THREE.Vector3();
+  let offY = 0, lift = 0, kept = false; // kept: the swung view is to become the chosen one
+  function seek(dt, o, cy, cp, len, need, now_, { swing = 11, low = 1, floor = -1.25, rise = RISE, keen = 1, keep = false } = {}) { // keen: how little it minds swinging and rising
     if (!now_ && (seat.wait -= dt) > 0) return; seat.wait = 0.08;
     let bs = Infinity, by = 0, bu = 0;
     for (let i = 0; i < swing; i++) for (const up of rise) {
       const dy = SWING[i]; if (cp - up < floor) continue;
       forward(cy + dy, cp - up, look2); const f = clear(o, look2, len); eye.copy(o).addScaledVector(look2, -f);
       const l = lost(eye, cy + dy, low), short = Math.max(0, need - f); let c = short * 3 + l * 2.4 + (Math.abs(dy) * 0.42 + up * 0.5) / keen + (inside(eye.x, eye.y, eye.z, 0.5) ? 0.4 : 0); // not with a wall filling one side of the picture either
-      if (!i && !up && c < 0.01) { seat.yaw = seat.up = 0; return; }
+      if (!i && !up && c < 0.01) { // the way is clear again: stay where one is looking if that is clear too, else ease back
+        if (keep && !now_ && (Math.abs(offY) > 0.03 || lift > 0.03)) { forward(cy + offY, cp - lift, look2); const g = clear(o, look2, len); eye.copy(o).addScaledVector(look2, -g); kept = g >= need && lost(eye, cy + offY, low) < 0.01; }
+        seat.yaw = seat.up = 0; return;
+      }
       c += Math.abs(dy - seat.yaw) * 0.12 + Math.abs(up - seat.up) * 0.12; if (c < bs) { bs = c; by = dy; bu = up; }
     }
     seat.yaw = by; seat.up = bu;
   }
   function settle(dt, k = 6) { if (snapNext) { offY = seat.yaw; lift = seat.up; } else { offY = damp(offY, seat.yaw, k, dt); lift = damp(lift, seat.up, k, dt); if (Math.abs(offY) < 1e-3) offY = 0; if (lift < 1e-3) lift = 0; } }
+  // A hand on the mouse has the camera to itself: no swinging aside, rising or coming back until it rests.
+  const held = (s = 0.12) => lookT < s;
+  const rest = () => { offY = lift = seat.yaw = seat.up = 0; seat.wait = 0; };
+  // The arm with a little foresight: while the view is being turned, a wall about to be met on either side begins to draw it in.
+  function reach(o, cy, cp, len) {
+    forward(cy, cp, dir); const mid = clear(o, dir, len); let f = mid;
+    if (held()) for (const a of [-0.16, 0.16]) { forward(cy + a, cp, look2); f = Math.min(f, mid - (mid - Math.min(mid, clear(o, look2, len))) * 0.25); }
+    return f;
+  }
+  // Where the lens is for a given direction: on the arm, over the shoulder, off the ground.
+  function place(q, y, p, out) {
+    forward(y, p - q.tilt, rayD); out.copy(q.c).addScaledVector(rayD, -q.arm); out.x += Math.cos(y) * q.shift; out.z += Math.sin(y) * q.shift; if (q.arm < 0.02) return out;
+    const R = mode === 'train' ? null : room(), m = 0.25; if (R) out.set(clamp(out.x, R.minX + m, R.maxX - m), clamp(out.y, R.floorY + m, R.ceilY - m), clamp(out.z, R.minZ + m, R.maxZ - m)); else if (mode === 'train') out.y = Math.max(out.y, P.pos.y - 0.2); else groundClamp(out);
+    if (P.sitting) out.y = Math.max(out.y, P.pos.y + 0.3);
+    out.y += q.bob; return out;
+  }
   // People standing on the line from the player out along −dir.
   function crowdOn(d, len) { let n = 0; for (const p of G.peds) { if (!p?.pos || p.vehicle) continue; const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, t = -(dx * d.x + dz * d.z); if (t > 0.3 && t < len + 0.5 && Math.abs(dx * d.z - dz * d.x) < 0.7) n++; } return n; }
   const groundClamp = (p) => { const g = (G.world.groundY(p.x, p.z) ?? 0) + 0.32; if (p.y < g) p.y = g; };
@@ -110,8 +139,8 @@ export default function create(G) {
   function chase(dt, v) {
     avoid = true;
     const s = v.spec, sp = Math.abs(v.speed), look = I.look, big = s.length;
-    if (look.dx || look.dy) { offYaw = wrap(offYaw + look.dx * SENS); offPitch = clamp(offPitch - look.dy * SENS, -0.5, 0.55); lookT = 0; } else lookT += dt;
-    if (lookT > 1.3) { const k = 1.2 + Math.min(3, sp * 0.14); offYaw = damp(offYaw, 0, k, dt); offPitch = damp(offPitch, 0, k, dt); }
+    if (look.dx || look.dy) { const q = offPitch; offYaw = wrap(offYaw + look.dx * SENS); offPitch = clamp(q - look.dy * SENS, -0.5, 0.55); now.hy = look.dx * SENS; now.hp = offPitch - q; lookT = 0; } else lookT += dt;
+    if (lookT > 1.3 && sp > 1) { const k = 1.2 + Math.min(3, sp * 0.14); offYaw = damp(offYaw, 0, k, dt); offPitch = damp(offPitch, 0, k, dt); }
     // Follow the travel direction in a slide, the nose otherwise, and lead into the turn.
     let target = v.heading;
     if (v.speed > 4) { const drift = wrap(Math.atan2(v.vel.x, -v.vel.z) - v.heading); target += clamp(drift, -0.9, 0.9) * 0.45; }
@@ -128,23 +157,74 @@ export default function create(G) {
     const cy = yaw + offYaw + (back ? Math.PI : 0), cp = clamp(-0.155 - (big > 7 ? 0.05 : 0) + offPitch - Math.min(0.02, sp * 0.0006), -1.2, 0.35);
     forward(cy, cp, dir);
     // Blocked close behind (a wall, a roadblock): rise and look down over the roof, or lean out to one side; never sit in the bodywork.
-    gather(v.pos.x, v.pos.z, len + 2.5); seek(dt, piv, cy, cp, len, Math.min(len - 0.3, big * 0.5 + 2.2), snapNext, { swing: 7, floor: -1.2 }); settle(dt, 5);
+    gather(v.pos.x, v.pos.z, len + 2.5); if (!held(0.25) || snapNext) { seek(dt, piv, cy, cp, len, Math.min(len - 0.3, big * 0.5 + 2.2), snapNext, { swing: 7, floor: -1.2 }); settle(dt, 5); }
     forward(cy + offY, cp - lift, dir); let free = clear(piv, dir, len); if (lift > 0.01 || offY) free = Math.max(free, Math.min(1.6, len));
     arm = snapNext ? free : free < arm ? damp(arm, free, 22, dt) : damp(arm, free, 3.2, dt);
-    now.p.copy(piv).addScaledVector(dir, -arm); groundClamp(now.p);
+    now.c.copy(piv); now.arm = arm; now.tilt = 0.045; grip(SENS, 0, -1e9, 1e9, offPitch, -0.5, 0.55);
     now.yaw = cy + offY; now.pitch = cp + 0.045 - lift; now.roll = clamp(slowAy * 0.0016, -0.02, 0.02);
     const f = 57 + 19 * Math.pow(clamp(sp / 48, 0, 1), 0.8);
-    now.fov = snapNext ? f : damp(was.fov, f, 3, dt);
+    now.fov = snapNext ? f : damp(was.fov, f, 3, dt); place(now, now.yaw, now.pitch, now.p);
   }
 
   function bonnet(dt, v) {
     const s = v.spec, c = Math.cos(v.heading), sn = Math.sin(v.heading), lz = s.twoWheeler ? -0.35 : s.seat[0][2] - 0.45, y = s.twoWheeler ? 1.5 : s.seat[0][1] + 0.72;
-    if (I.look.dx || I.look.dy) { offYaw = clamp(offYaw + I.look.dx * SENS, -2.2, 2.2); offPitch = clamp(offPitch - I.look.dy * SENS, -0.6, 0.6); lookT = 0; } else if ((lookT += dt) > 1.3) { offYaw = damp(offYaw, 0, 3, dt); offPitch = damp(offPitch, 0, 3, dt); }
+    turn(-2.2, 2.2, -0.6, 0.6, dt); if (lookT > 1.3 && Math.abs(v.speed) > 1) { offYaw = damp(offYaw, 0, 3, dt); offPitch = damp(offPitch, 0, 3, dt); }
     const lx = s.twoWheeler ? 0 : s.seat[0][0] * 0.4;
     // On the bonnet, just ahead of the windscreen, so the car's nose stays in frame.
     const fz = back ? s.hz + 0.15 : s.twoWheeler ? lz : -s.hz * (s.length > 7 ? 1.02 : 0.42), fy = s.twoWheeler ? y : s.length > 7 ? 2.0 : s.height * (back ? 0.75 : 0.86);
-    now.p.set(v.pos.x + lx * c - fz * sn, v.pos.y + fy + v.pitch * -fz * 0.5, v.pos.z + lx * sn + fz * c);
-    yaw = v.heading; now.yaw = v.heading + offYaw + (back ? Math.PI : 0) + v.yawRate * 0.05; now.pitch = -0.05 + v.pitch * 0.6 + offPitch; now.roll = v.roll * (s.twoWheeler ? 0.55 : 0.5); now.fov = 66 + 10 * clamp(Math.abs(v.speed) / 45, 0, 1); piv.copy(now.p); arm = 0.5;
+    fixed(); now.c.set(v.pos.x + lx * c - fz * sn, v.pos.y + fy + v.pitch * -fz * 0.5, v.pos.z + lx * sn + fz * c);
+    yaw = v.heading; now.yaw = v.heading + offYaw + (back ? Math.PI : 0) + v.yawRate * 0.05; now.pitch = -0.05 + v.pitch * 0.6 + offPitch; now.roll = v.roll * (s.twoWheeler ? 0.55 : 0.5); now.fov = 66 + 10 * clamp(Math.abs(v.speed) / 45, 0, 1); piv.copy(now.c); now.p.copy(now.c); arm = 0.5;
+  }
+
+  // ---------- first person ----------
+  // The head turned by the mouse within limits; now.hy and now.hp: how much of this step's turn was the hand's.
+  function turn(lo, hi, plo, phi, dt) {
+    const l = I.look; if (l.dx || l.dy) { const a = offYaw, b = offPitch; offYaw = clamp(offYaw + l.dx * SENS, lo, hi); offPitch = clamp(offPitch - l.dy * SENS, plo, phi); now.hy = offYaw - a; now.hp = offPitch - b; lookT = 0; } else lookT += dt;
+    hand.k = SENS; hand.wlo = lo; hand.whi = hi; hand.lo = plo; hand.hi = phi;
+  }
+  const fixed = () => { now.arm = now.shift = now.tilt = now.bob = 0; hand.w = offYaw; hand.v = offPitch; };
+  const head = new THREE.Vector3(), skull = new THREE.Vector3(), lean = new THREE.Quaternion(), flat = new THREE.Quaternion(), turned = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
+  let wasFp = false, sat = 0, drawn = 0, drawnP = 0;
+  // Where the eyes are in the figure's own frame: with the pose, without its jitter.
+  function eyes(dt) {
+    const ch = P.character; if (!ch?.face) { head.set(0, 1.62, -0.1); return; }
+    ch.face(skull); ch.root.worldToLocal(skull).multiply(ch.root.scale); skull.z -= 0.03; const r = Math.hypot(skull.x, skull.z), m = 0.24; if (r > m) { skull.x *= m / r; skull.z *= m / r; } // kept within the body's own circle, so never through a wall
+    if (!wasFp || snapNext) head.copy(skull); else { head.x = damp(head.x, skull.x, 9, dt); head.y = damp(head.y, skull.y, 12, dt); head.z = damp(head.z, skull.z, 9, dt); }
+  }
+  const atHead = (roof) => { const c = Math.cos(P.heading), s = Math.sin(P.heading); now.c.set(P.pos.x + head.x * c - head.z * s, Math.min(P.pos.y + Math.max(head.y, 0.25), roof), P.pos.z + head.x * s + head.z * c); now.p.copy(now.c); piv.copy(now.c); arm = 0.1; };
+  function fpFoot(dt, aim) {
+    if (fresh) { fresh = false; yaw = P.heading + (offTrain ? Math.PI / 2 : 0); pitch = -0.04; offTrain = false; } if (offY || lift) { yaw = wrap(yaw + offY); rest(); }
+    const l = I.look, k = (aim ? 0.62 : 1) * SENS, p0 = pitch;
+    if (l.dx || l.dy) { yaw = wrap(yaw + l.dx * k); pitch = clamp(pitch - l.dy * k, -1.35, 1.35); now.hy = l.dx * k; now.hp = pitch - p0; lookT = 0; } else lookT += dt;
+    sat = P.sitting ? sat + dt : 0; if (P.mode === 'entering' || P.mode === 'exiting' || (sat && sat < 0.8)) yaw = wrap(yaw + wrap(P.heading - yaw) * (1 - Math.exp(-7 * dt))); // turned with the body getting in, out or down on the wall
+    fixed(); grip(k, 0, -1e9, 1e9, pitch, -1.35, 1.35); eyes(dt); atHead((room()?.ceilY ?? 1e9) - 0.15);
+    now.yaw = yaw + (back && !aim ? Math.PI : 0); now.pitch = pitch; now.roll = 0;
+    const f = aim ? (P.weapon === 'rifle' ? 44 : 52) : 70 + 6 * clamp(P.speed / 7, 0, 1); now.fov = snapNext || !wasFp ? f : damp(was.fov, f, aim ? 14 : 5, dt);
+  }
+  // At the wheel: the eye is fixed in the body of the vehicle and turns with it.
+  function seatEye(v, out) { const s = v.spec, q = s.seat[0], e = EYES[v.type] || (s.twoWheeler ? EYES.bike : EYES.car); return out.set(q[0] + e[0], q[1] + e[1], q[2] + e[2]).applyMatrix4(v.mesh.matrix); }
+  function gaze(v, y, p) { // the vehicle's own attitude, less of it on two wheels, then the turn of the head
+    lean.copy(v.mesh.quaternion); if (v.spec.twoWheeler) lean.slerp(flat.setFromEuler(eul.set(0, -v.heading, 0)), 0.45);
+    return eul.setFromQuaternion(lean.multiply(turned.setFromEuler(eul.set(p, -y, 0))), 'YXZ');
+  }
+  function fpDrive(dt, v) {
+    turn(-2.5, 2.5, -1.1, 0.9, dt); rest(); const sp = Math.abs(v.speed), y0 = offYaw, p0 = offPitch; if (lookT > 1.3 && sp > 1) { const k = 1.2 + Math.min(3, sp * 0.14); offYaw = damp(offYaw, 0, k, dt); offPitch = damp(offPitch, 0, k, dt); }
+    drawn = offYaw - y0; drawnP = offPitch - p0; // the easing back to straight ahead, shared out over the frames
+    G.vehicleSys?.renderer?.poseMesh?.(v, 1); fixed(); seatEye(v, now.c); const e = gaze(v, offYaw + (back ? Math.PI : 0), offPitch - 0.03);
+    now.yaw = -e.y; now.pitch = e.x; now.roll = -e.z; now.p.copy(now.c); piv.copy(now.c); arm = 0.1; yaw = v.heading; pitch = -0.04; now.fov = 68 + 8 * clamp(sp / 45, 0, 1);
+  }
+  // Standing in a coach: free to look all round, turning with the train.
+  function fpTrain(dt) {
+    const a = G.trains?.aboard, H = P.heading - (a?.h ?? 0); if (!wasFp || !wasTrain) { offYaw = a?.h ?? 0; offPitch = 0; }
+    turn(-1e9, 1e9, -1.2, 1.1, dt); rest(); fixed(); eyes(dt); atHead(1e9);
+    now.yaw = H + offYaw + (back ? Math.PI : 0); now.pitch = offPitch; now.roll = Math.sin(t * 2.1) * 0.0025 * Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 8); now.fov = 70; yaw = wrap(H + offYaw);
+  }
+  // The player's own head would fill the lens. It is folded away into the neck for the picture only:
+  // the shadow, drawn before this, keeps it.
+  let bare = null;
+  function behead(on) {
+    const r = P.character?.root; if (!r || bare === (on ? r : null)) return; if (bare) { delete bare.onBeforeRender; bare = null; } if (!on) return;
+    bare = r; r.onBeforeRender = () => { const S = r.skeleton, m = S.boneMatrices, n = S.bones[B.neck].matrixWorld.elements, i = B.head * 16; m.fill(0, i, i + 16); m[i + 12] = n[12]; m[i + 13] = n[13]; m[i + 14] = n[14]; m[i + 15] = 1; if (S.boneTexture) S.boneTexture.needsUpdate = true; };
   }
 
   // After a teleport: look the way the player faces if there is room behind, else turn to the
@@ -166,10 +246,13 @@ export default function create(G) {
       if (!I.look.dx && !I.look.dy) { yaw = wrap(yaw + wrap(frameTo - yaw) * (1 - Math.exp(-3.4 * dt))); pitch = damp(pitch, P.mode === 'dead' ? -0.42 : -0.2, 2.5, dt); }
     } else frameTo = null;
     const look = I.look;
-    if (look.dx || look.dy) { const k = aim ? 0.62 : 1; yaw = wrap(yaw + look.dx * SENS * k); pitch = clamp(pitch - look.dy * SENS * k, -1.15, 0.85); lookT = 0; } else lookT += dt;
+    const k = (aim ? 0.62 : 1) * SENS;
+    if (look.dx || look.dy) { yaw = wrap(yaw + look.dx * k); const q = pitch; pitch = clamp(q - look.dy * k, -1.15, 0.85); now.hy = look.dx * k; now.hp = pitch - q; lookT = 0; } else lookT += dt;
     // Walking off or raising a gun: what is on the screen becomes straight ahead.
     const walking = P.speed > 0.7 && !!(I.axis('moveX') || I.axis('moveY')); // not merely carried along by a train
     if (offY && (aim || walking)) { yaw = wrap(yaw + offY); offY = seat.yaw = 0; seat.wait = 0; }
+    if (P.sitting && (offY || lift)) { yaw = wrap(yaw + offY); pitch = clamp(pitch - lift, -1.15, 0.85); rest(); } // sitting down keeps the picture as it was
+    grip(k, 0, -1e9, 1e9, pitch, -1.15, 0.85);
     // With no pointer lock (or an idle mouse) drift round behind the player as they move.
     if (!aim && walking && !P.sitting && lookT > (I.locked ? 2.5 : 0.7)) { const d = wrap(P.heading - yaw); if (Math.abs(d) < 2.5) yaw = wrap(yaw + d * (1 - Math.exp(-(P.speed > 5 ? 1.5 : 1.0) * dt))); pitch = damp(pitch, -0.14, 1, dt); }
     const crouch = P.inCover && !aim ? 0.45 : 0, snug = !!indoors && indoors.ceilY - indoors.floorY < 2.7, y = P.pos.y + (aim ? 1.66 : snug ? 1.36 : indoors ? 1.62 : 1.5) - crouch, sit = !!P.sitting, low = P.mode === 'dead' ? 0.6 : sit ? 0.72 : 0;
@@ -180,19 +263,21 @@ export default function create(G) {
     const run = clamp(P.speed / 5.6, 0, 1);
     const tilt = indoors && !aim && !sit ? (snug ? 0.03 : 0.16) : 0, cp = clamp(pitch - tilt, -1.25, 0.85), len = down() && !indoors ? 4.2 : indoors ? (aim ? 1.8 : 2.75) : aim ? 2.35 : (sit ? 4.6 : cycle === 1 ? 5.0 : cycle === 2 ? 2.5 : 3.3) + run * 0.9;
     gather(P.pos.x, P.pos.z, len + 1.2);
-    if (aim) { seat.yaw = seat.up = 0; } else seek(dt, piv, cy, cp, len, Math.min(len, down() ? 3.6 : 2.3), snapNext, P.mode === 'dead' ? { low: 0.25, swing: 16, rise: HIGH, floor: -1.4, keen: 4 } : { low: sit ? 0.7 : 1 }); settle(dt);
+    if (sit) rest(); else if (!held() || aim || snapNext) { if (aim) { seat.yaw = seat.up = 0; } else seek(dt, piv, cy, cp, len, Math.min(len, down() ? 3.6 : 2.3), snapNext, P.mode === 'dead' ? { low: 0.25, swing: 16, rise: HIGH, floor: -1.4, keen: 4 } : { keep: true }); settle(dt, lookT < 1 ? 11 : 6); } // seated, the view is the sitter's to choose: it never turns by itself
     const vy = cy + offY, vx = Math.cos(vy), vz = Math.sin(vy); forward(vy, cp - lift, dir);
     // Shoulder offset, pulled in if there is a wall beside the player.
     let so = side; while (so > 0 && inside(piv.x + vx * so, piv.y, piv.z + vz * so)) so = Math.max(0, so - 0.07);
-    sideShift = snapNext || so < sideShift ? so : damp(sideShift, so, 5, dt); rayO.set(piv.x + vx * sideShift, piv.y, piv.z + vz * sideShift);
-    let free = clear(rayO, dir, len);
-    if (free < len - 0.2 && sideShift > 0.02) { const f = clear(piv, dir, len); if (f > free + 0.3) { free = f; rayO.copy(piv); sideShift = 0; } }
-    arm = snapNext || free < arm ? free : damp(arm, free, aim ? 12 : 3.2, dt); // in at once, out slowly
-    now.p.copy(rayO).addScaledVector(dir, -arm); if (indoors) { const R = indoors, m = 0.25; now.p.set(clamp(now.p.x, R.minX + m, R.maxX - m), clamp(now.p.y, R.floorY + m, R.ceilY - m), clamp(now.p.z, R.minZ + m, R.maxZ - m)); } else groundClamp(now.p);
+    const over = (q) => rayO.set(piv.x + vx * q, piv.y, piv.z + vz * q);
+    if (so > 0.02) { const f = clear(over(so), dir, len); if (f < len - 0.2 && clear(piv, dir, len) > f + 0.3) so = 0; }
+    sideShift = snapNext ? so : damp(sideShift, so, so < sideShift ? 18 : 5, dt); over(sideShift);
+    const free = reach(rayO, vy, cp - lift, len);
+    arm = snapNext ? free : damp(arm, free, free < arm ? 26 : aim ? 12 : lookT < 1 && !sit ? 9 : 3.2, dt); // in quickly, out slowly, a little sooner when turned away from a wall by hand
+    now.c.copy(piv); now.arm = arm; now.shift = sideShift;
     now.yaw = vy; now.pitch = cp - lift; now.roll = 0;
-    if (!aim && run > 0.05) { const w = (P.character?.ctx?.phase ?? 0) * Math.PI * 2, b = run * run; now.p.y += Math.sin(w * 2) * 0.022 * b; now.roll = Math.sin(w) * 0.0045 * b; }
+    if (kept) { kept = false; yaw = wrap(yaw + offY); pitch = clamp(pitch - lift, -1.15, 0.85); rest(); }
+    if (!aim && run > 0.05) { const w = (P.character?.ctx?.phase ?? 0) * Math.PI * 2, b = run * run; now.bob = Math.sin(w * 2) * 0.022 * b; now.roll = Math.sin(w) * 0.0045 * b; }
     const f = aim ? (P.weapon === 'rifle' ? 44 : 50) : sit || indoors ? 62 : 55 + 11 * run * run;
-    now.fov = snapNext ? f : damp(was.fov, f, aim ? 14 : 4, dt);
+    now.fov = snapNext ? f : damp(was.fov, f, aim ? 14 : 4, dt); place(now, now.yaw, now.pitch, now.p);
   }
 
   // Riding a local: in the coach behind the player, looking out of the doorway; C sits them down
@@ -207,9 +292,10 @@ export default function create(G) {
   }
   const coachBox = { x: 0, z: 0, cos: 1, sin: 0, hx: 0.62, hz: 7.5, top: 2 };
   function trainCam(dt) {
-    const look = I.look, H = P.heading, view = cycle, side = (G.trains?.aboard?.x ?? 1) < 0 ? -1 : 1, first = snapNext || !wasTrain;
+    const look = I.look, H = P.heading, view = ride, side = (G.trains?.aboard?.x ?? 1) < 0 ? -1 : 1, first = snapNext || !wasTrain;
     if (!wasTrain) { offYaw = offPitch = 0; }
-    if (look.dx || look.dy) { offYaw = wrap(offYaw + look.dx * SENS); offPitch = clamp(offPitch - look.dy * SENS, -0.7, 0.5); }
+    if (look.dx || look.dy) { const q = offPitch; offYaw = wrap(offYaw + look.dx * SENS); offPitch = clamp(q - look.dy * SENS, -0.7, 0.5); lookT = 0; } else lookT += dt;
+    grip(SENS, 0, -1e9, 1e9, offPitch, -0.7, 0.5);
     if (first || (scanT -= dt) <= 0) { scan(H); scanT = 0.8; } lookOut = first ? lookGo : damp(lookOut, lookGo, 1.4, dt);
     if (view) offY = lift = seat.yaw = seat.up = 0;
     let cy = (view === 0 ? H + lookOut : view === 1 ? H + side * 0.62 : H + Math.PI + backGo) + offYaw, cp = clamp((view === 0 ? -0.2 : view === 1 ? -0.04 : -0.05) + offPitch, -1.2, 0.5);
@@ -220,17 +306,17 @@ export default function create(G) {
       const in_ = ax - clamp(ax, -0.5, 0.5); piv.set(P.pos.x - c * in_, P.pos.y + 1.45, P.pos.z - s * in_); /* the lens keeps to the gangway */ n = 0; const az = a?.z ?? 0, dz = DIM.DOORS.reduce((b, d) => (Math.abs(d - az) < Math.abs(b - az) ? d : b), DIM.DOORS[0]); // the screens either side of the doorway hide whoever stands in it
       for (const u of [-1, 1]) for (const w of [-1, 1]) { const lx = u * 0.98 - ax, lz = dz + w * (DIM.DOOR_W / 2 + 0.06) - az; put(P.pos.x + c * lx - s * lz, P.pos.z + s * lx + c * lz, c, s, 0.42, 0.05, P.pos.y, P.pos.y + 1.9, false); }
       if (first) { seat.yaw = seat.up = 0; }
-      seek(dt, piv, cy, cp, 2.6, 2.0, first, { floor: -0.8 }); if (first) { offY = seat.yaw; lift = seat.up; } else settle(dt, 4); cy += offY; cp -= lift; forward(cy, cp, dir); // across the coach there is no room to stand back: look along it
-      const free = clear(piv, dir, 2.6); coach = null; arm = first || free < arm ? free : damp(arm, free, 3, dt); }
+      if (!held() || first) seek(dt, piv, cy, cp, 2.6, 2.0, first, { floor: -0.8 }); if (first) { offY = seat.yaw; lift = seat.up; } else if (!held()) settle(dt, lookT < 1 ? 11 : 4); cy += offY; cp -= lift; forward(cy, cp, dir); // across the coach there is no room to stand back: look along it
+      const free = clear(piv, dir, 2.6); coach = null; arm = first || free < arm ? free : damp(arm, free, lookT < 1 ? 9 : 3, dt); }
     else { piv.set(P.pos.x, P.pos.y + 1.3, P.pos.z); avoid = false; gather(P.pos.x, P.pos.z, 6); const free = clear(piv, dir, 4.4); arm = first || free < arm ? free : damp(arm, free, 2.5, dt); }
-    now.p.copy(piv).addScaledVector(dir, -arm); now.p.y = Math.max(now.p.y, P.pos.y - 0.2);
-    now.yaw = cy; now.pitch = cp; now.roll = Math.sin(t * 2.1) * 0.0025 * Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 8); now.fov = view === 2 ? 54 : 68; yaw = wrap(cy);
+    now.c.copy(piv); now.arm = arm;
+    now.yaw = cy; now.pitch = cp; now.roll = Math.sin(t * 2.1) * 0.0025 * Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 8); now.fov = view === 2 ? 54 : 68; yaw = wrap(cy); place(now, cy, cp, now.p);
   }
 
   function cinematic(dt) {
     orbit += dt * 0.12; const v = P.vehicle, r = v ? v.spec.length * 0.9 + 4 : 4.2, y = P.pos.y + (v ? v.spec.height * 0.6 : 1.1);
     piv.set(P.pos.x, y, P.pos.z); gather(P.pos.x, P.pos.z, r + 1); forward(orbit, -0.16, dir); arm = clear(piv, dir, r);
-    now.p.copy(piv).addScaledVector(dir, -arm); groundClamp(now.p); now.yaw = orbit; now.pitch = -0.14; now.roll = 0; now.fov = 45; yaw = wrap(orbit);
+    now.p.copy(piv).addScaledVector(dir, -arm); groundClamp(now.p); now.yaw = orbit; now.pitch = -0.14; now.roll = 0; now.fov = 45; yaw = wrap(orbit); now.c.copy(now.p);
   }
 
   // Directed by a cutscene (missions/scenes.js): the lens and what it looks at are given; the arm
@@ -239,7 +325,14 @@ export default function create(G) {
   function survey(o) { avoid = true; lk.set(o.lx, o.ly, o.lz); eye.set(o.ex, o.ey, o.ez); dir.subVectors(lk, eye); const len = dir.length() || 1; dir.divideScalar(len); gather((o.lx + o.ex) / 2, (o.lz + o.ez) / 2, len / 2 + 1.5); return len; }
   function scene(o) {
     const len = survey(o); arm = o.free ? len : clear(lk, dir, len); now.p.copy(lk).addScaledVector(dir, -arm); if (!room() && !o.free) groundClamp(now.p);
-    dir.subVectors(lk, now.p).normalize(); now.yaw = Math.atan2(dir.x, -dir.z); now.pitch = Math.asin(clamp(dir.y, -1, 1)); now.roll = 0; now.fov = o.fov; if (o.cut) { snapNext = true; o.cut = false; }
+    dir.subVectors(lk, now.p).normalize(); now.yaw = Math.atan2(dir.x, -dir.z); now.pitch = Math.asin(clamp(dir.y, -1, 1)); now.roll = 0; now.fov = o.fov; now.c.copy(now.p); if (o.cut) { snapNext = true; o.cut = false; }
+  }
+
+  // What the mouse has done since the last step took its share.
+  const late = [0, 0];
+  function stray() {
+    const q = I.pending, k = G.time.paused || G.debugCam ? 0 : hand.k; if (!k || !q || (!q.dx && !q.dy)) { late[0] = late[1] = 0; return late; }
+    late[0] = clamp(hand.w + q.dx * k, hand.wlo, hand.whi) - hand.w; late[1] = clamp(hand.v - q.dy * k, hand.lo, hand.hi) - hand.v; return late;
   }
 
   const S = {
@@ -260,7 +353,10 @@ export default function create(G) {
       for (let i = 0; i < n; i++) { const b = list[i], rx = b.x - eye.x, rz = b.z - eye.z, f = rx * ux + rz * uz, w = Math.min(b.hx, b.hz); if (b.hx < 1.2 && b.hz < 1.2 && f > 0.15 && f < len + 0.6 && Math.abs(rx * uz - rz * ux) < f * th + w && b.y1 > eye.y - f * tv * 0.9) { s -= 0.25; break; } }
       return s;
     },
-    eye: () => (mode === 'free' ? null : now), // where the picture of this step is taken from, before frame() has moved the lens there
+    // Where this frame's picture is taken from, before frame() has moved the lens there.
+    eye() { if (mode === 'free') return null; const [dy, dp] = stray(); scratch.yaw = now.yaw + dy; scratch.pitch = now.pitch + dp; scratch.fov = now.fov; scratch.p.copy(now.p); if (now.arm > 0.02) place(now, scratch.yaw, scratch.pitch, scratch.p); return scratch; },
+    get view() { return cycle; }, set view(v) { if (v === cycle || !(v >= 0 && v <= FIRST)) return; cycle = v; snapNext = true; }, // saved with the game
+    get first() { return fp; }, // is the picture being taken from the player's own eyes?
     shake(a) { trauma = Math.min(1, trauma + (a || 0)); },
     setMode(m) { const auto = !m || m === 'chase' || m === 'foot' || m === 'aim'; forced = auto ? null : m; if (m === 'cinematic') orbit = yaw; },
     // Where the crosshair points: starts beside the player's head, so nothing behind them is hit.
@@ -268,8 +364,8 @@ export default function create(G) {
       forward(now.yaw, now.pitch, rayD); out.origin = (out.origin || new THREE.Vector3()).copy(now.p).addScaledVector(rayD, Math.max(0, arm - 0.1)); out.dir = (out.dir || new THREE.Vector3()).copy(rayD);
       return out;
     },
-    snap() { snapNext = fresh = true; offY = lift = seat.yaw = seat.up = seat.wait = 0; yaw = P.heading; offYaw = offPitch = 0; pitch = -0.12; },
-    get mode() { return mode; }, get yaw() { return mode === 'foot' && offY ? wrap(yaw + offY) : yaw; }, get trainView() { return cycle; }, get pitch() { return mode === 'aim' ? pitch : 0; }, get fov() { return now.fov; }, get position() { return now.p; },
+    snap() { snapNext = fresh = true; rest(); yaw = P.heading; offYaw = offPitch = 0; pitch = -0.12; },
+    get mode() { return mode; }, get yaw() { return mode === 'foot' && offY ? wrap(yaw + offY) : yaw; }, get trainView() { return ride; }, get pitch() { return mode === 'aim' ? pitch : 0; }, get fov() { return now.fov; }, get position() { return now.p; },
   };
 
   return {
@@ -277,7 +373,7 @@ export default function create(G) {
     async init() {
       G.cameraSys = S;
       G.canvas?.addEventListener('mousedown', () => {
-        if (G.time.paused || I.locked || G.debugCam) return;
+        if (G.time.paused || I.locked || I.wanted || G.debugCam) return;
         try { const p = G.canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* not allowed here */ }
       });
       G.events.on('player:enterVehicle', () => { offY = seat.yaw = 0; offYaw = offPitch = 0; lookT = 9; });
@@ -285,32 +381,37 @@ export default function create(G) {
     },
     update(dt) {
       t += dt; trauma = Math.max(0, trauma - dt * 1.5);
-      was.p.copy(now.p); was.yaw = now.yaw; was.pitch = now.pitch; was.fov = now.fov; was.roll = now.roll || 0;
+      copyRig(was, now); now.hy = now.hp = now.arm = now.shift = now.bob = now.tilt = hand.k = drawn = drawnP = 0;
       const v = P.vehicle;
       const riding = P.mode === 'train';
-      if (!cine && I.pressed('camera')) { cycle = (cycle + 1) % 3; if (v) snapNext = cycle !== 1; }
+      if (!cine && I.pressed('camera')) { if (riding) { ride = (ride + 1) % 4; if (ride === FIRST) cycle = FIRST; else if (cycle === FIRST) cycle = 0; snapNext = true; } else { const old = cycle; cycle = ORDER[cycle]; if (v || cycle === FIRST || old === FIRST) snapNext = true; } }
       const lb = I.down('lookBack'); if (lb !== back) { back = lb; snapNext = true; }
       if (cine) { mode = 'scene'; scene(cine); }
-      const cut = snapNext;
+      const cut = snapNext; fp = false;
       if (cine) { /* above */ }
       else if (forced === 'cinematic') { mode = 'cinematic'; cinematic(dt); }
       else if (forced === 'free') { mode = 'free'; }
-      else if (riding) { if (!wasTrain) cycle = 0; mode = 'train'; trainCam(dt); }
-      else if (v) { mode = 'chase'; if (cycle === 2) bonnet(dt, v); else chase(dt, v); }
-      else { const aim = P.mode === 'foot' && P.aiming; mode = aim ? 'aim' : 'foot'; orbitCam(dt, aim); }
-      if (wasTrain && !riding) { cycle = 0; snapNext = fresh = offTrain = true; } wasTrain = riding;
-      if (cut || riding || was.p.distanceToSquared(now.p) > 100) { was.p.copy(now.p); was.yaw = now.yaw; was.pitch = now.pitch; was.fov = now.fov; was.roll = now.roll || 0; if (cut || riding) snapNext = false; }
+      else if (riding) { if (!wasTrain) ride = cycle === FIRST ? FIRST : 0; mode = 'train'; if (ride === FIRST) { fp = true; fpTrain(dt); } else trainCam(dt); }
+      else if (v) { mode = 'chase'; if (cycle === FIRST) { fp = true; fpDrive(dt, v); } else if (cycle === 2) bonnet(dt, v); else chase(dt, v); }
+      else { const aim = P.mode === 'foot' && P.aiming; mode = aim ? 'aim' : 'foot'; if (cycle === FIRST && P.mode !== 'dead' && P.mode !== 'busted' && P.mode !== 'cutscene') { fp = true; fpFoot(dt, aim); } else orbitCam(dt, aim); }
+      wasFp = fp;
+      if (wasTrain && !riding) { snapNext = fresh = offTrain = true; } wasTrain = riding;
+      if (cut || riding || was.p.distanceToSquared(now.p) > 100) { now.hy = now.hp = 0; copyRig(was, now); if (cut || riding) snapNext = false; }
     },
     frame(alphaIn, frameDt = 1 / 60) {
       // Too close to show the player without filling the frame: leave the figure out.
-      const rt = P.character?.root; if (rt) { const on = !G.debugCam && !P.vehicle && P.mode !== 'cutscene' && (mode === 'foot' || mode === 'aim'), hide = on && arm < 0.45; if (hide !== hid) { hid = hide; rt.visible = !hide; } G.characters?.setFade?.(P.character, on && arm < 0.95 ? 0.85 * Math.min(1, (0.95 - arm) / 0.4) : 0); }
+      const rt = P.character?.root; if (rt) { const on = !G.debugCam && !fp && !P.vehicle && P.mode !== 'cutscene' && (mode === 'foot' || mode === 'aim'), hide = (on && arm < 0.45) || (fp && mode === 'train' && !G.debugCam); /* the arm on the strap would fill the view */ if (hide !== hid) { hid = hide; rt.visible = !hide; } G.characters?.setFade?.(P.character, on && arm < 0.95 ? 0.85 * Math.min(1, (0.95 - arm) / 0.4) : 0); }
+      const own = fp && !G.debugCam, nz = own ? 0.07 : 0.3; behead(own); if (G.camera.near !== nz) { G.camera.near = nz; G.camera.updateProjectionMatrix(); }
       if (mode === 'free') return;
       const a = G.params.manual ? 1 : alphaIn, cam = G.camera;
-      cam.position.lerpVectors(was.p, now.p, a);
-      let y = was.yaw + wrap(now.yaw - was.yaw) * a, p = was.pitch + (now.pitch - was.pitch) * a, r = was.roll + ((now.roll || 0) - was.roll) * a;
+      // Everything but the hand's own turn is eased from the last step to this one.
+      const [my, mp] = stray(), q = scratch, v = P.vehicle;
+      let y = was.yaw + now.hy + wrap(now.yaw - was.yaw - now.hy) * a + my, p = was.pitch + now.hp + (now.pitch - was.pitch - now.hp) * a + mp, r = was.roll + ((now.roll || 0) - was.roll) * a;
+      if (fp && v) { seatEye(v, cam.position); const e = gaze(v, hand.w - drawn * (1 - a) + my + (back ? Math.PI : 0), hand.v - drawnP * (1 - a) + mp - 0.03); y = -e.y; p = e.x; r = -e.z; }
+      else { for (const u of ['arm', 'shift', 'tilt', 'bob']) q[u] = was[u] + (now[u] - was[u]) * a; q.c.lerpVectors(was.c, now.c, a); place(q, y, p, cam.position); }
       const k = trauma * trauma, T = t + a / 60;
       if (k > 1e-4) { y += k * 0.035 * Math.sin(T * 47 + 1); p += k * 0.04 * Math.sin(T * 53 + 4); r += k * 0.05 * Math.sin(T * 41 + 2); cam.position.y += k * 0.09 * Math.sin(T * 61); }
-      const v = P.vehicle; if (v && v.speed > 25 && !cine) { const j = (v.speed - 25) * 0.00006; p += j * Math.sin(T * 71); y += j * Math.sin(T * 59 + 2); }
+      if (v && v.speed > 25 && !cine) { const j = (v.speed - 25) * 0.00006; p += j * Math.sin(T * 71); y += j * Math.sin(T * 59 + 2); }
       cam.rotation.set(p, -y, -r, 'YXZ');
       const f = was.fov + (now.fov - was.fov) * a;
       const night = G.time?.night ?? G.telemetry?.time?.night ?? 0; G.characters?.setFill?.(P.character, G.debugCam ? 0 : (mode === 'aim' ? 0.038 : 0.02) * night);
@@ -318,6 +419,6 @@ export default function create(G) {
       if (cine) want.copy(lk); else want.set(P.pos.x, P.pos.y + (P.mode === 'dead' ? 0.4 : 1.2), P.pos.z); G.characters?.clearView?.(G.debugCam || cam.position, want, Math.min(0.1, frameDt || 1 / 60), !G.debugCam);
       if (cine) for (const c of cine.cast) G.characters.setFade(c, 0); // the actors themselves never fade
     },
-    telemetry: () => ({ mode, cycle, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), arm: +arm.toFixed(2), swing: +offY.toFixed(2), rise: +lift.toFixed(2), fov: +now.fov.toFixed(1), x: +now.p.x.toFixed(2), y: +now.p.y.toFixed(2), z: +now.p.z.toFixed(2) }),
+    telemetry: () => ({ mode, cycle, first: fp, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), arm: +arm.toFixed(2), swing: +offY.toFixed(2), rise: +lift.toFixed(2), fov: +now.fov.toFixed(1), x: +now.p.x.toFixed(2), y: +now.p.y.toFixed(2), z: +now.p.z.toFixed(2) }),
   };
 }

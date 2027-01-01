@@ -203,7 +203,7 @@ export function buildStory(kit) {
         step: (c) => c.riding() || (c.dist(c.data.car) < 25),
       },
       {
-        kind: 'chase', chat: [[B, 'Second gear sticks. Kick it. Kick it with love.'], ['Sparrow', 'Is that Bosco’s bike? You poor man!']], goal: 'Chase the white sedan and stay within 30 m', wheels: true,
+        kind: 'chase', lax: true, /* swapping cars in a jam is part of the job */ chat: [[B, 'Second gear sticks. Kick it. Kick it with love.'], ['Sparrow', 'Is that Bosco’s bike? You poor man!']], goal: 'Chase the white sedan and stay within 30 m', wheels: true,
         enter(c) { c.data.m = c.mark(c.data.car, { kind: 'target', label: 'Sparrow', moving: true }); c.data.press = 0; c.data.lost = 0; c.say(K, 'Pull over, Sparrow! I only want the paperwork!'); },
         step(c, dt) {
           const { car, drv } = c.data, d = c.dist(car);
@@ -294,10 +294,10 @@ export function buildStory(kit) {
         step(c, dt) {
           const { car, drv } = c.data, d = c.dist(car);
           c.data.m.x = car.pos.x; c.data.m.z = car.pos.z;
-          drv.cruise = d > 115 ? 1 : d > 80 ? 4.5 : TUNE.m3.cruise; // he dawdles: the mangoes are heavy
+          drv.cruise = d > 122 ? 0 : d > 110 ? 1 : d > 80 ? 4.5 : TUNE.m3.cruise; // he dawdles: the mangoes are heavy
           const close = d < 12 ? 1 : d < 20 ? 0.35 : 0;
           c.data.sus = Math.min(1, Math.max(0, c.data.sus + (close ? close * dt / 6 : -dt / 12)));
-          c.data.lost = d > 140 ? Math.min(1, c.data.lost + dt / 15) : Math.max(0, c.data.lost - dt / 4);
+          c.data.lost = d > 140 ? Math.min(1, c.data.lost + dt / 30) : Math.max(0, c.data.lost - dt / 4);
           c.bar('sus', 'Suspicion', c.data.sus, c.data.sus > 0.6 ? 'hibiscus' : 'lamp');
           c.bar('lost', 'Losing him (over 140 m)', c.data.lost, 'sea');
           c.bar('gap', 'Distance, keep 20 to 110 m', d / 140, d < 20 || d > 110 ? 'hibiscus' : 'leaf', `${Math.round(d)} m`);

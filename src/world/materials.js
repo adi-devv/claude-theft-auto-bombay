@@ -38,6 +38,10 @@ function std(key, { vPars = '', vMain = '', pars = '', color, normal = '', end =
 }
 
 const WET_END = /* glsl */`
+  if ( uRain > 0.62 && sbWn.y > 0.5 ) { // drops bouncing off the ground stand over it as a skirt of spray, driven along by the gusts
+    float bn = texture2D( uNoise, vWp.xz * 0.043 - uTime * vec2( 0.42, 0.18 ) ).g, bv = clamp( 1.0 + sbV.y, 0.0, 1.0 );
+    outgoingLight += uSevere * smoothstep( 0.38, 0.72, bn ) * bv * bv * bv * smoothstep( 4.0, 22.0, sbD ) * ( fogColor * 0.42 + sbPools( vWp ) * 0.06 );
+  }
   outgoingLight += sbPools( vWp ) * ( diffuseColor.rgb + 0.012 + 0.02 * uWet ) * mix( 0.25, 1.0, uLamp );
   if ( sbWetMask > 0.01 ) {
     float ndv = clamp( dot( - sbV, sbN ), 0.0, 1.0 );
@@ -138,14 +142,32 @@ export function roadMaterial() {
       // Grit collects at the kerb.
       float gut = on * smoothstep( 1.1, 0.0, hw - al );
       col = mix( col, vec3( 0.085, 0.074, 0.058 ), gut * 0.55 );
+      // Potholes (ground.js lays a fan over each): a crumbled lip, then a pit down to the stones.
+      float pit = 0.0, lip = 0.0, deep = vRb.z > 5.0 ? smoothstep( 0.0, 0.07, vWp.y ) : 0.0; vec2 pn = vec2( 0.0 );
+      if ( vRb.z > 3.5 && vRb.z < 5.0 ) {
+        float r0 = length( vRa.xy ) / vRa.w, q = r0 * 2.0 + ( n1.g - 0.5 ) * 0.5 + ( texture2D( uNoise, p * 0.34 ).g - 0.5 ) * 0.7;
+        float rim = smoothstep( 1.0, 0.84, r0 ); pit = smoothstep( 1.04, 0.90, q ) * rim; lip = smoothstep( 1.75, 1.05, q ) * rim;
+        col = mix( col, vec3( 0.150, 0.130, 0.102 ) * ( 0.40 + 1.2 * n2.a ), lip * 0.85 ); col = mix( col, vec3( 0.20, 0.185, 0.16 ), step( 0.80, texture2D( uNoise, p * 2.3 ).a ) * smoothstep( 1.95, 1.2, q ) * rim * 0.7 * det ); // loose stones
+        col = mix( col, vec3( 0.050, 0.039, 0.028 ) * ( 0.25 + 1.3 * n2.g ), pit ); col *= 1.0 - 0.75 * smoothstep( 0.62, 0.90, q ) * pit;
+        pn = - vRa.xy / max( length( vRa.xy ), 0.01 ) * smoothstep( 0.60, 0.86, q ) * smoothstep( 1.06, 0.94, q ) * 1.1 * rim;
+      }
       // Water.
       float pud = smoothstep( 0.50, 0.70, n0.r * 0.75 + n1.r * 0.32 + gut * 0.18 );
       pud = clamp( pud * uWet * 1.35, 0.0, 1.0 );
+      float run = 0.0;
+      if ( uRain > 0.62 ) { run = on * uSevere * smoothstep( 1.5, 0.5, hw - al ) * smoothstep( 0.30, 0.52, texture2D( uNoise, vec2( lat * 0.9, sA * 0.13 - uTime * 0.55 ) ).g + 0.1 ); pud = max( pud, run ); } // running down the gutter
+      pud = max( pud, max( pit * smoothstep( 0.3, 0.9, uWet ), deep ) );
       col *= mix( 1.0, 0.30, uWet * ( 0.78 + 0.22 * pud ) );
       sbRough = mix( sbRough, 0.24 - n1.r * 0.09, uWet ); sbRough = mix( sbRough, 0.05, pud );
-      sbWetMask = uWet * mix( 0.82, 1.0, pud );
+      col = mix( col, vec3( 0.088, 0.066, 0.042 ), run * 0.5 ); col = mix( col, vec3( 0.135, 0.100, 0.060 ), pit * uWet * 0.9 ); col = mix( col, vec3( 0.075, 0.064, 0.048 ) * ( 0.5 + n2.a ), ( lip - pit ) * uWet * 0.7 );
+      if ( deep > 0.0 ) { // standing floodwater: brown, opaque, with scum and litter drifting on it
+        vec2 fl = p + uTime * vec2( 0.045, 0.02 ); float sc = smoothstep( 0.60, 0.74, texture2D( uNoise, fl * 0.061 ).g * 0.7 + texture2D( uNoise, fl * 0.31 ).g * 0.3 ), li = smoothstep( 0.885, 0.90, texture2D( uNoise, fl * 0.83 ).r ) * smoothstep( 40.0, 10.0, sbD );
+        col = mix( col, mix( vec3( 0.112, 0.083, 0.050 ) * ( 0.82 + 0.36 * n0.g ), vec3( 0.170, 0.148, 0.112 ), sc * 0.45 ), deep ); col = mix( col, mix( vec3( 0.34, 0.33, 0.30 ), vec3( 0.05, 0.07, 0.02 ), step( 0.5, n1.a ) ), li * deep * 0.8 );
+        sbRough = mix( sbRough, 0.09 + 0.10 * uRain + 0.25 * sc, deep );
+      }
+      sbWetMask = max( uWet * mix( 0.82, 1.0, pud ) * ( 1.0 - 0.35 * pit - 0.55 * max( lip - pit, 0.0 ) ), deep ); // muddy water and grit shine less
       diffuseColor.rgb = col;
-      float bump = mix( 0.10, 0.012, uWet ) * det;
+      float bump = mix( 0.10, 0.012, max( uWet, deep ) ) * det;
       vec2 e = vec2( 0.035, 0.0 );
       vec2 gr = vec2( texture2D( uNoise, ( p + e.xy ) * 0.71 ).g - n2.g, texture2D( uNoise, ( p + e.yx ) * 0.71 ).g - n2.g );
       // Raindrop ripples in standing water.
@@ -156,7 +178,7 @@ export function roadMaterial() {
           gr += f / ( d + 0.02 ) * sin( ( d - t * 0.5 ) * 46.0 ) * smoothstep( 0.07, 0.0, abs( d - t * 0.5 ) ) * ( 1.0 - t ) * 0.09 * pud * uRain * smoothstep( 20.0, 3.0, sbD ) / max( bump * 9.0, 0.12 );
         }
       }
-      sbN = normalize( vec3( - gr.x * bump * 2.6, 1.0, - gr.y * bump * 2.6 ) );`,
+      sbN = normalize( vec3( - gr.x * bump * 2.6 + pn.x * ( 1.0 - pud ), 1.0, - gr.y * bump * 2.6 + pn.y * ( 1.0 - pud ) ) );`,
     end: /* glsl */`
       ${WET_END}`,
   });
@@ -186,6 +208,13 @@ export function footpathMaterial() {
       // Paan stains, damp, dust.
       col = mix( col, vec3( 0.12, 0.035, 0.022 ), smoothstep( 0.80, 0.93, n1.r ) * 0.35 );
       col *= 1.0 - 0.35 * smoothstep( 0.55, 0.8, n0.g );
+      // Years of digging: trenches filled with cement or tar, sunken stones, grime, spit and oil.
+      vec2 pg = vec2( vKb.y / 7.3, vKb.x / 1.7 ), pi = floor( pg ), pq = fract( pg ); float ph = fract( sin( dot( pi, vec2( 41.7, 263.3 ) ) ) * 9137.3 ), pe = 0.10 + 0.30 * fract( ph * 7.13 );
+      float patchy = step( 0.70, ph ) * step( pe, pq.x + ( n1.g - 0.5 ) * 0.12 ) * step( pq.x + ( n1.r - 0.5 ) * 0.10, pe + 0.25 + 0.3 * fract( ph * 3.7 ) ) * step( 0.95, vKb.x );
+      col = mix( col, ( fract( ph * 13.0 ) > 0.45 ? vec3( 0.285, 0.270, 0.240 ) : vec3( 0.070, 0.067, 0.063 ) ) * ( 0.66 + 0.7 * n1.g ), patchy * 0.9 ); joint *= 1.0 - patchy;
+      col *= 1.0 - 0.72 * step( 0.985, r ) * det * ( 1.0 - patchy );
+      col = mix( col, vec3( 0.105, 0.088, 0.066 ), smoothstep( 0.50, 0.74, n1.g * 0.55 + n3.g * 0.5 ) * 0.55 );
+      col *= 1.0 - 0.45 * smoothstep( 0.62, 0.70, texture2D( uNoise, p * 0.47 + 0.31 ).r ) * smoothstep( 60.0, 15.0, sbD );
       sbRough = 0.86;
       // Kerb stones, painted in black and yellow blocks.
       float kerb = step( vKb.x, 0.24 );
@@ -261,7 +290,24 @@ export function groundMaterial(splat, rect) {
       // Sand and beaten pitches.
       vec3 sand = vec3( 0.36, 0.275, 0.175 ) * ( 0.78 + 0.3 * n1.r + 0.24 * ( n2.a - 0.5 ) * det );
       float sm = smoothstep( 0.2, 0.8, S.g );
-      float wetSand = smoothstep( 0.05, -0.9, vWp.y );
+      float wetSand = smoothstep( 0.05, -0.9, vWp.y ); vec2 tn = vec2( 0.0 );
+      if ( p.y < -735.0 && S.g > 0.1 ) { // Chowpatty: trodden hollows, wheel tracks, litter, and the wrack the last tide left
+        float tread = 0.0, sdet = smoothstep( 42.0, 6.0, sbD ) * S.g;
+        for ( int k = 0; k < 2; k ++ ) {
+          vec2 fp = ( k == 0 ? q1 : q2 ) * ( 1.5 + 0.4 * float( k ) ), fi = floor( fp ), fu = fract( fp ) - 0.5; float h1 = fract( sin( dot( fi, vec2( 127.1, 311.7 ) ) ) * 43758.5 ), an = h1 * 6.283, ca = cos( an ), sa = sin( an );
+          fu += vec2( h1 - 0.5, fract( h1 * 17.0 ) - 0.5 ) * 0.4; float dd = length( vec2( fu.x * ca - fu.y * sa, fu.x * sa + fu.y * ca ) * vec2( 1.0, 2.1 ) ), on = step( 0.25, h1 );
+          tread = max( tread, smoothstep( 0.27, 0.12, dd ) * on ); tn += fu * smoothstep( 0.05, 0.0, abs( dd - 0.2 ) ) * on;
+        }
+        tn *= 2.2 * sdet;
+        sand *= 0.90 + 0.24 * m1.r - 0.20 * smoothstep( 0.45, 0.75, m0.g * 0.5 + n1.g * 0.5 ); sand *= 1.0 - 0.20 * tread * sdet;
+        float tw = dot( p, vec2( 0.79, 0.61 ) ) + 5.0 * sin( dot( p, vec2( -0.61, 0.79 ) ) * 0.045 ) + m1.g * 3.0, tf = abs( fract( tw / 23.0 ) * 23.0 - 11.5 );
+        sand *= 1.0 - 0.30 * smoothstep( 0.16, 0.07, abs( tf - 0.75 ) ) * smoothstep( 110.0, 30.0, sbD );
+        float bit = smoothstep( 0.87, 0.90, texture2D( uNoise, q1 * 1.37 ).r ) * smoothstep( 34.0, 8.0, sbD ); sand = mix( sand, mix( vec3( 0.46, 0.45, 0.42 ), vec3( 0.13, 0.09, 0.05 ), step( 0.5, n2.r ) ), bit * 0.8 );
+        float tide = vWp.y + 0.28 + ( n1.r - 0.5 ) * 0.30; sand = mix( sand, vec3( 0.085, 0.068, 0.040 ), smoothstep( 0.07, 0.015, abs( tide ) ) * smoothstep( 0.35, 0.55, n2.g ) * 0.85 );
+      } else { // elsewhere the foreshore under the walls is black rock and harbour mud, green where the tide reaches
+        vec3 mud = mix( vec3( 0.128, 0.098, 0.066 ), vec3( 0.062, 0.052, 0.040 ), smoothstep( 0.42, 0.60, n2.g * 0.5 + n1.r * 0.5 ) ) * ( 0.7 + 0.6 * n2.a );
+        mud = mix( mud, vec3( 0.040, 0.055, 0.020 ), smoothstep( -0.5, -1.2, vWp.y ) * smoothstep( 0.4, 0.6, n1.g ) * 0.7 ); sand = mix( sand, mud, smoothstep( 0.02, -0.08, vWp.y ) );
+      }
       sand *= mix( 1.0, 0.42, wetSand );
       col = mix( col, sand, sm ); sbRough = mix( sbRough, mix( 0.98, 0.25, wetSand ), sm );
       // Track ballast.
@@ -278,7 +324,7 @@ export function groundMaterial(splat, rect) {
       vec2 e = vec2( 0.04, 0.0 );
       vec2 gr = vec2( texture2D( uNoise, ( p + e.xy ) * 0.62 ).g - n2.g, texture2D( uNoise, ( p + e.yx ) * 0.62 ).g - n2.g ) * mix( mix( 0.6, 2.6, 1.0 - S.a ) * det, 0.35 * gdet, gm ) * ( 1.0 - pud );
       sbEmis += col * gm * uNight * vec3( 0.030, 0.036, 0.048 ); // a lawn under a city sky is never black
-      sbN = normalize( sbWn + vec3( - gr.x, 0.0, - gr.y ) );`,
+      sbN = normalize( sbWn + vec3( tn.x - gr.x, 0.0, tn.y - gr.y ) );`,
     end: WET_END,
   });
 }
@@ -325,7 +371,7 @@ export function seaMaterial(coast, rect) {
       // The swell bends round noise, so its crests are neither straight nor evenly spaced.
       vec2 bend = ( texture2D( uNoise, p * 0.0047 + uTime * 0.0004 ).rg - 0.5 ) * 30.0;
       float lx = length( dpx ), ly = length( dpy ), fw = sqrt( min( lx, ly ) * max( lx, ly ) );
-      vec2 w = sbSea( p, bend, uTime, fw, 0.45 + 0.8 * gust + uRain * 0.4 + sbSeason.y * 0.5 ) * mix( 0.55, 1.0, smoothstep( 0.0, 30.0, shore ) ) * ( 1.0 + uRain * 0.35 + sbSeason.y * 0.55 );
+      vec2 w = sbSea( p, bend, uTime, fw, 0.45 + 0.8 * gust + uRain * 0.4 + max( sbSeason.y, uSevere ) * 0.5 ) * mix( 0.55, 1.0, smoothstep( 0.0, 30.0, shore ) ) * ( 1.0 + uRain * 0.35 + max( sbSeason.y, uSevere * 1.3 ) * 0.55 );
       sbN = normalize( vec3( w.x, 1.0, w.y ) );
       vec3 deep = vec3( 0.010, 0.027, 0.031 ), shallow = vec3( 0.052, 0.072, 0.058 );
       deep = mix( deep, vec3( 0.034, 0.038, 0.032 ), sbSeason.y * 0.6 ); // the monsoon stirs up the silt
@@ -334,9 +380,9 @@ export function seaMaterial(coast, rect) {
       // Foam: lace left by breaking wavelets at the wall, the rocks and the jetties, thinning out seaward,
       // and here and there a crest that breaks in open water.
       vec2 fp = p; vec4 f1 = texture2D( uNoise, fp * 0.063 + uTime * 0.007 ), f2 = texture2D( uNoise, g2 * 0.21 - uTime * 0.013 );
-      float reach = 2.0 + 9.0 * f1.r * f1.r + 1.6 * sin( uTime * 0.8 + f1.g * 9.0 + p.y * 0.05 ) + sbSeason.y * ( 5.0 + 12.0 * f1.r * f1.r ), lace = smoothstep( 0.42, 0.06, f2.b * ( 0.55 + 0.9 * f1.g ) );
+      float reach = 2.0 + 9.0 * f1.r * f1.r + 1.6 * sin( uTime * 0.8 + f1.g * 9.0 + p.y * 0.05 ) + max( sbSeason.y, uSevere * 1.3 ) * ( 5.0 + 12.0 * f1.r * f1.r ), lace = smoothstep( 0.42, 0.06, f2.b * ( 0.55 + 0.9 * f1.g ) );
       float foam = smoothstep( reach, reach * 0.15, shore ) * mix( lace, 1.0, 0.5 * smoothstep( 2.4, 0.2, shore ) ) * ( 0.35 + 0.65 * f2.g );
-      foam += smoothstep( 0.42, 0.75, sbHgt * ( 0.35 + 0.9 * gust ) ) * lace * f1.g * ( 0.25 + uRain + 0.9 * sbSeason.y ) * ( 1.0 - smoothstep( 0.12, 0.6, fw ) );
+      foam += smoothstep( 0.42, 0.75, sbHgt * ( 0.35 + 0.9 * gust ) ) * lace * f1.g * ( 0.25 + uRain + 0.9 * max( sbSeason.y, uSevere * 1.3 ) ) * ( 1.0 - smoothstep( 0.12, 0.6, fw ) );
       foam = clamp( foam, 0.0, 0.9 );
       col = mix( col, vec3( 0.44, 0.48, 0.48 ), foam );
       diffuseColor.rgb = col;

@@ -1,0 +1,641 @@
+{
+ "suite": "ui9",
+ "scenarios": [
+  {
+   "name": "ui9-menu",
+   "about": "Pause menu and map: fades, page change, quick toggling.",
+   "params": {
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0.2,
+    "weather": "clear",
+    "time": 16,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = window.G = __game.G, U = window.U = {}; G.input.requestLock = () => {};\n const q = (s) => document.querySelector(s);\n // Every frame for ms: an element's computed opacity and travel after fn ran.\n U.rec = (name, s, ms, fn) => { U[name] = null; const t0 = performance.now(), out = []; fn(); const tick = () => { const e = q(s), c = e && getComputedStyle(e), t = performance.now() - t0; out.push([Math.round(t), c ? (c.display === 'none' || c.visibility === 'hidden' ? 0 : +(+c.opacity).toFixed(3)) : 0, c ? c.translate : '', e ? e.textContent.slice(0, 40) : '']); t < ms ? requestAnimationFrame(tick) : (U[name] = out); }; tick(); return 1; };\n U.sum = (n) => { const r = U[n]; return { frames: r.length, from: r[0][1], to: r.at(-1)[1], mid: r.filter((x) => x[1] > .03 && x[1] < .97).length, low: Math.min(...r.map((x) => x[1])), done: (r.findLast((x) => Math.abs(x[1] - r.at(-1)[1]) > .02) || [0])[0], few: r.filter((x, i) => i % Math.ceil(r.length / 8) === 0).map((x) => x.slice(0, 3).join(' ')) }; };\n // It passed through the middle, ended where it should, and in time (a few slow frames of grace).\n U.ok = (n, from, to, max) => { const s = U.sum(n); return (from ? s.from > .5 : s.from < .5) && Math.abs(s.to - to) < .02 && s.mid >= 2 && s.done <= max + 80; };\n U.pose = (ms) => { for (const a of document.getAnimations()) if (a.effect.getTiming().iterations !== Infinity) { a.pause(); a.currentTime = ms; } return 1; };\n U.play = () => { for (const a of document.getAnimations()) if (a.playState === 'paused') a.play(); return 1; };\n U.esc = () => { for (const t of ['keydown', 'keyup']) setTimeout(() => window.dispatchEvent(new KeyboardEvent(t, { code: 'Escape', key: 'Escape', bubbles: true })), t === 'keyup' ? 25 : 0); };\n return 1; })()"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "G.ui.menus.show('pause'); 1"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "G.ui.openMap(); 1"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "G.ui.close(); 1"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "eval": "U.rec('open', '.menu.pause', 500, () => { G.ui.menus.show('pause') })"
+    },
+    {
+     "wait": 750
+    },
+    {
+     "eval": "U.sum('open')",
+     "as": "open"
+    },
+    {
+     "assert": "U.ok('open', 0, 1, 200)",
+     "msg": "the pause menu fades in"
+    },
+    {
+     "eval": "U.rec('page', '.pane', 500, () => { G.ui.menus.act('controls') })"
+    },
+    {
+     "wait": 750
+    },
+    {
+     "eval": "U.sum('page')",
+     "as": "page"
+    },
+    {
+     "assert": "U.ok('page', 0, 1, 200)",
+     "msg": "a page crosses over"
+    },
+    {
+     "assert": "document.querySelectorAll('.pane').length === 1 && /Sprint/.test(document.querySelector('.pane').textContent)",
+     "msg": "one page left"
+    },
+    {
+     "eval": "U.rec('close', '.menu.pause', 500, () => { G.ui.menus.close() })"
+    },
+    {
+     "wait": 750
+    },
+    {
+     "eval": "U.sum('close')",
+     "as": "close"
+    },
+    {
+     "assert": "U.ok('close', 1, 0, 200)",
+     "msg": "and fades out"
+    },
+    {
+     "assert": "getComputedStyle(document.querySelector('.menu.pause')).display === 'none'",
+     "msg": "gone from the layout"
+    },
+    {
+     "eval": "U.rec('map', '.menu.full', 600, () => { G.ui.openMap() })"
+    },
+    {
+     "wait": 850
+    },
+    {
+     "eval": "U.sum('map')",
+     "as": "map"
+    },
+    {
+     "assert": "U.ok('map', 0, 1, 200)",
+     "msg": "the map fades in"
+    },
+    {
+     "eval": "U.z0 = G.ui.map.view.zoom; for (let i = 0; i < 4; i++) G.ui.menus.cv.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 400, clientY: 200, cancelable: true })); 1"
+    },
+    {
+     "wait": 50
+    },
+    {
+     "eval": "U.pose(40)"
+    },
+    {
+     "shot": "map-zoom-040",
+     "settle": 0
+    },
+    {
+     "eval": "U.play()"
+    },
+    {
+     "wait": 600
+    },
+    {
+     "assert": "G.ui.map.view.zoom > U.z0 * 1.5 && [...document.querySelectorAll('.fullmap')].filter((c) => getComputedStyle(c).visibility === 'visible').length === 1 && document.getAnimations().filter((a) => a.effect.target?.classList?.contains('fullmap')).length === 0",
+     "msg": "the zoom has come to rest on one picture"
+    },
+    {
+     "shot": "map-zoom-end",
+     "settle": 0
+    },
+    {
+     "eval": "G.ui.close(); 1"
+    },
+    {
+     "wait": 400
+    },
+    {
+     "eval": "U.esc(); setTimeout(() => { U.mid = G.ui.menu; U.esc(); }, 75); 1"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "eval": "[U.mid, G.ui.menu, G.time.paused]",
+     "as": "twice"
+    },
+    {
+     "assert": "U.mid === 'pause' && !G.ui.menu && !G.time.paused && getComputedStyle(document.querySelector('.menu.pause')).display === 'none'",
+     "msg": "Escape twice in a tenth of a second: paused, then playing"
+    },
+    {
+     "eval": "(() => { let n = 0; const t = setInterval(() => { U.esc(); if (++n === 20) clearInterval(t); }, 70); return 1; })()"
+    },
+    {
+     "wait": 2200
+    },
+    {
+     "eval": "[G.ui.menu, G.time.paused, getComputedStyle(document.querySelector('.hud')).opacity, document.querySelectorAll('.gone').length]",
+     "as": "twenty"
+    },
+    {
+     "assert": "!G.ui.menu && !G.time.paused && getComputedStyle(document.querySelector('.menu.pause')).display === 'none' && getComputedStyle(document.querySelector('.hud')).opacity === '1' && !document.querySelector('.gone')",
+     "msg": "twenty quick presses leave nothing half faded"
+    },
+    {
+     "eval": "G.ui.menus.show('pause'); 1"
+    },
+    {
+     "wait": 30
+    },
+    {
+     "eval": "U.pose(20)"
+    },
+    {
+     "shot": "pause-020",
+     "settle": 0
+    },
+    {
+     "eval": "U.pose(60)"
+    },
+    {
+     "shot": "pause-060",
+     "settle": 0
+    },
+    {
+     "eval": "U.pose(199)"
+    },
+    {
+     "shot": "pause-199",
+     "settle": 0
+    },
+    {
+     "eval": "U.play(); G.ui.menus.act('settings'); 1"
+    },
+    {
+     "wait": 30
+    },
+    {
+     "eval": "U.pose(40)"
+    },
+    {
+     "shot": "page-040",
+     "settle": 0
+    },
+    {
+     "eval": "U.play()"
+    },
+    {
+     "wait": 400
+    },
+    {
+     "shot": "page-end",
+     "settle": 0
+    },
+    {
+     "eval": "G.ui.close(); 1"
+    },
+    {
+     "assert": "G.errors.length === 0",
+     "msg": "no errors"
+    }
+   ]
+  },
+  {
+   "name": "ui9-hud",
+   "about": "Notices, objectives, cash, wanted lamps, the job card and the fade of a respawn.",
+   "params": {
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0.2,
+    "weather": "clear",
+    "time": 16,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = window.G = __game.G, U = window.U = {}; G.input.requestLock = () => {};\n const q = (s) => document.querySelector(s);\n // Every frame for ms: an element's computed opacity and travel after fn ran.\n U.rec = (name, s, ms, fn) => { U[name] = null; const t0 = performance.now(), out = []; fn(); const tick = () => { const e = q(s), c = e && getComputedStyle(e), t = performance.now() - t0; out.push([Math.round(t), c ? (c.display === 'none' || c.visibility === 'hidden' ? 0 : +(+c.opacity).toFixed(3)) : 0, c ? c.translate : '', e ? e.textContent.slice(0, 40) : '']); t < ms ? requestAnimationFrame(tick) : (U[name] = out); }; tick(); return 1; };\n U.sum = (n) => { const r = U[n]; return { frames: r.length, from: r[0][1], to: r.at(-1)[1], mid: r.filter((x) => x[1] > .03 && x[1] < .97).length, low: Math.min(...r.map((x) => x[1])), done: (r.findLast((x) => Math.abs(x[1] - r.at(-1)[1]) > .02) || [0])[0], few: r.filter((x, i) => i % Math.ceil(r.length / 8) === 0).map((x) => x.slice(0, 3).join(' ')) }; };\n // It passed through the middle, ended where it should, and in time (a few slow frames of grace).\n U.ok = (n, from, to, max) => { const s = U.sum(n); return (from ? s.from > .5 : s.from < .5) && Math.abs(s.to - to) < .02 && s.mid >= 2 && s.done <= max + 80; };\n U.pose = (ms) => { for (const a of document.getAnimations()) if (a.effect.getTiming().iterations !== Infinity) { a.pause(); a.currentTime = ms; } return 1; };\n U.play = () => { for (const a of document.getAnimations()) if (a.playState === 'paused') a.play(); return 1; };\n U.esc = () => { for (const t of ['keydown', 'keyup']) setTimeout(() => window.dispatchEvent(new KeyboardEvent(t, { code: 'Escape', key: 'Escape', bubbles: true })), t === 'keyup' ? 25 : 0); };\n return 1; })()"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "U.rec('toast', '.job', 500, () => { G.ui.toast('Night loaded', 'good') })"
+    },
+    {
+     "wait": 750
+    },
+    {
+     "eval": "U.sum('toast')",
+     "as": "toast"
+    },
+    {
+     "assert": "U.ok('toast', 0, 1, 250)",
+     "msg": "a notice fades in"
+    },
+    {
+     "wait": 4300
+    },
+    {
+     "assert": "!document.querySelector('.toast') && getComputedStyle(document.querySelector('.job')).display === 'none'",
+     "msg": "and is gone"
+    },
+    {
+     "eval": "G.mission.title = 'Trial'; G.mission.objective = 'Meet Farida at the café'; 1"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "eval": "U.rec('obj', '.job .obj', 700, () => { G.mission.objective = 'Drive to Churchgate station and wait by the clock for the man with the umbrella' })"
+    },
+    {
+     "wait": 950
+    },
+    {
+     "eval": "U.sum('obj')",
+     "as": "obj"
+    },
+    {
+     "assert": "U.ok('obj', 1, 1, 420)",
+     "msg": "an objective goes out and the next comes in"
+    },
+    {
+     "assert": "U.obj.some((r) => r[1] < .3) && U.obj.at(-1)[3].startsWith('Drive') && U.obj[0][3].startsWith('Meet')",
+     "msg": "old words out first"
+    },
+    {
+     "eval": "G.mission.objective = ''; G.mission.title = ''; U.c0 = G.player.cash; U.rec('cash', '.tr .cash', 900, () => { G.player.cash += 5000; })"
+    },
+    {
+     "wait": 1100
+    },
+    {
+     "eval": "[...new Set(U.cash.map((r) => r[3]))]",
+     "as": "cash"
+    },
+    {
+     "assert": "new Set(U.cash.map((r) => r[3])).size > 5 && U.cash.at(-1)[3].replace(/\\D/g, '') === String(Math.round(U.c0 + 5000)) && U.cash.find((r) => r[3] === U.cash.at(-1)[3])[0] < 900",
+     "msg": "cash runs to its new value, quickly"
+    },
+    {
+     "eval": "U.rec('lamp3', '.heat .lp:nth-child(3)', 900, () => { G.wantedSys.set(3) })"
+    },
+    {
+     "wait": 1150
+    },
+    {
+     "eval": "U.sum('lamp3')",
+     "as": "lamp3"
+    },
+    {
+     "assert": "U.ok('lamp3', 1, 1, 650)",
+     "msg": "the third lamp comes in"
+    },
+    {
+     "assert": "U.lamp3.some((r) => r[1] < .1) && U.lamp3.findLast((r) => r[1] < .1)[0] > 120",
+     "msg": "after the first two"
+    },
+    {
+     "shot": "wanted"
+    },
+    {
+     "eval": "U.rec('heat', '.heat', 600, () => { G.wantedSys.set(0) })"
+    },
+    {
+     "wait": 850
+    },
+    {
+     "eval": "U.sum('heat')",
+     "as": "heat"
+    },
+    {
+     "assert": "U.ok('heat', 1, 0, 300)",
+     "msg": "and all go together"
+    },
+    {
+     "eval": "G.events.emit('mission:started', { title: 'The Irani Café Job', why: 'Farida wants her uncle’s recipe book back before the morning rush.' }); 1"
+    },
+    {
+     "wait": 40
+    },
+    {
+     "eval": "document.body.offsetWidth; U.pose(30)"
+    },
+    {
+     "shot": "card-030",
+     "settle": 0
+    },
+    {
+     "eval": "U.pose(90)"
+    },
+    {
+     "shot": "card-090",
+     "settle": 0
+    },
+    {
+     "eval": "U.pose(349)"
+    },
+    {
+     "shot": "card-349",
+     "settle": 0
+    },
+    {
+     "eval": "U.play()"
+    },
+    {
+     "wait": 8500
+    },
+    {
+     "assert": "getComputedStyle(document.querySelector('.start')).display === 'none'",
+     "msg": "the card leaves"
+    },
+    {
+     "eval": "G.events.emit('mission:passed', { title: 'The Irani Café Job', reward: 2500 }); 1"
+    },
+    {
+     "wait": 80
+    },
+    {
+     "eval": "U.pose(60)"
+    },
+    {
+     "shot": "ticket-060",
+     "settle": 0
+    },
+    {
+     "eval": "U.play()"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "shot": "ticket-end",
+     "settle": 0
+    },
+    {
+     "wait": 7500
+    },
+    {
+     "assert": "getComputedStyle(document.querySelector('.ticket')).display === 'none'",
+     "msg": "the ticket leaves"
+    },
+    {
+     "eval": "U.rec('fade', '#ui > .fade', 9500, () => { G.events.emit('player:wasted', {}); })"
+    },
+    {
+     "wait": 1400
+    },
+    {
+     "shot": "down",
+     "settle": 0
+    },
+    {
+     "wait": 8800
+    },
+    {
+     "eval": "U.sum('fade')",
+     "as": "fade"
+    },
+    {
+     "assert": "Math.max(...U.fade.map((r) => r[1])) > .98 && U.fade.at(-1)[1] === 0 && U.sum('fade').mid > 20",
+     "msg": "a respawn fades to black and back"
+    },
+    {
+     "eval": "Object.assign(G.combat.down, { kind: 'wasted', fade: 1, respawned: true, t: 3 }); G.time.paused = true; 1"
+    },
+    {
+     "wait": 60
+    },
+    {
+     "eval": "U.rec('cut', '#ui > .fade', 700, () => { G.combat.down.kind = null; G.combat.down.fade = 0; })"
+    },
+    {
+     "wait": 900
+    },
+    {
+     "eval": "G.time.paused = false; U.sum('cut')",
+     "as": "cut"
+    },
+    {
+     "assert": "U.cut.at(-1)[1] === 0 && U.sum('cut').mid >= 3",
+     "msg": "a fade cut short lifts, and never stays black"
+    },
+    {
+     "assert": "G.errors.length === 0",
+     "msg": "no errors"
+    }
+   ]
+  },
+  {
+   "name": "ui9-more",
+   "about": "Captions, prompt, weapon, radio, shop: each changes by a short out and in, and nothing is left behind.",
+   "params": {
+    "seed": 1947,
+    "traffic": 0,
+    "peds": 0.2,
+    "weather": "clear",
+    "time": 16,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = window.G = __game.G, U = window.U = {}; G.input.requestLock = () => {};\n const q = (s) => document.querySelector(s);\n // Every frame for ms: an element's computed opacity and travel after fn ran.\n U.rec = (name, s, ms, fn) => { U[name] = null; const t0 = performance.now(), out = []; fn(); const tick = () => { const e = q(s), c = e && getComputedStyle(e), t = performance.now() - t0; out.push([Math.round(t), c ? (c.display === 'none' || c.visibility === 'hidden' ? 0 : +(+c.opacity).toFixed(3)) : 0, c ? c.translate : '', e ? e.textContent.slice(0, 40) : '']); t < ms ? requestAnimationFrame(tick) : (U[name] = out); }; tick(); return 1; };\n U.sum = (n) => { const r = U[n]; return { frames: r.length, from: r[0][1], to: r.at(-1)[1], mid: r.filter((x) => x[1] > .03 && x[1] < .97).length, low: Math.min(...r.map((x) => x[1])), done: (r.findLast((x) => Math.abs(x[1] - r.at(-1)[1]) > .02) || [0])[0], few: r.filter((x, i) => i % Math.ceil(r.length / 8) === 0).map((x) => x.slice(0, 3).join(' ')) }; };\n // It passed through the middle, ended where it should, and in time (a few slow frames of grace).\n U.ok = (n, from, to, max) => { const s = U.sum(n); return (from ? s.from > .5 : s.from < .5) && Math.abs(s.to - to) < .02 && s.mid >= 2 && s.done <= max + 80; };\n U.pose = (ms) => { for (const a of document.getAnimations()) if (a.effect.getTiming().iterations !== Infinity) { a.pause(); a.currentTime = ms; } return 1; };\n U.play = () => { for (const a of document.getAnimations()) if (a.playState === 'paused') a.play(); return 1; };\n U.esc = () => { for (const t of ['keydown', 'keyup']) setTimeout(() => window.dispatchEvent(new KeyboardEvent(t, { code: 'Escape', key: 'Escape', bubbles: true })), t === 'keyup' ? 25 : 0); };\n return 1; })()"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "G.ui.subtitle('Farida', 'You are late again.', 1.5); G.ui.subtitle('Farida', 'Sit down. The tea is going cold.', 1.5); U.rec('sub', '.hud .sub', 4200, () => {})"
+    },
+    {
+     "wait": 4500
+    },
+    {
+     "eval": "U.sum('sub')",
+     "as": "sub"
+    },
+    {
+     "assert": "U.sub.at(-1)[1] === 0 && new Set(U.sub.map((r) => r[3])).size >= 2 && U.sum('sub').mid > 12 && Math.max(...U.sub.map((r) => r[1])) > .99",
+     "msg": "a caption fades in, gives way to the next, and fades out"
+    },
+    {
+     "eval": "for (const w of ['pistol', 'rifle']) Object.assign(G.player.weapons[w], { owned: true, clip: 6, ammo: 40 }); G.player.weapon = 'pistol'; 1"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "assert": "document.querySelector('.gun .n').textContent === '640'",
+     "msg": "the pistol and its rounds"
+    },
+    {
+     "eval": "U.rec('gun', '.gun', 600, () => { G.player.weapon = 'rifle' })"
+    },
+    {
+     "wait": 850
+    },
+    {
+     "eval": "U.sum('gun')",
+     "as": "gun"
+    },
+    {
+     "assert": "U.ok('gun', 1, 1, 420)",
+     "msg": "one weapon goes out and the next comes in"
+    },
+    {
+     "assert": "document.querySelector('.gun .n').textContent === '640'",
+     "msg": "with its own rounds, though the number is the same"
+    },
+    {
+     "shot": "gun"
+    },
+    {
+     "eval": "G.player.weapon = 'fist'; __game.debug.place('marine-drive'); __game.debug.spawnVehicle('taxi', true); 1"
+    },
+    {
+     "wait": 800
+    },
+    {
+     "eval": "G.audio.radio.next(); G.ui.dial(); 1"
+    },
+    {
+     "wait": 60
+    },
+    {
+     "eval": "U.pose(60)"
+    },
+    {
+     "shot": "dial-060",
+     "settle": 0
+    },
+    {
+     "eval": "U.play()"
+    },
+    {
+     "wait": 600
+    },
+    {
+     "shot": "dial",
+     "settle": 0
+    },
+    {
+     "eval": "G.ui.openShop(G.shops.list[0].id); 1"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "shot": "shop",
+     "settle": 0
+    },
+    {
+     "eval": "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown' })); 1"
+    },
+    {
+     "wait": 30
+    },
+    {
+     "eval": "U.pose(40)"
+    },
+    {
+     "shot": "shop-040",
+     "settle": 0
+    },
+    {
+     "eval": "U.play(); G.ui.close(); 1"
+    },
+    {
+     "wait": 400
+    },
+    {
+     "assert": "!document.getAnimations().some((a) => a.playState === 'paused') && getComputedStyle(document.querySelector('.hud')).opacity === '1'",
+     "msg": "all at rest"
+    },
+    {
+     "assert": "G.errors.length === 0",
+     "msg": "no errors"
+    }
+   ]
+  },
+  {
+   "name": "ui9-cost",
+   "about": "HUD cost and writes per frame, standing still and driving; the price of one map picture.",
+   "params": {
+    "seed": 1947,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "weather": "clear",
+    "time": 16,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = window.G = __game.G, U = window.U = {}, S = G.systems.ui.instance; const f0 = S.frame, u0 = S.update; let ms = [], cur = 0; U.reads = 0; S.update = function (d) { const a = performance.now(); u0.call(S, d); cur += performance.now() - a; }; S.frame = function (a, d) { const t = performance.now(); f0.call(S, a, d); cur += performance.now() - t; ms.push(cur); cur = 0; }; const br = Element.prototype.getBoundingClientRect; Element.prototype.getBoundingClientRect = function () { U.reads++; return br.call(this); }; const gs = window.getComputedStyle; U.style = gs; window.getComputedStyle = (...a) => { U.reads++; return gs(...a); }; for (const k of ['clientWidth', 'clientHeight', 'offsetWidth', 'offsetHeight', 'offsetTop']) { const P = k[0] === 'c' ? Element.prototype : HTMLElement.prototype, d = Object.getOwnPropertyDescriptor(P, k); Object.defineProperty(P, k, { configurable: true, get() { U.reads++; return d.get.call(this); } }); } U.measure = (secs) => new Promise((ok) => { let w = {}, n = 0; const mo = new MutationObserver((l) => { for (const m of l) { n++; const k = (m.target.className?.baseVal ?? m.target.className ?? m.target.parentNode?.className ?? '#text') + ':' + (m.attributeName || m.type); w[k] = (w[k] || 0) + 1; } }); mo.observe(document.getElementById('ui'), { subtree: true, childList: true, attributes: true, characterData: true }); ms = []; U.reads = 0; setTimeout(() => { mo.disconnect(); const s = [...ms].sort((a, b) => a - b), N = s.length; ok({ frames: N, mean: +(s.reduce((a, b) => a + b, 0) / N).toFixed(3), p95: +s[Math.floor(N * .95)].toFixed(3), writes: +(n / N).toFixed(3), reads: +(U.reads / N).toFixed(2), what: w }); }, secs * 1000); }); U.map = () => { const M = G.ui.menus; M.show('map'); const t = []; for (let i = 0; i < 12; i++) { G.ui.map.view.zoom *= 1.08; const a = performance.now(); M.drawMap(); t.push(performance.now() - a); } const c = document.querySelector('.mini'), m = []; for (let i = 0; i < 200; i++) { const a = performance.now(); G.ui.map.drawMini(c.getContext('2d'), c.width, c.width, c.width / 16, i * .02, 1 / 60); m.push(performance.now() - a); } M.close(); const md = (a) => +a.sort((x, y) => x - y)[a.length >> 1].toFixed(3); return { full: md(t), mini: md(m) }; }; return 1; })()"
+    },
+    {
+     "wait": 9000
+    },
+    {
+     "eval": "U.idle = null; U.measure(4).then((r) => { U.idle = r; }); 1"
+    },
+    {
+     "wait": 4300
+    },
+    {
+     "eval": "U.idle",
+     "as": "idle"
+    },
+    {
+     "assert": "Object.keys(U.idle.what).filter((k) => !/^(clock|bark|:|#text)/.test(k)).length === 0 && U.idle.reads < 0.1",
+     "msg": "standing still: nothing written but the clock (and what people say), nothing measured"
+    },
+    {
+     "eval": "__game.debug.place('marine-drive'); __game.debug.spawnVehicle('taxi', true); G.input.inject('forward', true); 1"
+    },
+    {
+     "wait": 1500
+    },
+    {
+     "eval": "U.driving = null; U.measure(4).then((r) => { U.driving = r; }); 1"
+    },
+    {
+     "wait": 4300
+    },
+    {
+     "eval": "U.driving",
+     "as": "driving"
+    },
+    {
+     "eval": "G.input.inject('forward', false); U.map()",
+     "as": "map"
+    },
+    {
+     "assert": "G.errors.length === 0",
+     "msg": "no errors"
+    }
+   ]
+  }
+ ],
+ "about": "How the interface moves (owner: UI-MOTION). Runs the real loop: under ?manual=1 transitions are off, so that a picture shows the settled state."
+}

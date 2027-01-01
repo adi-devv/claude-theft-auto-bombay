@@ -1,0 +1,116 @@
+{
+ "suite": "weather9",
+ "about": "Round 9: the severe monsoon storm, waterlogging and potholes.",
+ "before": [
+  {
+   "eval": "(()=>{const g=__game,G=g.G,X=window.WX={};X.car=(t)=>{g.debug.spawnVehicle(t,true);g.step(5);return G.player.vehicle};X.put=(x,z,h,kmh)=>{const v=G.player.vehicle;v.pos.x=x;v.pos.z=z;v.heading=h;v.vel.set(Math.sin(h)*kmh/3.6,0,-Math.cos(h)*kmh/3.6);v.speed=kmh/3.6;v.yawRate=0;v.freshGround=true;return v};X.thr=(on)=>g.debug.input('forward',on);X.spot=(id)=>G.world.floodSpots.find(s=>s.id===id);X.view=(x,z,h,back,up,pitch,fov)=>g.debug.cam(x-Math.sin(h)*back,up,z+Math.cos(h)*back,h*57.2958,pitch,fov||60);X.hole=(id)=>{const r=G.world.roadnet.road(id);return G.world.potholes.list.filter(h=>h.road===id).map(h=>({...h,n:G.world.roadnet.nearest(h.x,h.z)})).sort((a,b)=>b.depth*b.r-a.depth*a.r)};X.jolt=(kmh)=>{const h=X.hole('lt1')[0],p=G.world.roadnet.sample(G.world.roadnet.road('lt1'),h.n.s),a=p.heading,v=G.player.vehicle,o=-v.spec.hx*0.8;const x=h.x-Math.cos(a)*o-Math.sin(a)*6,z=h.z-Math.sin(a)*o+Math.cos(a)*6;X.put(x,z,a,kmh);for(let i=0;i<4;i++){v.vy=v.rollV=v.pitchV=0;v.y=0;v.roll=v.pitch=0}let roll=0,pitch=0,heave=0,hits=0,h0=a;const off=G.events.on('vehicle:pothole',()=>hits++);for(let i=0;i<Math.ceil(12/(kmh/3.6)*60);i++){const u=Math.hypot(v.vel.x,v.vel.z)||1,q=kmh/3.6/u;if(kmh<30){v.vel.x*=q;v.vel.z*=q}g.step(1);roll=Math.max(roll,Math.abs(v.roll)*57.3);pitch=Math.max(pitch,Math.abs(v.pitch)*57.3);heave=Math.max(heave,Math.abs(v.y))}off?.();return{kmh,hits,rollDeg:+roll.toFixed(2),pitchDeg:+pitch.toFixed(2),heaveCm:+(heave*100).toFixed(1),turnDeg:+((v.heading-h0)*57.3).toFixed(1),exit:+(v.speed*3.6).toFixed(0),health:v.health}};})()"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "weather9-marine-day",
+   "about": "Ordinary rain, then the storm, from one camera on Marine Drive; then a lightning frame.",
+   "params": { "pos": "promenade", "time": 14, "date": "07-10", "weather": "rain", "cam": "-493,2.6,-200,338,-2,62", "manual": 1 },
+   "steps": [
+    { "eval": "__game.step(240)" }, { "shot": "rain" }, { "telemetry": "rain" },
+    { "eval": "__game.debug.setWeather('storm');__game.step(300)" }, { "shot": "storm" }, { "telemetry": "storm" },
+    { "assert": "__game.G.weather.severe>0.95&&__game.telemetry().systems.render.lamps>0.7", "msg": "severe storm by day, street lamps on" },
+    { "eval": "(()=>{let hit=0;const off=__game.G.events.on('lightning',()=>hit=1);for(let i=0;i<1200&&!hit;i++)__game.step(1);__game.step(3);return hit})()" }, { "shot": "lightning" }
+   ]
+  },
+  {
+   "name": "weather9-marine-night",
+   "params": { "pos": "marine-drive", "time": 21.5, "date": "07-10", "weather": "storm", "cam": "-484,2.4,-190,345,-2,60", "manual": 1 },
+   "steps": [
+    { "eval": "__game.step(300)" }, { "shot": "storm" },
+    { "eval": "(()=>{let hit=0;const off=__game.G.events.on('lightning',()=>hit=1);for(let i=0;i<1200&&!hit;i++)__game.step(1);__game.step(3);return hit})()" }, { "shot": "lightning" }
+   ]
+  },
+  {
+   "name": "weather9-fort-day",
+   "params": { "pos": "dn-road", "time": 15, "date": "07-10", "weather": "storm", "cam": "40,2.0,-92,25,2,60", "manual": 1 },
+   "steps": [ { "eval": "__game.step(300)" }, { "shot": "storm" }, { "telemetry": "storm" } ]
+  },
+  {
+   "name": "weather9-fort-night",
+   "params": { "pos": "flora", "time": 22, "date": "07-10", "weather": "storm", "manual": 1 },
+   "steps": [ { "eval": "__game.step(300)" }, { "shot": "storm" }, { "telemetry": "storm" } ]
+  },
+  {
+   "name": "weather9-build",
+   "about": "From ordinary rain the storm builds, the low spots fill, and some minutes after the rain they are dry.",
+   "params": { "pos": "crawford", "time": 11, "weather": "rain", "traffic": 0, "peds": 0, "manual": 1 },
+   "steps": [
+    { "eval": "(()=>{const g=__game,W=g.G.weather,o=[];W.kind='storm';for(let i=0;i<12;i++){for(let k=0;k<10;k++)g.step(60);o.push([i*10+10,+W.severe.toFixed(2),+W.flood.toFixed(2)])}window.B=o;return o})()", "as": "B" },
+    { "assert": "B[0][1]<0.9&&B[2][1]>0.95", "msg": "the storm builds over about 20 s rather than switching on" },
+    { "assert": "B[2][2]<0.5&&B[11][2]>0.95", "msg": "the water rises slowly to full" },
+    { "eval": "(()=>{const g=__game,W=g.G.weather,o=[];W.kind='haze';for(let i=0;i<10;i++){for(let k=0;k<30;k++)g.step(60);o.push([i*30+30,+W.severe.toFixed(2),+W.flood.toFixed(2)])}window.D=o;return o})()", "as": "D" },
+    { "assert": "D[1][2]>0.6&&D[9][2]===0&&__game.G.world.floodDepth(WX.spot('crawford').x,WX.spot('crawford').z)===0", "msg": "still deep a minute after, gone within five" },
+    { "eval": "(()=>{const s=WX.spot('crawford');WX.view(s.x,s.z,1.2,26,3.2,-8);__game.step(30)})()" }, { "shot": "drained" }
+   ]
+  },
+  {
+   "name": "weather9-flood",
+   "about": "Three spots at full depth; a car slowed and stalled in one, a bus hardly troubled.",
+   "params": { "pos": "crawford", "time": 16, "date": "07-10", "weather": "storm", "flood": 1, "traffic": 0.4, "manual": 1 },
+   "steps": [
+    { "eval": "(()=>{const s=WX.spot('crawford');WX.view(s.x,s.z,Math.atan2(s.n,s.c),30,3.0,-7);__game.step(120)})()" }, { "shot": "crawford" }, { "assert": "(()=>{let n=0;__game.G.scene.traverse(o=>{if(o.name==='flood'&&o.visible)n++});return n>0&&n<=3})()", "msg": "no more than three sheets of water drawn" }, { "telemetry": "crawford" },
+    { "eval": "(()=>{const s=WX.spot('colaba');__game.debug.teleport(s.x+34,s.z,270);WX.view(s.x,s.z,Math.atan2(s.n,s.c),28,2.6,-6);__game.step(180)})()" }, { "shot": "colaba" },
+    { "eval": "(()=>{const s=WX.spot('churchgate');__game.debug.teleport(s.x,s.z+40,0);WX.view(s.x,s.z,Math.atan2(s.n,s.c),30,2.8,-6);__game.step(180)})()" }, { "shot": "churchgate" },
+    { "eval": "(()=>{const s=WX.spot('churchgate');__game.debug.cam(s.x+5,1.5,s.z+4,340,-14,60);__game.step(60)})()" }, { "shot": "churchgate-close" },
+    { "eval": "(()=>{const g=__game,G=g.G,R={};for(const t of ['taxi','bus','bike','suv']){if(!G.vehicleSys.types[t])continue;const s=WX.spot('ballard'),a=Math.atan2(s.n,s.c);if(G.player.vehicle)G.vehicleSys.despawn(G.player.vehicle);g.debug.teleport(s.x-s.n*40,s.z+s.c*40,a*57.3);WX.car(t);WX.put(s.x-s.n*38,s.z+s.c*38,a,t==='bus'?45:50);WX.thr(true);let lo=99,stall=0,deep=0,t1=0;for(let i=0;i<1500;i++){g.step(1);const v=G.player.vehicle;if(!v)break;deep=Math.max(deep,v.flood);if(v.stalled>0)stall=1;if(i>30&&v.flood>0.2)lo=Math.min(lo,v.speed*3.6);if((v.pos.x-s.x)*s.n-(v.pos.z-s.z)*s.c>36){t1=i/60;break}}WX.thr(false);R[t]={low:+lo.toFixed(0),stall,deep:+deep.toFixed(2),out:+t1.toFixed(1)}}window.R=R;return R})()", "as": "R" },
+    { "assert": "R.taxi.low<22&&R.taxi.out>0&&R.bus.low>R.taxi.low&&!R.bus.stall&&R.taxi.deep>0.35", "msg": "a taxi is slowed to a crawl and still gets out; a bus goes through faster and never stalls" },
+    { "eval": "(()=>{const g=__game,G=g.G,s=WX.spot('ballard'),a=Math.atan2(s.n,s.c);G.vehicleSys.despawn(G.player.vehicle);g.debug.teleport(s.x-s.n*40,s.z+s.c*40,a*57.3);WX.car('taxi');const v=WX.put(s.x-s.n*3,s.z+s.c*3,a,12);WX.thr(true);let died=0,back=0;for(let i=0;i<900;i++){g.step(1);const v=G.player.vehicle;if(i===40)WX.put(s.x-s.n*3,s.z+s.c*3,a,4);if(!died)WX.put(s.x,s.z,a,5);if(v.stalled>0)died=died||i;if(died&&!v.stalled&&!back)back=i}WX.thr(false);window.S={died,back,wait:(back-died)/60,d:Math.hypot(G.player.vehicle.pos.x-s.x,G.player.vehicle.pos.z-s.z)};return S})()", "as": "S" },
+    { "assert": "S.died>0&&S.wait>2&&S.wait<5&&S.d>8", "msg": "kept in the deepest water the engine dies, restarts in under 5 s, and the car drives out" },
+    { "eval": "(()=>{const g=__game,G=g.G,s=WX.spot('ballard'),a=Math.atan2(s.n,s.c);WX.put(s.x-s.n*4,s.z+s.c*4,a,14);WX.thr(true);g.debug.cam(s.x-s.n*11+s.c*4.5,1.9,s.z+s.c*11+s.n*4.5,a*57.3-18,-7,58);g.step(50)})()" }, { "shot": "ballard-taxi" }, { "eval": "WX.thr(false)" }
+   ]
+  },
+  {
+   "name": "weather9-surf",
+   "about": "Waves over the sea wall, in real time.",
+   "params": { "pos": "promenade", "time": 14, "date": "07-10", "weather": "rain", "traffic": 1 },
+   "steps": [
+    { "wait": 6000 }, { "eval": "__game.debug.setWeather('storm')" }, { "wait": 3000 },
+    { "eval": "__game.debug.cam(-495,2.2,-235,345,-3,62)" }, { "wait": 1200 }, { "shot": "surf-1" }, { "wait": 500 }, { "shot": "surf-2" }, { "wait": 700 }, { "shot": "surf-3" }
+   ]
+  },
+  {
+   "name": "weather9-cost",
+   "about": "The storm against ordinary rain from one street camera with nobody about, turn and turn about: GPU time and draw calls.",
+   "params": { "pos": "dn-road", "time": 15, "date": "07-10", "weather": "rain", "traffic": 0, "peds": 0, "cam": "40,2.0,-92,25,2,60" },
+   "steps": [
+    { "wait": 9000 },
+    { "eval": "__game.debug.setWeather('rain')" }, { "wait": 3500 }, { "perf": 5000, "label": "rain-1" },
+    { "eval": "__game.debug.setWeather('storm')" }, { "wait": 3500 }, { "perf": 5000, "label": "storm-1" },
+    { "eval": "__game.debug.setWeather('rain')" }, { "wait": 3500 }, { "perf": 5000, "label": "rain-2" },
+    { "eval": "__game.debug.setWeather('storm')" }, { "wait": 3500 }, { "perf": 5000, "label": "storm-2" },
+    { "eval": "__game.debug.setWeather('rain')" }, { "wait": 3500 }, { "perf": 5000, "label": "rain-3" },
+    { "eval": "__game.debug.setWeather('storm')" }, { "wait": 3500 }, { "perf": 5000, "label": "storm-3" },
+    { "eval": "__game.debug.setWeather('rain')" }, { "wait": 3500 }, { "perf": 5000, "label": "rain-4" },
+    { "eval": "__game.debug.setWeather('storm')" }, { "wait": 3500 }, { "perf": 5000, "label": "storm-4" }
+   ]
+  },
+  {
+   "name": "weather9-wade",
+   "params": { "pos": "crawford", "time": 16, "weather": "rain", "flood": 1, "traffic": 0, "manual": 1 },
+   "steps": [
+    { "eval": "(()=>{const g=__game,G=g.G,s=WX.spot('crawford'),a=Math.atan2(s.n,s.c),run=(x,z)=>{g.debug.teleport(x,z,a*57.3);g.step(30);const p=G.player.pos,x0=p.x,z0=p.z;g.debug.input('forward',true);g.step(60);const x1=p.x,z1=p.z;g.step(120);g.debug.input('forward',false);return +(Math.hypot(p.x-x1,p.z-z1)/2).toFixed(2)};window.Q={wet:run(s.x,s.z),dry:run(s.x+s.n*60,s.z-s.c*60),depth:+G.world.floodDepth(s.x,s.z).toFixed(2)};return Q})()", "as": "Q" },
+    { "assert": "Q.wet<Q.dry*0.5&&Q.wet>0.3&&Q.depth>0.4", "msg": "wading is under half the dry pace" },
+    { "eval": "(()=>{const s=WX.spot('crawford');__game.debug.teleport(s.x,s.z,60);__game.step(90)})()" }, { "shot": "wading" }
+   ]
+  },
+  {
+   "name": "weather9-potholes",
+   "params": { "pos": "crawford", "time": 11, "weather": "clear", "traffic": 0, "peds": 0, "manual": 1 },
+   "steps": [
+    { "eval": "(()=>{const h=WX.hole('lt1')[0];WX.view(h.x,h.z,-1.9,4.5,1.7,-20);__game.step(120)})()" }, { "shot": "hole-dry" },
+    { "eval": "(()=>{const h=WX.hole('wd2')[0];__game.debug.teleport(h.x+30,h.z,270);WX.view(h.x,h.z,-1.57,7,2.1,-13);__game.step(240)})()" }, { "shot": "back-lane" }, { "telemetry": "back-lane" },
+    { "eval": "(()=>{__game.debug.setWeather('rain');__game.step(60)})()" }, { "shot": "back-lane-wet" },
+    { "eval": "(()=>{__game.debug.setWeather('clear');__game.debug.place('marine-drive');__game.debug.cam(-480,2.2,-210,0,-9,60);__game.step(240)})()" }, { "shot": "marine-drive" },
+    { "assert": "__game.G.world.potholes.list.length>60&&__game.G.world.potholes.list.every(h=>!/^(md|vn|mg|dn|cc|pj|csm|sbs|wk|mh|mc)/.test(h.road))", "msg": "potholes on the back streets only" },
+    { "eval": "(()=>{const h=WX.hole('lt1')[0];__game.debug.teleport(h.x,h.z,0);WX.car('taxi');window.J=[10,60,110].map(WX.jolt);return J})()", "as": "J" },
+    { "assert": "J[0].hits===0&&J[1].hits>0&&J[1].rollDeg>J[0].rollDeg*1.8&&J[1].exit>52&&J[2].health>980&&Math.abs(J[2].turnDeg)<12", "msg": "jolts at 60, harmless at 10, neither stops nor throws the car" }
+   ]
+  }
+ ]
+}

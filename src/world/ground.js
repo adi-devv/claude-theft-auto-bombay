@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { buildHalts, onDeck } from './transit-halts.js';
 import { RECT, CELL, NX, NZ, bank } from './field.js';
+import { STATION_TAR } from './clutter.js';
+import { createPotholes, PATCH } from './potholes.js';
 import { roadMaterial, footpathMaterial, groundMaterial, seaMaterial } from './materials.js';
 
 import { beyondEdge } from './buildings.js';
@@ -63,6 +65,13 @@ export function buildRoads(G, group) {
     const c = C.get(nd.x, nd.z), R = nd.radius + 0.5, l0 = nd.links[0], r0 = l0.road, hd = roadnet.sample(r0, l0.end === 'b' ? r0.length : 0).heading, ch = Math.cos(hd), sh = Math.sin(hd), B = [nd.kind === 'signal' ? 3 : 0, 0, 2, 2], A = (x, z) => [x * ch + z * sh, -x * sh + z * ch, -100, nd.radius], o = push(c, nd.x, nd.z, A(0, 0), B, 0.012), N = 36;
     for (let i = 0; i <= N; i++) { const t = (i / N) * Math.PI * 2; push(c, nd.x + Math.sin(t) * R, nd.z + Math.cos(t) * R, A(Math.sin(t) * R, Math.cos(t) * R), B, 0.012); }
     for (let i = 0; i < N; i++) c.idx.push(o, o + 1 + i, o + 2 + i);
+  }
+  // Potholes: a small fan over the tarmac, in the same mesh. aRa = offset from the hole, -, radius of the fan; aRb.z = 4.
+  G.world.potholes = createPotholes(G);
+  for (const h of G.world.potholes.list) {
+    const c = C.get(h.x, h.z), R = h.r * PATCH, B = [0, 0, 4, 4], n = 14, o = push(c, h.x, h.z, [0, 0, -100, R], B, 0.008);
+    for (let i = 0; i <= n; i++) { const t = (i / n) * Math.PI * 2, x = Math.sin(t) * R, z = Math.cos(t) * R; push(c, h.x + x, h.z + z, [x, z, -100, R], B, 0.008); }
+    for (let i = 0; i < n; i++) c.idx.push(o, o + 1 + i, o + 2 + i);
   }
   const mat = roadMaterial();
   C.meshes(mat, group, 'road');
@@ -160,7 +169,7 @@ export function buildSplat(G, pitches) {
     for (const p of pitches) { x.save(); x.translate((p.x - RECT.x0) * sx, (p.z - RECT.z0) * sz); x.rotate(p.heading); x.globalAlpha = 0.72; x.fillRect(-1.6 * sx, -11.5 * sz, 3.2 * sx, 23 * sz); x.restore(); }
   }).slice();
   // Dock aprons are oily tarmac: marked as sand and plaza together.
-  const yard = () => { for (const z of map.ZONES) if (z.use === 'restricted') { path(z.poly); x.fill(); } };
+  const yard = () => { for (const z of map.ZONES) if (z.use === 'restricted') { path(z.poly); x.fill(); } path(STATION_TAR); x.fill(); };
   const plaza = layer('plaza', yard).slice(), dock = layer('none', yard).slice();
   const rail = layer('rail', () => { for (const r of map.RAIL) { x.beginPath(); r.pts.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a - RECT.x0) * sx, (b - RECT.z0) * sz)); x.lineWidth = (r.tracks * r.gauge + 2) * sx; x.stroke(); } }).slice();
   const out = new Uint8Array(W * H * 4);
@@ -338,6 +347,14 @@ export function buildEdges(G, chunkGeo, F, out) {
         const c = -(z0 + z1) / 2, hl = (z1 - z0) / 2;
         g.mat('ashlar', '#a39a88').box(-1.05, 0.12, z0, -0.45, 0.62, z1, 2.4);
         colliders.addBox(x + wx * c, z + wz * c, 0.9, hl, h, { y0: -4, y1: 0.62, tag: near && near.road.seaSide ? 'parapet' : 'quay', low: true, ref: { seaHeading: h - Math.PI / 2 } });
+      }
+      // Tetrapods under the western wall of Colaba and Cuffe Parade, leaving the landing clear.
+      if (x < -160 && z > 440) {
+        const R = G.rng.at('tetra-west', x, z);
+        for (let u = -l; u < l; u += 1.9) for (let row = 0; row < 3; row++) {
+          const q = u + R.range(-0.6, 0.6), o = 1.8 + row * 1.6 + R.range(-0.4, 0.4), X = x + wx * q + ox * o, Z = z + wz * q + oz * o; if (Math.hypot(X + 200, Z - 512) < 52 || (row === 2 && R.chance(0.4)) || out.jets.inside(X, Z, 3)) continue;
+          out.tetrapods.push({ x: X, y: -0.35 - row * 0.42 + R.range(-0.25, 0.2), z: Z, rx: R.range(0, 6.28), ry: R.range(0, 6.28), rz: R.range(0, 6.28), s: R.range(0.85, 1.2) });
+        }
       }
       for (const [z0, z1] of out.jets.spans(x + ox * 3, z + oz * 3, h, l, 1.0)) { const c = -(z0 + z1) / 2; colliders.addBox(x + ox * 3 + wx * c, z + oz * 3 + wz * c, 1.2, (z1 - z0) / 2, h, { y0: -5, y1: 2.6, tag: 'sea', low: true }); }
     }

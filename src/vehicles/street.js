@@ -17,6 +17,7 @@ const KINDS = {
   cart: { m: 110, v: 2.5, c: 0.6, up: 0.7, parts: [['handcart', 0.3]] },
   stall: { m: 130, v: 2.5, c: 0.8, up: 0.5, parts: [['stall', 0.4], ['vada', 0.4], ['rack', 0.4], ['bags', 0.4], ['curio', 0.4], ['kiosk', 0.4], ['umbrella', 0.8], ['sign', 1.3]] },
   bikes: { m: 150, v: 2.8, c: 0.5, up: 0.3, parts: [['bikes', 0.3]] },
+  cycle: { m: 20, v: 1.5, c: 0.5, up: 0.6, parts: [] }, // a parked bicycle: laid down by its own pool
   box: { m: 150, v: 4, c: 0.8, up: 0.2, parts: [['feeder', 0.3]] },
   planter: { m: 190, v: 3.5, c: 0.4, up: 0.2, parts: [['planter', 0.3], ['shrub', 1.3]] },
   cargo: { m: 200, v: 4, c: 0.6, up: 0.4, parts: [['cargo', 0.3]] },

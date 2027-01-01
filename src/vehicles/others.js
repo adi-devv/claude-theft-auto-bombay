@@ -98,7 +98,7 @@ export function buildAuto(lod = 0) {
 }
 
 function legs(b, x, y, z, part, color) {
-  const c = mat(color, 0.85, 0, 0, part), sh = mat(0x1b1411, 0.7, 0, 0, part);
+  const c = mat(color, 0.83, 0, 0, part), sh = mat(0x1b1411, 0.7, 0, 0, part);
   for (const s of [1, -1]) { b.use(c).tube([[x + s * 0.09, y + 0.05, z], [x + s * 0.13, y + 0.06, z - 0.4]], [0.085, 0.065], 7).tube([[x + s * 0.13, y + 0.06, z - 0.38], [x + s * 0.13, y - 0.32, z - 0.44]], [0.062, 0.045], 7); b.use(sh).box(x + s * 0.13, y - 0.35, z - 0.5, 0.09, 0.07, 0.24); }
 }
 
@@ -269,7 +269,7 @@ function mirrors(b, x, y, z) { for (const s of [1, -1]) { b.use(M.black).tube([[
 const M_SOLE = mat(0x2b2723, 0.9, 0, 0, PART.DRIVER);
 // Full seated rider for two-wheelers.
 function rider(b, x, y, z, o) {
-  const P = PART.DRIVER, sh = mat(o.shirt, 0.85, 0, 0, P), tr = mat(o.trousers, 0.85, 0, 0, P), skin = mat(0x754a30, 0.6, 0, 0, P), hel = mat(o.helmet, 0.22, 0, 0, P), vis = mat(0x0a0b0e, 0.1, 0.2, 0, P), shoe = mat(0x17120f, 0.7, 0, 0, P);
+  const P = PART.DRIVER, sh = mat(o.shirt, 0.85, 0, 0, P), tr = mat(o.trousers, 0.83, 0, 0, P), skin = mat(0x754a30, 0.6, 0, 0, P), hel = mat(o.helmet, 0.22, 0, 0, P), vis = mat(0x0a0b0e, 0.1, 0.2, 0, P), shoe = mat(0x17120f, 0.7, 0, 0, P);
   const L = o.lean, hem = mat(o.shirt, 0.95, 0, 0, P); hem.c = hem.c.map((c) => c * 0.55);
   // Jacket: seat, waist, rib cage, shoulders and collar, the back curving as it leans to the bars.
   const T = [[-0.03, 0.155, 0.135, 0.02], [0.03, 0.17, 0.135, 0.015], [0.1, 0.158, 0.118, 0], [0.2, 0.162, 0.112, -0.14], [0.32, 0.182, 0.12, -0.42], [0.41, 0.192, 0.118, -0.7], [0.475, 0.178, 0.1, -0.88], [0.52, 0.125, 0.08, -0.97], [0.55, 0.072, 0.066, -1.03]];

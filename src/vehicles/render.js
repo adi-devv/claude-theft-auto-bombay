@@ -10,6 +10,8 @@ import { FAST_LAMPS } from './fast.js';
 import { buildBoat, buildYacht } from './boats.js';
 import { buildAuto, buildBus, buildScooter, buildBike, buildWheel, BUS } from './others.js';
 import { SPECS } from './specs.js';
+import { FOLK, occupantOf } from '../player/occupant.js';
+import { SKIN, lin } from '../player/looks.js';
 import { SEA_Y } from './physics.js';
 import { HALF, M, mat } from './geo.js';
 import { farCar, farAuto, farBus, farTwo } from './far.js';
@@ -34,6 +36,7 @@ function bend(s, D, out) {
 }
 const dyn = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
 
+const FOLK_LIN = FOLK.map((h) => new THREE.Vector3(...lin(h))), SKIN_LIN = SKIN.map((h) => new THREE.Vector3(...lin(h)));
 const VERT_PARS = /* glsl */`
 attribute vec4 aMat; attribute vec3 aDoor;
 attribute vec3 iPaint; attribute vec4 iDent; attribute vec4 iState; attribute vec4 iLamp;
@@ -102,6 +105,22 @@ vMatv = aMat; vPaintC = iPaint; vLocal = position; vStateV = iState; vLampV = iL
   if ( cm > 20.0 ) vStateV.y = max( iState.y * mix( cf, cr, smoothstep( -0.1, 0.1, position.z / uHalf.z ) ) / cm, iState.y - 0.55 );
 }
 `;
+// The people built into the body wear what their full selves do (player/occupant.js): above the ten flag bits
+// iState.x carries the driver's shirt (5 bits) and skin (3), then the passenger's shirt (5; 31 leaves it alone).
+const FOLK_PARS = `uniform vec3 uFolk[ ${FOLK.length} ]; uniform vec3 uSkins[ ${SKIN.length} ];\n`;
+const VERT_FOLK = VERT_POS + /* glsl */`
+{
+  float fk = floor( iState.x / 1024.0 ); vStateV.x = iState.x - fk * 1024.0;
+#ifdef USE_COLOR
+  if ( aMat.w > 8.5 && aMat.w < 10.5 ) {
+    bool cloth = abs( aMat.y - 0.85 ) < 0.008, bare = abs( aMat.y - 0.6 ) < 0.008, drv = aMat.w < 9.5;
+    float top = drv ? mod( fk, 32.0 ) : floor( fk / 256.0 );
+    if ( cloth && top < ${FOLK.length}.0 - 0.5 ) vColor.rgb = uFolk[ int( top + 0.5 ) ];
+    else if ( bare && drv ) vColor.rgb = uSkins[ int( mod( floor( fk / 32.0 ), 8.0 ) + 0.5 ) ];
+  }
+#endif
+}
+`;
 const DEPTH_POS = VERT_POS + /* glsl */`
 if ( aMat.w > 15.5 ) transformed = vec3( 0.0, 0.5, 0.0 );
 transformed *= vec3( 0.94, 0.975, 0.98 ); // cast from just inside the skin
@@ -151,8 +170,9 @@ export function createVehicleRenderer(G) {
   const patch = (mt, half, glass) => {
     mt.onBeforeCompile = (sh) => {
       sh.uniforms.uHalf = { value: half }; sh.uniforms.uNightV = uniforms.uNightV; sh.uniforms.uWetV = uniforms.uWetV; sh.uniforms.uSunW = uniforms.uSunW;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS)
-        .replace('#include <beginnormal_vertex>', VERT_NORMAL).replace('#include <begin_vertex>', VERT_POS).replace('#include <shadowmap_vertex>', VERT_SHADOW);
+      sh.uniforms.uFolk = { value: FOLK_LIN }; sh.uniforms.uSkins = { value: SKIN_LIN };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FOLK_PARS + VERT_PARS)
+        .replace('#include <beginnormal_vertex>', VERT_NORMAL).replace('#include <begin_vertex>', VERT_FOLK).replace('#include <shadowmap_vertex>', VERT_SHADOW);
       let f = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS);
       if (!glass) {
         f = f.replace('#include <color_fragment>', /* glsl */`
@@ -389,34 +409,41 @@ export function createVehicleRenderer(G) {
 
   // ---- skid ribbons ----
   const KN = 1400;
-  const skP = new Float32Array(KN * 12), skA = new Float32Array(KN * 4), skI = [];
+  const skP = new Float32Array(KN * 12), skA = new Float32Array(KN * 16), skI = []; // skA: strength, when laid, for how long, which edge
   for (let i = 0; i < KN; i++) skI.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
   const skG = new THREE.BufferGeometry();
-  const skPA = new THREE.BufferAttribute(skP, 3).setUsage(THREE.DynamicDrawUsage), skAA = new THREE.BufferAttribute(skA, 1).setUsage(THREE.DynamicDrawUsage);
+  const skPA = new THREE.BufferAttribute(skP, 3).setUsage(THREE.DynamicDrawUsage), skAA = new THREE.BufferAttribute(skA, 4).setUsage(THREE.DynamicDrawUsage);
   skG.setAttribute('position', skPA); skG.setAttribute('aA', skAA); skG.setIndex(skI);
   const skM = new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 } },
     transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
-    vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }',
-    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4( vec3( 1.0 - 0.62 * vA ), 1.0 ); }',
+    vertexShader: 'attribute vec4 aA; uniform float uT; varying vec2 vA; varying vec2 vQ; void main(){ vA = vec2( aA.x * ( 1.0 - smoothstep( 0.25, 1.0, ( uT - aA.y ) / aA.z ) ), aA.w ); vQ = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }',
+    // Soft at the edges, faintly ribbed by the tread, and patchy where the road is rough.
+    fragmentShader: 'varying vec2 vA; varying vec2 vQ; void main(){ float e = 1.0 - smoothstep( 0.35, 1.0, abs( vA.y ) ), g = 0.84 + 0.10 * cos( vA.y * 11.0 ) + 0.10 * sin( vQ.x * 9.0 + 3.0 * sin( vQ.y * 5.0 ) ) * sin( vQ.y * 11.0 ); gl_FragColor = vec4( vec3( 1.0 - 0.66 * vA.x * e * g ), 1.0 ); }',
   });
   const skids = new THREE.Mesh(skG, skM); skids.frustumCulled = false; skids.renderOrder = 989; skids.name = 'veh-skids'; skids.visible = false;
   G.scene.add(skids);
-  let skHead = 0, skDirty = false, skCount = 0;
-  // Extends the mark of one wheel. `last` is a per-wheel scratch object.
-  function skid(last, x, y, z, w, strength) {
-    if (strength < 0.08) { last.on = false; return; }
-    if (!last.on) { last.on = true; last.x = x; last.z = z; last.a = 0; last.h = false; return; }
+  let skHead = 0, skLo = 1e9, skHi = -1, skCount = 0, skEnd = 0; // skEnd: when the last mark will have faded
+  // Extends the mark of one wheel: `w` metres wide, dark as `strength`, gone after `secs`. `last` is that
+  // wheel's own record. The newest piece is stretched to the tyre every step and a fresh one begun after
+  // `piece` metres, so the mark always reaches the contact patch. Strength 0 lifts the wheel.
+  function mark(last, x, y, z, w, strength, secs, piece) {
+    if (strength <= 0) { if (last.on) { last.on = false; if (last.slot >= 0) { const q = last.slot * 16; skA[q + 8] = skA[q + 12] = 0; touch(last.slot); } } return; }
+    if (!last.on) { last.on = true; last.x = x; last.z = z; last.a = 0; last.h = false; last.slot = -1; return; }
     const dx = x - last.x, dz = z - last.z, d = Math.hypot(dx, dz);
-    if (d < 0.28) return;
-    if (d > 4) { last.on = false; return; }
-    const nx = (-dz / d) * w * 0.5, nz = (dx / d) * w * 0.5, o = skHead * 12, a = Math.min(1, strength);
-    if (!last.h) { last.lx = last.x - nx; last.lz = last.z - nz; last.rx = last.x + nx; last.rz = last.z + nz; }
-    skP.set([last.lx, y, last.lz, last.rx, y, last.rz, x - nx, y, z - nz, x + nx, y, z + nz], o);
-    skA.set([last.a, last.a, a, a], skHead * 4);
-    last.lx = x - nx; last.lz = z - nz; last.rx = x + nx; last.rz = z + nz; last.h = true; last.x = x; last.z = z; last.a = a;
-    skHead = (skHead + 1) % KN; skCount = Math.min(KN, skCount + 1); skDirty = true;
+    if (d < 0.06) return;
+    if (d > 4) { last.on = false; last.slot = -1; return; }
+    const nx = (-dz / d) * w * 0.5, nz = (dx / d) * w * 0.5, a = last.a + (Math.min(1, strength) - last.a) * 0.6, t = G.time.t;
+    if (!last.h) { last.lx = last.x - nx; last.lz = last.z - nz; last.rx = last.x + nx; last.rz = last.z + nz; last.h = true; }
+    if (last.slot < 0) { last.slot = skHead; skHead = (skHead + 1) % KN; skCount = Math.min(KN, skCount + 1); last.t = t; }
+    const o = last.slot * 12, q = last.slot * 16;
+    skP[o] = last.lx; skP[o + 1] = y; skP[o + 2] = last.lz; skP[o + 3] = last.rx; skP[o + 4] = y; skP[o + 5] = last.rz; skP[o + 6] = x - nx; skP[o + 7] = y; skP[o + 8] = z - nz; skP[o + 9] = x + nx; skP[o + 10] = y; skP[o + 11] = z + nz;
+    for (let k = 0; k < 4; k++) { skA[q + k * 4] = k < 2 ? last.a : a; skA[q + k * 4 + 1] = k < 2 ? last.t : t; skA[q + k * 4 + 2] = secs; skA[q + k * 4 + 3] = k & 1 ? 1 : -1; }
+    touch(last.slot); skEnd = Math.max(skEnd, t + secs);
+    if (d >= piece) { last.lx = x - nx; last.lz = z - nz; last.rx = x + nx; last.rz = z + nz; last.x = x; last.z = z; last.a = a; last.t = t; last.slot = -1; }
   }
+  const touch = (i) => { if (i < skLo) skLo = i; if (i >= skHi) skHi = i + 1; };
 
   // The player's real headlight (a spot) belongs to RENDER; see updateHeadlights in src/render.
   // ---- boat wakes: one sheet per boat, as wide as the V. The shader draws the two arms as broken,
@@ -549,6 +576,7 @@ export function createVehicleRenderer(G) {
       const ownDriver = v.driver && v.driver !== 'player';
       let bits = (ownDriver ? 1 : 0) + (!v.destroyed && v.occupants > (v.driver ? 1 : 0) ? 2 : 0) + (v.lost & 1 ? 4 : 0) + (v.lost & 2 ? 8 : 0) + (v.lost & 8 ? 16 : 0) + (v.lost & 16 ? 32 : 0) + (v.lost & 36 ? 64 : 0) + (v.lost & 68 ? 128 : 0) + (v.lost & 128 ? 256 : 0) + (v.lost & 256 ? 512 : 0);
       if (v.driver === 'player') bits += 0; if (v.hideDriver) bits &= ~1; if (v.hidePass) bits &= ~2; // drawn as full characters close to the camera (player/standins.js)
+      if (bits & 3) bits += 1024 * ((bits & 1 ? occupantOf(G, v).code : 0) + 256 * (bits & 2 && v.type !== 'bus' ? occupantOf(G, v, 1).code % 32 : 31));
       const on = v.lightsOn && !v.destroyed, blink = (t * 1.5 + v.id * 0.37) % 1 < 0.5;
       const head = on && !(v.lost & 4) && (v.lost & 96) !== 96 ? 1 : 0, tail = v.destroyed ? 0 : (on ? 0.3 : 0) + (v.braking ? 0.9 : 0) + (v.speed < -0.4 && v.driver ? 10 : 0);
       const ind = v.destroyed || !blink ? 0 : v.hazard ? 2 : v.indicator || 0;
@@ -613,13 +641,14 @@ export function createVehicleRenderer(G) {
     const flush = (mesh, n, attrs) => { mesh.visible = n > 0; if (mesh.isInstancedMesh) mesh.count = n; if (n) { calls++; for (const a of attrs) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } } };
     for (const w of wheels) { flush(w, w.n, [w.instanceMatrix, w.iVar]); tris += w.n * w.geometry.index.count / 3; } flush(signs, nS, [signs.instanceMatrix, iUV, iGlow]); glowG.instanceCount = nG; flush(glow, nG, [gA, gB, gC]); poolG.instanceCount = nP; flush(pools, nP, [pA, pB, pC]);
     if (drawTrails(t)) calls++;
-    if (skDirty) { skPA.needsUpdate = true; skAA.needsUpdate = true; skDirty = false; }
-    skids.visible = skCount > 0; if (skCount) calls++;
+    if (skCount && G.time.t > skEnd) skCount = 0; // all faded: no draw call until the next one
+    if (skHi > skLo) { for (const a of [skPA, skAA]) { a.clearUpdateRanges(); a.addUpdateRange(skLo * 4 * a.itemSize, (skHi - skLo) * 4 * a.itemSize); a.needsUpdate = true; } skLo = 1e9; skHi = -1; }
+    skM.uniforms.uT.value = G.time.t; skids.visible = skCount > 0; if (skCount) calls++;
     stats.calls = calls; stats.drawn = vis.length; stats.near = nNear; stats.close = nClose; stats.mid = nMid; stats.tris = tris;
   }
   const stats = { calls: 0, drawn: 0, near: 0, close: 0, mid: 0, tris: 0 };
 
-  return { frame, skid, stats, buildType, types, plateIndex: atlas.count, poseMesh };
+  return { frame, mark, stats, buildType, types, plateIndex: atlas.count, poseMesh };
 }
 
 // Lamp anchor points used for flares, light pools and the player's spotlights.

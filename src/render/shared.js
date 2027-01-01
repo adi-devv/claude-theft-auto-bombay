@@ -36,6 +36,7 @@ uniform sampler2D sbLampMap;
 #define uWet sbA.z
 #define uRain sbA.w
 #define uFlash sbB.y
+#define uSevere clamp( ( sbA.w - 0.62 ) * 2.6316, 0.0, 1.0 )
 #define uLamp sbB.z
 #define uWindows sbC.w
 `;
@@ -198,6 +199,10 @@ C.fog_fragment = /* glsl */`
     float sbYw = sbWorldPos( vViewPosition ).y, sbYa = max( min( cameraPosition.y, sbYw ), 0.0 ), sbYb = max( max( cameraPosition.y, sbYw ), sbYa + 1.0 );
     float fogFactor = 1.0 - exp( - sbB.x * sbDist * ( exp( - sbYa * sbSeason.z ) - exp( - sbYb * sbSeason.z ) ) / ( sbSeason.z * ( sbYb - sbYa ) ) );
     vec3 sbFogCol = fogColor;
+    if ( sbA.w > 0.62 ) { // sheets of rain sweeping through: the murk thickens and thins
+      vec3 sbFp = sbWorldPos( vViewPosition );
+      fogFactor = clamp( fogFactor * ( 1.0 + 0.16 * uSevere * ( sin( sbFp.x * 0.052 + sbFp.z * 0.021 + sbYw * 0.045 - sbA.x * 2.3 ) + sin( sbFp.z * 0.067 - sbFp.x * 0.017 + sbYw * 0.03 + sbA.x * 1.5 ) ) ), 0.0, 1.0 );
+    }
     #if NUM_DIR_LIGHTS > 0
       float sbMu = max( dot( - vViewPosition / sbDist, directionalLights[ 0 ].direction ), 0.0 );
       sbFogCol += sbC.rgb * ( pow( sbMu, 5.0 ) * 0.55 + pow( sbMu, 40.0 ) * 0.5 );
@@ -293,7 +298,7 @@ vec4 sbTrace( vec3 P, vec3 R, float rough ) {
   vec2 lodSize = vec2( textureSize( uPrev, 2 ) );
   for ( int i = 0; i < SB_TRACE; i ++ ) {
     vec4 c = uPrevVP * vec4( P + R * t, 1.0 );
-    if ( c.w < 0.3 ) break;
+    if ( c.w < 0.3 || ( i > 3 && uSevere > 0.5 && fd > 14.0 ) ) break; // a storm's murk hides the far end of the ray, and the saving pays for the rain
     vec2 uv = c.xy / c.w * 0.5 + 0.5;
     vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.14 ), uv ) * smoothstep( vec2( 0.0 ), vec2( 0.14 ), 1.0 - uv );
     float edge = e.x * e.y;

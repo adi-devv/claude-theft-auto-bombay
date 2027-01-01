@@ -90,16 +90,16 @@ const FX_VS = GLOBAL_GLSL + /* glsl */`
       if ( uFx < 3.5 ) {
         vM.x = -1.0;
         vec3 box = vec3( 34.0, 20.0, 34.0 );
-        vec3 v = vec3( 1.1 + uWind * 4.5, -13.0 - aPos.w * 4.0, uWind * 2.0 );
-        vec3 p = mod( aPos.xyz * box + v * uTime - cameraPosition, box ) - box * 0.5 + cameraPosition;
+        vec3 v = vec3( 1.1 + uWind * 4.5, -13.0 - aPos.w * 4.0, uWind * 2.0 ); // uFl: how far the wind has carried the rain, and how severe the storm is
+        vec3 p = mod( aPos.xyz * box + vec3( uFl.x, v.y * uTime, uFl.z ) - cameraPosition, box ) - box * 0.5 + cameraPosition;
         mv = viewMatrix * vec4( p, 1.0 );
         vec3 d = normalize( ( viewMatrix * vec4( v, 0.0 ) ).xyz );
         vec2 dir = length( d.xy ) > 0.01 ? normalize( d.xy ) : vec2( 0.0, 1.0 );
-        float dist = - mv.z, len = 0.36 + 0.22 * aPos.w, wid = 0.0022 + dist * 0.00095;
+        float dist = - mv.z, len = ( 0.36 + 0.22 * aPos.w ) * ( 1.0 + 1.1 * uFl.w ), wid = ( 0.0022 + dist * 0.00095 ) * ( 1.0 + 0.35 * uFl.w );
         mv.xyz += d * position.y * len; mv.xy += vec2( -dir.y, dir.x ) * position.x * wid;
         vec3 lamp = texture2D( sbLampMap, ( p.xz - sbRect.xy ) * sbRect.zw ).rgb;
         lamp *= lamp * smoothstep( 13.0, 7.0, p.y ); lamp = mix( vec3( dot( lamp, vec3( 0.4, 0.4, 0.2 ) ) ), lamp, 0.55 );
-        vC = vec4( uLight * 1.7 + mix( 0.05, 0.06, uLamp ) + lamp * uLamp * 1.5 + uFlash, 1.0 );
+        vC = vec4( uLight * 1.7 + mix( 0.05, 0.06, uLamp ) + lamp * uLamp * 1.5 + uFlash, 1.0 ); vC.rgb *= 1.0 + 0.5 * uFl.w;
         vC.a = smoothstep( 1.5, 5.5, dist ) * smoothstep( 17.0, 10.0, dist ) * step( aPos.w, uRain * 1.05 ) * step( 0.0, p.y );
       } else {
         float per = 0.28 + aPos.w * 0.12, k = uTime / per + aPos.z * 7.0, slot = floor( k ); vM.x = fract( k );
@@ -107,8 +107,8 @@ const FX_VS = GLOBAL_GLSL + /* glsl */`
         vec2 box = vec2( 30.0 );
         vec2 xz = mod( r * box - cameraPosition.xz, box ) - box * 0.5 + cameraPosition.xz;
         mv = viewMatrix * vec4( xz.x, 0.03, xz.y, 1.0 );
-        float sz = 0.025 + 0.10 * vM.x;
-        mv.x += position.x * sz; mv.y += position.y * 0.32 * sz;
+        float sz = ( 0.025 + 0.10 * vM.x ) * ( 1.0 + 0.7 * uFl.w );
+        mv.x += position.x * sz; mv.y += ( position.y * 0.32 + uFl.w * ( position.y * 0.45 + 0.4 ) ) * sz; // heavy drops throw up a crown
         vec3 lamp = texture2D( sbLampMap, ( xz - sbRect.xy ) * sbRect.zw ).rgb;
         vC = vec4( uLight * 1.3 + lamp * lamp * uLamp * 1.6 + uFlash, step( aPos.w, uRain * 1.2 ) * smoothstep( 16.0, 8.0, - mv.z ) );
       }
@@ -133,7 +133,17 @@ const FX_FS = GLOBAL_GLSL + /* glsl */`
       gl_FragColor = vec4( vC.rgb * ( core + halo ) * smoothstep( 0.0, 0.25, f ), 1.0 );
     } else if ( uFx < 1.5 ) {
       float r = length( vP ), a, age = vM.w, cover = 1.0; vec3 col = vC.rgb;
-      if ( vM.y < 0.5 ) {
+      if ( vM.y > 5.5 ) {
+        // Haze off a tyre: no outline and no lumps, only a fading ball that noise eats into as it ages.
+        if ( r > 1.0 ) discard;
+        float nz = texture2D( uNoise, vP * 0.10 + vM.x * 7.3 ).g * 0.65 + texture2D( uNoise, vP * 0.27 + vM.x * 3.1 ).g * 0.35, f = 1.0 - r;
+        a = smoothstep( 0.0, 0.95, f + ( nz - 0.5 ) * ( 0.5 + 0.9 * age ) ) * smoothstep( 0.0, 0.5, f );
+        vec2 n2 = mat2( vR.x, vR.y, - vR.y, vR.x ) * vP * 0.8; vec3 n = vec3( n2, sqrt( max( 0.0, 1.0 - dot( n2, n2 ) ) ) );
+        float wrap = clamp( dot( n, uSunV ) * 0.45 + 0.55, 0.0, 1.0 );
+        col = vC.rgb * ( 0.80 + 0.20 * n.y ) + vC.rgb / max( uLight, vec3( 1e-3 ) ) * uSunC * wrap * 0.55;
+        if ( uRes.x > 1.0 ) a *= clamp( ( textureLod( uPrev, gl_FragCoord.xy / uRes, 0.0 ).a - vR.w ) / ( vR.z * 0.8 + 0.03 ), 0.0, 1.0 );
+        a *= smoothstep( 0.3, 1.6, vR.w );
+      } else if ( vM.y < 0.5 ) {
         vec4 t = texture2D( uPuff, ( clamp( vP * 0.5 + 0.5, 0.01, 0.99 ) + floor( vec2( vM.x * 2.0, fract( vM.x * 2.0 ) * 2.0 ) ) ) * 0.5 );
         vec2 n2 = t.rg * 2.0 - 1.0; n2 = mat2( vR.x, vR.y, - vR.y, vR.x ) * n2;
         vec3 n = vec3( n2, sqrt( max( 0.0, 1.0 - dot( n2, n2 ) ) ) );
@@ -337,6 +347,7 @@ const KINDS = {
   blood: { n: 7, life: [0.35, 0.8], size: [0.008, 0.024], grow: 0, speed: [1.0, 3.4], up: 1.3, grav: -9.8, drag: 0.5, color: [0.17, 0.006, 0.006], alpha: 0.95, add: 0, shape: 3 },
   mist: { n: 2, life: [0.22, 0.45], size: [0.07, 0.14], grow: 0.5, speed: [0.3, 1.0], up: 0.3, grav: -1.5, drag: 2.5, color: [0.20, 0.010, 0.010], alpha: 0.5, add: 0, shape: 0 },
   'rain-splash': { n: 4, life: [0.12, 0.28], size: [0.006, 0.013], grow: 0, speed: [0.6, 1.6], up: 1.3, grav: -9.8, drag: 0.2, color: [0.6, 0.66, 0.72], alpha: 0.5, add: 0, shape: 3 },
+  surf: { n: 3, life: [0.3, 0.7], size: [0.18, 0.4], grow: 1.4, speed: [1.0, 3.0], up: 1.4, grav: -5, drag: 1.2, color: [0.46, 0.50, 0.54], alpha: 0.26, add: 0, shape: 0 }, // the sea breaking on the wall (index.js)
   // Used by combat/fx.js: exact velocities, no scatter. Tracer streaks are 5 m long, others 2.5 m at most.
   tracer: { n: 1, life: [1, 1], size: [0.022, 0.022], grow: 0, speed: [1, 1], up: 0, grav: 0, drag: 0, color: [34.0, 19.0, 7.0], alpha: 0.95, add: 1, shape: 1 },
   muzzle: { n: 1, life: [0.05, 0.05], size: [1, 1], grow: 0, speed: [0, 0], up: 0, grav: 0, drag: 0, color: [14.0, 7.5, 2.6], alpha: 1, add: 1, shape: 4 },
@@ -347,9 +358,9 @@ export function createParticles(G, capacity = 1600) {
   const N = capacity;
   // Simulated state, then the sorted copies the GPU sees.
   const P = new Float32Array(N * 4), Cl = new Float32Array(N * 4), Ms = new Float32Array(N * 4), vel = new Float32Array(N * 3), spin = new Float32Array(N);
-  const life = new Float32Array(N), max = new Float32Array(N), base = new Float32Array(N), grow = new Float32Array(N), grav = new Float32Array(N), drag = new Float32Array(N), alpha = new Float32Array(N), floor = new Float32Array(N), trail = new Float32Array(N);
-  const ALL = [[P, 4], [Cl, 4], [Ms, 4], [vel, 3], [spin, 1], [life, 1], [max, 1], [base, 1], [grow, 1], [grav, 1], [drag, 1], [alpha, 1], [floor, 1], [trail, 1]];
-  const uP = new Float32Array(N * 4), uC = new Float32Array(N * 4), uM = new Float32Array(N * 4), uV = new Float32Array(N * 3), key = new Float32Array(N), order = [];
+  const life = new Float32Array(N), max = new Float32Array(N), base = new Float32Array(N), grow = new Float32Array(N), grav = new Float32Array(N), drag = new Float32Array(N), alpha = new Float32Array(N), floor = new Float32Array(N), trail = new Float32Array(N), haze = new Uint8Array(N); // haze: 1 = a soft puff off a tyre
+  const ALL = [[P, 4], [Cl, 4], [Ms, 4], [vel, 3], [spin, 1], [life, 1], [max, 1], [base, 1], [grow, 1], [grav, 1], [drag, 1], [alpha, 1], [floor, 1], [trail, 1], [haze, 1]];
+  const uP = new Float32Array(N * 4), uC = new Float32Array(N * 4), uM = new Float32Array(N * 4), uV = new Float32Array(N * 3), order = new Uint16Array(N), slot = new Uint16Array(N), BINS = 512, bin = new Uint16Array(BINS + 1);
   const g = quad(), A = [dyn(uP, 4), dyn(uC, 4), dyn(uM, 4), dyn(uV, 3)];
   g.setAttribute('aPos', A[0]); g.setAttribute('aCol', A[1]); g.setAttribute('aMisc', A[2]); g.setAttribute('aVel', A[3]);
   g.instanceCount = 0;
@@ -357,9 +368,19 @@ export function createParticles(G, capacity = 1600) {
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 1005; mesh.matrixAutoUpdate = false;
   G.scene.add(mesh);
-  let live = 0; const trails = [];
-  const R = G.rng.fx, byDepth = (a, b) => key[b] - key[a];
-  const move = (a, b) => { for (const [arr, n] of ALL) for (let i = 0; i < n; i++) arr[a * n + i] = arr[b * n + i]; };
+  let live = 0, soft = 0, ms = 0; const trails = [];
+  const R = G.rng.fx;
+  const move = (a, b) => { for (let q = 0; q < ALL.length; q++) { const arr = ALL[q][0], n = ALL[q][1]; for (let i = 0; i < n; i++) arr[a * n + i] = arr[b * n + i]; } };
+  // One particle, everything given, nothing allocated: for what is made every step (vehicles/wheelfx.js).
+  // shape 6 is a soft puff that grows by `grow` over its life and drifts off with the wind; 3 is a drop or a grain.
+  function puff(shape, x, y, z, vx, vy, vz, size, more, secs, a, r, g, b, gr, dr) {
+    if (live >= N) return;
+    const i = live++, p = i * 4, v = i * 3, hz = shape === 6 ? 1 : 0;
+    P[p] = x; P[p + 1] = y; P[p + 2] = z; vel[v] = vx; vel[v + 1] = vy; vel[v + 2] = vz;
+    life[i] = 0; max[i] = secs; base[i] = size; grow[i] = more; grav[i] = gr; drag[i] = dr; trail[i] = 0; alpha[i] = a; haze[i] = hz; soft += hz;
+    spin[i] = hz ? (R.next() - 0.5) * 0.7 : 0; floor[i] = hz ? -100 : y - 0.03;
+    Cl[p] = r; Cl[p + 1] = g; Cl[p + 2] = b; Ms[p] = R.next() * 6.28; Ms[p + 1] = shape + R.next() * 0.98; Ms[p + 2] = 0;
+  }
   // An explosion, drawn in layers: a white-hot core, many small tongues of flame thrown up and
   // out, black smoke that rolls up through them, a skirt of dust, embers, and burning wreckage
   // trailing smoke. Callers ask for a large burst of 'fire' and get all of it.
@@ -386,6 +407,7 @@ export function createParticles(G, capacity = 1600) {
     for (let c = 0; c < count; c++) {
       let i = live;
       if (live < N) live++; else i = Math.floor(R.next() * N);
+      if (haze[i]) { haze[i] = 0; soft--; } // the slot of another one, or left over
       const a = R.next() * Math.PI * 2, e = R.next(), sp = R.range(K.speed[0], K.speed[1]) * (o.speed ?? 1);
       const s = Math.sqrt(1 - e * e) * spread, off = o.off ? o.off * R.next() : burst ? scale * 0.45 * R.next() : 0.08 * scale;
       vel[i * 3] = exact ? o.vx : Math.cos(a) * s * sp + dx * sp; vel[i * 3 + 1] = exact ? o.vy : e * K.up * (o.up ?? 1) * (burst ? 1.6 : 1) + dy * sp; vel[i * 3 + 2] = exact ? o.vz : Math.sin(a) * s * sp + dz * sp;
@@ -402,15 +424,24 @@ export function createParticles(G, capacity = 1600) {
     if (kind === 'blood') emit('mist', x, y, z, { count: Math.min(4, 1 + count / 4 | 0), dirX: dx, dirY: dy, dirZ: dz });
   }
   return {
-    emit,
+    emit, puff,
+    get soft() { return soft; }, get ms() { return ms; },
     // light = sky ambient; o = { sunV, sunC, fl, w, h } from the renderer.
     frame(dt, light, cam, o) {
-      const u = m.uniforms; u.uLight.value.copy(light); u.uSunV.value.copy(o.sunV); u.uSunC.value.copy(o.sunC); u.uFl.value.copy(o.fl); u.uRes.value.set(o.w, o.h); u.uSelf.value = o.self;
-      const wx = G.weather.wind * 1.6, e = cam.matrixWorldInverse.elements;
+      if (!live) { mesh.visible = false; g.instanceCount = 0; return; }
+      const t0 = performance.now(), u = m.uniforms; u.uLight.value.copy(light); u.uSunV.value.copy(o.sunV); u.uSunC.value.copy(o.sunC); u.uFl.value.copy(o.fl); u.uRes.value.set(o.w, o.h); u.uSelf.value = o.self;
+      const wx = G.weather.wind * 1.6, bx = 0.35 + G.weather.wind * 2.6, bz = G.weather.wind * 1.2, e = cam.matrixWorldInverse.elements;
       for (let i = 0; i < live; i++) {
         const t = life[i] / max[i];
-        if (t >= 1) { live--; if (i < live) { move(i, live); i--; } continue; } // tested before ageing, so a one-frame flash is always seen
+        if (t >= 1) { live--; if (haze[i]) { haze[i] = 0; soft--; } if (i < live) { move(i, live); i--; } continue; } // tested before ageing, so a one-frame flash is always seen
         const k = Math.max(0, 1 - drag[i] * dt), p = i * 4, v = i * 3, puff = Ms[p + 1] < 1;
+        if (haze[i]) { // slows down to the speed of the wind, spreads fast at first, and thins out as it spreads
+          const q = 1 - t;
+          P[p + 3] = base[i] + grow[i] * (1 - q * q * q); Cl[p + 3] = alpha[i] * Math.min(1, 0.45 + t * 9) * q * Math.sqrt(q); Ms[p + 3] = t; Ms[p] += spin[i] * dt; life[i] += dt;
+          vel[v] = bx + (vel[v] - bx) * k; vel[v + 1] = vel[v + 1] * k + grav[i] * dt; vel[v + 2] = bz + (vel[v + 2] - bz) * k;
+          P[p] += vel[v] * dt; P[p + 1] += vel[v + 1] * dt; P[p + 2] += vel[v + 2] * dt;
+          continue;
+        }
         P[p + 3] = Math.max(0.004, base[i] + grow[i] * life[i] * (1 - 0.3 * t));
         Cl[p + 3] = alpha[i] * (puff ? Math.min(1, Ms[p + 2] ? t * 14 + 0.5 : t * 7 + 0.15) * (1 - t * t) : 1 - t * t * t);
         Ms[p + 3] = t;
@@ -428,15 +459,18 @@ export function createParticles(G, capacity = 1600) {
       trails.length = 0;
       g.instanceCount = live; mesh.visible = live > 0;
       if (!live) return;
-      order.length = live;
-      for (let i = 0; i < live; i++) { const p = i * 4; order[i] = i; key[i] = -(e[2] * P[p] + e[6] * P[p + 1] + e[10] * P[p + 2] + e[14]); }
-      order.sort(byDepth); // far to near: smoke in front really covers the fire behind it
+      // Far to near, so smoke in front really covers the fire behind it: a counting sort over depth on a log scale.
+      bin.fill(0);
+      for (let i = 0; i < live; i++) { const p = i * 4, d = -(e[2] * P[p] + e[6] * P[p + 1] + e[10] * P[p + 2] + e[14]), b = d <= 0 ? BINS - 1 : Math.max(0, BINS - 1 - (Math.log2(1 + d) * 60 | 0)); slot[i] = b; bin[b + 1]++; }
+      for (let b = 0; b < BINS; b++) bin[b + 1] += bin[b];
+      for (let i = 0; i < live; i++) order[bin[slot[i]]++] = i;
       for (let n = 0; n < live; n++) {
         const i = order[n];
         for (let c = 0; c < 4; c++) { uP[n * 4 + c] = P[i * 4 + c]; uC[n * 4 + c] = Cl[i * 4 + c]; uM[n * 4 + c] = Ms[i * 4 + c]; }
         for (let c = 0; c < 3; c++) uV[n * 3 + c] = vel[i * 3 + c];
       }
       for (const a of A) range(a, 0, live);
+      ms = performance.now() - t0;
     },
     get count() { return live; },
   };
@@ -518,7 +552,7 @@ export function createContacts(G, capacity = 160) {
 
 // ---------- rain ----------
 export function createRain(G, quality) {
-  const N = { low: 1400, med: 2600, high: 2400 }[quality] || 2600, M = { low: 250, med: 500, high: 420 }[quality] || 500;
+  const N = { low: 1400, med: 2600, high: 2400 }[quality] || 2600, HEAVY = Math.round(N * 1.5), M = { low: 250, med: 500, high: 420 }[quality] || 500;
   const s = G.rng.fx;
   const mk = (n, kind) => {
     const g = quad(), seed = new Float32Array(n * 4);
@@ -531,13 +565,17 @@ export function createRain(G, quality) {
     G.scene.add(mesh);
     return mesh;
   };
-  const streaks = mk(N, 3), splash = mk(M, 4);
+  const streaks = mk(HEAVY, 3), splash = mk(M, 4), pair = [streaks, splash], drift = { x: 0, z: 0, t: 0 };
   return {
     frame(light) {
       const on = G.weather.rain > 0.02;
       streaks.visible = on; splash.visible = on;
       if (!on) return;
-      for (const m of [streaks, splash]) { m.material.uniforms.uWind.value = G.weather.wind; m.material.uniforms.uLight.value.copy(light).multiplyScalar(0.5); }
+      // A storm's wind comes in gusts. The distance it has carried the rain is summed, so a gust never makes the drops jump.
+      streaks.geometry.instanceCount = G.weather.severe > 0 ? HEAVY : N;
+      const W = G.weather, t = G.time.t, sev = W.severe, wind = W.wind * (1 + sev * (0.75 + 0.45 * Math.sin(t * 0.7) + 0.3 * Math.sin(t * 1.9 + 1.3))), dt = Math.min(0.1, Math.max(0, t - drift.t));
+      drift.t = t; drift.x = (drift.x + (1.1 + wind * 4.5) * dt) % 34; drift.z = (drift.z + wind * 2 * dt) % 34;
+      for (const m of pair) { m.material.uniforms.uFl.value.set(drift.x, 0, drift.z, sev); m.material.uniforms.uWind.value = wind; m.material.uniforms.uLight.value.copy(light).multiplyScalar(0.5); }
     },
   };
 }

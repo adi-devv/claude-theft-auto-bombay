@@ -177,7 +177,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
   }
   function officer(x, z, heading, unit, opts = {}) {
     const elite = stars >= 5, weapon = opts.weapon || issue(elite);
-    const o = peds.spawn('cop', x, z, heading, { state: 'hunt', armed: true, weapon, elite, unit, persist: true, health: elite ? 160 : 100 });
+    const o = peds.spawn('cop', x, z, heading, { state: 'hunt', armed: true, weapon, elite, unit, persist: true, health: elite ? 160 : 100, vehicle: opts.vehicle, seat: opts.seat });
     o.state = 'hunt';
     stats.spawnedOfficers++;
     return o;
@@ -464,7 +464,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
     for (let k = 0; k < c.crew; k++) {
       const s = k % 2 ? -1 : 1, back = k > 1 ? -1.6 : 0.3, x = v.pos.x + ch * s * (v.hx + 0.7) + sh * back, z = v.pos.z + sh * s * (v.hx + 0.7) - ch * back;
       if (count(officers()) > 9) break;
-      const o = officer(x, z, v.heading, 'car');
+      const o = officer(x, z, v.heading, 'car', k < 2 ? { vehicle: v, seat: k } : {}); // the same two who were seen in it
       c.out.push(o);
     }
   }

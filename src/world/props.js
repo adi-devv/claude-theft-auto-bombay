@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { propMaterial, foliageMaterial, signMaterial } from './materials.js';
 import { PG } from './pg.js';
 import { DRESS, dressOpenGround } from './dress.js';
+import { CLUTTER, REACH, createClutter, inStationYard, openSand } from './clutter.js';
 import { createFoliageTexture, createSignAtlas, createPlateAtlas, SIGN_COUNT, SIGN_ROWS, SIGN_KINDS } from './textures.js';
 
 // ---------- models ----------
@@ -174,7 +175,7 @@ export function createProps(G, F, group, out) {
   const { roadnet, map, colliders, spawnPoints } = G.world, prop = propMaterial(), leafTex = createFoliageTexture(G.rng.stream('leaf')), leaf = foliageMaterial(leafTex), R0 = G.rng.stream('trees');
   const pools = {}, mk = (k, geo, mat, max, o) => (pools[k] = new Pool(group, k, geo, mat, max, mat === prop ? { ...o, color: true } : o)); // tint on every prop: one shader program for them all
   mk('lamp', M.lamp(), prop, 420); mk('lamp2', M.lamp2(), prop, 900); mk('heritage', M.heritage(), prop, 220); mk('signal', M.signal(), prop, 220); mk('gantry', M.gantry(), prop, 320); mk('disc', M.disc(), prop, 260, { shadow: false, color: true });
-  mk('bench', M.bench(), prop, 130); mk('bollard', M.bollard(), prop, 110); mk('stall', M.stall(), prop, 160); mk('vada', M.vada(), prop, 160); mk('rack', M.rack(), prop, 130); mk('bags', M.bags(), prop, 130); mk('curio', M.curio(), prop, 130); mk('shelter', M.shelter(), prop, 220); mk('plate', M.plate(), prop, 120); mk('hoarding', M.hoarding(), prop, 320); mk('bin', M.bin(), prop, 90); mk('tetra', M.tetra(), prop, 115, { shadow: false }); mk('umbrella', M.umbrella(), prop, 170);
+  mk('bench', M.bench(), prop, 130); mk('bollard', M.bollard(), prop, 110, { shadow: false }); mk('stall', M.stall(), prop, 160); mk('vada', M.vada(), prop, 160); mk('rack', M.rack(), prop, 130); mk('bags', M.bags(), prop, 130); mk('curio', M.curio(), prop, 130); mk('shelter', M.shelter(), prop, 220); mk('plate', M.plate(), prop, 120, { shadow: false }); mk('hoarding', M.hoarding(), prop, 320); mk('bin', M.bin(), prop, 90, { shadow: false }); mk('tetra', M.tetra(), prop, 115, { shadow: false }); mk('umbrella', M.umbrella(), prop, 170);
   const RL = G.rng.stream('trees-far');
   mk('rain', tree(R0, 11, 5.6, 208, RAIN), leaf, 330, { far: tree(RL, 11, 5.6, 64, RAIN, true), ...LOD }); mk('neem', tree(R0, 8, 3.4, 160, NEEM), leaf, 280, { far: tree(RL, 8, 3.4, 56, NEEM, true), ...LOD }); mk('palm', palm(R0, 10.5), leaf, 520, { far: palm(RL, 10.5, 13, 4, 4, 3), ...LOD });
   for (const [k, h, sp, n, m, tint, form] of [
@@ -184,9 +185,9 @@ export function createProps(G, F, group, out) {
     ['peepal', 12, 4.3, 190, 60, [1.22, 1.42, 0.84], { trunk: 0.36, lump: 0.36, thick: 1.35, bark: [0.42, 0.38, 0.33] }],
   ]) mk(k, tree(R0, h, sp, n, tint, false, form), leaf, 300, { far: tree(RL, h, sp, m, tint, true, form), ...LOD });
   mk('royal', palm(R0, 11.5, 15, 8, 9, 4, true), leaf, 480, { far: palm(RL, 11.5, 11, 5, 4, 3, true), ...LOD }); mk('tuft', tuft(R0), leaf, 34, { shadow: false });
-  mk('bikes', DRESS.bikes(), prop, 120, { color: true }); mk('handcart', DRESS.handcart(), prop, 120); mk('kiosk', DRESS.kiosk(), prop, 170, { color: true }); mk('katta', DRESS.katta(), prop, 150, { shadow: false }); mk('feeder', DRESS.feeder(), prop, 130); mk('barricade', DRESS.barricade(), prop, 140);
+  mk('scoot', DRESS.scoot(), prop, 110); mk('moto', DRESS.moto(), prop, 90, { shadow: false }); mk('cycle', DRESS.cycle(), prop, 65, { shadow: false }); mk('erick', DRESS.erick(), prop, 130, { shadow: false }); mk('handcart', DRESS.handcart(), prop, 120); mk('kiosk', DRESS.kiosk(), prop, 170, { color: true }); mk('katta', DRESS.katta(), prop, 150, { shadow: false }); mk('feeder', DRESS.feeder(), prop, 130); mk('barricade', DRESS.barricade(), prop, 140);
   mk('cargo', DRESS.cargo(), prop, 140, { color: true }); mk('lorry', DRESS.lorry(), prop, 260, { color: true }); mk('railing', DRESS.railing(), prop, 130, { shadow: false }); mk('span', DRESS.span(), prop, 170, { shadow: false });
-  mk('planter', M.planter(), prop, 140, { shadow: false });
+  mk('planter', M.planter(), prop, 140, { shadow: false }); for (const k in CLUTTER) mk(k, CLUTTER[k](), prop, REACH[k], { shadow: false });
   mk('shrub', bush(R0), leaf, 150, { shadow: false });
   const signTex = createSignAtlas(), names = [...new Set([...roadnet.roads.map((r) => r.name), ...map.ESTATES.map((e) => e.name)])].slice(0, 48), plates = createPlateAtlas(names);
   mk('sign', signGeo(), signMaterial(signTex, 'sb-sign'), 170, { shadow: false, attr: 'aCell' }); mk('board', signGeo(0.1), signMaterial(plates.tex, 'sb-sign'), 1200, { shadow: false, attr: 'aCell' });
@@ -207,6 +208,7 @@ export function createProps(G, F, group, out) {
   const okFoot = (x, z, r) => F.roadDist(x, z) > r * 0.6 && F.outerDist(x, z) < 1.5 && !clash(x, z, r) && !colliders.blocked?.(x, z, r * 0.8);
   const glow = (x, y, z, c, s, i) => G.render?.addGlow?.(x, y, z, c, s, { intensity: i, street: true });
   const WARM = 0xffa552, WHITE = 0xffe2b8;
+  let clutter;
 
   function build() {
     // The fountain, the horse, the Tilak statue and the station front keep their foreground.
@@ -236,6 +238,7 @@ export function createProps(G, F, group, out) {
     for (const id of ['gateway_plaza']) { const z = map.ZONES.find((q) => q.id === id); for (let x = 172; x < 215; x += 13) for (let y = 494; y < 512; y += 14) if (F.zoneAt(x, y) === z && !colliders.blocked?.(x, y, 1)) lampAt(x, y, 0, 'heritage', [0], 4.6, WHITE, 0.6); }
     for (const nd of roadnet.nodes.values()) if (nd.kind === 'roundabout') for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.5, x = nd.x + Math.sin(a) * (nd.island - 0.9), z = nd.z + Math.cos(a) * (nd.island - 0.9); if (!clash(x, z, 1)) lampAt(x, z, a, 'heritage', [0], 4.6, WHITE, 0.7); }
 
+    clutter = createClutter(G, F, out, { pools, clash, take, loose, lampAt, glow, lamps, okFoot, cellOf: (c) => [(c % 4) / 4, 1 - (Math.floor(c / 4) + 1) / SIGN_ROWS, 0.25, 1 / SIGN_ROWS], KINDS: SIGN_KINDS });
     // ---- bus shelters: the same stations the traffic system stops at ----
     for (const r of roadnet.roads) {
       if (r.lanes < 2 || r.sB - r.sA < 110) continue;
@@ -260,7 +263,7 @@ export function createProps(G, F, group, out) {
       if (z.use === 'cricket') { const P = z.poly; let cx = 0, cz = 0; for (const q of P) { cx += q[0] / P.length; cz += q[1] / P.length; } for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 5; s < L; s += R.range(9, 15)) { const x0 = a[0] + ((b[0] - a[0]) * s) / L, z0 = a[1] + ((b[1] - a[1]) * s) / L, l = Math.hypot(cx - x0, cz - z0); for (const inn of [3.5, 7, 11]) { const x = x0 + ((cx - x0) / l) * inn, y = z0 + ((cz - z0) / l) * inn; if (F.outerDist(x, y) > 1.6 && !clash(x, y, 3) && !colliders.blocked?.(x, y, 1.2)) { plant(z.id === 'oval' && R.chance(0.45) ? 'palm' : 'rain', x, y, R.range(0.85, 1.15)); break; } } } } }
       if (z.use === 'cricket' || z.use === 'garden') { const xs = z.poly ? z.poly.map((p) => p[0]) : [z.circle.x - z.circle.r, z.circle.x + z.circle.r], zs = z.poly ? z.poly.map((p) => p[1]) : [z.circle.z - z.circle.r, z.circle.z + z.circle.r], T = G.rng.stream(`tuft:${z.id}`), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), n = Math.min(2600, ((x1 - x0) * (z1 - z0)) / 9); let hx = 0, hz = 0; for (let i = 0; i < n; i++) { if (i % 7 === 0) { hx = T.range(x0, x1); hz = T.range(z0, z1); } const x = hx + T.range(-2.6, 2.6), y = hz + T.range(-2.6, 2.6); if (F.zoneAt(x, y) !== z || F.outerDist(x, y) < 0.6 || (spawnPoints.cricket || []).some((p) => Math.hypot(x - p.x, y - p.z) < 13)) continue; pools.tuft.add(x, 0.13, y, T.range(0, 6.28), T.range(0.7, 1.5)); } }
       if (z.use === 'garden') { const c = z.circle || { x: 92, z: 305, r: 45 }; for (let i = 0; i < 60; i++) { const a = R.range(0, 6.283), q = Math.sqrt(R.next()) * c.r, x = c.x + Math.sin(a) * q, y = c.z + Math.cos(a) * q; if (F.zoneAt(x, y) !== z || F.outerDist(x, y) < 1.2 || clash(x, y, 2.6) || colliders.blocked?.(x, y, 1.5)) continue; plant(R.chance(z.circle ? 0.3 : 0.75) ? 'palm' : 'rain', x, y, R.range(0.7, 1)); } }
-      if (z.use === 'beach') { for (let i = 0; i < 150; i++) { const t = R.next(), x = -600 - t * 190 + R.range(-20, 20), y = -835 - t * 150 + R.range(-20, 20); if (F.zoneAt(x, y) !== z || F.outerDist(x, y) < 2 || clash(x, y, 3.4)) continue; if (i % 3 === 0) plant('palm', x, y, R.range(0.8, 1.1), 0.05); else { const h = R.range(0, 6.28); pools.stall.add(x, 0.07, y, h); colliders.addBox(x, y, 0.95, 0.5, h, { y1: 1.3, tag: 'stall', low: true }); take(x, y, 1.8); spawnPoints.vendors.push({ x: x - Math.sin(h) * 0.85, z: y + Math.cos(h) * 0.85, heading: h, kind: 'bhel' }); lamps.push({ x, z: y, c: 0xffd9a0, p: 0.7, y: 2.2 }); glow(x, 1.95, y, 0xffd9a0, 0.5, 0.8); } } }
+      if (z.use === 'beach') { for (let i = 0; i < 150; i++) { const t = R.next(), x = -600 - t * 190 + R.range(-20, 20), y = -835 - t * 150 + R.range(-20, 20); if (F.zoneAt(x, y) !== z || F.outerDist(x, y) < 2 || clash(x, y, 3.4)) continue; if (i % 3 === 0) plant('palm', x, y, R.range(0.8, 1.1), 0.05); else if (i % 9 === 1) { const h = R.range(0, 6.28); pools.stall.add(x, 0.07, y, h); colliders.addBox(x, y, 0.95, 0.5, h, { y1: 1.3, tag: 'stall', low: true }); take(x, y, 1.8); spawnPoints.vendors.push({ x: x - Math.sin(h) * 0.85, z: y + Math.cos(h) * 0.85, heading: h, kind: 'bhel' }); lamps.push({ x, z: y, c: 0xffd9a0, p: 0.7, y: 2.2 }); glow(x, 1.95, y, 0xffd9a0, 0.5, 0.8); } } clutter.beach(z); }
     }
     // ---- vada pav: ten named stalls first, so the best corners are theirs ----
     const vendor = (x, z, h, kind, y = 0.15) => { spawnPoints.vendors.push({ x: x - Math.sin(h) * 0.85, z: z + Math.cos(h) * 0.85, heading: h, kind }); spawnPoints.stalls.push({ x, z, heading: h, kind: kind === 'vada-pav' ? 'vadapav' : kind }); lamps.push({ x, z, c: 0xffd9a0, p: 0.7, y: 2.2 }); glow(x, y + 1.95, z, 0xffdfa8, 0.9, 0.8); };
@@ -299,9 +302,10 @@ export function createProps(G, F, group, out) {
       const cell = plates.map.get(r.name);
       for (const end of [0, 1]) { const s = end ? r.sB - 9 : r.sA + 9, side = end ? -1 : 1, p = roadnet.offsetPoint(r, s, side * (r.half + 0.6)), h = p.heading + (end ? Math.PI : 0); if (!cell || r.sB - r.sA < 40 || !okFoot(p.x, p.z, 0.5)) continue; const hh = h + 0.0; const ia = pools.plate.add(p.x, 0.15, p.z, hh, 0.62), ib = pools.board.add(p.x, 0.15 + 1.42, p.z, hh, [1.75, 0.3, 0.5], { cell }); post(p.x, p.z, 0.3, 1.7, 'sign', { breakable: true, ref: loose(['plate', ia], ['board', ib]) }); take(p.x, p.z, 0.9); }
     }
+    clutter.station(); clutter.landing();
     // Open forecourts: rows of planters and benches, lanterns, carts and umbrellas, not bare paving.
     for (let gx = -640; gx < 420; gx += 7.5) for (let gz = -1000; gz < 700; gz += 7.5) {
-      const R = G.rng.at('plaza', gx, gz), x = gx + R.range(-0.5, 0.5), z = gz + R.range(-0.5, 0.5); if (!F.inKeep(x, z) || F.outerDist(x, z) < 2.2) continue;
+      const R = G.rng.at('plaza', gx, gz), x = gx + R.range(-0.5, 0.5), z = gz + R.range(-0.5, 0.5); if (!F.inKeep(x, z) || F.outerDist(x, z) < 2.2 || inStationYard(x, z)) continue;
       const zone = F.zoneAt(x, z), rl = F.railAt(x, z); if ((zone && zone.surface !== 'plaza') || !map.isLand(x, z) || (rl && rl.d < rl.half + 3) || clash(x, z, 1.6) || colliders.blocked?.(x, z, 1.7)) continue;
       const i = Math.round((gx + 640) / 7.5), j = Math.round((gz + 1000) / 7.5), h = Math.round(R.range(0, 4)) * Math.PI / 2;
       if (i % 4 === 0 && j % 4 === 0) lampAt(x, z, 0, 'heritage', [0], 4.6, WHITE, 0.55);
@@ -330,8 +334,9 @@ export function createProps(G, F, group, out) {
     // Railings keep the crowd on the footpath at the corners of the busiest junctions.
     for (const id of ['cst', 'mk_churchgate', 'crawford', 'metro', 'regal', 'flora']) { const nd = roadnet.nodes.get(id); for (const l of nd.links) { const r = l.road, d = l.end === 'b' ? -1 : 1, s0 = d > 0 ? r.sA + 10.5 : r.sB - 10.5; for (const side of [-1, 1]) for (let i = 0; i < 6; i++) { const p = roadnet.offsetPoint(r, s0 + d * i * 3, side * (r.half + 0.46)); if (F.roadDist(p.x, p.z) < 0.25 || clash(p.x, p.z, 0.2) || colliders.blocked?.(p.x, p.z, 0.25)) continue; const h = p.heading + Math.PI / 2, gid = pools.railing.add(p.x, 0.15, p.z, h); colliders.addBox(p.x, p.z, 1.5, 0.06, h, { y1: 1.1, tag: 'railing', low: true, breakable: true, ref: loose(['railing', gid]) }); } } }
     for (const [x, z, s, kind] of out.yardTrees) if (!colliders.blocked?.(x, z, 0.5)) plant(kind, x, z, s, 0.12, true);
+    clutter.streets();
     // Last of all, whatever is still bare.
-    out.dressed = dressOpenGround(G, F, out, { pools, clash, take, loose, lampAt, vendor, plant, cellOf, SIGN: [...SIGN_KINDS.shopf, ...SIGN_KINDS.door, ...SIGN_KINDS.shopc] });
+    out.dressed = dressOpenGround(G, F, out, { pools, clash, take, loose, lampAt, vendor, plant, cellOf, park: clutter.park, skip: (x, z) => inStationYard(x, z) || (openSand(x, z) && F.roadDist(x, z) > 9), SIGN: [...SIGN_KINDS.shopf, ...SIGN_KINDS.door, ...SIGN_KINDS.shopc] });
 
     // ---- shop signs, landmark lettering, hoardings on roofs ----
     for (const s of out.signs) { const c = s.cell; pools.sign.add(s.x, s.y + 0.14, s.z, s.heading, [s.w, s.h, 1], { cell: [(c % 4) / 4, 1 - (Math.floor(c / 4) + 1) / SIGN_ROWS, 0.25, 1 / SIGN_ROWS] }); }

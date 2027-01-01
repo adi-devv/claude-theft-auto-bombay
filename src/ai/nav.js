@@ -30,12 +30,21 @@ export function createNav(G) {
     return clamp(Math.sqrt(2.7 * minR), 3.2, limit);
   }
 
+  // Two lanes turning back side by side: the outer one goes a little further out, clear of the inner.
+  function widen(pts) {
+    const h = pts[0].heading, n = pts.length - 1;
+    for (let i = 1; i < n; i++) { const k = 1.7 * Math.sin((Math.PI * i) / n); pts[i].x += Math.sin(h) * k; pts[i].z -= Math.cos(h) * k; }
+    for (let i = 1; i <= n; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    for (let i = 1; i < n; i++) pts[i].heading = headingTo(pts[i + 1].x - pts[i - 1].x, pts[i + 1].z - pts[i - 1].z);
+  }
+
   function path(from, fd, fl, to, td, tl) {
     const key = ((from.index * 2 + (fd > 0 ? 1 : 0)) * 8 + fl) * 4096 + (to.index * 2 + (td > 0 ? 1 : 0)) * 8 + tl;
     let p = paths.get(key);
     if (!p) {
       const node = endNode(from, fd);
       const pts = net.junctionPath(node.id, from, fd, fl, to, td, tl);
+      if (from === to && node.kind !== 'roundabout' && from.lanes > 3 && fl < from.lanes - 1) widen(pts);
       p = { id: pathSeq++, node, st: nodeState.get(node.id), from, fd, fl, to, td, tl, pts, len: Math.max(0.5, pts[pts.length - 1].s), ring: node.kind === 'roundabout', vmax: 0 };
       p.right = wrap(pts[pts.length - 1].heading - pts[0].heading) > 0.6;
       p.left = wrap(pts[pts.length - 1].heading - pts[0].heading) < -0.6;

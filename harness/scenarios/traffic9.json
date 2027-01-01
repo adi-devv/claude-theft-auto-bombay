@@ -1,0 +1,926 @@
+{
+ "suite": "traffic9",
+ "about": "Round 9: traffic past a line each way, and both carriageways of Marine Drive full in every frame. Long: use --only.",
+ "before": [
+  {
+   "eval": "(() => {\r\n  const g = __game, G = g.G, net = G.world.roadnet, B = window.B = {};\r\n  // Streets as people see them: segments that carry on into one another, each with the sign of its direction along the street.\r\n  const of = new Map();\r\n  for (const r0 of net.roads) {\r\n    if (of.has(r0.id)) continue;\r\n    const same = net.roads.filter((r) => r.name === r0.name), todo = [r0];\r\n    of.set(r0.id, [r0.name, 1]);\r\n    while (todo.length) { const p = todo.pop(), k = of.get(p.id)[1]; for (const r of same) if (!of.has(r.id)) { const s = r.a === p.b || r.b === p.a ? k : r.a === p.a || r.b === p.b ? -k : 0; if (s) { of.set(r.id, [r0.name, s]); todo.push(r); } } }\r\n  }\r\n  const MAIN = new Set(net.roads.filter((r) => r.lanes > 1).map((r) => of.get(r.id)[0]));\r\n  const R = 150, R2 = R * R;\r\n  // Metres of each street inside the circle.\r\n  function reach() {\r\n    const P = G.player.pos, m = {};\r\n    for (const r of net.roads) for (let s = r.sA + 2; s < r.sB; s += 4) { const p = net.sample(r, s); if ((p.x - P.x) ** 2 + (p.z - P.z) ** 2 < R2) { const k = of.get(r.id)[0]; m[k] = (m[k] || 0) + 4; } }\r\n    return m;\r\n  }\r\n  function count(o) { // [moving +, moving -, queued +, queued -] by street\r\n    const P = G.player.pos;\r\n    for (const a of G.traffic.agents) {\r\n      if (a.role !== 'traffic' || (a.x - P.x) ** 2 + (a.z - P.z) ** 2 > R2) continue;\r\n      const l = a.legs[0], r = l.road || l.path.to, d = l.road ? l.dir : l.path.td, [n, k] = of.get(r.id), c = o[n] || (o[n] = [0, 0, 0, 0]);\r\n      c[(d * k > 0 ? 0 : 1) + (a.v > 1 ? 0 : 2)]++;\r\n    }\r\n    return o;\r\n  }\r\n  const mix = (o) => { const P = G.player.pos; for (const a of G.traffic.agents) if (a.role === 'traffic' && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < R2) o[a.type] = (o[a.type] || 0) + 1; return o; };\r\n  // Sample every second for n seconds; `go` advances one.\r\n  B.watch = (label, n = 60, go = () => g.step(60)) => {\r\n    const sum = {}, rows = [], types = {}, len = {}, low = {}, dry = {}, run = {};\r\n    const first = count({}), t0 = performance.now();\r\n    let cap = 0, simMs = 0;\r\n    for (let i = 0; i < n; i++) {\r\n      go();\r\n      simMs += g.telemetry().systems.ai.stepParts.traffic / n;\r\n      cap = Math.max(cap, G.vehicles.length);\r\n      const L = reach(), c = count({}); mix(types);\r\n      for (const k in L) {\r\n        const q = c[k] || [0, 0, 0, 0], s = sum[k] || (sum[k] = [0, 0, 0, 0]);\r\n        for (let j = 0; j < 4; j++) s[j] += q[j] / n;\r\n        len[k] = (len[k] || 0) + L[k] / n;\r\n        const lo = low[k] || (low[k] = [99, 99]); lo[0] = Math.min(lo[0], q[0] + q[2]); lo[1] = Math.min(lo[1], q[1] + q[3]);\r\n        const rr = run[k] || (run[k] = [0, 0]), dd = dry[k] || (dry[k] = [0, 0]);\r\n        for (let j = 0; j < 2; j++) { rr[j] = q[j] + q[j + 2] ? 0 : rr[j] + 1; dd[j] = Math.max(dd[j], rr[j]); }\r\n      }\r\n    }\r\n    const wall = (performance.now() - t0) / n / 60;\r\n    for (const k in sum) {\r\n      if (len[k] < 100) continue;\r\n      const s = sum[k], a = s[0] + s[2], b = s[1] + s[3], f = first[k] || [0, 0, 0, 0];\r\n      rows.push({ at: label, st: k, main: MAIN.has(k), len: Math.round(len[k]), mv: [+s[0].toFixed(1), +s[1].toFixed(1)], all: [+a.toFixed(1), +b.toFixed(1)], ratio: +(Math.max(a, b) / Math.max(0.05, Math.min(a, b))).toFixed(1), low: low[k], dry: dry[k], first: [f[0] + f[2], f[1] + f[3]] });\r\n    }\r\n    const tot = Object.values(types).reduce((x, y) => x + y, 0) || 1, share = {};\r\n    for (const k in types) share[k] = +(types[k] / tot).toFixed(3);\r\n    const T = g.telemetry().systems.ai.traffic;\r\n    return { rows, share, near: +(tot / n).toFixed(1), cap, vcap: G.vehicleCap, wall: +wall.toFixed(3), simMs: +simMs.toFixed(3), agents: T.agents, stuck: T.maxStuck, resolved: T.jamsResolved, honks: T.honks };\r\n  };\r\n  // Somebody standing on the footpath beside a road, part of the way along it.\r\n  B.PLACES = { 'Marine Dr NCPA': ['md1', 0.5], 'Marine Dr mid': ['md2', 0.5], 'Marine Dr VN': ['md3', 0.12], 'Marine Dr north': ['md4', 0.4], 'Veer Nariman W': ['vn1', 0.5], 'Churchgate': ['vn2', 0.2], 'Oval west': ['mk1', 0.5], 'Oval east': ['kbp', 0.5], 'Flora Fountain': ['mg1', 0.2], 'Horniman Circle': ['vn5', 0.6], 'Kala Ghoda': ['mg2', 0.15], 'Nagindas lane': ['nm1', 0.5], 'Dubash lane': ['kd1', 0.5], 'DN Road': ['dn1', 0.6], 'DN Road north': ['dn2', 0.6], 'CST': ['dn2b', 0.8], 'GPO': ['wh1', 0.6], 'Crawford Market': ['dn3', 0.85], 'Metro': ['lt1', 0.7], 'Marine Lines': ['mk2', 0.8], 'Ballard Estate': ['bp1', 0.4], 'Ballard lane': ['rk1', 0.5], 'Lion Gate': ['sbs2', 0.2], 'Causeway north': ['cc1', 0.4], 'Causeway south': ['cc2', 0.5], 'Gateway': ['csm', 0.8], 'Taj': ['pj1', 0.5], 'Mandlik lane': ['ml1', 0.5], 'Nariman Point': ['np4', 0.5], 'NP back road': ['np2', 0.5], 'Mantralaya': ['mc1', 0.6], 'Wodehouse Rd': ['wd1', 0.5] };\r\n  for (const k in B.PLACES) if (!net.road(B.PLACES[k][0])) delete B.PLACES[k]; // a road the map no longer has\r\n  for (const r of net.roads) if (/walkeshwar|malabar|hill|ridge|gibbs|altamount|carmichael|cumballa|pedder/i.test(r.name) || /^(wk|mh)\\d/.test(r.id)) B.PLACES['Hill ' + r.id] = [r.id, 0.5];\r\n  B.stand = (name) => {\r\n    const [id, f] = B.PLACES[name], r = net.road(id), s = r.sA + (r.sB - r.sA) * f, p = net.offsetPoint(r, s, r.half + Math.min(2, r.footR / 2));\r\n    g.debug.teleport(p.x, p.z, (p.heading * 180) / Math.PI);\r\n  };\r\n  B.out = [];\r\n  B.still = (names, hour) => {\r\n    G.player.god = true; g.debug.setTime(hour); g.step(60);\r\n    for (const n of names) { B.stand(n); g.step(180); B.out.push(B.watch(`${n} @${hour}`)); }\r\n    return B.out;\r\n  };\r\n  // At the wheel, along a list of junctions at 40 km/h.\r\n  B.drive = (nodes, hour, lane = 0, secs = 60) => {\r\n    G.player.god = true; g.debug.setTime(hour);\r\n    const N = nodes.map((i) => net.nodes.get(i)), pts = B.m.lanePath(net, N, { lane }), k = 6;\r\n    g.debug.teleport(pts[k].x, pts[k].z, (B.m.pathHeading(pts, k) * 180) / Math.PI);\r\n    g.debug.spawnVehicle('sedan', true);\r\n    const v = G.player.vehicle, raw = { ...v.ctrl }; let on = false;\r\n    v.ctrl = new Proxy(raw, { set(t, q, x) { if (on || !['throttle', 'brake', 'steer', 'handbrake'].includes(q)) t[q] = x; return true; } });\r\n    const D = B.m.createDriver(G, v, pts, { cruise: 11.1, start: k });\r\n    const go = () => { for (let i = 0; i < 60; i++) { on = true; D.update(1 / 60); on = false; g.step(1); v.health = Math.max(v.health, 900); } };\r\n    for (let i = 0; i < 3; i++) go();\r\n    const o = B.watch(`drive ${nodes[0]}>${nodes[nodes.length - 1]} @${hour}`, secs, go);\r\n    o.went = Math.round(D.progress); B.out.push(o);\r\n    return B.out;\r\n  };\r\n  B.rows = () => B.out.flatMap((o) => o.rows);\r\n  B.bad = (f) => B.rows().filter(f);\r\n  B.share = (type) => B.out.reduce((s, o) => s + (o.share[type] || 0) * o.near, 0) / B.out.reduce((s, o) => s + o.near, 0);\r\n  import('/src/missions/driver.js').then((m) => (B.m = m));\r\n  return 'ready';\r\n})()\r\n"
+  },
+  {
+   "eval": "(() => {\n  const g = __game, G = g.G, net = G.world.roadnet, B = window.B;\n  // Stand beside a road: f along it, side 1 (right of a to b) or -1, looking a to b (look 1) or b to a (-1).\n  B.at = (id, f, side = 1, look = 1) => {\n    const r = net.road(id), s = r.sA + (r.sB - r.sA) * f, p = net.offsetPoint(r, s, side * (r.half + Math.min(2, (side > 0 ? r.footR : r.footL) / 2)));\n    g.debug.teleport(p.x, p.z, (p.heading * 180) / Math.PI + (look > 0 ? 0 : 180));\n    return [r, s];\n  };\n  // For secs seconds: vehicles past a line across the road here, each way, and how many are in the picture each way, second by second.\n  B.line = (label, id, f, side, look, secs = 60, settle = 180) => {\n    const [r, s0] = B.at(id, f, side, look); g.step(settle);\n    const last = new Map(), past = [0, 0], view = [[], []], ser = [], types = {};\n    let ms = 0, cap = 0, n = 0, peak = 0;\n    for (let i = 0; i < secs * 6; i++) {\n      g.step(10);\n      const q = g.telemetry().systems.ai.stepParts.traffic; ms += q; n++; peak = Math.max(peak, q);\n      cap = Math.max(cap, G.vehicles.length);\n      const c = [0, 0], st = [0, 0], P = G.player.pos, fx = Math.sin(G.player.heading), fz = -Math.cos(G.player.heading);\n      for (const a of G.traffic.agents) {\n        const l = a.legs[0];\n        if (a.role !== 'traffic') continue;\n        const q = l.road || l.path.to, e = (a.x - P.x) * fx + (a.z - P.z) * fz;\n        if (q.name === r.name && e > 4 && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < 130 * 130) { const k = (l.road ? l.dir : l.path.td) > 0 ? 0 : 1; c[k]++; if (a.v < 1) st[k]++; }\n        if (l.road !== r) { last.delete(a.id); continue; }\n        const s = l.dir > 0 ? r.sA + a.u : r.sB - a.u, k = l.dir > 0 ? 0 : 1, was = last.get(a.id);\n        if (was !== undefined && (was - s0) * (s - s0) < 0) { past[k]++; }\n        last.set(a.id, s);\n      }\n      if (i % 6 === 5) { view[0].push(c[0]); view[1].push(c[1]); ser.push(c[0] + (st[0] ? '(' + st[0] + ')' : '') + '/' + c[1] + (st[1] ? '(' + st[1] + ')' : '')); }\n    }\n    const med = (v) => [...v].sort((x, y) => x - y)[v.length >> 1];\n    const T = g.telemetry().systems.ai.traffic;\n    const o = { at: label, past, ratio: +(Math.max(...past) / Math.max(0.5, Math.min(...past))).toFixed(2), least: view.map((v) => Math.min(...v)), med: view.map(med), cap, vcap: G.vehicleCap, simMs: +(ms / n).toFixed(3), peakMs: +peak.toFixed(2), agents: T.agents, ser: ser.join(' ') };\n    (B.lines ||= []).push(o);\n    return o;\n  };\n  B.uneven = (k = 2) => B.lines.filter((o) => o.ratio > k && Math.abs(o.past[0] - o.past[1]) > 1);\n  return 'ready';\n})()"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "traffic9-marine-1947",
+   "about": "Evening on Marine Drive, seed 1947: a minute at four places, from both footpaths and looking both ways. Both carriageways are busy in every frame.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('NCPA city side', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "shot": "ncpa-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('NCPA promenade', 'md1', 0.5, -1, -1) && 0"
+    },
+    {
+     "shot": "ncpa-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('mid city side', 'md2', 0.5, 1, -1) && 0"
+    },
+    {
+     "shot": "mid-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('mid promenade', 'md2', 0.5, -1, 1) && 0"
+    },
+    {
+     "shot": "mid-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('VN city side', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "shot": "vn-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('VN promenade', 'md3', 0.12, -1, -1) && 0"
+    },
+    {
+     "shot": "vn-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('north city side', 'md4', 0.4, 1, -1) && 0"
+    },
+    {
+     "shot": "north-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('north promenade', 'md4', 0.4, -1, 1) && 0"
+    },
+    {
+     "shot": "north-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.at(\"md2\", 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "critic",
+     "settle": 0
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.least) >= (o.at === \"NCPA promenade\" ? 1 : 2))",
+     "msg": "never fewer than two vehicles in the picture in either carriageway (one at NCPA, where the road ends 50 m on)"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.med) >= 5)",
+     "msg": "usually five or more in the picture in each carriageway"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-noon-1947",
+   "about": "Vehicles past a line in a minute on six other main roads at 13 h, seed 1947.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('NCPA', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('mid', 'md2', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('VN', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 4)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-evening-1947",
+   "about": "Vehicles past a line in a minute on six other main roads at 18.5 h, seed 1947.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 4)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-night-1947",
+   "about": "Vehicles past a line in a minute on six other main roads at 3 h, seed 1947.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('NCPA', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('mid', 'md2', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('VN', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 1)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic9-marine-7",
+   "about": "Evening on Marine Drive, seed 7: a minute at four places, from both footpaths and looking both ways. Both carriageways are busy in every frame.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('NCPA city side', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "shot": "ncpa-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('NCPA promenade', 'md1', 0.5, -1, -1) && 0"
+    },
+    {
+     "shot": "ncpa-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('mid city side', 'md2', 0.5, 1, -1) && 0"
+    },
+    {
+     "shot": "mid-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('mid promenade', 'md2', 0.5, -1, 1) && 0"
+    },
+    {
+     "shot": "mid-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('VN city side', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "shot": "vn-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('VN promenade', 'md3', 0.12, -1, -1) && 0"
+    },
+    {
+     "shot": "vn-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('north city side', 'md4', 0.4, 1, -1) && 0"
+    },
+    {
+     "shot": "north-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('north promenade', 'md4', 0.4, -1, 1) && 0"
+    },
+    {
+     "shot": "north-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.at(\"md2\", 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "critic",
+     "settle": 0
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.least) >= (o.at === \"NCPA promenade\" ? 1 : 2))",
+     "msg": "never fewer than two vehicles in the picture in either carriageway (one at NCPA, where the road ends 50 m on)"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.med) >= 5)",
+     "msg": "usually five or more in the picture in each carriageway"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-noon-7",
+   "about": "Vehicles past a line in a minute on six other main roads at 13 h, seed 7.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('NCPA', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('mid', 'md2', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('VN', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 4)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-evening-7",
+   "about": "Vehicles past a line in a minute on six other main roads at 18.5 h, seed 7.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 4)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-night-7",
+   "about": "Vehicles past a line in a minute on six other main roads at 3 h, seed 7.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('NCPA', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('mid', 'md2', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('VN', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 1)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic9-marine-2026",
+   "about": "Evening on Marine Drive, seed 2026: a minute at four places, from both footpaths and looking both ways. Both carriageways are busy in every frame.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('NCPA city side', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "shot": "ncpa-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('NCPA promenade', 'md1', 0.5, -1, -1) && 0"
+    },
+    {
+     "shot": "ncpa-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('mid city side', 'md2', 0.5, 1, -1) && 0"
+    },
+    {
+     "shot": "mid-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('mid promenade', 'md2', 0.5, -1, 1) && 0"
+    },
+    {
+     "shot": "mid-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('VN city side', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "shot": "vn-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('VN promenade', 'md3', 0.12, -1, -1) && 0"
+    },
+    {
+     "shot": "vn-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('north city side', 'md4', 0.4, 1, -1) && 0"
+    },
+    {
+     "shot": "north-city",
+     "settle": 0
+    },
+    {
+     "eval": "B.line('north promenade', 'md4', 0.4, -1, 1) && 0"
+    },
+    {
+     "shot": "north-promenade",
+     "settle": 0
+    },
+    {
+     "eval": "B.at(\"md2\", 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "critic",
+     "settle": 0
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.least) >= (o.at === \"NCPA promenade\" ? 1 : 2))",
+     "msg": "never fewer than two vehicles in the picture in either carriageway (one at NCPA, where the road ends 50 m on)"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.med) >= 5)",
+     "msg": "usually five or more in the picture in each carriageway"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-noon-2026",
+   "about": "Vehicles past a line in a minute on six other main roads at 13 h, seed 2026.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 13,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('NCPA', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('mid', 'md2', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('VN', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 4)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-evening-2026",
+   "about": "Vehicles past a line in a minute on six other main roads at 18.5 h, seed 2026.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 18.5,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 4)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "traffic9-lines-night-2026",
+   "about": "Vehicles past a line in a minute on six other main roads at 3 h, seed 2026.",
+   "params": {
+    "manual": 1,
+    "seed": 2026,
+    "pos": "churchgate",
+    "time": 3,
+    "freeze": 1,
+    "weather": "clear"
+   },
+   "steps": [
+    {
+     "wait": 400
+    },
+    {
+     "eval": "__game.G.player.god = true, 0"
+    },
+    {
+     "eval": "B.line('Lion Gate', 'sbs2', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('DN Road', 'dn1', 0.6, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Causeway', 'cc1', 0.4, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Veer Nariman', 'vn1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('MG Road', 'mg1', 0.2, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('Crawford', 'dn3', 0.85, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('NCPA', 'md1', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('mid', 'md2', 0.5, 1, 1) && 0"
+    },
+    {
+     "eval": "B.line('VN', 'md3', 0.12, 1, 1) && 0"
+    },
+    {
+     "eval": "B.lines",
+     "as": "lines"
+    },
+    {
+     "assert": "B.uneven().length === 0",
+     "msg": "vehicles past a line in a minute: within 2 to 1 each way"
+    },
+    {
+     "assert": "B.lines.every((o) => Math.min(...o.past) >= 1)",
+     "msg": "traffic passes both ways"
+    },
+    {
+     "assert": "B.lines.every((o) => o.cap <= o.vcap)",
+     "msg": "the vehicle cap holds"
+    },
+    {
+     "eval": "B.at('md2', 0.5) && __game.step(240) && 0"
+    },
+    {
+     "shot": "end",
+     "settle": 0
+    }
+   ]
+  }
+ ]
+}

@@ -38,8 +38,8 @@
      "msg": "the bus is the lowest engine on the road"
     },
     {
-     "assert": "[\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\"].every((t) => ['auto', 'scooter'].includes(t) || Math.min(SE.auto.idle.centroid, SE.scooter.idle.centroid) > SE[t].idle.centroid)",
-     "msg": "auto and scooter are the thinnest engines at tick-over"
+     "assert": "[\"auto\",\"taxi\",\"bus\",\"scooter\",\"bike\",\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"police\",\"van\",\"sports\",\"sports2\",\"sports3\"].every((t) => t === 'scooter' || SE.scooter.idle.centroid > SE[t].idle.centroid)",
+     "msg": "the scooter is the thinnest engine at tick-over"
     },
     {
      "assert": "SE.sports.high.centroid > SE.sedan.high.centroid * 1.4 && SE.sports.high.dom > SE.sedan.high.dom",

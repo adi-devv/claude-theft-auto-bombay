@@ -19,7 +19,7 @@ export function createSave(G, missions) {
       for (const [k, v] of Object.entries(G.stats)) stats[k] = typeof v === 'number' ? Math.round(v * 100) / 100 : v;
       return {
         v: 1, seed: G.params.seed, cash: p.cash, health: Math.round(p.health), armour: Math.round(p.armour), weapon: p.weapon, weapons: w,
-        done: missions.done(), stats, pos: [+p.pos.x.toFixed(2), +p.pos.z.toFixed(2), +p.heading.toFixed(3)], hours: +G.time.hours.toFixed(3), weather: G.weather.kind, date: G.calendar.date.key,
+        done: missions.done(), stats, pos: [+p.pos.x.toFixed(2), +p.pos.z.toFixed(2), +p.heading.toFixed(3)], hours: +G.time.hours.toFixed(3), weather: G.weather.kind, date: G.calendar.date.key, view: G.cameraSys?.view ?? 0,
       };
     },
     peek() {
@@ -50,6 +50,7 @@ export function createSave(G, missions) {
       setTime(G, d.hours);
       setWeather(G, d.weather, true);
       G.events.emit('cash:changed', { cash: p.cash, delta: 0, reason: 'load' });
+      if (G.cameraSys && d.view !== undefined) G.cameraSys.view = d.view;
       G.events.emit('game:loaded', {});
     },
     load() {

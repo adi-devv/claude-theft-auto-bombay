@@ -415,9 +415,11 @@ Any scene can be reproduced from its URL. `G.params` holds the parsed result.
 | `seed` | integer | `1947` | Seeds every RNG stream: city dressing, traffic, pedestrians, weather drift. |
 | `pos` | `x,z` or `x,z,headingDeg` or a place id from `mapdata.PLACES` (`gateway`, `marine-drive`, `cst`, `flora`, `churchgate`, …) | `marine-drive` | Player start. |
 | `time` | hours `17`–`29` (29 = 05:00), or `HH:MM` | `18.25` | Game clock at start. The cycle runs 17:00 → 05:00 and wraps. |
-| `weather` | `clear` `haze` `rain` `storm` | `haze` | Starting weather; pinned unless `drift=1`. |
+| `weather` | `clear` `haze` `rain` `storm` | `haze` | Starting weather; pinned unless `drift=1`. `storm` is the severe one: `G.weather.severe` (0..1) is how far past ordinary rain it is. |
+| `flood` | `0`–`1` | `0` | How full the low-lying spots are at the start (`G.weather.flood`). They fill in 80 s of severe storm and drain in 240 s. `G.world.floodDepth(x, z)` = metres of water over the ground, `vehicle.flood` the same at a vehicle, `G.world.floodSpots` the places; `G.world.potholes.at(x, z)` = depth of a pothole. Events: `vehicle:pothole` `{v, hard, x, z}`, `vehicle:stall` `{v}`. |
 | `veh` | a vehicle type id | — | Start seated in this vehicle. |
 | `cam` | `x,y,z,yawDeg,pitchDeg[,fov]` | — | Free camera for landmark and beauty shots; the player is still simulated. |
+| `cam` | `fp` `far` `close` | — | The player's view to start in (`fp` = first person; `C` changes it, the save keeps it). |
 | `freeze` | `1` | `0` | Clock and weather do not advance (`time.scale = 0`). |
 | `traffic`, `peds` | `0`–`1` | `1` | Density multipliers. |
 | `wanted` | `0`–`5` | `0` | Starting wanted level. |

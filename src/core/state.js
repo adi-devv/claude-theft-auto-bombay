@@ -20,6 +20,10 @@ const WEATHER_TARGET = {
   storm: { rain: 1, haze: 0.7, wind: 1 },
 };
 
+// A storm is rain that has grown past the ordinary 0.6. 0 in any other weather, 1 at its height.
+const severity = (rain) => smooth(0.62, 1, rain);
+const FLOOD_RISE = 80, FLOOD_DRAIN = 240; // real seconds from dry to full in a severe storm, and back once the rain is over
+
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // How overcast the sky is beyond what rain itself brings. Zero without a season; in one, the
@@ -69,6 +73,8 @@ export function createGameState(params, canvas = null) {
       rain: wt.rain, haze: wt.haze, wind: wt.wind,
       wetness: wt.rain > 0 ? 1 : 0,       // seeded rain scenes start already wet
       cloud: cloudFor(calendar, params.weather), // overcast beyond the rain's own, 0..1
+      severe: severity(wt.rain),          // 0..1: how far past ordinary rain the storm is
+      flood: params.flood,                // 0..1: level of the low-lying spots (world/flood.js)
       pinned: !params.drift,
     },
 
@@ -166,7 +172,9 @@ export function advanceEnvironment(G, dt) {
     if (!W.pinned && (W._next === 'rain' || W._next === 'storm') && (T.clock / SLOT_HOURS) % 1 > 0.45) ct = Math.max(ct, 0.85);
     W.cloud += Math.sign(ct - W.cloud) * Math.min(Math.abs(ct - W.cloud), k / 18);
   }
-  W.rain += Math.sign(tgt.rain - W.rain) * Math.min(Math.abs(tgt.rain - W.rain), k / 15);
+  W.rain += Math.sign(tgt.rain - W.rain) * Math.min(Math.abs(tgt.rain - W.rain), k / (W.rain > 0.6 ? 45 : 15)); // past ordinary rain a storm builds, and blows itself out, slowly
+  W.severe = severity(W.rain);
+  if (T.scale > 0) W.flood = Math.min(1, Math.max(0, W.flood + dt * (W.severe > 0.2 ? W.severe / FLOOD_RISE : -(W.rain > 0.3 ? 0.4 : 1) / FLOOD_DRAIN)));
   W.haze += Math.sign(tgt.haze - W.haze) * Math.min(Math.abs(tgt.haze - W.haze), k / 30);
   W.wind += Math.sign(tgt.wind - W.wind) * Math.min(Math.abs(tgt.wind - W.wind), k / 20);
   const wetTarget = Math.min(1, W.rain * 1.8);
@@ -178,7 +186,7 @@ export function setWeather(G, kind, instant = false) {
   G.weather.kind = kind;
   if (instant) {
     const t = WEATHER_TARGET[kind];
-    Object.assign(G.weather, { rain: t.rain, haze: t.haze, wind: t.wind, wetness: t.rain > 0 ? 1 : 0, cloud: cloudFor(G.calendar, kind) });
+    Object.assign(G.weather, { rain: t.rain, haze: t.haze, wind: t.wind, wetness: t.rain > 0 ? 1 : 0, cloud: cloudFor(G.calendar, kind), severe: severity(t.rain) });
   }
   G.events.emit('weather:changed', { kind });
 }

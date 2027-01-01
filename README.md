@@ -65,7 +65,7 @@ More (`veh`, `cam`, `freeze`, `wanted`, `mission`, `hud`, `q`, `manual`, `debug`
 | Taxi / auto fares | `T` |
 | Horn, headlights | `H`, `L` |
 | Radio: next, previous, all stations, off | `R` or `.`, `,`, `N`, `0` |
-| Camera, look back | `C`, `B` |
+| View (behind → first person → far → close or bonnet), look back | `C`, `B` |
 | Map, pause | `M`, `Esc` |
 
 ## Develop

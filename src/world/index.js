@@ -17,15 +17,16 @@ import { buildDocks } from './docks.js';
 import { createShore } from './shore.js';
 import { createInteriors } from './interiors.js';
 import { buildHill } from './hill.js';
+import { createFlood } from './flood.js';
 
 const CH = 128;
-const NEAR = 225, HEAVY = 150; // metres from the camera to a chunk's edge where full detail switches on; dense chunks later
+const NEAR = 225, HEAVY = 150; // metres from the camera to a chunk's edge where full detail switches on; dense chunks later. Closer in a severe storm, whose murk hides the change and pays for the rain
 
 export default function create(G) {
   const W = G.world, { map, roadnet, colliders } = W;
   const group = new THREE.Group(); group.name = 'city'; group.matrixAutoUpdate = false;
   const walks = [], thin = [], chunks = new Map(), stats = { buildings: 0, landmarks: 0, nearTris: 0, farTris: 0, ms: {} };
-  let props, city, rooms = null, tick = 0, warm = null;
+  let flood, props, city, rooms = null, tick = 0, warm = null;
   const free = function () { this.array = null; }; // the GPU has it; give the heap back
 
   const chunk = (x, z) => { const i = Math.floor(x / CH), j = Math.floor(z / CH), k = `${i},${j}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = { near: new Geo(), far: new Geo(), todo: [], i, j })); return c; };
@@ -117,7 +118,7 @@ export default function create(G) {
       for (const l of map.LANDMARKS) { if (l.backdrop || l.id === 'wankhede') continue; const h = (l.heading * Math.PI) / 180, fx = Math.sin(h), fz = -Math.cos(h); F.keepOpen(l.x + fx * l.d / 2, l.z + fz * l.d / 2, l.x + fx * (l.d / 2 + 26), l.z + fz * (l.d / 2 + 26), l.w / 2, 0); }
       for (const [id, b, dist, r = 9, sp = 0.32] of [['cst', 228, 150], ['flora_fountain', 215, 72, 10, 0.3], ['eros', 75, 108], ['crawford', 150, 112], ['townhall', 268, 130, 7, 0.2], ['bmc', 128, 120], ['museum', 262, 80], ['highcourt', 266, 130, 30, 0.12]]) { const l = map.LANDMARKS.find((q) => q.id === id), a = (b * Math.PI) / 180; F.keepOpen(l.x + Math.sin(a) * dist, l.z - Math.cos(a) * dist, l.x, l.z, r, sp, dist); }
       const P = pitches(); W.spawnPoints.cricket = P;
-      buildRoads(G, group); buildFootpaths(G, group, F); buildFootpaths(G, group, F, 3); for (const m of group.children) if (m.name === 'footpath' || m.name === 'footpath-far') walks.push(m); lap('roads'); await pause();
+      flood = createFlood(G, group, buildRoads(G, group)); buildFootpaths(G, group, F); buildFootpaths(G, group, F, 3); for (const m of group.children) if (m.name === 'footpath' || m.name === 'footpath-far') walks.push(m); lap('roads'); await pause();
       shore = createShore(map); buildLand(G, group, F, buildSplat(G, P), shore); buildSea(G, group, shore, F); lap('land'); await pause();
       out.jets = planJetties(G); out.edgeGeo = edgeGeo; buildEdges(G, edgeGeo, F, out); buildJetties(G, edgeGeo, out.jets, out); stats.shore = shore.dress(G, edgeGeo); buildRail(G, edgeGeo, nearGeo, F, out); medians(); maidans(); lap('edges');
 
@@ -158,7 +159,7 @@ export default function create(G) {
     update(dt) { rooms?.update(dt); },
 
     frame() {
-      if (!props) return; rooms?.frame();
+      if (!props) return; rooms?.frame(); flood.frame();
       const hr = G.time.clock ?? 12; shopOpen.value = hr < 0.5 ? 0.6 : hr < 6.5 ? 0.1 : hr < 9 ? 0.6 : hr < 23 ? 1 : 0.8;
       const p = G.camera.position, pp = G.params?.cam ? p : G.player?.pos ?? p; props.frame();
       const zoom = Math.tan((G.camera.fov || 55) * 0.00873) * 1.92; // 1 at the normal lens
@@ -167,7 +168,7 @@ export default function create(G) {
       const h = CH / 2; let next = null, nd = 1e9;
       if (warm) { warm.near.visible = !!warm.on; warm.near.frustumCulled = true; warm.near.userData.l = -1; level(warm.near, 2); warm.ready = true; warm = null; }
       for (const c of chunks.values()) {
-        const dx = Math.max(0, Math.abs(p.x - c.cx) - h), dz = Math.max(0, Math.abs(p.z - c.cz) - h), d = Math.hypot(dx, dz, Math.max(0, p.y - 30)), e = Math.hypot(Math.max(0, Math.abs(pp.x - c.cx) - h), Math.max(0, Math.abs(pp.z - c.cz) - h)), lim = c.near?.userData?.tris > 9000 ? HEAVY : NEAR, on = d < (c.on ? lim + 15 : lim) || (e < 90 && d > 400);
+        const dx = Math.max(0, Math.abs(p.x - c.cx) - h), dz = Math.max(0, Math.abs(p.z - c.cz) - h), d = Math.hypot(dx, dz, Math.max(0, p.y - 30)), e = Math.hypot(Math.max(0, Math.abs(pp.x - c.cx) - h), Math.max(0, Math.abs(pp.z - c.cz) - h)), lim = (c.near?.userData?.tris > 9000 ? HEAVY : NEAR) * (1 - 0.3 * G.weather.severe), on = d < (c.on ? lim + 15 : lim) || (e < 90 && d > 400);
         // Detail not yet on the GPU goes up one chunk a frame, nearest first, drawn with nothing in it.
         if ((c.detail || c.near) && !c.ready) { if (d < nd) { nd = d; next = c; } if (!(on && d < 60)) continue; if (c.detail) detail(c); c.ready = true; }
         if (on === c.on) continue; c.on = on; if (c.near) c.near.visible = on; if (c.far) c.far.visible = !on || !c.near;

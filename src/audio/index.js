@@ -6,6 +6,7 @@ import { createDriveRig, createVehicleVoice } from './vehicle.js';
 import { createTraffic } from './traffic.js';
 import { weaponSound } from './shots.js';
 import { voiceFor } from './engines.js';
+import { createVoice, streetSounds } from './voice.js';
 import { renderTest } from './measure.js';
 import * as ARMS from '../combat/weapons.js';
 import { createRadio, STATIONS } from './radio.js';
@@ -19,6 +20,7 @@ export default function create(G) {
   const vol = { master: 0.8, radio: 0.7, sfx: 0.9 };
   let A = null; // the live graph
   let station = -1; // index into STATIONS, −1 = off
+  const tails = []; // what follows a clap in a severe storm
   const rolls = []; // thunder on its way from a lightning flash
   let quiet = 1; // 1 on the street; indoors little of it is heard
   let seenBolt = false, tick = 0, stepPhase = 0, crowT = 6, trainT = 25, thunderT = 8, birdT = 3, nightT = 9, bustleT = 4, coast = 999, crowd = 0;
@@ -40,7 +42,7 @@ export default function create(G) {
     if (A || muted) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = new AC({ latencyHint: 'interactive' }), syn = createSynth(ctx);
+    const ctx = new AC({ latencyHint: 'interactive' }), syn = createSynth(ctx); Object.assign(syn.sounds, streetSounds(syn));
     const master = ctx.createGain(), comp = syn.createMaster(ctx.destination), duck = ctx.createGain(), sfx = ctx.createGain(), radioBus = ctx.createGain(), menu = ctx.createGain(), rev = ctx.createConvolver(), revG = ctx.createGain();
     rev.buffer = syn.impulse; revG.gain.value = 0.55;
     sfx.connect(duck); radioBus.connect(duck); rev.connect(revG).connect(duck); duck.connect(master); menu.connect(master); master.connect(comp);
@@ -107,8 +109,9 @@ export default function create(G) {
   // Sound covers a kilometre in three seconds: the later the roll, the softer, duller and lower it is.
   // `at`: where the bolt struck. The bearing is taken when the sound arrives, so turning the head counts.
   function thunder(delay, power, at) {
-    const km = (delay * 343) / 1000, near = Math.max(0, 1 - km / 5);
-    play('thunder', { gain: (0.3 + 0.7 * power) * near ** 1.4 * 1.1, far: Math.min(0.9, km / 3), pitch: 1.2 - Math.min(0.5, km * 0.28), pan: panOf(at) });
+    const v = G.player.vehicle, km = (delay * 343) / 1000, near = Math.max(0, 1 - km / 5), loud = (quiet < 1 ? 0.45 : 1) * (1 + 0.5 * G.weather.severe), muff = quiet < 1 ? 0.5 : v && !v.spec?.twoWheeler && v.type !== 'auto' ? 0.2 : 0;
+    play('thunder', { gain: (0.3 + 0.7 * power) * near ** 1.4 * 1.1 * loud, far: Math.min(0.95, km / 3 + muff), pitch: 1.2 - Math.min(0.5, km * 0.28), pan: panOf(at) });
+    if (G.weather.severe > 0.4) tails.push({ t: 0.9 + km * 0.5, g: 0.6 * (0.4 + 0.6 * power) * loud, far: Math.min(0.95, 0.45 + km / 4 + muff), at }, { t: 2.3 + km * 0.9, g: 0.42 * (0.4 + 0.6 * power) * loud, far: 0.95, at }); // it rolls away between the buildings
     if (km < 0.45) play('crash', { gain: 0.45 * power, far: 0.2, pitch: 1.5, pan: panOf(at) }); // the crack that only a close strike has
   }
   function panOf(at) {
@@ -129,12 +132,14 @@ export default function create(G) {
       coast = shoreDist(ear.x, ear.z);
       crowd = 0; for (const p of G.peds) { const d = Math.hypot(p.pos.x - ear.x, p.pos.z - ear.z); if (d < 32 && p.health > 0) crowd += 1 - d / 32; }
     }
-    const sea = Math.max(0, 1 - coast / 110) ** 1.6, bz = bustle(), cr = Math.min(1, crowd / 9) * (0.4 + 0.6 * bz), dry = 1 - W.rain, sun = 1 - G.time.night;
+    const sea = Math.max(0, 1 - coast / 110) ** 1.6, bz = bustle(), cr = Math.min(1, crowd / 9) * (0.4 + 0.6 * bz), dry = 1 - W.rain, sun = 1 - G.time.night, sev = W.severe || 0, gust = 1 + sev * (0.3 * Math.sin(G.time.t * 0.7) + 0.2 * Math.sin(G.time.t * 1.9 + 1.3)), shut = inCar || quiet < 1; // the same gusts that drive the rain (render/effects.js)
     const around = (n, r0, r1, o) => { const a = rng.range(0, 6.283), r = rng.range(r0, r1); play(n, { x: ear.x + Math.sin(a) * r, z: ear.z + Math.cos(a) * r, ...o }); };
-    B.rainHiss.set(W.rain * 0.11 * k); B.rainBody.set(W.rain * 0.16 * k); B.roof.set(inCar ? W.rain * 0.5 : 0);
+    // A storm roars rather than hisses; behind glass or walls the hiss goes and the low end stays.
+    B.rainHiss.set(W.rain * 0.11 * k * (1 + sev * (shut ? 0.1 : 1.3) * gust)); B.rainBody.set(W.rain * 0.16 * k * (1 + 2.4 * sev * gust)); B.roof.set(inCar ? W.rain * 0.5 * (1 + 0.9 * sev * gust) : quiet < 1 ? sev * 0.12 : 0);
+    B.rainBody.f.setTargetAtTime(shut ? 480 : 900 - 260 * sev, A.ctx.currentTime, 0.4);
     B.swell.set(sea * 0.5 * k * (1 + W.wind * 0.6)); B.foam.set(sea * 0.075 * k * (1 + W.wind));
     B.crowdLow.set(cr * 0.34 * k); B.crowdMid.set(cr * 0.05 * k); B.crowdHi.set(cr * 0.02 * k);
-    B.city.set((0.07 + 0.24 * bz) * k); B.wind.set(W.wind * W.wind * 0.3 * k);
+    B.city.set((0.07 + 0.24 * bz) * k); B.wind.set(W.wind * W.wind * 0.3 * k * (1 + 1.6 * sev * gust));
     // Now and then: birds by day, insects and dogs at night, far horns with the traffic, a local's horn, thunder.
     if ((birdT -= dt) <= 0) { birdT = rng.range(1.5, 6) / (G.time.phase === 'dawn' ? 2 : 1); if (sun > 0.3 && dry > 0.5) around(rng.chance(0.14) ? 'koel' : 'sparrow', 8, 40, { gain: 0.55 * sun * k, pitch: rng.range(0.9, 1.15) }); }
     if ((nightT -= dt) <= 0) { nightT = rng.range(2, 7); if (G.time.night > 0.7 && dry > 0.5 && bz < 0.75) around(rng.chance(0.12) ? 'dog' : 'insects', 12, 50, { gain: 0.6 * k }); }
@@ -142,6 +147,7 @@ export default function create(G) {
     if ((crowT -= dt) <= 0) { crowT = rng.range(4, 14); if (sun > 0.35 && dry > 0.4) play('crow', { x: ear.x + rng.range(-30, 30), z: ear.z + rng.range(-30, 30), gain: 0.5, pitch: rng.range(0.85, 1.15) }); }
     if ((trainT -= dt) <= 0) { trainT = rng.range(45, 110) / Math.max(0.35, bz); if (G.time.clock < 1 || G.time.clock > 4.2) { const w = Math.hypot(ear.x + 300, ear.z + 250) < Math.hypot(ear.x - 262, ear.z + 560); play('train', { x: w ? -300 : 262, z: w ? -250 : -560, gain: 0.5, pitch: w ? 1 : 0.89 }); } }
     for (let i = rolls.length; i--;) if ((rolls[i].t -= dt) <= 0) { thunder(rolls[i].delay, rolls[i].power, rolls[i].at); rolls.splice(i, 1); }
+    for (let i = tails.length; i--;) if ((tails[i].t -= dt) <= 0) { const q = tails[i]; play('thunder', { gain: q.g, far: q.far, pitch: 0.72, pan: panOf(q.at) }); tails.splice(i, 1); }
     if (W.kind === 'storm' && !seenBolt && (thunderT -= dt) <= 0) { thunderT = rng.range(9, 26); thunder(rng.range(1, 9), rng.range(0.4, 1)); }
   }
 
@@ -153,6 +159,8 @@ export default function create(G) {
     stepPhase += (dt * sp) / (sp > 4 ? 1.45 : 0.78);
     if (stepPhase >= 1) { stepPhase -= 1; play(G.weather.wetness > 0.5 ? 'splash' : 'step', { gain: 0.25 + Math.min(0.35, sp * 0.05), pitch: 0.85 + rng.next() * 0.3 }); }
   }
+
+  const speech = G.voice = createVoice(G, { graph: () => A, muted: () => muted, master: () => vol.master, ear });
 
   return {
     name: 'audio',
@@ -174,7 +182,7 @@ export default function create(G) {
       ev.on('player:enterVehicle', () => { if (station < 0 && !radio.touched) { radio.touched = true; tune(rng.int(0, STATIONS.length - 1)); } else if (A && station >= 0) A.radio.start(STATIONS[station].id); });
       if (muted) return;
       // Browsers only start audio after a gesture.
-      for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, resume, { passive: true });
+      for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { resume(); speech.warm(); }, { passive: true });
       document.addEventListener('visibilitychange', () => { if (!A) return; document.hidden ? A.ctx.suspend() : A.ctx.resume(); });
     },
     update(dt) {
@@ -185,7 +193,7 @@ export default function create(G) {
         ear.x = p.pos.x; ear.z = p.pos.z; ear.rx = Math.cos(yaw); ear.rz = Math.sin(yaw);
         feet(dt);
       }
-      tick++; quiet = G.world.interiors?.inside ? 0.14 : 1;
+      tick++; quiet = G.world.interiors?.inside ? 0.14 : 1; speech.update(dt, paused);
       if (!A || A.ctx.state !== 'running') return;
       if (tick % 3 === 0) A.sfx.gain.setTargetAtTime(paused && radio.preview ? 0 : vol.sfx, A.ctx.currentTime, 0.1);
       if (tick % 3 === 0) A.duck.gain.setTargetAtTime(paused && radio.preview ? 0.9 : paused ? 0.12 : p.health <= 0 ? 0.4 : 1, A.ctx.currentTime, 0.12);
@@ -194,7 +202,7 @@ export default function create(G) {
       if (tick % 3 === 0) traffic.update(A, dt * 3);
       if (tick % 6 === 0) ambience(dt * 6);
     },
-    telemetry() { return { muted, context: A ? A.ctx.state : 'none', played: total, plays: { ...plays }, impacts: { ...traffic.heard }, radio: radio.name, stations: STATIONS.length, bustle: +bustle().toFixed(2), voices: A ? A.voices.filter((v) => v.vehicle).length : 0, pool: A ? A.voices.length : 0, coast: Math.round(coast), quiet }; },
+    telemetry() { return { muted, context: A ? A.ctx.state : 'none', played: total, plays: { ...plays }, impacts: { ...traffic.heard }, radio: radio.name, stations: STATIONS.length, bustle: +bustle().toFixed(2), speech: speech.telemetry(), voices: A ? A.voices.filter((v) => v.vehicle).length : 0, pool: A ? A.voices.length : 0, coast: Math.round(coast), quiet }; },
     dispose() { A?.ctx.close(); A = null; },
   };
 }

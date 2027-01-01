@@ -7,7 +7,6 @@ import { headingTo, wrap } from './util.js';
 import { PLACES } from '../world/mapdata.js';
 
 const TALKS = ['talkA', 'talkB', 'nod', 'talkA', 'shrug', 'talkB'];
-const SCOLD = ['Dekh ke chalo, yaar!', 'Oye! Footpath is for everybody!', 'Arre! My foot, my foot!', 'Aunty is walking here!', 'What is this, a kabaddi match?'];
 // The inside of the cloth as faces of its own, so that it needs no shader of its own.
 function twoSided(g) {
   const p = g.attributes.position.array, q = g.attributes.normal.array, n = p.length, P = new Float32Array(n * 2), N = new Float32Array(n * 2); P.set(p); N.set(q);
@@ -16,7 +15,7 @@ function twoSided(g) {
 }
 export function createManners(G, S, stats) {
   const P = G.player, rng = G.rng.stream('manners'), brollies = [];
-  let tick = 0, noise = null, noiseT = 0, scoldT = 0, geo = null, mat = null;
+  let tick = 0, noise = null, noiseT = 0, geo = null, mat = null;
   const pairs = stats.chats = 0; stats.greets = stats.startled = stats.shoved = stats.hands = 0; void pairs;
   const FREE = { walk: 1, stroll: 1 };
   const free = (p) => p.character && FREE[p.state] && !p.mission && !p.hostile && p.role !== 'cop' && !(p.edge?.type === 2);
@@ -79,7 +78,7 @@ export function createManners(G, S, stats) {
   G.events.on('weapon:fired', (e) => { noise = { x: e.x ?? P.pos.x, y: P.pos.y + 1.4, z: e.z ?? P.pos.z }; noiseT = 3; });
 
   function update(dt) {
-    tick++; noiseT -= dt; scoldT -= dt;
+    tick++; noiseT -= dt;
     if (brollies.length) poseBrollies();
     if (tick % 10 === 3) for (const p of S.peds) {
       const c = p.character; if (!c || p.dead || p.state === 'chat') continue;
@@ -106,7 +105,7 @@ export function createManners(G, S, stats) {
       if (p.partner === p && p.state === 'chat') { // hands up until the gun goes down
         p.tx = headingTo(P.pos.x - p.pos.x, P.pos.z - p.pos.z); if (!P.aiming) p.gunT += dt; if (p.gunT > 0.8 || p.chatT < 0.1) { p.partner = null; p.handsT = 0; p.state = p.was || 'return'; S.startFlee(p, P.pos.x, P.pos.z); }
       }
-      if (p.scoldT > 0 && (p.scoldT -= dt) <= 0 && FREE[p.state]) { p.pauseT = 1.8; p.pauseClip = 'idle'; p.tx = headingTo(P.pos.x - p.pos.x, P.pos.z - p.pos.z); if (p.state === 'stroll') { p.t = 1.8; p.rest = 'idle'; } act(p, 'scold'); if (scoldT <= 0) { scoldT = 8; G.ui?.subtitle?.(p.look?.female ? 'Woman' : 'Man', rng.pick(SCOLD), 2); } }
+      if (p.scoldT > 0 && (p.scoldT -= dt) <= 0 && FREE[p.state]) { p.pauseT = 1.8; p.pauseClip = 'idle'; p.tx = headingTo(P.pos.x - p.pos.x, P.pos.z - p.pos.z); if (p.state === 'stroll') { p.t = 1.8; p.rest = 'idle'; } act(p, 'scold'); S.barks?.bumped(p); }
     }
     if (tick % 40 === 7) rain();
     if (tick % 30 === 11) social();

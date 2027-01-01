@@ -34,6 +34,7 @@ export function createSky(G, renderer) {
     uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHor: { value: new THREE.Color() },
     uGlow: { value: new THREE.Color() }, uSun: { value: new V3() }, uMoon: { value: new V3() },
     uSunCol: { value: new THREE.Color() }, uCloud: { value: 0 }, uGrey: { value: 0 }, uDay: { value: 0 }, uNoise: { value: noiseTex },
+    uMurk: { value: new THREE.Vector4() }, // a severe storm's grey-out: the haze colour and how much of it
     uBolt: { value: new THREE.Vector4(0, -1, 0, 0) }, // lightning: direction x, z, seed, strength
   };
   const reversed = renderer.state.buffers.depth.getReversed();
@@ -47,7 +48,7 @@ export function createSky(G, renderer) {
           ${reversed ? 'gl_Position.z = 0.0;' : 'gl_Position.z = gl_Position.w * 0.9999999;'}
         }
       }`, GLOBAL_GLSL + /* glsl */`
-      uniform vec4 uBolt;
+      uniform vec4 uBolt, uMurk;
       uniform vec3 uZen, uMid, uHor, uGlow, uSun, uMoon, uSunCol; uniform float uCloud, uGrey, uEnv, uDay; uniform sampler2D uNoise;
       varying vec3 vDir;
       float hash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
@@ -102,6 +103,7 @@ export function createSky(G, renderer) {
           col = mix( col, cc, c * min( mix( 0.72, 0.95, uCloud ), 0.97 ) * smoothstep( 0.004, 0.10, h ) );
         }
         col *= 1.0 - 0.45 * uGrey * uDay; // rain cloud by day is dark cloud
+        col = mix( col, uMurk.rgb, uMurk.w * ( 0.30 + 0.70 * exp( - max( d.y, 0.0 ) * 4.5 ) ) ); // rain hides the sky from the horizon up
         if ( uBolt.w > 0.001 && uEnv < 0.5 ) {
           // The cloud lights up round the strike, and the channel itself drops out of it.
           vec2 az2 = normalize( d.xz + 1e-5 ); float ca = dot( az2, uBolt.xy ), sa = az2.x * uBolt.y - az2.y * uBolt.x;
@@ -207,6 +209,11 @@ export function createSky(G, renderer) {
     u.uSun.value.copy(sky.sunDir); u.uMoon.value.copy(sky.moonDir);
     const grey = clamp01(Math.max(W.rain * 0.95, W.cloud * 0.76)), cloud = Math.min(1.25, Math.max(clamp01(0.25 + W.haze * 0.35 + W.rain * 0.75), W.cloud ? 0.2 + W.cloud * 1.1 : 0));
     u.uGrey.value = grey * 0.85; u.uCloud.value = cloud;
+    const sev = W.severe || 0;
+    if (sev > 0) { // the cloud comes down: one dark grey from the roofs up
+      const k = 0.55 * sev, d = 1 - 0.42 * sev * smooth(0.05, 0.4, sky.sunDir.y); u.uZen.value.lerp(u.uMid.value, k); u.uHor.value.lerp(u.uMid.value, k * 0.6);
+      u.uZen.value.multiplyScalar(d); u.uMid.value.multiplyScalar(d); u.uHor.value.multiplyScalar(d); u.uGlow.value.multiplyScalar(1 - 0.8 * sev);
+    }
     const el = sky.sunDir.y;
     const sunUp = smooth(-0.012, 0.10, el);
     const lo = smooth(0, 0.3, el), hi = smooth(0.25, 0.75, el);
@@ -231,9 +238,9 @@ export function createSky(G, renderer) {
     S.c[0] = u.uGlow.value.r * (1 - grey); S.c[1] = u.uGlow.value.g * (1 - grey); S.c[2] = u.uGlow.value.b * (1 - grey);
     S.c[3] = smooth(17.9, 19.4, hn) * (1 - 0.55 * smooth(24.5, 27, hn)) * (1 - smooth(29.6, 30.6, hn));
     const mist = cal.mist(h) * (1 - clamp01(W.rain * 2)); // lies low: denser, with a scale height of some 25 m instead of 170
-    S.b[0] = 0.00022 + W.haze * W.haze * 0.0021 + W.rain * 0.0010 + Y.dust * 0.00030 + W.cloud * 0.00025 + mist * 0.0034;
-    S.d[0] = Y.green; S.d[1] = Y.swell * (0.7 + 0.3 * W.cloud); S.d[2] = 1 / lerp(170, 24, mist); S.d[3] = Y.stars * (1 - W.haze * 0.6);
-    S.b[2] = Math.max(smooth(18.15, 18.75, hn) * (1 - smooth(30.0, 30.5, hn)), h > 7 && h < 18 ? 0.55 * smooth(0.75, 1, W.rain) : 0); // storms trip the lamps by day
+    S.b[0] = 0.00022 + W.haze * W.haze * 0.0021 + W.rain * 0.0010 + sev * 0.0072 + Y.dust * 0.00030 + W.cloud * 0.00025 + mist * 0.0034;
+    S.d[0] = Y.green; S.d[1] = Y.swell * (0.7 + 0.3 * W.cloud); S.d[2] = 1 / lerp(lerp(170, 24, mist), 520, sev); u.uMurk.value.set(hor.r, hor.g, hor.b, sev * 0.94); /* rain is as thick at the rooftops */ S.d[3] = Y.stars * (1 - W.haze * 0.6);
+    S.b[2] = Math.max(smooth(18.15, 18.75, hn) * (1 - smooth(30.0, 30.5, hn)), h > 7 && h < 18 ? 0.85 * smooth(0.25, 0.7, sev) : 0); if (sev > 0 && h > 6 && h < 19) S.c[3] = Math.max(S.c[3], 0.5 * sev); // storms trip the lamps by day
     S.b[3] = W.haze;
     sky.hemiSky.copy(u.uMid.value); sky.hemiGround.copy(u.uHor.value).multiplyScalar(0.35);
   }

@@ -14,9 +14,10 @@
 //   whine    [wave, Hz idle, Hz flat out, gain, how much of it needs load]: turbo, belt, motors
 //   idle     loudness at tick-over against flat out; gain: evens the types out (measured)
 //   crackle  pops when the throttle is shut; blow: a turbo sighing as it is
+//   putter   the engine is the older two-stroke of vehicle.js instead, and f to clack are not heard
 //   squeal   brake squeal [Hz, gain]; start: starter sound; body: how the doors and panels sound
 const E = {
-  auto: { f: [19, 96], amps: [1, 0.35, 0.8, 0.12, 0.95, 0.55, 0.25], skew: 0.1, tau: 0.09, form: [[640, 2.2, 1.0], [1750, 2.4, 0.9]], cut: [1500, 3000], hp: 190, drive: [0.5, 1.1], hiss: [2700, 0.8, 0.5], clack: [3300, 3, 0.8], idle: 1.6, gain: 0.800, start: 'kick', body: 'none' },
+  auto: { f: [19, 96], amps: [1, 0.35, 0.8, 0.12, 0.95, 0.55, 0.25], skew: 0.1, tau: 0.09, form: [[640, 2.2, 1.0], [1750, 2.4, 0.9]], cut: [1500, 3000], hp: 190, drive: [0.5, 1.1], hiss: [2700, 0.8, 0.5], clack: [3300, 3, 0.8], idle: 1.6, gain: 0.800, start: 'kick', body: 'none', putter: { idle: 26, max: 92, sub: 0.5, thump: 0.85, cut: 900, noise: 0.10, gain: 0.5 } },
   scooter: { f: [36, 158], amps: [1, 0.82], skew: 0.02, tau: 0.1, form: [[900, 2.6, 0.9], [2500, 3, 0.8]], cut: [1700, 3600], hp: 230, drive: [0.4, 0.9], hiss: [3600, 1, 0.22], clack: [4200, 3, 0.4], whine: ['triangle', 420, 1500, 0.05, 0.4], idle: 1.43, gain: 0.775, start: 'button', body: 'none' },
   bike: { f: [7.6, 46], amps: [1, 0.86, 0.95], skew: 0.05, tau: 0.13, form: [[95, 1.6, 1.5], [330, 1.8, 0.7]], cut: [420, 1700], hp: 38, drive: [0.7, 1.4], hiss: [900, 0.8, 0.16], clack: [2100, 4, 0.16], idle: 2.15, gain: 0.391, start: 'kick', body: 'none', crackle: 0.25 },
   taxi: { f: [25, 142], amps: [1, 0.62, 0.9, 0.7], skew: 0.06, tau: 0.16, form: [[780, 3.4, 1.1], [240, 1.4, 0.5]], cut: [620, 1700], hp: 85, drive: [0.5, 1.1], hiss: [1500, 0.8, 0.3], clack: [2600, 4, 0.34], whine: ['triangle', 260, 1150, 0.035, 0.2], idle: 1.77, gain: 0.506, squeal: [2350, 0.11], start: 'oldpetrol', body: 'tin', crackle: 0.15 },

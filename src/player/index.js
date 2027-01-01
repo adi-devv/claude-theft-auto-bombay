@@ -12,6 +12,7 @@ const GRIPS = { scooter: [0.267, 0.993, -0.315], bike: [0.31, 1.043, -0.345] }; 
 const WALK = 1.4, RUN = 3.05, SPRINT = 6.95, AIM = 1.4, COVER = 1.3; // 5, 11 and 25 km/h
 import { LONG, WEAPONS } from '../combat/weapons.js';
 import { createEating } from './eating.js';
+import { GRAB, LET_GO, createVictim, standAt, pullTime, gripPoints, handleAt, gapTo } from './haul.js';
 
 export default function create(G) {
   const P = G.player, I = G.input;
@@ -25,6 +26,7 @@ export default function create(G) {
   const res = {}, found = [], tmp = new THREE.Vector3(), q4 = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const counters = { enters: 0, exits: 0, pullOuts: 0, bails: 0 };
   const gy = (x, z) => G.world.groundY(x, z) ?? 0;
+  const clutch = { R: new THREE.Vector3(), L: new THREE.Vector3(), wR: 0, wL: 0 }, spot = { o: 0, z: 0 }; // where the hands are kept while somebody is dragged out
   const syncPrev = () => { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; vis.h = P.heading; lean.f = lean.s = lean.pf = lean.ps = 0; };
   const hurt = (amount, by, kind) => { if (G.combat?.damagePlayer) G.combat.damagePlayer(amount, { by, kind }); else if (!P.god) P.health = Math.max(0, P.health - amount); };
   const arm = () => WEAPONS[P.weapon] || WEAPONS.fist, gun = () => !arm().melee && !arm().thrown && P.weapons[P.weapon]?.owned; // a gun, not a stick or a bottle
@@ -65,19 +67,21 @@ export default function create(G) {
   function foot(dt) {
     if (down) return downed(dt);
     if (seat) return seated(dt);
+    const own = !!G.cameraSys?.first; // seen from the player's own eyes the body faces where they look
     const mx = I.axis('moveX'), my = I.axis('moveY'), moving = mx !== 0 || my !== 0;
     punchT -= dt; fireT -= dt; reloadT -= dt; jumpCd -= dt;
     P.aiming = !!gun() && (I.down('aim') || fireT > 0);
-    P.sprinting = moving && I.down('sprint') && !P.aiming && !P.inCover;
+    P.sprinting = moving && (!own || my > 0) && I.down('sprint') && !P.aiming && !P.inCover;
     holdT = moving ? holdT + dt : 0;
     let sp = !moving ? 0 : P.aiming ? AIM : P.inCover ? COVER : P.sprinting ? SPRINT : walkKey || holdT < 0.16 ? WALK : RUN;
+    const deep = G.world.floodDepth?.(P.pos.x, P.pos.z) || 0; if (deep > 0.05) sp *= 1 - 0.72 * Math.min(1, (deep - 0.05) / 0.4); // wading
     if (P.talking) sp = 0; if (punchT > 0) sp *= 0.25; if (eating.active) sp = Math.min(sp, WALK * 0.7); if (reloadT > 0) sp = Math.min(sp, RUN * 0.7);
     const dir = camYaw() + Math.atan2(mx, my), was = Math.hypot(P.vel.x, P.vel.z), h0 = P.heading;
     let v = was;
-    if (P.aiming || P.inCover || airborne) { // strafing: the body faces the aim, the feet go anywhere
+    if (P.aiming || P.inCover || airborne || own) { // strafing: the body faces the aim, the feet go anywhere
       const tx = Math.sin(dir) * sp, tz = -Math.cos(dir) * sp, acc = (airborne ? 2.5 : moving ? 9 : 11) * dt, dx = tx - P.vel.x, dz = tz - P.vel.z, dl = Math.hypot(dx, dz);
       if (dl > acc) { P.vel.x += (dx / dl) * acc; P.vel.z += (dz / dl) * acc; } else { P.vel.x = tx; P.vel.z = tz; }
-      const want = P.aiming ? camYaw() : Math.hypot(P.vel.x, P.vel.z) > 0.25 ? Math.atan2(P.vel.x, -P.vel.z) : P.heading, rate = (P.aiming ? 14 : 8) * dt;
+      const want = P.aiming || own ? camYaw() : Math.hypot(P.vel.x, P.vel.z) > 0.25 ? Math.atan2(P.vel.x, -P.vel.z) : P.heading, rate = (P.aiming || own ? 14 : 8) * dt;
       P.heading = wrap(P.heading + clamp(wrap(want - P.heading) * Math.min(1, dt * 14), -rate, rate));
     } else { // momentum: speed along the way the body is going, which can only turn so fast
       let go = was > 0.3 ? Math.atan2(P.vel.x, -P.vel.z) : P.heading;
@@ -104,7 +108,7 @@ export default function create(G) {
     cover(); lunge(dt);
     if (I.pressed('fire') && !gun() && punchT <= 0 && !airborne && (arm().melee || P.weapons[P.weapon].clip > 0)) {
       const w = arm(); punchT = w.interval;
-      if (w.thrown) { P.heading = camYaw(); ch.play('throwOver', { fade: 0.06, restart: true }); } else { if (!moving) faceTarget(); mark = w.id === 'fist' ? aimBlow(w) : null; ch.mark = mark?.character || null; ch.play(w.swing, { fade: 0.06, restart: true, speed: w.id === 'lathi' ? 1.05 : 1 }); }
+      if (w.thrown) { P.heading = camYaw(); ch.play('throwOver', { fade: 0.06, restart: true }); } else { if (!moving && !own) faceTarget(); mark = w.id === 'fist' ? aimBlow(w) : null; ch.mark = mark?.character || null; ch.play(w.swing, { fade: 0.06, restart: true, speed: w.id === 'lathi' ? 1.05 : 1 }); }
     }
     const busyLoading = gun() && !!G.combat?.reloading;
     if (busyLoading && !loading) { reloadT = arm().reload; ch.play('reload', { fade: 0.12, restart: true, speed: 1.3 / reloadT }); } else if (!busyLoading && loading) reloadT = Math.min(reloadT, 0.05);
@@ -171,7 +175,7 @@ export default function create(G) {
   }
   function seated(dt) {
     const s = seat; s.t += dt; P.vel.set(0, 0, 0); P.speed = 0; P.aiming = P.sprinting = false; lean.f *= 0.85; lean.s *= 0.85;
-    if (!s.up && s.t > 0.5 && (I.axis('moveX') || I.axis('moveY') || I.pressed('jump') || I.pressed('interact') || I.pressed('enterExit') || I.pressed('fire'))) { s.up = 1; s.t = 0; ch.play('idle', { fade: 0.45 }); }
+    if (!s.up && s.t > 0.5 && (I.axis('moveX') || I.axis('moveY') || I.pressed('jump') || I.pressed('interact') || I.pressed('enterExit'))) { s.up = 1; s.t = 0; ch.play('idle', { fade: 0.45 }); }
     const w = s.up ? 1 - ease(s.t / 0.55) : ease(s.t / 0.6), hop = Math.sin(Math.PI * w) * 0.12;
     P.pos.set(s.fx + (s.x - s.fx) * w, s.fy + (s.y - s.fy) * w + hop, s.fz + (s.z - s.fz) * w); P.heading = wrap(s.fh + wrap(s.face - s.fh) * w);
     if (!s.up && s.t > 0.6) { ch.play('sit'); if (P.health > 0 && P.health < 65) P.health = Math.min(65, P.health + 1.5 * dt); } // sitting down for a rest helps a little; the rest has to be eaten
@@ -282,7 +286,7 @@ export default function create(G) {
     if (seat) offSeat();
     if (v.spec.water) { if (v.driver && v.driver !== 'player') return false; if ((v.tags.has('parked') || v.tags.has('moored')) && !v.tags.has('mission') && !v.tags.has('owned')) G.events.emit('crime', { type: 'theft', severity: 1, x: v.pos.x, z: v.pos.z, by: 'player' }); seq = null; return board(v); }
     P.mode = 'entering';
-    seq = { kind: 'enter', v, phase: 'walk', t: 0, total: 0, side: doorSide(v) };
+    seq = { kind: 'enter', v, phase: 'walk', t: 0, total: 0, side: doorSide(v), style: v.spec.twoWheeler ? 'bike' : v.spec.seat[0][1] > 0.95 ? 'high' : 'car', out: false, victim: null, from: null };
     return true;
   }
   function board(v) {
@@ -303,13 +307,17 @@ export default function create(G) {
     if (v.destroyed || v.removed || v.sunk) { cancelEnter(); return; }
     v.ctrl.throttle = 0; v.ctrl.brake = 1; v.ctrl.steer = 0; // hold it while we climb in
     const side = seq.side, D = doorPoint(v, side, tmp), face = v.heading - side * Math.PI / 2;
+    // With somebody at the wheel the player stands behind the door's edge, clear of its swing and of whoever comes out.
+    const aside = seq.style !== 'bike' && ((v.driver && v.driver !== 'player') || seq.out), tx = aside ? v.hx + 0.4 : Math.abs(s.door[0]), tz = s.door[1] + (aside ? 0.55 : 0);
+    const put = (o, x, z) => { const c = Math.cos(v.heading), n = Math.sin(v.heading); o.x = v.pos.x + x * side * c - z * n; o.z = v.pos.z + x * side * n + z * c; return o; };
+    if (aside) put(D, tx, tz);
     if (seq.phase === 'walk') {
       if (I.pressed('jump') || (seq.total > 0.4 && (I.pressed('forward') || I.pressed('back') || I.pressed('left') || I.pressed('right')))) { cancelEnter(); return; }
       if (Math.hypot(v.vel.x, v.vel.z) > 6) { cancelEnter(); return; }
       // Walk round the body rather than through it.
       const c = Math.cos(v.heading), sn = Math.sin(v.heading), dx = P.pos.x - v.pos.x, dz = P.pos.z - v.pos.z, lx = dx * c + dz * sn, lz = -dx * sn + dz * c;
-      let gx = side * Math.abs(s.door[0]), gz = s.door[1];
-      if (lx * side < v.hx + 0.1) { const end = lz - s.door[1] * 0.3 < 0 ? -1 : 1; if (Math.abs(lz) < v.hz + 0.42) { gx = Math.sign(lx || -side) * Math.max(Math.abs(lx), v.hx + 0.42); gz = end * (v.hz + 0.6); } else { gx = side * (v.hx + 0.5); gz = end * (v.hz + 0.6); } }
+      let gx = side * tx, gz = tz;
+      if (lx * side < v.hx + 0.1) { const end = lz - tz * 0.3 < 0 ? -1 : 1; if (Math.abs(lz) < v.hz + 0.42) { gx = Math.sign(lx || -side) * Math.max(Math.abs(lx), v.hx + 0.42); gz = end * (v.hz + 0.6); } else { gx = side * (v.hx + 0.5); gz = end * (v.hz + 0.6); } }
       const wx = v.pos.x + gx * c - gz * sn, wz = v.pos.z + gx * sn + gz * c, ex = wx - P.pos.x, ez = wz - P.pos.z, d = Math.hypot(ex, ez), dd = Math.hypot(D.x - P.pos.x, D.z - P.pos.z);
       const sp = Math.min(dd > 1.6 ? RUN : 2.0, d / dt), hd = Math.atan2(ex, -ez);
       P.vel.x += ((ex / (d || 1)) * sp - P.vel.x) * 0.25; P.vel.z += ((ez / (d || 1)) * sp - P.vel.z) * 0.25;
@@ -324,21 +332,29 @@ export default function create(G) {
     if (seq.phase === 'open') {
       P.pos.x += (D.x - P.pos.x) * 0.25; P.pos.z += (D.z - P.pos.z) * 0.25; P.heading = wrap(P.heading + wrap(face - P.heading) * 0.25);
       if (seq.t > 0.16 && s.hasDoor) v.doorTarget = 1.15;
-      if (seq.t > (s.hasDoor ? 0.42 : 0.08)) { if (v.driver && v.driver !== 'player') { next('pull'); ch.play('pullOut', { fade: 0.1, restart: true }); } else sitDown(); }
+      if (aside && s.hasDoor) { const w = Math.min(1, seq.t / 0.12) * (1 - ease((seq.t - 0.27) / 0.14)), R = side > 0; handleAt(v, side, R ? clutch.R : clutch.L); clutch.wR = R ? w : 0; clutch.wL = R ? 0 : w; ch.clutch = clutch; }
+      if (seq.t > (s.hasDoor ? 0.42 : 0.08)) { if (v.driver && v.driver !== 'player') { next('pull'); ch.ctx.haul = side; ch.ctx.low = clamp((0.5 - s.seat[0][1]) * 3, 0, 0.6); ch.play(seq.style === 'bike' ? 'shove' : 'haul', { fade: 0.12, restart: true }); } else sitDown(); }
     } else if (seq.phase === 'pull') {
-      P.pos.x += (D.x + Math.sin(face + 0.9) * -0.25 - P.pos.x) * 0.1;
-      if (seq.t > 0.36 && !seq.out) {
+      const st = seq.style, held = st === 'bike' ? 0.2 : LET_GO, k0 = Math.exp(-5 * dt); v.vel.x *= k0; v.vel.z *= k0; v.yawRate *= k0; // nobody is on the pedals
+      standAt(st, seq.t, spot); put(D, v.hx + spot.o, s.door[1] + spot.z); const ks = Math.min(1, 0.25 + seq.t * 4);
+      P.pos.x += (D.x - P.pos.x) * ks; P.pos.z += (D.z - P.pos.z) * ks;
+      { const up = st === 'high' ? 0.42 * ease(seq.t / 0.22) * (1 - ease((seq.t - 0.62) / 0.3)) : 0; P.pos.y = gy(P.pos.x, P.pos.z) + up; } // up on the step of a high cab
+      const q = seq.victim?.character ? seq.victim.pos : null, past = seq.t - GRAB - held, aim = past < 0.04 && st !== 'bike' ? (q ? Math.atan2(q.x - P.pos.x, -(q.z - P.pos.z)) : v.heading + wrap(face - v.heading) * 0.72) : face;
+      P.heading = wrap(P.heading + clamp(wrap(aim - P.heading) * 0.3, -8 * dt, 8 * dt));
+      gripPoints(v, side, seq.victim, clutch.R, clutch.L); clutch.wR = clutch.wL = past > 0 ? Math.max(0, 1 - past / 0.14) : ease(seq.t / (GRAB * 0.9)); ch.clutch = clutch;
+      if (seq.t >= GRAB && !seq.out) {
         seq.out = true; counters.pullOuts++;
-        const role = v.driver === 'police' ? 'cop' : 'driver', back = v.heading, ox = D.x + Math.cos(v.heading) * side * 0.75 + Math.sin(back) * 0.5, oz = D.z + Math.sin(v.heading) * side * 0.75 - Math.cos(back) * 0.5;
+        const role = v.driver === 'police' ? 'cop' : 'driver', S = v.seatWorld(0, new THREE.Vector3()), to = st === 'bike' ? -side : side;
         v.driver = null; v.occupants = Math.max(0, v.occupants - 1); v.hideDriver = false;
-        let victim = null; try { victim = G.pedSys?.spawn?.(role, ox, oz, wrap(face + Math.PI), { state: 'pulledOut', vehicle: v }) || null; } catch (e) { G.errors.push(`pull-out spawn: ${e.message}`); }
+        let victim = null; try { victim = G.pedSys?.spawn?.(role, S.x, S.z, v.heading, { state: 'pulledOut', vehicle: v, haul: createVictim(G, v, to, st) }) || null; victim?.haul?.(victim, 0); } catch (e) { G.errors.push(`pull-out spawn: ${e.message}`); }
+        seq.victim = victim;
         G.events.emit('vehicle:stolen', { vehicle: v, victim });
         G.events.emit('crime', { type: 'carjack', severity: role === 'cop' ? 3 : 2, x: v.pos.x, z: v.pos.z, by: 'player' });
         v.tags.add('stolen');
       }
-      if (seq.t > 0.85) sitDown();
+      if (seq.t >= pullTime(st)) { seq.from = P.pos.clone(); sitDown(); }
     } else if (seq.phase === 'sit') {
-      const w = ease(seq.t / 0.6), S = v.seatWorld(0, tmp), D2 = doorPoint(v, side, new THREE.Vector3()), g = gy(D2.x, D2.z);
+      const w = ease(seq.t / 0.6), S = v.seatWorld(0, tmp), D2 = doorPoint(v, side, new THREE.Vector3()), g = gy(D2.x, D2.z); if (seq.from && Math.hypot(v.vel.x, v.vel.z) < 0.3) { D2.x = seq.from.x; D2.z = seq.from.z; }
       P.pos.set(D2.x + (S.x - D2.x) * w, g + (S.y - g) * w, D2.z + (S.z - D2.z) * w); P.heading = wrap(face + wrap(v.heading - face) * w);
       if (seq.t > 0.42) v.doorTarget = 0;
       if (seq.t >= 0.62) { if (v.tags.has('parked') && !v.tags.has('mission') && !v.tags.has('owned')) G.events.emit('crime', { type: 'theft', severity: 1, x: v.pos.x, z: v.pos.z, by: 'player' }); board(v); }
@@ -492,7 +508,7 @@ export default function create(G) {
 
   const ofPlayer = (by) => by === 'player' || by === P || by === ch || by?.character === ch;
 
-  const api = { teleport, enterVehicle, exitVehicle, respawn, throwOff, hitByVehicle, syncToVehicle, knock, eating, prompt: null };
+  const api = { teleport, enterVehicle, exitVehicle, respawn, throwOff, hitByVehicle, syncToVehicle, knock, eating, prompt: null, haulInfo: () => (ch.clutch ? { R: clutch.wR > 0.9 ? +gapTo(ch, 1, clutch.R).toFixed(2) : null, L: clutch.wL > 0.9 ? +gapTo(ch, -1, clutch.L).toFixed(2) : null } : null) };
 
   return {
     name: 'player',
@@ -511,7 +527,7 @@ export default function create(G) {
       G.events.on('weapon:fired', (e) => { if (P.mode !== 'foot' || !ofPlayer(e?.by) || e.weapon === 'fist' || e.class === 'thrown') return; fireT = 0.7; ch.play(LONG[e.weapon] ? 'fireLong' : 'firePistol', { fade: 0.03, restart: true }); });
     },
     update(dt) {
-      eating.update(dt);
+      eating.update(dt); ch.clutch = null;
       if (P.mode !== 'driving' || !P.vehicle) { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; lean.pf = lean.f; lean.ps = lean.s; if (P.mode !== 'foot' || down) lean.f = lean.s = 0; }
       if (P.mode !== 'foot' && P.mode !== 'train') api.prompt = null;
       switch (P.mode) {
@@ -525,7 +541,7 @@ export default function create(G) {
           if (P.vehicle) driving(dt);
       }
       stage.x = P.pos.x; stage.y = P.pos.y; stage.z = P.pos.z; stage.h = P.heading; ch.place = P.mode === 'foot' ? stage : null;
-      ch.ctx.dir = P.mode === 'foot' && (P.aiming || P.inCover) && P.speed > 0.3 ? wrap(Math.atan2(P.vel.x, -P.vel.z) - P.heading) : 0;
+      ch.ctx.dir = P.mode === 'foot' && (P.aiming || P.inCover || G.cameraSys?.first) && P.speed > 0.3 ? wrap(Math.atan2(P.vel.x, -P.vel.z) - P.heading) : 0;
       ch.update(dt, P.mode === 'driving' ? 0 : P.speed); extras.update(dt);
     },
     frame(alphaIn) {

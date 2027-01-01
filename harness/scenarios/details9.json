@@ -1,0 +1,814 @@
+{
+ "suite": "details9",
+ "about": "Round 9: Chowpatty, CST junction, Colaba shore, street clutter.",
+ "scenarios": [
+  {
+   "name": "details9-chowpatty",
+   "about": "The critic's Chowpatty shot.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 19.2,
+    "weather": "haze",
+    "cam": "-700,5,-900,138,0,60"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "chowpatty"
+    },
+    {
+     "assert": "__game.G.world.clutter.bhel>=40&&__game.G.world.clutter.hodi>=12&&__game.G.world.clutter.twos.length>=60"
+    },
+    {
+     "assert": "['beachMs','landingMs','stationMs','streetsMs'].reduce((n,k)=>n+__game.G.world.clutter[k],0)<60",
+     "msg": "laying out the clutter takes under 60 ms of start-up"
+    },
+    {
+     "assert": "(console.info('D9 '+JSON.stringify(__game.G.world.clutter)),document.title='x',1)"
+    }
+   ]
+  },
+  {
+   "name": "details9-chow-day",
+   "about": "Eye height on the sand by day.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 16,
+    "weather": "clear",
+    "cam": "-640,2.2,-835,290,-2,60"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "chow-day"
+    }
+   ]
+  },
+  {
+   "name": "details9-chow-top",
+   "about": "Chowpatty from above.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-700,130,-885,0,-88,70"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "chow-top"
+    }
+   ]
+  },
+  {
+   "name": "details9-cst",
+   "about": "The critic's CST shot.",
+   "params": {
+    "pos": "cst",
+    "time": 12,
+    "weather": "clear",
+    "cam": "220.1,4,-414.2,35,8,60"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "cst"
+    }
+   ]
+  },
+  {
+   "name": "details9-cst-top",
+   "about": "CST forecourt from above.",
+   "params": {
+    "pos": "cst",
+    "time": 12,
+    "weather": "clear",
+    "cam": "232,95,-432,35,-88,70"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "cst-top"
+    }
+   ]
+  },
+  {
+   "name": "details9-colaba-shore",
+   "about": "The critic's Colaba shot.",
+   "params": {
+    "pos": "causeway",
+    "time": 15,
+    "weather": "clear",
+    "cam": "-420,120,760,60,-28,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "colaba-shore"
+    }
+   ]
+  },
+  {
+   "name": "details9-colaba-low",
+   "about": "The landing from the water.",
+   "params": {
+    "pos": "causeway",
+    "time": 15,
+    "weather": "clear",
+    "cam": "-226,5,556,35,-7,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "colaba-low"
+    }
+   ]
+  },
+  {
+   "name": "details9-causeway",
+   "about": "Colaba Causeway footpath.",
+   "params": {
+    "pos": "causeway",
+    "time": 17,
+    "weather": "clear",
+    "cam": "46,1.8,470,172,0,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "causeway"
+    }
+   ]
+  },
+  {
+   "name": "details9-dnroad",
+   "about": "D. N. Road.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "cam": "93,1.8,-215,20,0,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "dnroad"
+    }
+   ]
+  },
+  {
+   "name": "details9-crawford",
+   "about": "Crawford Market approach.",
+   "params": {
+    "pos": "crawford",
+    "time": 12,
+    "weather": "clear",
+    "cam": "160,1.8,-640,352,0,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "crawford"
+    }
+   ]
+  },
+  {
+   "name": "details9-churchgate",
+   "about": "Churchgate.",
+   "params": {
+    "pos": "churchgate",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-268,1.8,-72,262,0,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "churchgate"
+    }
+   ]
+  },
+  {
+   "name": "details9-chow-night",
+   "about": "The stalls lit at night.",
+   "params": {
+    "pos": "chowpatty",
+    "time": 21,
+    "weather": "clear",
+    "cam": "-668,2.0,-852,300,-1,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "chow-night"
+    }
+   ]
+  },
+  {
+   "name": "details9-dn-foot",
+   "about": "D. N. Road footpath.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "cam": "110,1.75,-262,26,-3,62"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "dn-foot"
+    }
+   ]
+  },
+  {
+   "name": "details9-colaba-wall",
+   "about": "Sea wall and tetrapods.",
+   "params": {
+    "pos": "causeway",
+    "time": 15,
+    "weather": "clear",
+    "cam": "-205,3,640,75,-5,60"
+   },
+   "steps": [
+    {
+     "wait": 1500
+    },
+    {
+     "shot": "colaba-wall"
+    }
+   ]
+  },
+  {
+   "name": "details9-car-clutter",
+   "about": "A car at 60 km/h through junk and a pair of scooters: they give way.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "const G = __game.G; G.playerSys.enterVehicle(G.vehicleSys.spawn('sedan', -476, -120, 0), true); window.V = G.player.vehicle; window.SM = {}; window.aim = (tag) => { const C = G.world.colliders; let best = null, bd = 1e9; for (const q of C.shapes) { if (q.tag !== tag) continue; const d = Math.hypot(q.x + 476, q.z + 120); if (d > bd) continue; for (let a = 0; a < 6.28; a += 0.39) { const sx = q.x - Math.sin(a) * 11, sz = q.z + Math.cos(a) * 11; let ok = true; for (let t = 0; t <= 20 && ok; t += 1) { const x = sx + Math.sin(a) * t, z = sz - Math.cos(a) * t; if (Math.abs(t - 11) > 1.6 + q.bound && C.blocked(x, z, 1.3)) ok = false; } if (ok) { best = { q, a, sx, sz }; bd = d; break; } } } if (!best) return SM[tag] = 'none found'; window.Q = best.q; __game.debug.teleport(best.sx, best.sz, best.a * 57.2958); V.vel.set(Math.sin(best.a) * 16.7, 0, -Math.cos(best.a) * 16.7); V.speed = 16.7; const s = best.a + 1.15; __game.debug.cam(best.q.x + Math.sin(s) * 11, 2.6 + (G.world.groundY(best.q.x, best.q.z) || 0), best.q.z - Math.cos(s) * 11, (s + Math.PI) * 57.2958, -4, 60); SM[tag] = { x: best.q.x, z: best.q.z }; }; window.res = (tag) => { if (SM[tag].x === undefined) return; const r = G.vehicleSys.street.records.at(-1); Object.assign(SM[tag], { gone: !Q.cells, kmh: +(V.speed * 3.6).toFixed(1), drawn: r ? r.parts.reduce((n, p) => n + Math.min(p.base.length, p.slots?.length || 0), 0) : 0 }); }; 0"
+    },
+    {
+     "eval": "aim('clutter'); 0"
+    },
+    {
+     "step": 70
+    },
+    {
+     "eval": "res('clutter'); 0"
+    },
+    {
+     "eval": "aim('cycle'); 0"
+    },
+    {
+     "step": 70
+    },
+    {
+     "eval": "res('cycle'); 0"
+    },
+    {
+     "eval": "SM"
+    },
+    {
+     "assert": "['clutter','cycle'].every(t=>SM[t].gone&&SM[t].kmh>40)",
+     "msg": "a car at 60 km/h breaks small clutter and keeps going"
+    },
+    {
+     "shot": "knocked",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "details9-cost-cst",
+   "about": "Every kind of street clutter drawn here: pools, those that also cast shadows, triangles.",
+   "params": {
+    "pos": "cst",
+    "time": 12,
+    "weather": "clear",
+    "cam": "220.1,4,-414.2,35,8,60",
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 2000
+    },
+    {
+     "step": 30
+    },
+    {
+     "eval": "window.D9={n:0,sh:0,t:0};__game.G.scene.traverse(o=>{if(!o.isInstancedMesh||!o.visible||!o.count)return;if(['spill','junk','jbox','dog','cable','bhel','hodi','kite','nets','subway','bikes','scoot','moto','cycle','erick','handcart','bin','plate','bollard'].includes(o.name)){D9.n++;if(o.castShadow)D9.sh++;D9.t+=o.count*(o.geometry.index||o.geometry.attributes.position).count/3}});D9"
+    },
+    {
+     "assert": "D9.t<=40000",
+     "msg": "clutter within its allowance"
+    }
+   ]
+  },
+  {
+   "name": "details9-cost-causeway",
+   "about": "Every kind of street clutter drawn here: pools, those that also cast shadows, triangles.",
+   "params": {
+    "pos": "causeway",
+    "time": 12,
+    "weather": "clear",
+    "cam": "46,1.8,470,172,0,62",
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 2000
+    },
+    {
+     "step": 30
+    },
+    {
+     "eval": "window.D9={n:0,sh:0,t:0};__game.G.scene.traverse(o=>{if(!o.isInstancedMesh||!o.visible||!o.count)return;if(['spill','junk','jbox','dog','cable','bhel','hodi','kite','nets','subway','bikes','scoot','moto','cycle','erick','handcart','bin','plate','bollard'].includes(o.name)){D9.n++;if(o.castShadow)D9.sh++;D9.t+=o.count*(o.geometry.index||o.geometry.attributes.position).count/3}});D9"
+    },
+    {
+     "assert": "D9.t<=40000",
+     "msg": "clutter within its allowance"
+    }
+   ]
+  },
+  {
+   "name": "details9-cost-dn",
+   "about": "Every kind of street clutter drawn here: pools, those that also cast shadows, triangles.",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "cam": "110,1.75,-262,26,-3,62",
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 2000
+    },
+    {
+     "step": 30
+    },
+    {
+     "eval": "window.D9={n:0,sh:0,t:0};__game.G.scene.traverse(o=>{if(!o.isInstancedMesh||!o.visible||!o.count)return;if(['spill','junk','jbox','dog','cable','bhel','hodi','kite','nets','subway','bikes','scoot','moto','cycle','erick','handcart','bin','plate','bollard'].includes(o.name)){D9.n++;if(o.castShadow)D9.sh++;D9.t+=o.count*(o.geometry.index||o.geometry.attributes.position).count/3}});D9"
+    },
+    {
+     "assert": "D9.t<=40000",
+     "msg": "clutter within its allowance"
+    }
+   ]
+  },
+  {
+   "name": "details9-cost-marine",
+   "about": "Every kind of street clutter drawn here: pools, those that also cast shadows, triangles.",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-497,1.9,-330,0,-2,62",
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "wait": 2000
+    },
+    {
+     "step": 30
+    },
+    {
+     "eval": "window.D9={n:0,sh:0,t:0};__game.G.scene.traverse(o=>{if(!o.isInstancedMesh||!o.visible||!o.count)return;if(['spill','junk','jbox','dog','cable','bhel','hodi','kite','nets','subway','bikes','scoot','moto','cycle','erick','handcart','bin','plate','bollard'].includes(o.name)){D9.n++;if(o.castShadow)D9.sh++;D9.t+=o.count*(o.geometry.index||o.geometry.attributes.position).count/3}});D9"
+    },
+    {
+     "assert": "D9.t<=40000",
+     "msg": "clutter within its allowance"
+    }
+   ]
+  },
+  {
+   "name": "details9-scooter-groups",
+   "about": "No more than three two-wheelers stand together (within 5 m, chained) anywhere on the map, the drivable parked ones included.",
+   "params": {
+    "pos": "cst",
+    "time": 12,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "eval": "const G=__game.G, T=[...G.world.clutter.twos.map(q=>[q[0],q[1]]), ...G.traffic.parkedSlots.filter(s=>s.type==='scooter'||s.type==='bike').map(s=>[s.x,s.z])], seen=new Set(), size={}; let big=0, where=null; T.forEach((t,i)=>{ if(seen.has(i)) return; seen.add(i); const q=[t]; let n=0; while(q.length){ const a=q.pop(); n++; T.forEach((b,j)=>{ if(!seen.has(j)&&Math.hypot(a[0]-b[0],a[1]-b[1])<5){ seen.add(j); q.push(b); } }); } size[n]=(size[n]||0)+1; if(n>big){big=n;where=t;} }); const C=G.world.clutter; window.D9G={big,where,size,total:T.length,placed:C.twos.length,scoot:C.scoot,moto:C.moto,cycle:C.cycle,erick:C.erick,street:C.streetsMs,station:C.stationMs}; D9G"
+    },
+    {
+     "assert": "D9G.big<=3",
+     "msg": "largest group of parked two-wheelers is three"
+    },
+    {
+     "assert": "D9G.placed<600&&D9G.cycle>=100&&D9G.erick>=10&&D9G.erick<=60",
+     "msg": "fewer scooters, and bicycles and e-rickshaws in their place"
+    }
+   ]
+  },
+  {
+   "name": "details9-erick",
+   "about": "A parked e-rickshaw close up.",
+   "params": {
+    "pos": "crawford",
+    "time": 15,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0.3
+   },
+   "steps": [
+    {
+     "eval": "const G=__game.G; let b=null,bd=1e9; for(const q of G.world.colliders.shapes){ if(q.tag!=='erick')continue; const d=Math.hypot(q.x-(262),q.z-(-474)); if(d>=bd)continue; for(let a=0.5;a<6.5;a+=0.3){ const x=q.x+Math.sin(a)*5.2,z=q.z-Math.cos(a)*5.2; if([0.35,0.6,0.8,1].every(t=>!G.world.colliders.blocked(q.x+(x-q.x)*t,q.z+(z-q.z)*t,0.3))){ b=[q.x,q.z,x,z,a]; bd=d; break; } } } if(b) __game.debug.cam(b[2],1.7,b[3],(b[4]+Math.PI)*57.2958,-8,50); window.D9L=b; b"
+    },
+    {
+     "assert": "!!D9L",
+     "msg": "found one"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "erick",
+     "settle": 400
+    }
+   ]
+  },
+  {
+   "name": "details9-cycle",
+   "about": "A parked bicycle close up.",
+   "params": {
+    "pos": "crawford",
+    "time": 15,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0.3
+   },
+   "steps": [
+    {
+     "eval": "const G=__game.G; let b=null,bd=1e9; for(const q of G.world.colliders.shapes){ if(q.tag!=='cycle')continue; const d=Math.hypot(q.x-(262),q.z-(-474)); if(d>=bd)continue; for(let a=0.5;a<6.5;a+=0.3){ const x=q.x+Math.sin(a)*3.6,z=q.z-Math.cos(a)*3.6; if([0.35,0.6,0.8,1].every(t=>!G.world.colliders.blocked(q.x+(x-q.x)*t,q.z+(z-q.z)*t,0.3))){ b=[q.x,q.z,x,z,a]; bd=d; break; } } } if(b) __game.debug.cam(b[2],1.4,b[3],(b[4]+Math.PI)*57.2958,-8,50); window.D9L=b; b"
+    },
+    {
+     "assert": "!!D9L",
+     "msg": "found one"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "cycle",
+     "settle": 400
+    }
+   ]
+  },
+  {
+   "name": "details9-cyclists-7am",
+   "about": "People cycling on Marine Drive at 7:00, both ways along the kerb.",
+   "params": {
+    "pos": "promenade",
+    "time": 7,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "step": 240
+    },
+    {
+     "eval": "const C=__game.G.cyclists; window.D9C={t0:__game.G.time.t,n:C.riders.length,was:C.riders.map(r=>[r.id,r.x,r.z,r.h,r.side])}; 0"
+    },
+    {
+     "step": 120
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; D9C.moved=D9C.was.map(w=>{const r=C.riders.find(q=>q.id===w[0]); return r?[+(Math.hypot(r.x-w[1],r.z-w[2])).toFixed(1),+(((r.x-w[1])*Math.sin(w[3])-(r.z-w[2])*Math.cos(w[3]))).toFixed(1),w[4],+Math.abs(G.world.roadnet.nearest(r.x,r.z,40).off??0).toFixed(1)]:null}).filter(Boolean); {const a=performance.now(); for(let i=0;i<1200;i++) C.update(1/600); D9C.usUpdate=+((performance.now()-a)/1.2).toFixed(1); const b=performance.now(); for(let i=0;i<300;i++) C.frame(); D9C.usFrame=+((performance.now()-b)/0.3).toFixed(1);} D9C.both=new Set(C.riders.map(r=>r.side)).size; delete D9C.was; D9C"
+    },
+    {
+     "assert": "D9C.n>=5&&D9C.n<=8&&D9C.both===2",
+     "msg": "five to eight riders, both ways"
+    },
+    {
+     "assert": "D9C.moved.filter(m=>m[1]>4).length>=Math.ceil(D9C.n*0.6)",
+     "msg": "they move along the road"
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; const r=[...C.riders].sort((a,b)=>Math.hypot(a.x-G.player.pos.x,a.z-G.player.pos.z)-Math.hypot(b.x-G.player.pos.x,b.z-G.player.pos.z))[0]||C.riders[0]; const h=r.h-1.0; __game.debug.cam(r.x+Math.sin(h)*5.5,r.y+1.5,r.z-Math.cos(h)*5.5,(h+Math.PI)*57.2958,-5,50); r.id"
+    },
+    {
+     "step": 3
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; const r=[...C.riders].sort((a,b)=>Math.hypot(a.x-G.player.pos.x,a.z-G.player.pos.z)-Math.hypot(b.x-G.player.pos.x,b.z-G.player.pos.z))[0]||C.riders[0]; const h=r.h-1.0; __game.debug.cam(r.x+Math.sin(h)*5.5,r.y+1.5,r.z-Math.cos(h)*5.5,(h+Math.PI)*57.2958,-5,50); r.id"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "close",
+     "settle": 0
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; const r=[...C.riders].sort((a,b)=>Math.hypot(a.x-G.player.pos.x,a.z-G.player.pos.z)-Math.hypot(b.x-G.player.pos.x,b.z-G.player.pos.z))[1]||C.riders[0]; const h=r.h-0.5; __game.debug.cam(r.x+Math.sin(h)*11,r.y+2.4,r.z-Math.cos(h)*11,(h+Math.PI)*57.2958,-6,60); r.id"
+    },
+    {
+     "step": 3
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; const r=[...C.riders].sort((a,b)=>Math.hypot(a.x-G.player.pos.x,a.z-G.player.pos.z)-Math.hypot(b.x-G.player.pos.x,b.z-G.player.pos.z))[1]||C.riders[0]; const h=r.h-0.5; __game.debug.cam(r.x+Math.sin(h)*11,r.y+2.4,r.z-Math.cos(h)*11,(h+Math.PI)*57.2958,-6,60); r.id"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "wide",
+     "settle": 0
+    },
+    {
+     "assert": "D9C.usUpdate+D9C.usFrame<100",
+     "msg": "under 0.1 ms a frame"
+    }
+   ]
+  },
+  {
+   "name": "details9-cyclists-6pm",
+   "about": "People cycling on Marine Drive at 18:00, both ways along the kerb.",
+   "params": {
+    "pos": "promenade",
+    "time": 18,
+    "weather": "clear",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "step": 240
+    },
+    {
+     "eval": "const C=__game.G.cyclists; window.D9C={t0:__game.G.time.t,n:C.riders.length,was:C.riders.map(r=>[r.id,r.x,r.z,r.h,r.side])}; 0"
+    },
+    {
+     "step": 120
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; D9C.moved=D9C.was.map(w=>{const r=C.riders.find(q=>q.id===w[0]); return r?[+(Math.hypot(r.x-w[1],r.z-w[2])).toFixed(1),+(((r.x-w[1])*Math.sin(w[3])-(r.z-w[2])*Math.cos(w[3]))).toFixed(1),w[4],+Math.abs(G.world.roadnet.nearest(r.x,r.z,40).off??0).toFixed(1)]:null}).filter(Boolean); {const a=performance.now(); for(let i=0;i<1200;i++) C.update(1/600); D9C.usUpdate=+((performance.now()-a)/1.2).toFixed(1); const b=performance.now(); for(let i=0;i<300;i++) C.frame(); D9C.usFrame=+((performance.now()-b)/0.3).toFixed(1);} D9C.both=new Set(C.riders.map(r=>r.side)).size; delete D9C.was; D9C"
+    },
+    {
+     "assert": "D9C.n>=5&&D9C.n<=8&&D9C.both===2",
+     "msg": "five to eight riders, both ways"
+    },
+    {
+     "assert": "D9C.moved.filter(m=>m[1]>4).length>=Math.ceil(D9C.n*0.6)",
+     "msg": "they move along the road"
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; const r=[...C.riders].sort((a,b)=>Math.hypot(a.x-G.player.pos.x,a.z-G.player.pos.z)-Math.hypot(b.x-G.player.pos.x,b.z-G.player.pos.z))[0]||C.riders[0]; const h=r.h-2.0; __game.debug.cam(r.x+Math.sin(h)*5.5,r.y+1.5,r.z-Math.cos(h)*5.5,(h+Math.PI)*57.2958,-5,50); r.id"
+    },
+    {
+     "step": 3
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; const r=[...C.riders].sort((a,b)=>Math.hypot(a.x-G.player.pos.x,a.z-G.player.pos.z)-Math.hypot(b.x-G.player.pos.x,b.z-G.player.pos.z))[0]||C.riders[0]; const h=r.h-2.0; __game.debug.cam(r.x+Math.sin(h)*5.5,r.y+1.5,r.z-Math.cos(h)*5.5,(h+Math.PI)*57.2958,-5,50); r.id"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "close",
+     "settle": 0
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; const r=[...C.riders].sort((a,b)=>Math.hypot(a.x-G.player.pos.x,a.z-G.player.pos.z)-Math.hypot(b.x-G.player.pos.x,b.z-G.player.pos.z))[1]||C.riders[0]; const h=r.h-0.35; __game.debug.cam(r.x+Math.sin(h)*11,r.y+2.4,r.z-Math.cos(h)*11,(h+Math.PI)*57.2958,-6,60); r.id"
+    },
+    {
+     "step": 3
+    },
+    {
+     "eval": "const G=__game.G,C=G.cyclists; const r=[...C.riders].sort((a,b)=>Math.hypot(a.x-G.player.pos.x,a.z-G.player.pos.z)-Math.hypot(b.x-G.player.pos.x,b.z-G.player.pos.z))[1]||C.riders[0]; const h=r.h-0.35; __game.debug.cam(r.x+Math.sin(h)*11,r.y+2.4,r.z-Math.cos(h)*11,(h+Math.PI)*57.2958,-6,60); r.id"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "wide",
+     "settle": 0
+    },
+    {
+     "assert": "D9C.usUpdate+D9C.usFrame<100",
+     "msg": "under 0.1 ms a frame"
+    }
+   ]
+  },
+  {
+   "name": "details9-cyclists-storm",
+   "about": "Nobody cycles in a storm.",
+   "params": {
+    "pos": "promenade",
+    "time": 7,
+    "weather": "storm",
+    "manual": 1
+   },
+   "steps": [
+    {
+     "step": 240
+    },
+    {
+     "assert": "__game.G.cyclists.riders.length===0",
+     "msg": "no riders in a storm"
+    }
+   ]
+  },
+  {
+   "name": "details9-cyclist-hit",
+   "about": "A car at 60 km/h knocks a cyclist off; the bicycle goes down on the road.",
+   "params": {
+    "pos": "promenade",
+    "time": 7,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 0
+   },
+   "steps": [
+    {
+     "step": 120
+    },
+    {
+     "eval": "const G=__game.G; G.playerSys.enterVehicle(G.vehicleSys.spawn('sedan',-476,-120,0),true); const r=G.cyclists.riders.find(q=>q.v>2&&q.d>40&&q.d<q.line.len-60); window.R=r; const V=window.V=G.player.vehicle; __game.debug.teleport(r.x-Math.sin(r.h)*9,r.z+Math.cos(r.h)*9,r.h*57.2958); V.vel.set(Math.sin(r.h)*16.7,0,-Math.cos(r.h)*16.7); V.speed=16.7; const h=r.h+(r.side?-0.9:0.9), x=r.x+Math.sin(r.h)*9, z=r.z-Math.cos(r.h)*9; __game.debug.cam(x+Math.sin(h)*9,2.4,z-Math.cos(h)*9,(h+Math.PI)*57.2958,-8,58); 0"
+    },
+    {
+     "step": 55
+    },
+    {
+     "shot": "struck",
+     "settle": 0
+    },
+    {
+     "step": 60
+    },
+    {
+     "eval": "const G=__game.G; window.D9H={knocked:G.cyclists.stats.knocked,fallen:G.cyclists.fallen.length,down:G.peds.filter(p=>p.state==='fall'||p.state==='dead'||p.state==='flee').map(p=>p.state),gone:!G.cyclists.riders.includes(R),kmh:+(V.speed*3.6).toFixed(0)}; D9H"
+    },
+    {
+     "assert": "D9H.knocked>=1&&D9H.fallen>=1&&D9H.gone&&D9H.down.length>=1",
+     "msg": "the rider is off and the bicycle down"
+    },
+    {
+     "shot": "after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "details9-mix-lanes",
+   "about": "The Fort and Kalbadevi side streets: what stands at the kerb.",
+   "params": {
+    "pos": "crawford",
+    "time": 15,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 0.3,
+    "peds": 0.5
+   },
+   "steps": [
+    {
+     "eval": "const G=__game.G,W=G.world,I=[...W.colliders.shapes].filter(q=>['bikes','cycle','cart','erick'].includes(q.tag)); let b=null,best=-1; for(const r of W.roadnet.roads){ if(!/^(lt.*|wd.*|pm.*)$/.test(r.id)) continue; for(const side of [-1,1]) for(let s=r.sA+10;s<r.sB-10;s+=3) for(const d of [0,Math.PI]){ const p=W.roadnet.offsetPoint(r,s,side*(r.half-1.2)), h=p.heading+d, turn=(d?-1:1)*side*0.3, v=h+turn, k={}; let n=0; for(const q of I){ const x=q.x-p.x,z=q.z-p.z,f=x*Math.sin(v)-z*Math.cos(v),l=Math.abs(x*Math.cos(v)+z*Math.sin(v)); if(f>3&&f<32&&l<f*0.5){ n+=1/(1+f*0.08); k[q.tag]=1; } } const c=n+Object.keys(k).length*1.5; if(c>best){ best=c; b={x:p.x,z:p.z,v,k:Object.keys(k)}; } } } window.D9M=b; __game.debug.teleport(b.x-Math.sin(b.v)*3,b.z+Math.cos(b.v)*3,b.v*57.2958); __game.debug.cam(b.x,1.9,b.z,b.v*57.2958,-5,60); b"
+    },
+    {
+     "assert": "D9M&&D9M.k.length>=2",
+     "msg": "more than one kind of thing is parked here"
+    },
+    {
+     "step": 40
+    },
+    {
+     "shot": "lanes",
+     "settle": 500
+    }
+   ]
+  },
+  {
+   "name": "details9-mix-crawford",
+   "about": "Round Crawford Market: handcarts first.",
+   "params": {
+    "pos": "crawford",
+    "time": 15,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 0.3,
+    "peds": 0.5
+   },
+   "steps": [
+    {
+     "eval": "const G=__game.G,W=G.world,I=[...W.colliders.shapes].filter(q=>['bikes','cycle','cart','erick'].includes(q.tag)); let b=null,best=-1; for(const r of W.roadnet.roads){ if(!/^(dn[34].*|lt.*)$/.test(r.id)) continue; for(const side of [-1,1]) for(let s=r.sA+10;s<r.sB-10;s+=3) for(const d of [0,Math.PI]){ const p=W.roadnet.offsetPoint(r,s,side*(r.half-1.2)), h=p.heading+d, turn=(d?-1:1)*side*0.3, v=h+turn, k={}; let n=0; for(const q of I){ const x=q.x-p.x,z=q.z-p.z,f=x*Math.sin(v)-z*Math.cos(v),l=Math.abs(x*Math.cos(v)+z*Math.sin(v)); if(f>3&&f<32&&l<f*0.5){ n+=1/(1+f*0.08); k[q.tag]=1; } } const c=n+Object.keys(k).length*1.5; if(c>best){ best=c; b={x:p.x,z:p.z,v,k:Object.keys(k)}; } } } window.D9M=b; __game.debug.teleport(b.x-Math.sin(b.v)*3,b.z+Math.cos(b.v)*3,b.v*57.2958); __game.debug.cam(b.x,1.9,b.z,b.v*57.2958,-5,60); b"
+    },
+    {
+     "assert": "D9M&&D9M.k.length>=2",
+     "msg": "more than one kind of thing is parked here"
+    },
+    {
+     "step": 40
+    },
+    {
+     "shot": "crawford",
+     "settle": 500
+    }
+   ]
+  },
+  {
+   "name": "details9-mix-maidan",
+   "about": "Beside the maidans: bicycles.",
+   "params": {
+    "pos": "crawford",
+    "time": 15,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 0.3,
+    "peds": 0.5
+   },
+   "steps": [
+    {
+     "eval": "const G=__game.G,W=G.world,I=[...W.colliders.shapes].filter(q=>['bikes','cycle','cart','erick'].includes(q.tag)); let b=null,best=-1; for(const r of W.roadnet.roads){ if(!/^(mg.*|ps.*|mp.*)$/.test(r.id)) continue; for(const side of [-1,1]) for(let s=r.sA+10;s<r.sB-10;s+=3) for(const d of [0,Math.PI]){ const p=W.roadnet.offsetPoint(r,s,side*(r.half-1.2)), h=p.heading+d, turn=(d?-1:1)*side*0.3, v=h+turn, k={}; let n=0; for(const q of I){ const x=q.x-p.x,z=q.z-p.z,f=x*Math.sin(v)-z*Math.cos(v),l=Math.abs(x*Math.cos(v)+z*Math.sin(v)); if(f>3&&f<32&&l<f*0.5){ n+=1/(1+f*0.08); k[q.tag]=1; } } const c=n+Object.keys(k).length*1.5; if(c>best){ best=c; b={x:p.x,z:p.z,v,k:Object.keys(k)}; } } } window.D9M=b; __game.debug.teleport(b.x-Math.sin(b.v)*3,b.z+Math.cos(b.v)*3,b.v*57.2958); __game.debug.cam(b.x,1.9,b.z,b.v*57.2958,-5,60); b"
+    },
+    {
+     "assert": "D9M&&D9M.k.length>=2",
+     "msg": "more than one kind of thing is parked here"
+    },
+    {
+     "step": 40
+    },
+    {
+     "shot": "maidan",
+     "settle": 500
+    }
+   ]
+  },
+  {
+   "name": "details9-mix-fort",
+   "about": "Fort: a mixed kerb.",
+   "params": {
+    "pos": "flora",
+    "time": 15,
+    "weather": "clear",
+    "manual": 1,
+    "traffic": 0.3,
+    "peds": 0.5
+   },
+   "steps": [
+    {
+     "eval": "const G=__game.G,W=G.world,I=[...W.colliders.shapes].filter(q=>['bikes','cycle','cart','erick'].includes(q.tag)); let b=null,best=-1; for(const r of W.roadnet.roads){ if(!/^(vn.*|wh.*|sbs.*|pm.*)$/.test(r.id)) continue; for(const side of [-1,1]) for(let s=r.sA+10;s<r.sB-10;s+=3) for(const d of [0,Math.PI]){ const p=W.roadnet.offsetPoint(r,s,side*(r.half-1.2)), h=p.heading+d, turn=(d?-1:1)*side*0.3, v=h+turn, k={}; let n=0; for(const q of I){ const x=q.x-p.x,z=q.z-p.z,f=x*Math.sin(v)-z*Math.cos(v),l=Math.abs(x*Math.cos(v)+z*Math.sin(v)); if(f>3&&f<32&&l<f*0.5){ n+=1/(1+f*0.08); k[q.tag]=1; } } const c=n+Object.keys(k).length*1.5; if(c>best){ best=c; b={x:p.x,z:p.z,v,k:Object.keys(k)}; } } } window.D9M=b; __game.debug.teleport(b.x-Math.sin(b.v)*3,b.z+Math.cos(b.v)*3,b.v*57.2958); __game.debug.cam(b.x,1.9,b.z,b.v*57.2958,-5,60); b"
+    },
+    {
+     "assert": "D9M&&D9M.k.length>=2",
+     "msg": "more than one kind of thing is parked here"
+    },
+    {
+     "step": 40
+    },
+    {
+     "shot": "fort",
+     "settle": 500
+    }
+   ]
+  }
+ ]
+}

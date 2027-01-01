@@ -2,6 +2,7 @@
 // view when it is out of sight. DOM only, so it costs no draw calls. Owner: PLAY.
 import * as THREE from 'three';
 import { C, KIND } from './glyphs.js';
+import { metrics, enter } from './motion.js';
 
 export const metres = (d) => (d > 950 ? `${(d / 1000).toFixed(1)} km` : d > 100 ? `${Math.round(d / 10) * 10} m` : `${Math.round(d)} m`);
 
@@ -15,7 +16,9 @@ export function createPointer(G, root, hud = null) {
   // Does the tag at x, y run under anything on the HUD?
   let lw = 0, lh = 0;
   const under = (x, y, edge) => { const hw = Math.max(lw / 2, edge ? em * 1.4 : 0) + em * 0.4, y0 = edge ? y - em * 1.6 : y - lh - em * 0.4, y1 = edge ? y + em * 1.8 + lh : y + em * 0.4; return x - hw < 0 || x + hw > W || (hud?.rects || []).some((r) => x + hw > r.left && x - hw < r.right && y1 > r.top && y0 < r.bottom); };
-  let shown = null, txt = '', col = '', edgeWas = null, W = 960, H = 540, em = 10, n = 0;
+  let shown = null, txt = '', col = '', edgeWas = null, W = 960, H = 540, em = 10, at = '', turn = '';
+  const pen = document.createElement('canvas').getContext('2d'); // measures the words without asking the layout
+  const put = (p) => { if (p !== at) el.style.transform = at = p; };
 
   const hide = () => { state.on = false; if (shown !== false) { shown = false; el.classList.remove('on'); } };
   return {
@@ -25,7 +28,7 @@ export function createPointer(G, root, hud = null) {
       if (!m || gd.view.dist === null || G.debugCam || G.world.interiors?.inside || G.combat?.down?.kind) return hide();
       const far = gd.straight(m);
       if (far < 6) return hide();
-      if (n++ % 60 === 0) { W = root.clientWidth; H = root.clientHeight; em = parseFloat(getComputedStyle(root).fontSize); }
+      const M = metrics(); if (M.em !== em) lw = 0; W = M.W; H = M.H; em = M.em;
       G.camera.updateMatrixWorld(); // the camera has moved since the last picture
       v.set(m.x, (m.y ?? G.world.groundY(m.x, m.z)) + (far > 25 ? 7 : 3.6), m.z).applyMatrix4(G.camera.matrixWorldInverse);
       const behind = v.z > -0.5, vx = v.x, vz = v.z;
@@ -39,16 +42,16 @@ export function createPointer(G, root, hud = null) {
         const a = Math.atan2(vx, -vz);
         x = W / 2 + Math.sin(a) * W * 0.33; y = H * 0.47 - Math.cos(a) * H * 0.29;
         for (let k = 0.92; k > 0.5 && under(x, y, true); k -= 0.08) { x = W / 2 + Math.sin(a) * W * 0.33 * k; y = H * 0.47 - Math.cos(a) * H * 0.29 * k; } // in towards the middle, off a panel
-        arrow.style.transform = `rotate(${a.toFixed(2)}rad)`;
+        const r = `rotate(${a.toFixed(2)}rad)`; if (r !== turn) arrow.style.transform = turn = r;
       }
       const t = `${m.label ? `${m.label} · ` : ''}${metres(gd.view.dist)}`, c = m.color || KIND[m.kind]?.color || C.lamp;
       if (t !== txt) { label.textContent = txt = t; lw = 0; }
       if (c !== col) el.style.setProperty('--c', (col = c));
-      if (edge !== edgeWas) { edgeWas = edge; el.classList.toggle('edge', edge); }
-      if (shown !== true) { shown = true; el.classList.add('on'); }
-      if (!lw) { lw = label.offsetWidth; lh = label.offsetHeight; }
+      if (edge !== edgeWas) { edgeWas = edge; el.classList.toggle('edge', edge); if (shown) enter(el, 0, 0); }
+      if (!lw) { pen.font = `700 ${em * 1.12}px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif`; lw = pen.measureText(txt).width + em * 1.35; lh = em * 2; }
       if (under(x, y, edge)) return hide(); // a tag nobody could read is not drawn
-      el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      put(`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`);
+      if (shown !== true) { shown = true; el.classList.add('on'); }
       Object.assign(state, { on: true, edge, x: Math.round(x), y: Math.round(y), text: t });
     },
   };

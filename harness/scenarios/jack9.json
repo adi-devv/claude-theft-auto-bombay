@@ -1,0 +1,1260 @@
+{
+ "suite": "jack9",
+ "scenarios": [
+  {
+   "name": "jack9-car",
+   "about": "Saloon: the driver seen through the glass, pulled out, on the road.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-474.0, -119.6, 0); window.V = __game.G.vehicleSys.spawn('sedan', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; 0"
+    },
+    {
+     "eval": "__game.debug.cam(-473.1, 1.3, -124.3, -117, -4, 40); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); SEAT"
+    },
+    {
+     "shot": "1-seated",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-470.9, 1.9, -122.0, -98, -11, 44); 0"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "eval": "run(3); 0"
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 240 && __game.telemetry().systems.player.phase !== 'open'; i++) run(1); return TR.length; })()"
+    },
+    {
+     "eval": "run(14); 0"
+    },
+    {
+     "shot": "2-door",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(1); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "3-grab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(20); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "4-haul",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(16); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "5-out",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(18); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "6-thrown",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(22); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "7-down",
+     "settle": 0
+    },
+    {
+     "eval": "window.OUT = sig(HIT?.character); OUT"
+    },
+    {
+     "assert": "SEAT && OUT && SEAT === OUT",
+     "msg": "the person on the road is the one who sat in the sedan"
+    },
+    {
+     "eval": "run(50); 0"
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving' && __game.G.player.vehicle === V",
+     "msg": "the player is at the wheel"
+    },
+    {
+     "shot": "8-seated",
+     "settle": 0
+    },
+    {
+     "eval": "JSON.stringify(check())"
+    },
+    {
+     "telemetry": "pull"
+    },
+    {
+     "assert": "CHECK.hipsStep < 0.13 && CHECK.playerStep < 0.13",
+     "msg": "nobody jumps: no body moves 13 cm in a 60th of a second"
+    },
+    {
+     "assert": "CHECK.playerInside > 0.1",
+     "msg": "the player stays outside the bodywork until getting in"
+    },
+    {
+     "assert": "CHECK.handGap < 0.17",
+     "msg": "both hands stay on the driver"
+    },
+    {
+     "eval": "run(150); JSON.stringify({ state: HIT?.state, clip: HIT?.clip })"
+    },
+    {
+     "assert": "['flee', 'fight', 'hunt', 'dead', 'cower'].includes(HIT?.state) || HIT?.gone",
+     "msg": "on their feet and reacting"
+    },
+    {
+     "shot": "9-after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-taxi",
+   "about": "Taxi.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-474.0, -119.6, 0); window.V = __game.G.vehicleSys.spawn('taxi', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; 0"
+    },
+    {
+     "eval": "__game.debug.cam(-473.1, 1.3, -124.3, -117, -4, 40); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); SEAT"
+    },
+    {
+     "shot": "1-seated",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-470.9, 1.9, -122.0, -98, -11, 44); 0"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "eval": "run(3); 0"
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 240 && __game.telemetry().systems.player.phase !== 'open'; i++) run(1); return TR.length; })()"
+    },
+    {
+     "eval": "run(14); 0"
+    },
+    {
+     "shot": "2-door",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(1); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "3-grab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(20); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "4-haul",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(16); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "5-out",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(18); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "6-thrown",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(22); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "7-down",
+     "settle": 0
+    },
+    {
+     "eval": "window.OUT = sig(HIT?.character); OUT"
+    },
+    {
+     "assert": "SEAT && OUT && SEAT === OUT",
+     "msg": "the person on the road is the one who sat in the taxi"
+    },
+    {
+     "eval": "run(50); 0"
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving' && __game.G.player.vehicle === V",
+     "msg": "the player is at the wheel"
+    },
+    {
+     "shot": "8-seated",
+     "settle": 0
+    },
+    {
+     "eval": "JSON.stringify(check())"
+    },
+    {
+     "telemetry": "pull"
+    },
+    {
+     "assert": "CHECK.hipsStep < 0.13 && CHECK.playerStep < 0.13",
+     "msg": "nobody jumps: no body moves 13 cm in a 60th of a second"
+    },
+    {
+     "assert": "CHECK.playerInside > 0.1",
+     "msg": "the player stays outside the bodywork until getting in"
+    },
+    {
+     "assert": "CHECK.handGap < 0.17",
+     "msg": "both hands stay on the driver"
+    },
+    {
+     "eval": "run(150); JSON.stringify({ state: HIT?.state, clip: HIT?.clip })"
+    },
+    {
+     "assert": "['flee', 'fight', 'hunt', 'dead', 'cower'].includes(HIT?.state) || HIT?.gone",
+     "msg": "on their feet and reacting"
+    },
+    {
+     "shot": "9-after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-auto",
+   "about": "Autorickshaw: open side, no door.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-474.0, -119.6, 0); window.V = __game.G.vehicleSys.spawn('auto', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; 0"
+    },
+    {
+     "eval": "__game.debug.cam(-473.1, 1.3, -124.3, -117, -4, 40); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); SEAT"
+    },
+    {
+     "shot": "1-seated",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-470.9, 1.9, -122.0, -98, -11, 44); 0"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "eval": "run(3); 0"
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 240 && __game.telemetry().systems.player.phase !== 'open'; i++) run(1); return TR.length; })()"
+    },
+    {
+     "eval": "run(14); 0"
+    },
+    {
+     "shot": "2-door",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(1); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "3-grab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(20); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "4-haul",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(16); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "5-out",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(18); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "6-thrown",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(22); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "7-down",
+     "settle": 0
+    },
+    {
+     "eval": "window.OUT = sig(HIT?.character); OUT"
+    },
+    {
+     "assert": "SEAT && OUT && SEAT === OUT",
+     "msg": "the person on the road is the one who sat in the auto"
+    },
+    {
+     "eval": "run(50); 0"
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving' && __game.G.player.vehicle === V",
+     "msg": "the player is at the wheel"
+    },
+    {
+     "shot": "8-seated",
+     "settle": 0
+    },
+    {
+     "eval": "JSON.stringify(check())"
+    },
+    {
+     "telemetry": "pull"
+    },
+    {
+     "assert": "CHECK.hipsStep < 0.13 && CHECK.playerStep < 0.13",
+     "msg": "nobody jumps: no body moves 13 cm in a 60th of a second"
+    },
+    {
+     "assert": "CHECK.playerInside > 0.1",
+     "msg": "the player stays outside the bodywork until getting in"
+    },
+    {
+     "assert": "CHECK.handGap < 0.17",
+     "msg": "both hands stay on the driver"
+    },
+    {
+     "eval": "run(150); JSON.stringify({ state: HIT?.state, clip: HIT?.clip })"
+    },
+    {
+     "assert": "['flee', 'fight', 'hunt', 'dead', 'cower'].includes(HIT?.state) || HIT?.gone",
+     "msg": "on their feet and reacting"
+    },
+    {
+     "shot": "9-after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-bike",
+   "about": "Motorcycle: shoved off sideways.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-474.0, -119.6, 0); window.V = __game.G.vehicleSys.spawn('bike', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; 0"
+    },
+    {
+     "eval": "__game.debug.cam(-473.1, 1.3, -124.3, -117, -4, 40); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); SEAT"
+    },
+    {
+     "shot": "1-seated",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-478.0, 1.9, -127.2, 155, -12, 50); 0"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "eval": "run(3); 0"
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 240 && __game.telemetry().systems.player.phase !== 'open'; i++) run(1); return TR.length; })()"
+    },
+    {
+     "eval": "run(14); 0"
+    },
+    {
+     "shot": "2-door",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(1); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "3-grab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(20); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "4-haul",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(16); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "5-out",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(18); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "6-thrown",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(22); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "7-down",
+     "settle": 0
+    },
+    {
+     "eval": "window.OUT = sig(HIT?.character); OUT"
+    },
+    {
+     "assert": "SEAT && OUT && SEAT === OUT",
+     "msg": "the person on the road is the one who sat in the bike"
+    },
+    {
+     "eval": "run(50); 0"
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving' && __game.G.player.vehicle === V",
+     "msg": "the player is at the wheel"
+    },
+    {
+     "shot": "8-seated",
+     "settle": 0
+    },
+    {
+     "eval": "JSON.stringify(check())"
+    },
+    {
+     "telemetry": "pull"
+    },
+    {
+     "assert": "CHECK.hipsStep < 0.13 && CHECK.playerStep < 0.13",
+     "msg": "nobody jumps: no body moves 13 cm in a 60th of a second"
+    },
+    {
+     "assert": "CHECK.playerInside > 0.1",
+     "msg": "the player stays outside the bodywork until getting in"
+    },
+    {
+     "assert": "CHECK.handGap < 0.17",
+     "msg": "both hands stay on the driver"
+    },
+    {
+     "eval": "run(150); JSON.stringify({ state: HIT?.state, clip: HIT?.clip })"
+    },
+    {
+     "assert": "['flee', 'fight', 'hunt', 'dead', 'cower'].includes(HIT?.state) || HIT?.gone",
+     "msg": "on their feet and reacting"
+    },
+    {
+     "shot": "9-after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-bus",
+   "about": "Bus: up to the cab and down with the driver.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-474.0, -119.6, 0); window.V = __game.G.vehicleSys.spawn('bus', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; 0"
+    },
+    {
+     "eval": "__game.debug.cam(-471.0, 2.2, -129.4, -140, -3, 46); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); SEAT"
+    },
+    {
+     "shot": "1-seated",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-470.2, 2.4, -122.4, -50, -10, 52); 0"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "eval": "run(3); 0"
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 240 && __game.telemetry().systems.player.phase !== 'open'; i++) run(1); return TR.length; })()"
+    },
+    {
+     "eval": "run(14); 0"
+    },
+    {
+     "shot": "2-door",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(1); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "3-grab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(20); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "4-haul",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(16); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "5-out",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(18); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "6-thrown",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(22); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "7-down",
+     "settle": 0
+    },
+    {
+     "eval": "window.OUT = sig(HIT?.character); OUT"
+    },
+    {
+     "assert": "SEAT && OUT && SEAT === OUT",
+     "msg": "the person on the road is the one who sat in the bus"
+    },
+    {
+     "eval": "run(50); 0"
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving' && __game.G.player.vehicle === V",
+     "msg": "the player is at the wheel"
+    },
+    {
+     "shot": "8-seated",
+     "settle": 0
+    },
+    {
+     "eval": "JSON.stringify(check())"
+    },
+    {
+     "telemetry": "pull"
+    },
+    {
+     "assert": "CHECK.hipsStep < 0.13 && CHECK.playerStep < 0.13",
+     "msg": "nobody jumps: no body moves 13 cm in a 60th of a second"
+    },
+    {
+     "assert": "CHECK.playerInside > 0.1",
+     "msg": "the player stays outside the bodywork until getting in"
+    },
+    {
+     "assert": "CHECK.handGap < 0.17",
+     "msg": "both hands stay on the driver"
+    },
+    {
+     "eval": "run(150); JSON.stringify({ state: HIT?.state, clip: HIT?.clip })"
+    },
+    {
+     "assert": "['flee', 'fight', 'hunt', 'dead', 'cower'].includes(HIT?.state) || HIT?.gone",
+     "msg": "on their feet and reacting"
+    },
+    {
+     "shot": "9-after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-police",
+   "about": "A constable out of a police car.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-474.0, -119.6, 0); window.V = __game.G.vehicleSys.spawn('police', -476, -123, 0, { driver: 'police' }); V.ctrl.brake = 1; 0"
+    },
+    {
+     "eval": "__game.debug.cam(-473.1, 1.3, -124.3, -117, -4, 40); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); SEAT"
+    },
+    {
+     "shot": "1-seated",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-470.9, 1.9, -122.0, -98, -11, 44); 0"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "eval": "run(3); 0"
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 240 && __game.telemetry().systems.player.phase !== 'open'; i++) run(1); return TR.length; })()"
+    },
+    {
+     "eval": "run(14); 0"
+    },
+    {
+     "shot": "2-door",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(1); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "3-grab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(20); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "4-haul",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(16); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "5-out",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(18); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "6-thrown",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(22); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "7-down",
+     "settle": 0
+    },
+    {
+     "eval": "window.OUT = sig(HIT?.character); OUT"
+    },
+    {
+     "assert": "SEAT && OUT && SEAT === OUT",
+     "msg": "the person on the road is the one who sat in the police"
+    },
+    {
+     "eval": "run(50); 0"
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving' && __game.G.player.vehicle === V",
+     "msg": "the player is at the wheel"
+    },
+    {
+     "shot": "8-seated",
+     "settle": 0
+    },
+    {
+     "eval": "JSON.stringify(check())"
+    },
+    {
+     "telemetry": "pull"
+    },
+    {
+     "assert": "CHECK.hipsStep < 0.13 && CHECK.playerStep < 0.13",
+     "msg": "nobody jumps: no body moves 13 cm in a 60th of a second"
+    },
+    {
+     "assert": "CHECK.playerInside > 0.1",
+     "msg": "the player stays outside the bodywork until getting in"
+    },
+    {
+     "assert": "CHECK.handGap < 0.17",
+     "msg": "both hands stay on the driver"
+    },
+    {
+     "eval": "run(150); JSON.stringify({ state: HIT?.state, clip: HIT?.clip })"
+    },
+    {
+     "assert": "['flee', 'fight', 'hunt', 'dead', 'cower'].includes(HIT?.state) || HIT?.gone",
+     "msg": "on their feet and reacting"
+    },
+    {
+     "shot": "9-after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-rolling",
+   "about": "The car is still rolling at 4 m/s when the player takes hold of it.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-474.0, -119.6, 0); window.V = __game.G.vehicleSys.spawn('sedan', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; 0"
+    },
+    {
+     "eval": "__game.debug.cam(-470.9, 1.9, -122.0, -98, -11, 44); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); SEAT"
+    },
+    {
+     "shot": "1-seated",
+     "settle": 0
+    },
+    {
+     "eval": "V.ctrl.brake = 0; V.vel.set(0, 0, -4); V.speed = 4; 0"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "eval": "run(3); 0"
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 240 && __game.telemetry().systems.player.phase !== 'open'; i++) run(1); return TR.length; })()"
+    },
+    {
+     "eval": "run(14); 0"
+    },
+    {
+     "shot": "2-door",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(1); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "3-grab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(20); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "4-haul",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(16); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "5-out",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(18); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "6-thrown",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(22); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "7-down",
+     "settle": 0
+    },
+    {
+     "eval": "window.OUT = sig(HIT?.character); OUT"
+    },
+    {
+     "assert": "SEAT && OUT && SEAT === OUT",
+     "msg": "the person on the road is the one who sat in the sedan"
+    },
+    {
+     "eval": "run(50); 0"
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving' && __game.G.player.vehicle === V",
+     "msg": "the player is at the wheel"
+    },
+    {
+     "shot": "8-seated",
+     "settle": 0
+    },
+    {
+     "eval": "JSON.stringify(check())"
+    },
+    {
+     "telemetry": "pull"
+    },
+    {
+     "assert": "CHECK.hipsStep < 0.13 && CHECK.playerStep < 0.13",
+     "msg": "nobody jumps: no body moves 13 cm in a 60th of a second"
+    },
+    {
+     "assert": "CHECK.playerInside > 0.1",
+     "msg": "the player stays outside the bodywork until getting in"
+    },
+    {
+     "assert": "CHECK.handGap < 0.17",
+     "msg": "both hands stay on the driver"
+    },
+    {
+     "eval": "run(150); JSON.stringify({ state: HIT?.state, clip: HIT?.clip })"
+    },
+    {
+     "assert": "['flee', 'fight', 'hunt', 'dead', 'cower'].includes(HIT?.state) || HIT?.gone",
+     "msg": "on their feet and reacting"
+    },
+    {
+     "shot": "9-after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-super",
+   "about": "A very low car.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-474.0, -119.6, 0); window.V = __game.G.vehicleSys.spawn('super1', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; 0"
+    },
+    {
+     "eval": "__game.debug.cam(-473.1, 1.3, -124.3, -117, -4, 40); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); SEAT"
+    },
+    {
+     "shot": "1-seated",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-470.9, 1.9, -122.0, -98, -11, 44); 0"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "eval": "run(3); 0"
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 240 && __game.telemetry().systems.player.phase !== 'open'; i++) run(1); return TR.length; })()"
+    },
+    {
+     "eval": "run(14); 0"
+    },
+    {
+     "shot": "2-door",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(1); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "3-grab",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(20); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "4-haul",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(16); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "5-out",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(18); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "6-thrown",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 90 && !HIT; i++) run(1); run(22); return JSON.stringify(TR.at(-1)); })()"
+    },
+    {
+     "shot": "7-down",
+     "settle": 0
+    },
+    {
+     "eval": "window.OUT = sig(HIT?.character); OUT"
+    },
+    {
+     "assert": "SEAT && OUT && SEAT === OUT",
+     "msg": "the person on the road is the one who sat in the super1"
+    },
+    {
+     "eval": "run(50); 0"
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving' && __game.G.player.vehicle === V",
+     "msg": "the player is at the wheel"
+    },
+    {
+     "shot": "8-seated",
+     "settle": 0
+    },
+    {
+     "eval": "JSON.stringify(check())"
+    },
+    {
+     "telemetry": "pull"
+    },
+    {
+     "assert": "CHECK.hipsStep < 0.13 && CHECK.playerStep < 0.13",
+     "msg": "nobody jumps: no body moves 13 cm in a 60th of a second"
+    },
+    {
+     "assert": "CHECK.playerInside > 0.1",
+     "msg": "the player stays outside the bodywork until getting in"
+    },
+    {
+     "assert": "CHECK.handGap < 0.17",
+     "msg": "both hands stay on the driver"
+    },
+    {
+     "eval": "run(150); JSON.stringify({ state: HIT?.state, clip: HIT?.clip })"
+    },
+    {
+     "assert": "['flee', 'fight', 'hunt', 'dead', 'cower'].includes(HIT?.state) || HIT?.gone",
+     "msg": "on their feet and reacting"
+    },
+    {
+     "shot": "9-after",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-glass",
+   "about": "Six drivers as the cheap figures built into the vehicles, then the same six from close by as full characters: shirts and skin agree.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-470, -112, 0); window.VS = ['hatch', 'sedan', 'taxi', 'auto', 'bike', 'scooter'].map((t, i) => { const v = __game.G.vehicleSys.spawn(t, -486 + i * 3, -124, Math.PI, { driver: 'ai' }); v.ctrl.brake = 1; return v; }); __game.debug.cam(-478.5, 2.4, -111.5, 0, -5, 62); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "assert": "VS.every((v) => !v.hideDriver)",
+     "msg": "far off: the cheap figures"
+    },
+    {
+     "shot": "far",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-481.5, 1.7, -119.4, 0, -6, 70); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "shot": "near-a",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-474.0, 1.7, -119.4, 0, -6, 70); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "shot": "near-b",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "jack9-leaves",
+   "about": "A driver who abandons the car by themselves (the call ai/traffic.js makes) and a constable getting down are the ones who sat there.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, C = G.characters, P = G.player; if (!C._orig) { C._orig = C.create; C.create = (o) => { const c = C._orig(o); MADE.push(c); return c; }; } window.MADE = window.MADE || [];\nwindow.sig = (c) => { if (!c) return null; const e = c.rig.bones.at(-1).matrixWorld.elements; return JSON.stringify({ outfit: c.outfit, female: c.female, size: [c.root.scale.x, c.root.scale.y].map((v) => +v.toFixed(3)), helmet: !!c.lid?.visible, colours: c.rig.lut.map((l) => l.map(Math.round)) }); };\nwindow.loc = (p) => { const dx = p.x - V.pos.x, dz = p.z - V.pos.z, c = Math.cos(V.heading), s = Math.sin(V.heading); return [+(dx * c + dz * s).toFixed(2), +(p.y - V.pos.y).toFixed(2), +(-dx * s + dz * c).toFixed(2)]; };\nwindow.wp = (c, b) => { c.root.updateMatrixWorld(true); const e = c.rig.bones[b].matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };\nwindow.seatedOf = () => { const s = V.seatWorld(0); return MADE.filter((c) => !c.disposed && c !== P.character && /^sit/.test(c.clip) && Math.hypot(c.root.position.x - s.x, c.root.position.z - s.z) < 0.35)[0]; };\nwindow.HIT = null; G.events.on('vehicle:stolen', (e) => { HIT = e.victim; });\nwindow.TR = []; window.run = (n) => { for (let i = 0; i < n; i++) { __game.step(1); const v = HIT, c = v && v.character, me = P.character, t = G.playerSys.haulInfo?.(); TR.push({ m: P.mode, ph: __game.telemetry().systems.player.phase, p: loc(P.pos), door: +V.doorAngle.toFixed(2), v: c ? { st: v.state, clip: c.clip, root: loc(c.root.position), hips: loc(wp(c, 0)), head: loc(wp(c, 4)) } : null, gap: t || null }); } return TR.at(-1); };\nwindow.CHECK = {}; if (!__game._tel) { __game._tel = __game.telemetry; __game.telemetry = () => ({ ...__game._tel(), jack: window.CHECK }); }\nwindow.check = () => { const hx = V.hx, H = V.spec.height, out = { handGap: 0, hipsStep: 0, playerStep: 0, playerInside: 9, sill: [], pullSec: 0, doorMax: 0 }; let p0 = null, h0 = null;\n  for (const q of TR) { out.doorMax = Math.max(out.doorMax, q.door); if (p0 && q.ph) out.playerStep = Math.max(out.playerStep, Math.hypot(q.p[0] - p0[0], q.p[2] - p0[2])); p0 = q.p;\n    if (q.ph === 'open' || q.ph === 'pull') out.playerInside = Math.min(out.playerInside, +(Math.abs(q.p[0]) - hx).toFixed(2)); if (q.ph === 'pull') out.pullSec += 1 / 60;\n    if (q.gap && q.ph === 'pull') for (const g of [q.gap.R, q.gap.L]) if (g !== null) out.handGap = Math.max(out.handGap, g);\n    if (q.v) { const h = q.v.hips; if (h0 && q.m !== 'driving') out.hipsStep = Math.max(out.hipsStep, +Math.hypot(h[0] - h0[0], h[1] - h0[1], h[2] - h0[2]).toFixed(3)); h0 = h; if (Math.abs(Math.abs(h[0]) - hx) < 0.2 && out.sill.length < 6) out.sill.push({ hips: h, head: q.v.head, roof: H }); } }\n  out.doorGap = Math.min(...TR.filter((q) => q.gap && q.ph === 'open').map((q) => Math.max(q.gap.R ?? 0, q.gap.L ?? 0) || 9)); out.first = TR.filter((q) => q.v).slice(0, 4).map((q) => [q.v.clip, q.v.hips, q.v.root]); out.gaps = TR.filter((q) => q.gap && q.ph === 'pull').filter((q, i) => i % 5 === 0).map((q) => [q.gap.R, q.gap.L]); out.pullSec = +out.pullSec.toFixed(2); out.playerStep = +out.playerStep.toFixed(3); return (window.CHECK = out); };\nreturn 0; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(-470, -116, 0); window.V = __game.G.vehicleSys.spawn('suv', -476, -123, 0, { driver: 'ai' }); V.ctrl.brake = 1; __game.debug.cam(-473.1, 1.5, -124.3, -117, -4, 40); 0"
+    },
+    {
+     "step": 12
+    },
+    {
+     "eval": "window.SEAT = sig(seatedOf()); 0"
+    },
+    {
+     "shot": "seated",
+     "settle": 0
+    },
+    {
+     "eval": "(() => { const d = V.doorWorld(0); V.driver = null; V.occupants = 0; window.Q = __game.G.pedSys.spawn('driver', d.x, d.z, V.heading, { state: 'flee' }); return 0; })()"
+    },
+    {
+     "step": 14
+    },
+    {
+     "shot": "left",
+     "settle": 0
+    },
+    {
+     "assert": "SEAT && sig(Q.character) === SEAT",
+     "msg": "the one who fled is the one who drove"
+    }
+   ]
+  },
+  {
+   "name": "jack9-ordinary",
+   "about": "An empty car: getting in and out as before.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "__game.debug.teleport(-476, -120, 0); window.V = __game.G.vehicleSys.spawn('sedan', -477.5, -124, 0, {}); 0"
+    },
+    {
+     "step": 20
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "step": 4
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "step": 60
+    },
+    {
+     "shot": "door"
+    },
+    {
+     "step": 110
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'driving'",
+     "msg": "seated within 3 s"
+    },
+    {
+     "down": "KeyF"
+    },
+    {
+     "step": 4
+    },
+    {
+     "up": "KeyF"
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "out"
+    },
+    {
+     "step": 90
+    },
+    {
+     "assert": "__game.telemetry().player.mode === 'foot' && V.driver === null && V.doorAngle < 0.05",
+     "msg": "on foot, the car empty, the door shut"
+    }
+   ]
+  }
+ ]
+}

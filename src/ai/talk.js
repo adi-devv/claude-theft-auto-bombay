@@ -23,6 +23,7 @@ const SULK = ['You? I have nothing to say to you.', 'I remember you. Keep walkin
 
 export function createTalk(G, S, stats) {
   const P = G.player, rng = G.rng.stream('talk'), keys = [], memory = new WeakMap();
+  let voiced = null; // the reply on its way: lips and hands start when its caption does
   let ped = null, options = [], sel = 0, kind = '', reply = null, replyT = 0, prompt = null, near = null, closing = 0, bragT = 0, fightT = -99, prev = null, menu = 'main', said = 0;
   const pick = (a) => a[Math.floor(rng.next() * a.length)], who = (p) => p.slot || p; // a stall keeper stays the same person
   const mind = (p) => { let m = memory.get(who(p)); if (!m) memory.set(who(p), (m = { mood: 0, met: 0, off: 0, free: false, gave: 0, robbed: false })); return m; };
@@ -150,7 +151,7 @@ export function createTalk(G, S, stats) {
         const s = (G.shops?.list || []).find((q) => Math.hypot(q.x - ped.pos.x, q.z - ped.pos.z) < 6 && q.kind === 'food');
         if (s && !m.off && G.ui?.openShop) { const id = s.id; end('shop'); G.ui.openShop(id); return true; }
         const cost = 20 - m.off; me('One vada pav, extra chutney.');
-        if (P.cash < cost) them('Credit is over. It died with my father.', 'no'); else if (G.playerSys?.eating?.active) them('Finish that one first!', 'no'); else { pay(-cost, 'vada pav'); m.off = 0; cross(m, 1); them('Careful, garam hai!', 'give', 0.8); closing = 1.6; ped.afterChat = 'feed'; }
+        if (P.cash < cost) them('Credit is over. It died with my father.', 'no'); else if (G.playerSys?.eating?.active) them('Finish that one first!', 'no'); else { pay(-cost, 'vada pav'); G.audio?.play?.('coins', { gain: 0.5 }); m.off = 0; cross(m, 1); them('Careful, garam hai!', 'give', 0.8); closing = 1.6; ped.afterChat = 'feed'; }
         break;
       }
       case 'roads': me('How are the roads today?'); them(pick(LINES.traffic), 'talkB'); break;
@@ -188,7 +189,13 @@ export function createTalk(G, S, stats) {
     }
     G.events.emit('talk:end', { ped: p, why });
   }
+  function lips() {
+    const { e, p, r } = voiced, c = p.character, up = !e || G.ui.hud.subtitle === e;
+    if (!c || p.dead || (e && e.done)) { voiced = null; return; }
+    if (up && !voiced.on) { voiced.on = true; c.gesture?.(r.act); c.speak?.(r.t, Math.min(3.2, 0.8 + r.t.length * 0.05)); if (!e) voiced = null; } else if (up && e.v?.mode === 'words') c.mood.said = e.v.begun && !e.v.done ? 0.4 : Math.min(c.mood.said, 0.05);
+  }
   function update(dt) {
+    if (voiced) lips();
     if (!ped) {
       if (G.time.step % 6 === 0) { near = P.mode === 'foot' && !P.sitting && !P.eating && !P.aiming && P.speed < 5 && !G.ui?.menu ? find() : null; prompt = near ? { key: 'G', text: kindOf(near) === 'anyone' ? 'Talk' : `Talk to the ${NAMES[kindOf(near)].toLowerCase()}` } : null; }
       if (keys.length) { keys.length = 0; const p = P.mode === 'foot' && !P.sitting ? find() : null; if (p) { near = null; prompt = null; start(p); } }
@@ -201,7 +208,7 @@ export function createTalk(G, S, stats) {
     const w = wrap(headingTo(dx, dz) - P.heading); P.heading = wrap(P.heading + Math.max(-5 * dt, Math.min(5 * dt, w)));
     p.character?.lookAt?.(P.pos.x, P.pos.y + 1.62, P.pos.z); P.character?.lookAt?.(p.pos.x, p.pos.y + 1.58 * (p.scale || 1), p.pos.z);
     if (reply && (replyT -= dt) <= 0) {
-      const r = reply; reply = null; G.ui?.subtitle?.(name(p), r.t, 3.4); p.character?.gesture?.(r.act); p.character?.speak?.(r.t, Math.min(3.2, 0.8 + r.t.length * 0.05)); G.events.emit('talk:line', { ped: p, text: r.t });
+      const r = reply; reply = null; const e = G.ui?.subtitle?.(name(p), r.t, 3.4) || null; if (e) e.ped = p; voiced = { e, p, r, on: false }; if (/^(give|point)$/.test(r.act)) G.audio?.play?.(r.pay ? 'notes' : 'cloth', { x: p.pos.x, z: p.pos.z, gain: 0.5 }); G.events.emit('talk:line', { ped: p, text: r.t });
       if (r.pay) pay(r.pay, r.why || 'robbery'); if (r.why === undefined && (r.pay || r.crime)) G.events.emit('crime', { type: 'robbery', severity: 1, x: p.pos.x, z: p.pos.z, by: 'player' });
     }
     if (closing && (closing -= dt) <= 0) return end('over');

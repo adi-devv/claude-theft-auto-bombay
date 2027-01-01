@@ -23,10 +23,13 @@ export function initState(v) {
   Object.assign(v, {
     yawRate: 0, steer: 0, steerAngle: 0, ax: 0, ay: 0, slip: 0, slipF: 0, slipR: 0, spin: 0, rpm: 0.12, gear: 1, shiftT: 0,
     roll: 0, rollV: 0, pitch: 0, pitchV: 0, tip: 0, tipV: 0, tipped: false, tipDir: 0, tipT: 0, y: 0, vy: 0, gPitch: 0, gRoll: 0,
-    surf: 'road', wheelAng: 0, wheelAngR: 0, drifting: false, airborne: false, asleep: false, still: 0, gy: [0, 0, 0, 0], gyi: 0,
+    surf: 'road', flood: 0, wading: 0, stalled: 0, stallT: 0, pit: 0, holeHit: 0, wheelAng: 0, wheelAngR: 0, drifting: false, airborne: false, asleep: false, still: 0, gy: [0, 0, 0, 0], gyi: 0,
     trip: 0, push: 0, hbT: 0, lockS: 0, lockT: 9, fyF: 0, fyR: 0, xfer: 0, thrL: 0, brk: 0, lift: 0, bob: 0,
   });
 }
+
+// Depth of water (m) at which a vehicle is in trouble: a hand over the hubs for a car, far more for a bus.
+const wadeH = (s) => (s.twoWheeler ? 0.28 : s.wheels === 3 ? 0.3 : 0.12 + 0.85 * s.wheelR + (s.mass > 4000 ? 0.38 : 0));
 
 // World callbacks: env = { groundY(x,z), surface(x,z), wet }.
 export function stepVehicle(v, dt, env, full) {
@@ -41,7 +44,7 @@ export function stepVehicle(v, dt, env, full) {
   groundSamples(v, env, fx, fz, rx, rz, full);
   const alive = !v.destroyed && !v.tipped && !v.sunk;
   const driven = !!v.driver && alive;
-  const thr = driven ? clamp(c.throttle || 0, -1, 1) : 0, brkAsk = driven ? clamp(c.brake || 0, 0, 1) : v.driver || v.tipped ? 0 : 0.14;
+  const thr = driven && !(v.stalled > 0) ? clamp(c.throttle || 0, -1, 1) : 0, brkAsk = driven ? clamp(c.brake || 0, 0, 1) : v.driver || v.tipped ? 0 : 0.14;
   const hb = driven ? !!c.handbrake : !v.driver && !v.tipped && Math.abs(u) < 2.5; // an abandoned car rolls on in gear, then stops
 
   v.brk += clamp(brkAsk - v.brk, -9 * dt, s.brakeRate * dt); // line pressure builds, so the nose dives and does not snap
@@ -132,7 +135,9 @@ export function stepVehicle(v, dt, env, full) {
   // Soft sand holds a car back more the faster it goes, but never so much that a weak engine cannot pull out of it.
   const soft = v.surf === 'sand' ? Math.min(SURF_DRAG.sand, 0.32 * s.a0) + 0.055 * speed : v.wade ? Math.min(2.4, 0.38 * s.a0) + 0.5 * speed : v.surf === 'water' ? SURF_DRAG.water : Math.min(0.42 * s.a0, SURF_DRAG[v.surf] || 0);
   if (v.surf === 'sand' && s.twoWheeler && speed > 2) v.yawRate += Math.sin(v.wheelAng * 2 + (v.id || 0)) * Math.min(1, speed / 9) * 2.6 * dt; // the front wheel hunts about
-  const surfDrag = soft * m * Math.min(1, speed / 3);
+  // Standing water pushes back the harder the deeper it stands against this vehicle and the faster it goes.
+  const wet = v.flood > 0 ? Math.min(1.5, v.flood / wadeH(s)) : 0; v.wading = wet;
+  const surfDrag = (soft + (wet ? Math.min(7, s.a0 * (0.28 * wet + 0.10 * wet ** 1.5 * speed)) : 0)) * m * Math.min(1, speed / 3);
   let F = fxR + fxF * cd - fyF * sd - m * s.dragC * u * speed - Math.sign(u) * Math.min(capU, m * s.rollRes * Math.min(1, speed) + surfDrag);
   const Y = fyR + fyF * cd + fxF * sd;
   const T = a * (fyF * cd + fxF * sd) - b * fyR;
@@ -221,11 +226,19 @@ function groundSamples(v, env, fx, fz, rx, rz, full) {
       if (s.tipG && Math.abs(v.vel.x * rx + v.vel.z * rz) > 2.2) v.trip = 0.7; // sideways into a kerb
       v.kerbHit = Math.min(1, Math.abs(v.speed) / 20);
     }
-    v.gy[i] = y;
+    // A pothole: the wheel drops in, and at speed the jolt goes through the springs and the steering.
+    const q = env.hole ? env.hole(px, pz) : 0, bit = 1 << i;
+    if (!q) v.pit &= ~bit;
+    else if (!(v.pit & bit)) {
+      v.pit |= bit;
+      const k = clamp((Math.abs(v.speed) - 4) / 11, 0, 1.5) * Math.min(1.3, q / 0.085), two = s.twoWheeler ? 0.35 : 1;
+      if (k > 0) { v.vy -= 0.5 * k; v.pitchV += (i < 2 ? -1 : 1) * 0.30 * k; v.rollV += (i % 2 ? -1 : 1) * 0.42 * k * two; v.yawRate += (i % 2 ? -1 : 1) * 0.09 * k * two; v.holeHit = Math.max(v.holeHit || 0, k); }
+    }
+    v.gy[i] = y - Math.min(q, 0.05);
   };
   if (full || v.freshGround) { for (let i = 0; i < n; i++) one(i); v.freshGround = false; }
   else if (Math.abs(v.speed) > 0.3) { one(v.gyi); v.gyi = (v.gyi + 1) % n; }
-  if (full || v.gyi === 0 || v.surfT === undefined) { v.surf = env.surface(P.x, P.z) || 'road'; v.surfT = 0; }
+  if (full || v.gyi === 0 || v.surfT === undefined) { v.surf = env.surface(P.x, P.z) || 'road'; v.surfT = 0; v.flood = env.flood ? env.flood(P.x, P.z) : 0; }
   const g = v.gy, mean = (g[0] + g[1] + g[2] + g[3]) / 4;
   v.wade = v.surf === 'water' && env.groundY(P.x, P.z) > WADE; // the shallows off the beach: slow, but the engine runs
   v.gyMean = v.wade ? mean : v.surf === 'water' ? -1.4 : v.surf === 'sand' ? mean - Math.min(0.05, 0.02 + s.mass * 0.00002) : mean;

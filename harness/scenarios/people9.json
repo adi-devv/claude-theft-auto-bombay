@@ -79,7 +79,7 @@
      "settle": 0
     },
     {
-     "eval": "row(['shirt','jeansW','sari','salwar','hero'],0.6,5,Math.PI);cam(4,1.5,45);__game.step(8);window.T2=L.map(c=>{const g=c.root.geometry;return Math.round((g.index?g.index.count:g.attributes.position.count)/3)});({T2,d:L.map(c=>c.detail)})",
+     "eval": "row(['shirt','jeansW','sari','salwar','hero'],0.6,5,Math.PI);cam(4,1.5,45);__game.step(8);live(4);__game.step(1);window.T2=L.map(c=>{const g=c.root.geometry;return Math.round((g.index?g.index.count:g.attributes.position.count)/3)});({T2,d:L.map(c=>c.detail)})",
      "as": "close"
     },
     {
@@ -228,7 +228,7 @@
      "as": "bat"
     },
     {
-     "eval": "L[0].play('batHit',{fade:0});live(21);1"
+     "eval": "row([{outfit:'shirt',seed:5}],0.5,5,Math.PI/2);live(3);L[0].play('batHit',{fade:0});live(18);__game.step(1);L[0].clip"
     },
     {
      "shot": "folded",
@@ -237,6 +237,35 @@
     {
      "assert": "Math.max(...BB.map(b=>b.fwd))>0.2&&Math.min(...BB.map(b=>b.fwd-B0.fwd))>-0.06&&Math.min(...BB.map(b=>b.up))<B0.up-0.05&&Math.max(...BB.map(b=>b.knee))>B0.knee+0.1",
      "msg": "head goes forward and down, never far back; a knee bends"
+    }
+   ]
+  },
+  {
+   "name": "people9-programs",
+   "about": "People share their shader programs: none added for faces.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0,
+    "time": 12
+   },
+   "steps": [
+    {
+     "wait": 4000
+    },
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.row=(specs,gap=0.5,D=5,turn=Math.PI)=>{(window.L||[]).forEach(c=>c.dispose());const P=G.player.pos;window.L=specs.map((o,i)=>{const c=G.characters.create(typeof o==='string'?{outfit:o,seed:77+i*31}:o);const x=P.x+(i-(specs.length-1)/2)*gap,z=P.z-D;c.setPose(x,G.world.groundY(x,z),z,turn);c.play('idle',{fade:0});c.seedInfo.v=0;c.update(0.1,0);return c});return L.map(c=>c.outfit)};window.cam=(d,h,f=45,p=0,dx=0)=>{const P=G.player.pos;__game.debug.cam(P.x+dx,P.y+h,P.z-5+d,0,p,f)};window.live=(n,f)=>{for(let i=0;i<n;i++){for(const c of L)c.update(1/60,0);f&&f(i)}};G.player.character.root.visible=false;1;window.mood=(names)=>{L.forEach((c,i)=>{const n=names[i%names.length];c.mood.name=n;c.mood.t=99;c.mood.k=1;c.eyeT=0.9;});live(40)};1"
+    },
+    {
+     "eval": "row(['shirt','sari','hero'],0.6,5,Math.PI);cam(3,1.5,45);__game.step(20);window.PR=G.render.renderer.info.programs.map(p=>p.name+(/character/.test(p.cacheKey)?' character':'')+' x'+p.usedTimes);({n:PR.length,people:PR.filter(x=>/character/.test(x)).length,PR})",
+     "as": "programs"
+    },
+    {
+     "assert": "PR.length<=40",
+     "msg": "within the forty"
     }
    ]
   }

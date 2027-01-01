@@ -1,6 +1,8 @@
 // First-time key hints. A hint shows when its moment comes, at most three times, and never
 // again once the player has done it. The tally lives in G.stats, so the save remembers it.
 // Nothing here takes input: it only watches. Owner: PLAY.
+import { motion } from './motion.js';
+
 const DONE = 9, SHOWS = 3, STAY = 11, REST = 30;
 
 export function createHints(G, el) {
@@ -32,7 +34,7 @@ export function createHints(G, el) {
     { id: 'cover', keys: ['Q'], text: 'Take cover by a wall or car', when: () => foot() && (gun() || fight()), did: () => foot() && down('cover') },
     { id: 'map', keys: ['M'], text: 'City map', when: () => played > 25, did: () => menus.has('map') },
     { id: 'pause', keys: ['Esc'], text: 'Pause, missions, controls', when: () => played > 25, did: () => menus.has('pause') },
-    { id: 'camera', keys: ['C'], text: 'Change camera', when: () => played > 40, did: () => down('camera') },
+    { id: 'camera', keys: ['C'], text: 'Change view: first person, far, close', when: () => played > 40, did: () => down('camera') },
   ];
   const rows = () => (G.mission.id ? ((G.mission.state?.bars?.length || 0) > 1 ? 2 : 3) : 4); // the column must stop short of the place name
   const rest = new Map(), up = []; // up: { h, t, out }
@@ -42,8 +44,12 @@ export function createHints(G, el) {
   function draw() {
     const s = up.map((u) => u.h.id + (u.out ? '!' : '')).join();
     if (s === drawn) return;
-    drawn = s;
-    el.innerHTML = up.map((u) => `<div class="${u.out ? 'ok' : ''}">${u.h.keys.map((k) => `<kbd>${k}</kbd>`).join('')}<span>${u.h.text}</span></div>`).join('');
+    drawn = s; motion.changed();
+    // Each hint keeps its own element, so the others stand still when one comes or goes.
+    for (const u of up) {
+      if (!u.el) { u.el = document.createElement('div'); u.el.innerHTML = `${u.h.keys.map((k) => `<kbd>${k}</kbd>`).join('')}<span>${u.h.text}</span>`; el.appendChild(u.el); }
+      u.el.classList.toggle('ok', u.out);
+    }
   }
   return {
     get up() { return up.filter((u) => !u.out).map((u) => u.h.id); },
@@ -58,7 +64,8 @@ export function createHints(G, el) {
       keys.clear(); menus.clear();
       for (let i = up.length - 1; i >= 0; i--) {
         const u = up[i];
-        if ((u.t -= dt) <= 0 || quiet || (!u.out && !u.h.when())) { up.splice(i, 1); rest.set(u.h.id, REST); }
+        if ((u.t -= dt) <= 0 || quiet || (!u.out && !u.h.when())) { up.splice(i, 1); rest.set(u.h.id, REST); u.el?.remove(); }
+        else if (u.t < 0.2) u.el?.classList.add('bye');
       }
       for (const [k, t] of rest) { if (t > dt) rest.set(k, t - dt); else rest.delete(k); }
       if (!quiet) for (const h of LIST) {

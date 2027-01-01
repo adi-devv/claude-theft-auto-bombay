@@ -6,10 +6,11 @@ import { createTraffic } from './traffic.js';
 import { createPeds } from './peds.js';
 import { createPolice } from './police.js';
 import { createAmbient } from './ambient.js';
+import { createCyclists } from './cyclists.js';
 
 export default function create(G) {
-  let VS, traffic, peds, police, ambient;
-  const ms = { traffic: 0, peds: 0, police: 0, ambient: 0 };
+  let VS, traffic, peds, police, ambient, cyclists;
+  const ms = { traffic: 0, peds: 0, police: 0, ambient: 0, cyclists: 0 };
   const timed = (name, fn) => { const t = performance.now(); fn(); ms[name] += (performance.now() - t - ms[name]) * 0.03; };
   return {
     name: 'ai',
@@ -26,6 +27,7 @@ export default function create(G) {
       G.police = police;
       G.wantedSys = police.wanted;
       ambient = createAmbient(G, traffic, peds);
+      G.cyclists = cyclists = createCyclists(G, traffic, peds);
       // The first frame already shows a living street.
       traffic.prewarm(); peds.prewarm?.();
     },
@@ -34,13 +36,14 @@ export default function create(G) {
       timed('peds', () => peds.update(dt));
       timed('police', () => police.update(dt));
       timed('ambient', () => ambient.update(dt));
+      timed('cyclists', () => cyclists.update(dt));
       if (VS.fallback) VS.update(dt);
     },
-    frame() { traffic.frame(); peds.frame(); ambient.frame(); },
+    frame() { traffic.frame(); peds.frame(); ambient.frame(); cyclists.frame(); },
     telemetry() {
       return {
         stepParts: Object.fromEntries(Object.entries(ms).map(([k, v]) => [k, +v.toFixed(3)])),
-        traffic: traffic?.telemetry(), peds: peds?.telemetry(), police: police?.telemetry(), ambient: ambient?.telemetry(),
+        traffic: traffic?.telemetry(), peds: peds?.telemetry(), police: police?.telemetry(), ambient: ambient?.telemetry(), cyclists: cyclists?.telemetry(),
       };
     },
   };

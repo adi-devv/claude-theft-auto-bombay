@@ -155,12 +155,13 @@ export function installAutopilot(G, H) {
     if (o.done || o.max || !far()) return; // against a wall: out to the kerb and round the corner, as anyone would
     const n = G.world.roadnet.nearest(P.pos.x, P.pos.z, 60); if (n) yield* H.walk(() => n, 2.5, { max: 160, done: () => H.stage() !== s });
     if (far()) yield* H.walk(get, near, { max: 400, done: () => H.stage() !== s });
+    if (far() && Math.hypot(get().x - P.pos.x, get().z - P.pos.z) < 36) for (const q of dryWay(get(), 0.5, 0.36)) yield* H.walk(() => q, 0.35, { max: 30, done: () => H.stage() !== s }); // in a pocket between a wall and a car: look for the way out of it
   };
   const seat = function* (v) { for (let k = 0; k < 4 && run() && !P.vehicle && v; k++) { yield* H.board(v); H.s(6); yield; } };
   const spot = () => H.goal();
   // Over dry stone only: places to walk through on a fine grid, round the water.
-  const dryWay = (to) => {
-    const N = 75, U = 1.25, q0 = [N, N], key = (a, b) => a * 200 + b, X = (a) => x0 + (a - N) * U, Z = (b) => z0 + (b - N) * U, x0 = P.pos.x, z0 = P.pos.z, from = new Map([[key(N, N), null]]), wet = (a, b) => G.world.surface(X(a), Z(b)) === 'water' || G.world.colliders.blocked(X(a), Z(b), 0.5);
+  const dryWay = (to, U = 1.25, room = 0.5) => {
+    const cars = G.vehicles.filter((v) => Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 75 * U + 8), N = 75, q0 = [N, N], key = (a, b) => a * 200 + b, X = (a) => x0 + (a - N) * U, Z = (b) => z0 + (b - N) * U, x0 = P.pos.x, z0 = P.pos.z, from = new Map([[key(N, N), null]]), wet = (a, b) => { const r = U < 1 && Math.hypot(a - N, b - N) * U < 1.3 ? 0.1 : room; /* squeezed in already: any way out will do */ return G.world.surface(X(a), Z(b)) === 'water' || G.world.colliders.blocked(X(a), Z(b), r) || cars.some((v) => { const x = X(a) - v.pos.x, z = Z(b) - v.pos.z, s = Math.sin(v.heading), c = Math.cos(v.heading); return Math.abs(x * c + z * s) < v.hx + r * 0.8 && Math.abs(x * s - z * c) < v.hz + r * 0.8; }); };
     for (const list = [q0]; list.length;) {
       const [a, b] = list.shift(); if (Math.hypot(X(a) - to.x, Z(b) - to.z) < 2.2) { const out = []; for (let q = [a, b]; q; q = from.get(key(...q))) out.unshift({ x: X(q[0]), z: Z(q[1]) }); return out; }
       for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = [a + i, b + j]; if (p[0] < 0 || p[1] < 0 || p[0] > 2 * N || p[1] > 2 * N || from.has(key(...p)) || wet(...p)) continue; from.set(key(...p), [a, b]); list.push(p); }
@@ -182,14 +183,14 @@ export function installAutopilot(G, H) {
       I.inject('interact', false); H.s(3);
     },
     *footchase(s) { yield* walkTo(spot, 1.5, s, { run: true, max: 2500 }); },
-    *escort(s) { yield* seat(ride()); for (let i = 0; i < 60 && H.stage() === s && P.vehicle; i++) { H.s(6); yield; } },
+    *escort(s) { const v = ride(); if (v && !P.vehicle) for (const q of dryWay(v.pos)) yield* H.walk(() => q, 0.9, { max: 60, done: () => H.stage() !== s }); /* round the corners, not into the gap between two houses */ yield* seat(v); for (let i = 0; i < 60 && H.stage() === s && P.vehicle; i++) { H.s(6); yield; } },
     *fight(s) { yield* H.fight(() => (H.stage() === s ? ctx().data.crew.alive : [])); H.s(6); yield; },
     *rummage(s) { // a room's drawers: E at the doors, hold E at a drawer
       for (let i = 0; i < 40 && H.stage() === s; i++) {
         const a = ctx().auto; if (ctx().held || G.player.mode !== 'foot') { H.s(6); yield; continue; }
         if (a.tap) { H.tap('interact'); for (let k = 0; k < 15 && H.stage() === s; k++) { H.s(6); yield; } continue; }
         if (a.hold) { I.inject('interact', true); for (let k = 0; k < 40 && H.stage() === s && ctx().auto.hold; k++) { H.s(3); yield; } I.inject('interact', false); H.s(3); yield; continue; }
-        const g = spot(); if (g) yield* walkTo(spot, 1.1, s, { max: 500, done: () => H.stage() !== s || ctx().auto.tap }); H.s(3); yield;
+        const g = spot(); if (g) { const x = P.pos.x, z = P.pos.z, free = () => H.stage() !== s || ctx().auto.tap; yield* walkTo(spot, 1.1, s, { max: 500, done: free }); if (!free() && P.mode === 'foot' && Math.hypot(P.pos.x - x, P.pos.z - z) < 1.5 && spot()) for (const q of dryWay(spot(), 0.5, 0.36)) yield* H.walk(() => q, 0.35, { max: 30, done: free }); } H.s(3); yield;
       }
     },
     *train(s) {
@@ -231,7 +232,7 @@ export function installAutopilot(G, H) {
       if (ctx().held || run().over) { H.s(3); yield; tries--; H.idle = (H.idle || 0) + 1; if (H.idle > 4000) break; continue; }
       if (onFoot[k]) {
         const g = spot(); // too far to walk: bring the car
-        if (k !== 'fight' && k !== 'photo' && k !== 'escort' && k !== 'footchase' && k !== 'launch' && k !== 'glide' /* in the air: no car to fetch */ && !G.world.interiors?.inside && g && Math.hypot(g.x - P.pos.x, g.z - P.pos.z) > (P.vehicle ? 14 : 70) && (P.vehicle || (ride() && Math.hypot(ride().pos.x - P.pos.x, ride().pos.z - P.pos.z) < 60))) { yield* seat(ride()); let jam = 0; yield* H.go(spot, { run: true, cruise: 13, done: () => H.stage() !== s || (Math.hypot(g.x - P.pos.x, g.z - P.pos.z) < 60 && (jam = Math.abs(P.speed) < 0.5 ? jam + 1 : 0) > 100) || Math.hypot(g.x - P.pos.x, g.z - P.pos.z) < 10 }); if (H.stage() !== s) continue; }
+        if (k !== 'fight' && k !== 'photo' && k !== 'escort' && k !== 'footchase' && k !== 'launch' && k !== 'glide' /* in the air: no car to fetch */ && !G.world.interiors?.inside && g && Math.hypot(g.x - P.pos.x, g.z - P.pos.z) > (P.vehicle ? (k === 'rummage' ? 60 : 14) /* a door on a square: leave the car in the street */ : 70) && (P.vehicle || (ride() && Math.hypot(ride().pos.x - P.pos.x, ride().pos.z - P.pos.z) < 60))) { yield* seat(ride()); let jam = 0; yield* H.go(spot, { run: true, cruise: 13, done: () => H.stage() !== s || (Math.hypot(g.x - P.pos.x, g.z - P.pos.z) < 60 && (jam = Math.abs(P.speed) < 0.5 ? jam + 1 : 0) > 100) || Math.hypot(g.x - P.pos.x, g.z - P.pos.z) < 10 }); if (H.stage() !== s) continue; }
         if (k === 'fight') { const f = ctx().data.field, near = () => Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 46; for (let go = 0; go < 4 && P.vehicle && !near() && H.stage() === s; go++) { let jam = 0; if (go) { G.input.inject('back', 1); for (let i = 0; i < 25; i++) { H.s(6); yield; } G.input.inject('back', 0); } yield* H.go(() => net(f), { cruise: 15, run: true, done: () => H.stage() !== s || near() || (jam = Math.abs(P.speed) < 0.5 ? jam + 1 : 0) > 200 }); H.parked = P.vehicle || H.parked; }
           if (!near() && H.stage() === s) { // the road is shut: on foot, but by the road and not through the lanes
             if (P.vehicle) yield* alight();

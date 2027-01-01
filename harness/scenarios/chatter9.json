@@ -1,0 +1,827 @@
+{
+ "suite": "chatter9",
+ "about": "The street talks: reactions, talk between people, captions and voices (owner: CHATTER).",
+ "before": [
+  {
+   "eval": "(() => {\n  const g = __game, G = g.G, P = G.player, B = G.barks, H = (window.H = { got: {}, s: (n) => g.step(n) });\n  // Somebody `f` metres ahead of the player and `s` to the right.\n  H.npc = (f, s, role = 'civilian', o = {}) => { const h = P.heading, p = G.pedSys.spawn(role, P.pos.x + Math.sin(h) * f + Math.cos(h) * s, P.pos.z - Math.cos(h) * f + Math.sin(h) * s, h + Math.PI, { state: 'idle', ...o }); p.persistent = true; p.brave = o.brave ?? 0.5; return p; };\n  H.clear = (r = 16) => { for (const p of [...G.peds]) if (Math.hypot(p.pos.x - P.pos.x, p.pos.z - P.pos.z) < r) G.pedSys.remove(p); };\n  H.reset = () => { B.silence(); for (const p of G.peds) p.saidT = -99; };\n  // Run until somebody says a line of this kind.\n  H.until = (trig, max = 400) => { const at = (l) => l.trig === trig && l.t >= H.from; for (let i = 0; i < max; i += 3) { const l = B.log.find(at); if (l) { H.s(20); H.got[trig] = { who: l.who, line: l.line }; return H.got[trig]; } H.s(3); } return null; };\n  H.go = (trig, f, max) => { H.reset(); H.s(60); H.from = G.time.t; if (f) f(); return H.until(trig, max); };\n  // Somebody new needs a moment before they have a body to speak with.\n  H.crowd = (...at) => { const l = at.map(([f, s, role, o]) => { const p = H.npc(f, s, role, o); p.t = 99; p.rest = 'idle'; return p; }); for (let i = 0; i < 60 && l.some((p) => !p.character); i++) H.s(5); for (const p of l) p.saidT = -99; return l; };\n  // Traffic and people do as they like: a thing that did not come off is tried again with the next one.\n  H.tries = (trig, f, max) => { for (let k = 0; k < 4; k++) { const r = H.go(trig, () => f(k), max); if (r) return r; } return null; };\n  H.in = (a, on) => g.debug.input(a, on);\n  H.caps = () => [...document.querySelectorAll('.bark.on')].map((e) => e.textContent);\n  H.lines = (since = 0) => B.log.filter((l) => l.t >= since);\n  return 1;\n})()"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "chatter9-foot",
+   "about": "Reactions to somebody on foot, each brought about in play.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "flora",
+    "time": 17,
+    "traffic": 0
+   },
+   "steps": [
+    {
+     "step": 90
+    },
+    {
+     "eval": "(() => H.go('stare', () => { H.clear(); window.N = H.crowd([1.2, 0])[0]; }, 500) || { st: N.state, d: Math.hypot(N.pos.x - __game.G.player.pos.x, N.pos.z - __game.G.player.pos.z), sp: N.speed, partner: N.partner, mode: __game.G.player.mode, ps: __game.G.player.speed, quiet: __game.G.barks.quiet() })()",
+     "as": "stare"
+    },
+    {
+     "shot": "stare",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const r = H.go('bumped', () => { H.clear(); H.npc(4, 0.15, 'civilian', { state: 'stroll' }); const p = __game.G.peds[__game.G.peds.length - 1]; p.t = 99; p.rest = 'idle'; H.in('forward', true); H.in('sprint', true); }, 200); H.in('forward', false); H.in('sprint', false); return r; })()",
+     "as": "bumped"
+    },
+    {
+     "shot": "bumped",
+     "settle": 350
+    },
+    {
+     "eval": "(() => H.go('punched', () => { H.clear(); window.N = H.crowd([1.3, 0.2], [4, 2], [4, -2])[0]; H.ev = []; __game.G.events.on('ped:hit', (e) => H.ev.push([String(e.by), e.weapon, e.ped === N])); N.damage(8, { by: 'player', weapon: 'fist', dirX: 0, dirZ: -1 }); }))()",
+     "as": "punched"
+    },
+    {
+     "shot": "punched",
+     "settle": 350
+    },
+    {
+     "eval": "(() => H.until('fightseen') || H.go('fightseen', () => { __game.debug.setWanted(0); H.s(200); H.clear(45); H.s(240); window.N = H.crowd([1.3, 0.2], [4, 2], [4, -2])[0]; N.damage(8, { by: 'player', weapon: 'fist', dirX: 0, dirZ: -1 }); }) || { near: __game.G.peds.filter((p) => Math.hypot(p.pos.x - N.pos.x, p.pos.z - N.pos.z) < 16).map((p) => [p.role, p.state, !!p.character, p.saidT, p.hostile, p.mission]), ev: H.ev, log: __game.G.barks.log.slice(-4), n: [N.health, N.dead] })()",
+     "as": "fightseen"
+    },
+    {
+     "eval": "(() => { __game.debug.giveAll(); __game.debug.god(true); const r = H.go('gundrawn', () => { H.clear(); H.npc(6, 1.5); H.npc(7, -1.5); __game.G.player.weapon = 'pistol'; H.in('aim', true); }, 200); return r; })()",
+     "as": "gundrawn"
+    },
+    {
+     "shot": "gundrawn",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const r = H.go('shots', () => { H.npc(7, 4); H.npc(8, -4); H.in('fire', true); H.s(4); H.in('fire', false); }, 200); H.in('aim', false); return r; })()",
+     "as": "shots"
+    },
+    {
+     "shot": "shots",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { __game.debug.setWanted(0); __game.G.player.weapon = 'fist'; return H.go('copwarn', () => { H.clear(30); __game.debug.setWanted(1); window.C = H.npc(13, 1, 'cop', { state: 'hunt' }); C.state = 'hunt'; }, 300); })()",
+     "as": "copwarn"
+    },
+    {
+     "shot": "copwarn",
+     "settle": 350
+    },
+    {
+     "eval": "(() => H.tries('coplost', () => { __game.debug.setWanted(1); const c = H.npc(16, 2, 'cop', { state: 'hunt' }); H.s(20); H.reset(); __game.debug.setWanted(0); void c; }, 200))()",
+     "as": "coplost"
+    },
+    {
+     "eval": "(() => H.tries('wanted', () => { __game.debug.setWanted(0); H.clear(30); H.crowd([5, 2], [6, -2]); __game.debug.setWanted(2); }, 300))()",
+     "as": "wanted"
+    },
+    {
+     "eval": "(() => { __game.debug.setWanted(0); return H.go('body', () => { H.clear(30); const d = H.npc(5, 1); d.damage(999, { by: null, weapon: 'fist', dirX: 0, dirZ: 1 }); H.s(200); H.npc(6, 3); H.npc(6, -2); }, 500); })()",
+     "as": "body"
+    },
+    {
+     "shot": "body",
+     "settle": 350
+    },
+    {
+     "eval": "(() => H.go('explosion', () => { H.clear(30); H.npc(8, 3); H.npc(9, -3); H.npc(7, 0); const P = __game.G.player; __game.G.combat.explode(P.pos.x + Math.sin(P.heading) * 30, 0.5, P.pos.z - Math.cos(P.heading) * 30, 6); }, 300))()",
+     "as": "explosion"
+    },
+    {
+     "eval": "(() => { __game.debug.setWanted(0); return H.go('rainstart', () => { H.clear(30); H.npc(5, 1.5); H.npc(6, -1.5); __game.debug.setWeather('rain'); }, 300); })()",
+     "as": "rainstart"
+    },
+    {
+     "shot": "rainstart",
+     "settle": 350
+    },
+    {
+     "assert": "!!H.got['stare']",
+     "msg": "somebody reacted: stare"
+    },
+    {
+     "assert": "!!H.got['bumped']",
+     "msg": "somebody reacted: bumped"
+    },
+    {
+     "assert": "!!H.got['punched']",
+     "msg": "somebody reacted: punched"
+    },
+    {
+     "assert": "!!H.got['fightseen']",
+     "msg": "somebody reacted: fightseen"
+    },
+    {
+     "assert": "!!H.got['gundrawn']",
+     "msg": "somebody reacted: gundrawn"
+    },
+    {
+     "assert": "!!H.got['shots']",
+     "msg": "somebody reacted: shots"
+    },
+    {
+     "assert": "!!H.got['copwarn']",
+     "msg": "somebody reacted: copwarn"
+    },
+    {
+     "assert": "!!H.got['coplost']",
+     "msg": "somebody reacted: coplost"
+    },
+    {
+     "assert": "!!H.got['wanted']",
+     "msg": "somebody reacted: wanted"
+    },
+    {
+     "assert": "!!H.got['body']",
+     "msg": "somebody reacted: body"
+    },
+    {
+     "assert": "!!H.got['explosion']",
+     "msg": "somebody reacted: explosion"
+    },
+    {
+     "assert": "!!H.got['rainstart']",
+     "msg": "somebody reacted: rainstart"
+    },
+    {
+     "eval": "__game.G.barks.telemetry()",
+     "as": "barks"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-wheel",
+   "about": "Reactions to somebody at the wheel.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "promenade",
+    "time": 17
+   },
+   "steps": [
+    {
+     "step": 120
+    },
+    {
+     "eval": "(() => { __game.debug.god(true); const G = __game.G, q = G.world.roadnet.road('md2'), s = (q.sA + q.sB) / 2, l = G.world.roadnet.lane(q, 1, 1, s); __game.debug.teleport(l.x, l.z, (l.heading * 180) / Math.PI); __game.debug.spawnVehicle('sedan', true); window.V = G.player.vehicle; H.s(60); return !!V; })()",
+     "as": "in-car"
+    },
+    {
+     "eval": "(() => H.go('stuckbehind', () => { const s = Math.sin(V.heading), c = Math.cos(V.heading); for (const v of __game.G.vehicles) { const dx = v.pos.x - V.pos.x, dz = v.pos.z - V.pos.z; if (v !== V && Math.hypot(dx, dz) < 14) v.gone = v.gone; } const o = __game.G.vehicleSys.spawn('taxi', V.pos.x - s * 7.5, V.pos.z + c * 7.5, V.heading, { driver: 'ai' }); o.driver = 'ai'; }, 900))()",
+     "as": "stuckbehind"
+    },
+    {
+     "shot": "stuckbehind",
+     "settle": 350
+    },
+    {
+     "eval": "(() => H.go('horned', () => { const p = H.npc(7, 1); p.persistent = true; H.s(4); H.in('horn', true); H.s(3); H.in('horn', false); }, 200))()",
+     "as": "horned"
+    },
+    {
+     "shot": "horned",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const G = __game.G; return H.tries('scraped', (k) => { const o = G.vehicles.filter((v) => v !== V && v.driver === 'ai').sort((a, b) => Math.hypot(a.pos.x - V.pos.x, a.pos.z - V.pos.z) - Math.hypot(b.pos.x - V.pos.x, b.pos.z - V.pos.z))[k]; const c = Math.cos(o.heading), s = Math.sin(o.heading); V.pos.x = o.pos.x - s * (o.hz + V.hz + 1); V.pos.z = o.pos.z + c * (o.hz + V.hz + 1); V.heading = o.heading; V.vel.set(s * 9, 0, -c * 9); H.in('forward', true); H.s(30); H.in('forward', false); }, 300); })()",
+     "as": "scraped"
+    },
+    {
+     "shot": "scraped",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player; return H.tries('carhit', (k) => { H.clear(); const [q] = H.crowd([5 - k * 0.5, k * 0.2]); q.saidT = -99; V.vel.set(Math.sin(V.heading) * 6.5, 0, -Math.cos(V.heading) * 6.5); void P; H.in('forward', true); H.s(40); H.in('forward', false); H.hit = { st: q.state, hp: q.health, dead: q.dead }; }, 400); })()",
+     "as": "carhit"
+    },
+    {
+     "eval": "(() => { const G = __game.G, q = G.world.roadnet.road('md2'), net = G.world.roadnet; const r = H.tries('pavement', (k) => { const s = (q.sA + q.sB) / 2 + 40 - 30 * k, side = q.seaSide === 'left' ? -1 : 1, f = net.offsetPoint(q, s, side * (q.half + 3)); V.pos.x = f.x; V.pos.z = f.z; V.heading = f.heading; H.s(5); H.npc(9, 2); H.npc(11, -2); H.npc(13, 2); V.vel.set(Math.sin(V.heading) * 6, 0, -Math.cos(V.heading) * 6); H.in('forward', true); }, 300); H.in('forward', false); return r; })()",
+     "as": "pavement"
+    },
+    {
+     "shot": "pavement",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const G = __game.G, net = G.world.roadnet, q = net.road('md2'); const r = H.tries('wrongway', (k) => { const s = (q.sA + q.sB) / 2 - 40 * k, l = net.lane(q, -1, 1, s); V.pos.x = l.x; V.pos.z = l.z; V.heading = l.heading + Math.PI; V.vel.set(Math.sin(V.heading) * 9, 0, -Math.cos(V.heading) * 9); const o = G.vehicleSys.spawn('taxi', l.x + Math.sin(V.heading) * 38, l.z - Math.cos(V.heading) * 38, l.heading, { driver: 'ai' }); o.driver = 'ai'; H.in('forward', true); __game.debug.setWanted(0); H.w = []; for (let i = 0; i < 10 && !H.w.ok; i++) { H.s(12); V.vel.set(Math.sin(V.heading) * 9, 0, -Math.cos(V.heading) * 9); const n = net.nearest(V.pos.x, V.pos.z, 26); H.w.push([net.surface(V.pos.x, V.pos.z), n?.road.id, +n?.side.toFixed(1), +Math.cos(V.heading - n?.heading).toFixed(2), +V.speed.toFixed(1), +n?.s.toFixed(0), n?.road.sB, +net.laneOffset(n.road, 1, 0).toFixed(1), +Math.hypot(o.pos.x - V.pos.x, o.pos.z - V.pos.z).toFixed(0)]); } }, 500); H.in('forward', false); return r || H.w; })()",
+     "as": "wrongway"
+    },
+    {
+     "shot": "wrongway",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const G = __game.G, net = G.world.roadnet, q = net.road('mk1'), n = net.nodes.get(q.b); const r = H.tries('redlight', () => { for (let i = 0; i < 60 && !(net.signal(q.b, q, G.time.t) === 'red' && net.signal(q.b, q, G.time.t + 5) === 'red'); i++) H.s(30); const l = net.lane(q, 1, 1, q.sB - 9); V.pos.x = l.x; V.pos.z = l.z; V.heading = l.heading; for (const v of [...G.vehicles]) if (v !== V && Math.hypot(v.pos.x - l.x, v.pos.z - l.z) < 30) v.pos.x += 0; H.npc(12, 7); H.npc(14, -7); V.vel.set(Math.sin(V.heading) * 10, 0, -Math.cos(V.heading) * 10); H.in('forward', true); void n; }, 400); H.in('forward', false); return r; })()",
+     "as": "redlight"
+    },
+    {
+     "eval": "(() => { const G = __game.G; return H.tries('npccrash', (k) => { const o = G.vehicles.filter((v) => v !== V && v.driver === 'ai' && Math.hypot(v.pos.x - V.pos.x, v.pos.z - V.pos.z) < 32); const a = o[k]; if (!a) return; const s = Math.sin(a.heading), c = Math.cos(a.heading), b = G.vehicleSys.spawn('taxi', a.pos.x + s * 7, a.pos.z - c * 7, a.heading + Math.PI, { driver: 'ai' }); b.driver = 'ai'; b.vel.set(-s * 9, 0, c * 9); a.vel.set(s * 5, 0, -c * 5); }, 400); })()",
+     "as": "npccrash"
+    },
+    {
+     "eval": "(() => { const G = __game.G; return H.tries('carjacked', () => { if (G.player.vehicle) G.playerSys.exitVehicle(true); H.s(30); H.npc(6, 3); const b = G.vehicleSys.spawn('taxi', G.player.pos.x + 2.2, G.player.pos.z, G.player.heading, { driver: 'ai' }); b.driver = 'ai'; b.occupants = 1; H.s(5); G.playerSys.enterVehicle(b); }, 500); })()",
+     "as": "carjacked"
+    },
+    {
+     "shot": "carjacked",
+     "settle": 350
+    },
+    {
+     "assert": "!!H.got['stuckbehind']",
+     "msg": "somebody reacted: stuckbehind"
+    },
+    {
+     "assert": "!!H.got['horned']",
+     "msg": "somebody reacted: horned"
+    },
+    {
+     "assert": "!!H.got['scraped']",
+     "msg": "somebody reacted: scraped"
+    },
+    {
+     "assert": "!!H.got['carhit']",
+     "msg": "somebody reacted: carhit"
+    },
+    {
+     "assert": "!!H.got['pavement']",
+     "msg": "somebody reacted: pavement"
+    },
+    {
+     "assert": "!!H.got['wrongway']",
+     "msg": "somebody reacted: wrongway"
+    },
+    {
+     "assert": "!!H.got['redlight']",
+     "msg": "somebody reacted: redlight"
+    },
+    {
+     "assert": "!!H.got['npccrash']",
+     "msg": "somebody reacted: npccrash"
+    },
+    {
+     "assert": "!!H.got['carjacked']",
+     "msg": "somebody reacted: carjacked"
+    },
+    {
+     "eval": "__game.G.barks.telemetry()",
+     "as": "barks"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-other",
+   "about": "Buying from a stall, a bus, a boat, a train, sitting down on the wall, a burning car, a storm.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "promenade",
+    "time": 18
+   },
+   "steps": [
+    {
+     "step": 60
+    },
+    {
+     "eval": "(() => { const G = __game.G, P = G.player, q = G.slotsAt = G.pedSys.slots.filter((s) => s.kind === 'sit').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z)); const s = q.find((o) => o.ped) || q[0], h = s.heading; G.barks.chatter = false; let w = null; for (const d of [1.1, -1.1]) { const x = s.x + Math.cos(h) * 1.6 + Math.sin(h) * d, z = s.z + Math.sin(h) * 1.6 - Math.cos(h) * d; if (G.world.surface(x, z) !== 'water') w = { x, z }; } __game.debug.teleport(w.x, w.z, 0); H.s(40); return H.go('sitdown', () => { H.in('interact', true); H.s(3); H.in('interact', false); }, 300); })()",
+     "as": "sitdown"
+    },
+    {
+     "shot": "sitdown",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const G = __game.G; H.sat = G.player.sitting; H.in('forward', true); H.s(60); H.in('forward', false); return H.go('busboard', () => __game.debug.spawnVehicle('bus', true), 300); })()",
+     "as": "busboard"
+    },
+    {
+     "eval": "(() => { const G = __game.G; return H.go('carfire', () => { G.playerSys.exitVehicle(true); H.s(40); H.crowd([6, 2], [6, -2]); const v = G.vehicleSys.spawn('hatch', G.player.pos.x + 16, G.player.pos.z, 0, {}); for (let i = 0; i < 30 && !v.onFire; i++) v.damage(v.health * 0.3, { kind: 'crash' }); }, 400); })()",
+     "as": "carfire"
+    },
+    {
+     "eval": "(() => { const G = __game.G, s = G.shops.list.find((q) => q.id === 'khara_cart') || G.shops.list.find((q) => q.kind === 'food'); return H.go('bought', () => { __game.debug.teleport(s.x, s.z, 0); G.player.cash = 5000; G.player.health = 50; H.s(60); if (!G.peds.some((p) => p.role === 'vendor' && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < 6)) H.npc(2, 1, 'vendor'); H.s(90); for (const p of G.peds) p.saidT = -99; H.r = G.shops.buy(s.id, G.shops.stock ? G.shops.stock(s)[0].id : s.items[0].id); }, 300) || { r: H.r, v: G.peds.filter((p) => p.role === 'vendor').map((p) => [Math.hypot(p.pos.x - G.player.pos.x, p.pos.z - G.player.pos.z), !!p.character, p.ware, p.state]).sort((a, b) => a[0] - b[0]).slice(0, 3), q: G.barks.quiet() }; })()",
+     "as": "bought"
+    },
+    {
+     "shot": "bought",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const G = __game.G, v = G.vehicles.find((q) => q.spec.water) || null, m = (G.world.spawnPoints.moorings || [])[0]; return H.go('boatstolen', () => { __game.debug.place('gateway'); H.s(120); const b = G.vehicles.filter((q) => q.spec.water).sort((a, c) => Math.hypot(a.pos.x - G.player.pos.x, a.pos.z - G.player.pos.z) - Math.hypot(c.pos.x - G.player.pos.x, c.pos.z - G.player.pos.z))[0]; H.d = Math.hypot(b.pos.x - G.player.pos.x, b.pos.z - G.player.pos.z); H.crowd([4, 2], [4, -2]); G.playerSys.enterVehicle(b, true); void v; void m; }, 300) || { d: H.d, mode: G.player.mode, q: G.barks.quiet() }; })()",
+     "as": "boatstolen"
+    },
+    {
+     "eval": "(() => { const G = __game.G, T = G.trains; return H.go('trainboard', () => { G.playerSys.exitVehicle(true); __game.debug.teleport(-300, -215, 0); let tr, n = 0; while (!(tr = T.list.find((t) => t.line === 'western' && t.doorsOpen && t.dwell > 8)) && n++ < 300) H.s(30); const c = T.coachAt(tr, 3, {}); for (const s of [1, -1]) { const x = c.x + 2.4 * s * Math.cos(c.h), z = c.z + 2.4 * s * Math.sin(c.h); if (G.world.groundY(x, z) > c.y + 0.5) __game.debug.teleport(x, z, 0); } H.s(20); H.crowd([2, 2], [-3, 1], [3, -2]); H.b = T.board(tr); }, 300) || { b: H.b, mode: G.player.mode, q: G.barks.quiet(), near: G.peds.filter((p) => p.character && Math.hypot(p.pos.x - G.player.pos.x, p.pos.z - G.player.pos.z) < 20).length }; })()",
+     "as": "trainboard"
+    },
+    {
+     "shot": "trainboard",
+     "settle": 350
+    },
+    {
+     "assert": "!!H.got['sitdown']",
+     "msg": "somebody reacted: sitdown"
+    },
+    {
+     "assert": "!!H.got['busboard']",
+     "msg": "somebody reacted: busboard"
+    },
+    {
+     "assert": "!!H.got['carfire']",
+     "msg": "somebody reacted: carfire"
+    },
+    {
+     "assert": "!!H.got['bought']",
+     "msg": "somebody reacted: bought"
+    },
+    {
+     "assert": "!!H.got['boatstolen']",
+     "msg": "somebody reacted: boatstolen"
+    },
+    {
+     "assert": "!!H.got['trainboard']",
+     "msg": "somebody reacted: trainboard"
+    },
+    {
+     "eval": "__game.G.barks.telemetry()",
+     "as": "barks"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-stand",
+   "about": "Two minutes on a busy street: what comes up, and nothing twice.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "freeze": 0,
+    "weather": "clear",
+    "pos": "promenade",
+    "time": 17.5
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, net = G.world.roadnet, q = net.road('cc1'), s = q.sA + (q.sB - q.sA) * 0.55, f = net.offsetPoint(q, s, q.half + 1.2); __game.debug.teleport(f.x, f.z, (f.heading * 180) / Math.PI); H.s(120); H.from = G.time.t; H.most = 0; for (let i = 0; i < 360; i++) { H.s(20); H.most = Math.max(H.most, G.barks.slots.filter((o) => o.on).length); } const l = H.lines(H.from); return { lines: l.length, said: l.map((o) => `${o.t} [${o.trig}] ${o.who}: ${o.line}`) }; })()",
+     "as": "heard"
+    },
+    {
+     "eval": "(() => { const B = __game.G.barks; for (let i = 0; i < 300 && !H.caps().length; i++) H.s(4); H.s(12); return H.caps(); })()",
+     "as": "caption"
+    },
+    {
+     "shot": "street",
+     "settle": 350
+    },
+    {
+     "assert": "(() => { const l = H.lines(H.from).map((o) => o.line); return new Set(l).size === l.length; })()",
+     "msg": "no line comes twice"
+    },
+    {
+     "assert": "(() => { const n = H.lines(H.from).length; return n >= 10 && n <= 55; })()",
+     "msg": "between 10 and 55 lines in two minutes"
+    },
+    {
+     "assert": "H.most <= 3",
+     "msg": "never more than three at once"
+    },
+    {
+     "assert": "(() => H.caps().length > 0)()",
+     "msg": "a caption is up in the picture"
+    },
+    {
+     "assert": "__game.G.barks.ms < 0.2",
+     "msg": "well under 0.2 ms a step"
+    },
+    {
+     "eval": "({ barks: __game.G.barks.telemetry(), draw: __game.telemetry().draw })",
+     "as": "cost"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-places",
+   "about": "People talk among themselves in five places, each about where they are.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "promenade",
+    "time": 17.5
+   },
+   "steps": [
+    {
+     "eval": "(() => { const B = __game.G.barks; __game.debug.place('promenade'); H.s(60); const t = __game.G.time.t; for (let i = 0, k = 0; i < 150; i++) { H.s(20); if (++k > 24 && !B.pair.on) { k = 0; __game.G.player.heading += 1.57; } } (H.at = H.at || {})['promenade'] = H.lines(t); return { place: B.place, lines: H.lines(t).map((o) => o.who + ': ' + o.line) }; })()",
+     "as": "promenade"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 260 && !H.caps().length; i++) { H.s(4); if (i % 90 === 89) __game.G.player.heading += 1.57; } H.s(3); return H.caps(); })()",
+     "as": "promenade-caption"
+    },
+    {
+     "shot": "promenade",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const B = __game.G.barks; __game.debug.place('gateway'); H.s(60); const t = __game.G.time.t; for (let i = 0, k = 0; i < 150; i++) { H.s(20); if (++k > 24 && !B.pair.on) { k = 0; __game.G.player.heading += 1.57; } } (H.at = H.at || {})['gateway'] = H.lines(t); return { place: B.place, lines: H.lines(t).map((o) => o.who + ': ' + o.line) }; })()",
+     "as": "gateway"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 260 && !H.caps().length; i++) { H.s(4); if (i % 90 === 89) __game.G.player.heading += 1.57; } H.s(3); return H.caps(); })()",
+     "as": "gateway-caption"
+    },
+    {
+     "shot": "gateway",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const B = __game.G.barks; __game.debug.place('oval'); H.s(60); const t = __game.G.time.t; for (let i = 0, k = 0; i < 150; i++) { H.s(20); if (++k > 24 && !B.pair.on) { k = 0; __game.G.player.heading += 1.57; } } (H.at = H.at || {})['oval'] = H.lines(t); return { place: B.place, lines: H.lines(t).map((o) => o.who + ': ' + o.line) }; })()",
+     "as": "oval"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 260 && !H.caps().length; i++) { H.s(4); if (i % 90 === 89) __game.G.player.heading += 1.57; } H.s(3); return H.caps(); })()",
+     "as": "oval-caption"
+    },
+    {
+     "shot": "oval",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const B = __game.G.barks; __game.debug.place('cst'); H.s(60); const t = __game.G.time.t; for (let i = 0, k = 0; i < 150; i++) { H.s(20); if (++k > 24 && !B.pair.on) { k = 0; __game.G.player.heading += 1.57; } } (H.at = H.at || {})['cst'] = H.lines(t); return { place: B.place, lines: H.lines(t).map((o) => o.who + ': ' + o.line) }; })()",
+     "as": "cst"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 260 && !H.caps().length; i++) { H.s(4); if (i % 90 === 89) __game.G.player.heading += 1.57; } H.s(3); return H.caps(); })()",
+     "as": "cst-caption"
+    },
+    {
+     "shot": "cst",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const B = __game.G.barks; __game.debug.place('churchgate'); H.s(60); const t = __game.G.time.t; for (let i = 0, k = 0; i < 150; i++) { H.s(20); if (++k > 24 && !B.pair.on) { k = 0; __game.G.player.heading += 1.57; } } (H.at = H.at || {})['churchgate'] = H.lines(t); return { place: B.place, lines: H.lines(t).map((o) => o.who + ': ' + o.line) }; })()",
+     "as": "churchgate"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 260 && !H.caps().length; i++) { H.s(4); if (i % 90 === 89) __game.G.player.heading += 1.57; } H.s(3); return H.caps(); })()",
+     "as": "churchgate-caption"
+    },
+    {
+     "shot": "churchgate",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { const B = __game.G.barks; __game.debug.place('chowpatty'); H.s(60); const t = __game.G.time.t; for (let i = 0, k = 0; i < 150; i++) { H.s(20); if (++k > 24 && !B.pair.on) { k = 0; __game.G.player.heading += 1.57; } } (H.at = H.at || {})['chowpatty'] = H.lines(t); return { place: B.place, lines: H.lines(t).map((o) => o.who + ': ' + o.line) }; })()",
+     "as": "chowpatty"
+    },
+    {
+     "eval": "(() => { for (let i = 0; i < 260 && !H.caps().length; i++) { H.s(4); if (i % 90 === 89) __game.G.player.heading += 1.57; } H.s(3); return H.caps(); })()",
+     "as": "chowpatty-caption"
+    },
+    {
+     "shot": "chowpatty",
+     "settle": 350
+    },
+    {
+     "assert": "(() => Object.values(H.at).filter((l) => l.length >= 3).length >= 4)()",
+     "msg": "at least three lines in four of the six places"
+    },
+    {
+     "assert": "(() => Object.values(H.at).filter((l) => l.some((o) => o.trig === 'exchange')).length >= 3)()",
+     "msg": "two people talk to each other in three of them"
+    },
+    {
+     "eval": "__game.G.barks.telemetry()",
+     "as": "barks"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-hush",
+   "about": "Nobody talks over a cutscene or a job; the pause menu turns captions off.",
+   "params": {
+    "seed": 1947,
+    "manual": 1,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "gateway",
+    "time": 17.5,
+    "scenes": 1
+   },
+   "steps": [
+    {
+     "step": 120
+    },
+    {
+     "eval": "(() => { const G = __game.G; for (let i = 0; i < 200 && !H.caps().length; i++) H.s(5); H.before = H.caps().length; H.h = G.scenes.play({ id: 'test-hush', shots: [{ cam: { at: 'two:player,Firoza', move: 'push' }, actors: [{ who: 'Firoza', face: 'player', anim: 'talk' }, { who: 'player', face: 'Firoza' }], lines: [['Firoza', 'You are late. The bun maska has gone cold and so has my opinion of you.'], ['Kabir', 'Traffic.']] }] }); H.s(10); const t = G.time.t; H.H1 = { on: G.scenes.view.on, caps: H.caps().length, tries: [G.barks.react('shots', {}), G.barks.ambient()] }; H.s(200); H.H1.said = H.lines(t).length; return H.H1; })()",
+     "as": "scene"
+    },
+    {
+     "shot": "scene",
+     "settle": 350
+    },
+    {
+     "assert": "H.before > 0 && H.H1.on && H.H1.caps === 0 && H.H1.said === 0 && !H.H1.tries[0] && !H.H1.tries[1]",
+     "msg": "the street was talking, and is silent in the scene"
+    },
+    {
+     "eval": "(() => { const G = __game.G; for (let i = 0; i < 80 && G.scenes.active; i++) H.s(20); H.s(60); G.ui.subtitle('Bosco', 'The gearbox is a philosophy, not a machine.', 3); H.s(5); const t = G.time.t; const r = G.barks.react('explosion', {}); H.s(120); H.H2 = { r, said: H.lines(t).length }; return H.H2; })()",
+     "as": "job-line"
+    },
+    {
+     "assert": "H.H2.r === false && H.H2.said === 0",
+     "msg": "nor over the line of a job"
+    },
+    {
+     "eval": "(() => { const G = __game.G; G.ui.openPause(); G.ui.menus.act('settings'); H.s(1); return 1; })()"
+    },
+    {
+     "shot": "settings",
+     "settle": 350
+    },
+    {
+     "eval": "(() => { document.querySelector('[data-flip=street][data-on=\"\"]').click(); H.off = __game.G.ui.settings.street; __game.G.ui.close(); H.seen = 0; H.from = __game.G.time.t; for (let i = 0; i < 300; i++) { H.s(6); H.seen = Math.max(H.seen, H.caps().length); } return { off: H.off, seen: H.seen, lines: H.lines(H.from).length }; })()",
+     "as": "captions-off"
+    },
+    {
+     "assert": "H.off === false && H.seen === 0",
+     "msg": "with the setting off no caption is drawn"
+    },
+    {
+     "eval": "(() => { const G = __game.G; G.ui.openPause(); G.ui.menus.act('settings'); document.querySelector('[data-flip=street][data-on=\"1\"]').click(); G.ui.close(); H.seen = 0; for (let i = 0; i < 300 && !H.seen; i++) { H.s(6); H.seen = H.caps().length; } return H.seen; })()",
+     "as": "captions-on"
+    },
+    {
+     "assert": "H.seen > 0",
+     "msg": "and back on again"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-voice",
+   "about": "The voice service with a stand-in for the browser voices: who is chosen, who gives way, pause and mute.",
+   "params": {
+    "seed": 1947,
+    "manual": 0,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "gateway",
+    "time": 17.5
+   },
+   "steps": [
+    {
+     "wait": 1000
+    },
+    {
+     "eval": "(() => { const G = __game.G; G.barks.on = false; G.barks.silence(); const F = (window.F = { said: [], cancels: 0, cur: null }); const v = (name, lang, localService) => ({ name, lang, localService }); F.Utterance = function (t) { this.text = t; }; F.getVoices = () => [v('Cloud Heera Online (Natural)', 'en-IN', false), v('Heera', 'en-IN', true), v('Ravi', 'en-IN', true), v('Hemant', 'hi-IN', true), v('Zira', 'en-US', true)]; F.speak = (u) => { F.cur = u; F.said.push({ text: u.text, voice: u.voice.name, volume: u.volume, pitch: u.pitch, t: performance.now() }); setTimeout(() => { if (F.cur === u) u.onstart?.(); }, 40); setTimeout(() => { if (F.cur === u) { F.cur = null; u.onend?.(); } }, 1500); }; F.cancel = () => { F.cancels++; const u = F.cur; F.cur = null; u?.onerror?.({ error: 'canceled' }); }; H.m0 = G.voice.say({ text: 'Muted line', who: 'Man', rank: 2 }); H.mutedSaid = F.said.length; G.audio.unmute(); G.voice.useEngine(F); G.voice.configure({ on: true, volume: 0.8 }); return G.audio.muted; })()",
+     "as": "muted-after"
+    },
+    {
+     "assert": "H.m0 === null && H.mutedSaid === 0",
+     "msg": "nothing is said while muted"
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice; H.a = V.say({ text: 'Everybody going home at once.', who: 'Aunty', rank: 0 }); return 1; })()"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice; H.b = V.say({ text: 'Who gave you a licence, your cousin?', who: 'Man', rank: 1 }); return 1; })()"
+    },
+    {
+     "wait": 400
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice; H.c = V.say({ text: 'We leave at nine.', who: 'Firoza', rank: 2 }); H.d = V.say({ text: 'Too late to speak.', who: 'Man', rank: 0 }); return 1; })()"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "assert": "H.a.how === \"cancelled\" && H.b.how === \"cancelled\" && H.c.begun && !H.c.done && H.d === null",
+     "msg": "a job outranks a reaction, a reaction outranks street talk"
+    },
+    {
+     "wait": 1400
+    },
+    {
+     "assert": "H.c.how === \"ended\"",
+     "msg": "the line of a job is heard to its end"
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice; H.e = V.say({ text: 'First reaction in the street.', who: 'Man', rank: 1 }); H.f = V.say({ text: 'Second reaction right behind it.', who: 'Woman', rank: 1 }); H.g = V.say({ text: 'Haan haan, chalo chalo, yaar!', who: 'Constable', rank: 1 }); return 1; })()"
+    },
+    {
+     "wait": 1800
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice; H.hi = V.say({ text: 'Arre bhaago, bhaago!', who: 'Hawker', rank: 2 }); return 1; })()"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "eval": "(() => { const G = __game.G; G.ui.openPause(); return 1; })()"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice; H.paused = { how: H.hi.how, say: V.say({ text: 'Paused line', who: 'Man', rank: 2 }), cur: F.cur }; return H.paused; })()",
+     "as": "paused"
+    },
+    {
+     "assert": "H.paused.how === \"cancelled\" && H.paused.say === null && !F.cur",
+     "msg": "pausing stops the voice, and nothing starts while paused"
+    },
+    {
+     "eval": "(() => { __game.G.ui.close(); return F.said; })()",
+     "as": "said"
+    },
+    {
+     "assert": "F.said.every((s) => !/Cloud/.test(s.voice))",
+     "msg": "a network voice is never used"
+    },
+    {
+     "assert": "F.said.some((s) => s.voice === \"Heera\" && /nine/.test(s.text)) && F.said.some((s) => s.voice === \"Ravi\") && F.said.some((s) => s.voice === \"Hemant\" && /[\\u0900-\\u097f]/.test(s.text))",
+     "msg": "women, men and Hindi lines each get a fitting voice"
+    },
+    {
+     "assert": "__game.G.voice.telemetry().maxWait < 1",
+     "msg": "nothing began more than a second after its caption"
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice, say = F.speak; F.speak = (u) => u.onend(); H.dumb = V.say({ text: 'Nobody hears this one.', who: 'Man', rank: 2 }); F.speak = say; return H.dumb?.mode; })()",
+     "as": "dumb"
+    },
+    {
+     "assert": "H.dumb.mode === \"babble\" && H.dumb.begun",
+     "msg": "a browser whose voices end without beginning gets the babble"
+    },
+    {
+     "wait": 3000
+    },
+    {
+     "eval": "(() => { const G = __game.G; G.barks.on = true; H.t = __game.telemetry().time.t; G.ui.subtitle('Nalini', 'A lock is only a question asked in steel.', 1.2); return 1; })()"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "eval": "(() => { const s = __game.G.ui.hud.subtitle; return (H.sub = { line: s?.line, mode: s?.v?.mode, begun: s?.v?.begun }); })()",
+     "as": "subtitle-voice"
+    },
+    {
+     "assert": "H.sub.mode === \"words\" && H.sub.begun",
+     "msg": "the line of a job is spoken from its caption"
+    },
+    {
+     "wait": 20000
+    },
+    {
+     "eval": "(() => { const t = __game.G.voice.telemetry(); return (H.tv = t); })()",
+     "as": "voice"
+    },
+    {
+     "assert": "H.tv.byRank.ambient.started > 1 && H.tv.maxWait < 1",
+     "msg": "street talk is spoken too, never late"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-babble",
+   "about": "No voice installed: every line still makes a human noise, syllable by syllable.",
+   "params": {
+    "seed": 1947,
+    "manual": 0,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "gateway",
+    "time": 17.5
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G; G.audio.unmute(); G.voice.useEngine(null); return 1; })()"
+    },
+    {
+     "wait": 1200
+    },
+    {
+     "eval": "(() => { const G = __game.G; H.a = G.voice.say({ text: 'The gearbox is a philosophy, not a machine.', who: 'Bosco', rank: 2 }); return { mode: H.a?.mode, secs: H.a?.sound?.dur }; })()",
+     "as": "babble"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "eval": "(() => { H.mid = H.a && !H.a.done && H.a.begun; return H.mid; })()"
+    },
+    {
+     "wait": 6000
+    },
+    {
+     "assert": "H.a.mode === \"babble\" && H.mid && H.a.how === \"ended\"",
+     "msg": "it starts at once and ends by itself"
+    },
+    {
+     "wait": 25000
+    },
+    {
+     "eval": "(() => { const t = __game.G.voice.telemetry(); return (H.tv = t); })()",
+     "as": "voice"
+    },
+    {
+     "assert": "H.tv.words === 0 && H.tv.babble > 3 && H.tv.byRank.ambient.ended > 1",
+     "msg": "the street babbles"
+    },
+    {
+     "assert": "__game.G.errors.length === 0",
+     "msg": "nothing throws without speechSynthesis"
+    },
+    {
+     "eval": "(() => { const G = __game.G; G.voice.configure({ on: false }); const n = G.voice.telemetry().babble; return (H.n = [G.voice.say({ text: 'Off', who: 'Man' }), n]); })()"
+    },
+    {
+     "wait": 9000
+    },
+    {
+     "assert": "H.n[0] === null && __game.G.voice.telemetry().babble === H.n[1]",
+     "msg": "spoken dialogue off: silence"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-installed",
+   "about": "The voices really installed here, at no volume: what they are, and that start and end are reported.",
+   "params": {
+    "seed": 1947,
+    "manual": 0,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "gateway",
+    "time": 17.5
+   },
+   "steps": [
+    {
+     "key": "KeyC"
+    },
+    {
+     "eval": "(() => { const G = __game.G; G.voice.configure({ on: true, volume: 0 }); G.audio.unmute(); G.barks.on = false; G.barks.silence(); return (window.speechSynthesis?.getVoices() || []).map((v) => `${v.name} ${v.lang} local=${v.localService}`); })()",
+     "as": "voices-first"
+    },
+    {
+     "wait": 2500
+    },
+    {
+     "eval": "(() => { H.a = __game.G.voice.say({ text: 'The gearbox is a philosophy, not a machine.', who: 'Bosco', rank: 2 }); return (window.speechSynthesis?.getVoices() || []).map((v) => `${v.name} ${v.lang} local=${v.localService}`); })()",
+     "as": "voices"
+    },
+    {
+     "wait": 7000
+    },
+    {
+     "eval": "(() => { H.b = __game.G.voice.say({ text: 'A lock is only a question asked in steel.', who: 'Nalini', rank: 2 }); return 1; })()"
+    },
+    {
+     "wait": 7000
+    },
+    {
+     "eval": "(() => { H.c = __game.G.voice.say({ text: 'We leave at nine.', who: 'Bosco', rank: 2 }); return 1; })()"
+    },
+    {
+     "wait": 5000
+    },
+    {
+     "eval": "(() => { const t = performance.now(), R = (H.raw = []); const go = (n, vol) => { const u = new SpeechSynthesisUtterance('We leave at nine.'); if (n) u.voice = speechSynthesis.getVoices().find((v) => v.localService && v.name.includes(n)); u.volume = vol; for (const k of ['start', 'end', 'error']) u['on' + k] = (e) => R.push([n, vol, k, Math.round(performance.now() - t), e.error]); speechSynthesis.speak(u); (H.keep = H.keep || []).push(u); }; go('Ravi', 0); go('Heera', 0.01); go('', 0); return 1; })()"
+    },
+    {
+     "wait": 15000
+    },
+    {
+     "eval": "H.raw",
+     "as": "raw"
+    },
+    {
+     "eval": "(() => ({ mode: H.a?.mode, how: H.a?.how, each: [H.a, H.b, H.c].map((h) => h && [h.mode, h.how, h.wait]), log: __game.G.voice.telemetry().log, failed: __game.G.voice.telemetry().failed, native: [speechSynthesis.speaking, speechSynthesis.pending] }))()",
+     "as": "installed"
+    },
+    {
+     "assert": "__game.G.errors.length === 0",
+     "msg": "no errors"
+    }
+   ]
+  }
+ ]
+}

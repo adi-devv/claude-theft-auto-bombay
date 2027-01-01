@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { SPECS } from './specs.js';
 import { stepVehicle, initState, wrap, SEA_Y, separate } from './physics.js';
 import { createVehicleRenderer } from './render.js';
+import { createWheelFx } from './wheelfx.js';
 import { createStreet, kindOf, minSpeed, lossOf } from './street.js';
 import { createRescue } from './rescue.js';
 import { FAST_PAINTS } from './fast.js';
@@ -32,9 +33,11 @@ const PAINTS = {
 };
 
 export default function create(G) {
-  let R = null, street = null, rescue = null, nextId = 1;
+  // What the wheels have made so far (wheelfx.js counts, the harness reads).
+  const thrown = { smoke: 0, dust: 0, grit: 0, spray: 0, drops: 0, marks: 0, tracks: 0 };
+  let R = null, wheelFx = null, street = null, rescue = null, nextId = 1;
   const rng = G.rng.stream('vehicles'), fxr = G.rng.stream('vehicle-fx');
-  const env = { groundY: (x, z) => G.world.groundY(x, z), surface: (x, z) => G.world.surface(x, z), hill: G.world.map.hillY, wet: 0 };
+  const env = { groundY: (x, z) => G.world.groundY(x, z), surface: (x, z) => G.world.surface(x, z), hill: G.world.map.hillY, flood: (x, z) => G.world.floodDepth?.(x, z) ?? 0, hole: (x, z) => G.world.potholes?.at(x, z) ?? 0, wet: 0 };
   const col = new THREE.Color();
   const emit = (kind, x, y, z, o) => G.render?.particles?.emit?.(kind, x, y, z, o);
   const nearCam = (v, r) => { const c = G.camera.position; return (v.pos.x - c.x) ** 2 + (v.pos.z - c.z) ** 2 < r * r; };
@@ -338,27 +341,11 @@ export default function create(G) {
   function effects(v, step) {
     if (v.spec.water) return boatEffects(v, step);
     const s = v.spec, c = Math.cos(v.heading), sn = Math.sin(v.heading), sp = Math.hypot(v.vel.x, v.vel.z);
-    const hard = v.surf === 'road' || v.surf === 'plaza' || v.surf === 'footpath';
     const W = (lx, lz) => [v.pos.x + lx * c - lz * sn, v.pos.z + lx * sn + lz * c];
-    const strong = v.slip > 0.3 && sp > 1.5 && !v.airborne;
-    const wetDamp = 1 - G.weather.wetness * 0.75;
-    for (let i = 0; i < s.wheelPos.length; i++) {
-      const w = s.wheelPos[i], sl = w[3] ? Math.max(v.slip * (v.slipR > 0 || v.ctrl.handbrake || v.spin > 0.05 ? 1 : 0.4), 0) : v.slip * (v.slipF > 0.03 || v.ctrl.brake > 0.8 ? 0.8 : 0);
-      if (v.tipped || !strong || !hard) { v.skidW[i].on = false; continue; }
-      const [x, z] = W(w[0], w[1]); R.skid(v.skidW[i], x, v.gy[(w[3] ? 2 : 0) + (w[0] < 0 ? 1 : 0)] + 0.02, z, s.wheelW * 0.95, (sl - 0.2) * 1.3 * wetDamp);
-    }
+    wheelFx.step(v);
     if (!nearCam(v, 85)) return;
     const phase = (step + v.id) % 3 === 0;
-    if (phase && v.surf === 'sand' && !v.tipped && (sp > 2.5 || v.spin > 0.05)) for (const w of s.wheelPos) if (w[3]) { // rooster tails off the back wheels
-      const [x, z] = W(w[0], w[1] + s.wheelR), k = Math.min(1, sp / 14 + v.spin * 0.5), l = sp || 1; emit('dust', x, v.pos.y + 0.12, z, { count: 1, color: 0xb89a6c, size: 0.5 + 0.8 * k, alpha: 0.25 + 0.4 * k, dirX: (-v.vel.x / l) * k, dirZ: (-v.vel.z / l) * k, up: 0.6 + k });
-    }
     if (phase && v.wade && sp > 1.5) { const [x, z] = W(fxr.range(-1, 1) * s.hx, s.zF); emit('spray', x, SEA_Y + 0.4, z, { count: 1, size: 0.5 + sp * 0.06, dirX: v.vel.x / sp, dirZ: v.vel.z / sp }); }
-    if (strong && phase) for (const w of s.wheelPos) if (w[3]) {
-      const [x, z] = W(w[0], w[1] + 0.1);
-      if (hard && v.slip > 0.5 && G.weather.wetness < 0.5) emit('smoke', x, v.pos.y + 0.15, z, { count: 1, color: 0xb9b7b2, size: 0.6 + 0.6 * v.slip, alpha: 0.26 * v.slip, life: 0.7, up: 0.5 });
-      else if (!hard && sp > 3) emit('dust', x, v.pos.y + 0.12, z, { count: 1 });
-    }
-    if (G.weather.wetness > 0.35 && sp > 6 && hard && phase) for (const w of s.wheelPos) if (w[3]) { const [x, z] = W(w[0], w[1] + 0.25); emit('spray', x, v.pos.y + 0.1, z, { count: 1, size: 0.6 + sp * 0.05, dirX: v.vel.x / sp * 0.5, dirZ: v.vel.z / sp * 0.5, alpha: Math.min(1.4, sp / 14) }); }
     if (v.tipped && sp > 1.5 && phase) { const [x, z] = W(v.tipDir * s.hx, 0); emit('sparks', x, v.pos.y + 0.1, z, { count: 3 }); }
     if (v.health < SMOKE && !v.destroyed) {
       const [x, z] = W(0, s.zF * 0.9), hy = v.pos.y + Math.min(1.1, s.height * 0.55), bad = v.health < SICK, n = step + v.id;
@@ -436,6 +423,14 @@ export default function create(G) {
     meter.rollDeg = Math.max(meter.rollDeg, Math.abs(v.roll) * 57.2958); meter.yawDeg += v.yawRate * dt * 57.2958; meter.s += dt;
   }
 
+  // Deep standing water gets into a low car's engine: it dies, and catches again after a few seconds.
+  // Then it is spared for long enough to be driven out.
+  function drown(v, dt) {
+    if (v.stalled > 0) { v.misfire = Math.max(v.misfire || 0, 0.05); if ((v.stalled -= dt) <= 0) { v.stalled = 0; v.stallT = -14; G.ui?.toast?.('The engine catches. Keep moving'); } return; }
+    if (v.wading > 1.12 && !v.spec.water) { if ((v.stallT = (v.stallT || 0) + dt) > 2.5) { v.stalled = 3.5; v.stallT = 0; G.events.emit('vehicle:stall', { v }); G.ui?.toast?.('Water in the engine. Give it a moment, or get out and wade'); } }
+    else if (v.stallT > 0) v.stallT = Math.max(0, v.stallT - dt); else if (v.stallT < 0) v.stallT = Math.min(0, v.stallT + dt);
+  }
+
   function telemetry() {
     const v = G.player.vehicle, o = { live: G.vehicles.length, awake: 0, drawCalls: R?.stats.calls ?? 0, drawn: R?.stats.drawn ?? 0, near: R?.stats.near ?? 0, mid: R?.stats.mid ?? 0, cap: G.vehicleCap, tris: R?.stats.tris ?? 0, ...counters };
     for (const q of G.vehicles) if (!q.asleep) o.awake++;
@@ -448,11 +443,11 @@ export default function create(G) {
     async init() {
       const types = {};
       for (const [id, s] of Object.entries(SPECS)) types[id] = s;
-      R = createVehicleRenderer(G); street = createStreet(G); street.warm(); rescue = createRescue(G);
+      R = createVehicleRenderer(G); wheelFx = createWheelFx(G, R, thrown); street = createStreet(G); street.warm(); rescue = createRescue(G);
       for (const id of Object.keys(SPECS)) { R.buildType(id); await new Promise((r) => setTimeout(r, 0)); }
       // Hard cap for `G.vehicles.length`. Moored boats are allowed for here, so callers compare directly.
       Object.defineProperty(G, 'vehicleCap', { configurable: true, enumerable: true, get: () => { let n = LIVE_CAP; for (const v of G.vehicles) if (v.moor) n++; return n; } });
-      G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats, meter, street, rescue };
+      G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats, meter, street, rescue, wheelFx: thrown };
     },
     update(dt) {
       env.wet = G.weather.wetness;
@@ -488,6 +483,11 @@ export default function create(G) {
           }
           if (v.landHit) { const c = Math.sin(v.heading), k = -Math.cos(v.heading); crash(v, v.pos.x + c * v.hz * Math.sign(v.speed || 1), v.pos.z + k * v.hz * Math.sign(v.speed || 1), v.landHit * 0.8, null); report(v, null, v.landHit * v.spec.mass, v.pos.x, v.pos.z); v.landHit = 0; }
           if (v.kerbHit) { if (v.driver === 'player') G.cameraSys?.shake?.(v.kerbHit * 0.14); v.kerbHit = 0; }
+          if (v.holeHit) { // a wheel went through a pothole
+            if (v.driver === 'player') { G.cameraSys?.shake?.(0.10 * v.holeHit); G.audio?.play?.('bump', { x: v.pos.x, z: v.pos.z, gain: 0.3 + 0.35 * v.holeHit, pitch: 0.62 }); }
+            G.events.emit('vehicle:pothole', { v, hard: v.holeHit, x: v.pos.x, z: v.pos.z }); v.holeHit = 0;
+          }
+          if (v.driver === 'player') drown(v, dt);
           if (v.tipSlam) { v.damage(v.tipSlam * 14, { kind: 'crash', by: v.lastBy }); if (v.driver === 'player') { G.cameraSys?.shake?.(0.35); G.events.emit('vehicle:collision', { a: v, b: null, impulse: v.spec.mass * 3, dv: 3, x: v.pos.x, z: v.pos.z }); } v.dent[v.tipDir < 0 ? 2 : 3] = Math.min(1, v.dent[v.tipDir < 0 ? 2 : 3] + 0.2); v.tipSlam = 0; if (v.driver === 'player' && v.spec.twoWheeler) G.playerSys?.throwOff?.(4); }
           if (v.spec.water) { if (!v.destroyed) { v.sinkT = 0; v.sunk = false; } }
           else if (v.surf === 'water' && !v.wade) { v.sinkT += dt; if (v.sinkT > 0.6) v.sunk = true; if (v.sinkT > 7 && v !== G.player.vehicle && !v.destroyed) { v.destroyed = true; v.driver = null; } } else { v.sinkT = 0; v.sunk = false; }

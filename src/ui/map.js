@@ -2,6 +2,7 @@
 // window size; the full-screen map paints the same shapes as vectors, sharp at any zoom. Owner: PLAY.
 import { GLYPH, KIND, drawGlyph } from './glyphs.js';
 import { stationsOf } from '../missions/trains.js';
+import { motion, metrics, swap } from './motion.js';
 
 const FONT = 'Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif';
 const TAU = Math.PI * 2;
@@ -89,7 +90,7 @@ export function createMap(G) {
     paint(g, S, em / 10.5, false);
     base.getContext('2d', { alpha: false }).drawImage(soft, 0, 0); soft.width = soft.height = 0;
   }
-  const build = () => sheet(parseFloat(getComputedStyle(document.getElementById('ui')).fontSize) * Math.min(2, window.devicePixelRatio || 1));
+  const build = () => sheet(metrics().em * Math.min(2, window.devicePixelRatio || 1));
 
   // ---------- GPS ----------
   const gps = { pts: null, target: null, dist: 0, at: -9, waypoint: null };
@@ -156,8 +157,7 @@ export function createMap(G) {
     g.restore();
   }
   // The route: one line in the accent, corners eased, starting beside the player.
-  function strokeRoute(g, f, w) {
-    const r = gps.pts;
+  function strokeRoute(g, f, w, r = gps.pts) {
     if (!r || r.length < 2) return;
     const p = G.player.pos; let from = 0, bx = r[0].x, bz = r[0].z, bd = Infinity;
     for (let i = 0; i < Math.min(12, r.length - 1); i++) { const a = r[i], dx = r[i + 1].x - a.x, dz = r[i + 1].z - a.z, k = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))), qx = a.x + dx * k, qz = a.z + dz * k, d = Math.hypot(qx - p.x, qz - p.z); if (d < bd - 0.01) { bd = d; bx = qx; bz = qz; from = i; } }
@@ -183,19 +183,32 @@ export function createMap(G) {
     put('hp', Math.max(0, Math.min(1, pl.health / pl.maxHealth)).toFixed(3), (v) => { foot.hp.style.transform = `scaleX(${v})`; });
     put('low', pl.health < 30, (v) => foot.hp.classList.toggle('low', v));
     put('ar', Math.max(0, Math.min(1, pl.armour / 100)).toFixed(3), (v) => { foot.ar.style.transform = `scaleX(${v})`; });
-    put('road', at?.road ? short(at.road) : '', (v) => { foot.road.textContent = v; });
-    put('district', d && d.name !== at?.road ? d.name : '',  (v) => { foot.district.textContent = v; });
+    put('road', at?.road ? short(at.road) : '', (v) => swap(foot.road, () => { foot.road.textContent = v; }));
+    put('district', d && d.name !== at?.road ? d.name : '',  (v) => swap(foot.district, () => { foot.district.textContent = v; }));
   }
 
   const seen = []; // what the last minimap frame showed: { kind, x, y, edge, goal }
-  let zoom = 1.1;
+  let zoom = 1.1, low = 0; // low: how far down the square the player stands
+  // Icons and the route fade in and out: one entry for each thing shown, kept while it fades.
+  const lit = new Map(); let pass = 0, routeA = 0, routeWas = null, lively = true;
+  const ease = (dt, k) => 1 - Math.exp(-dt * k); // the same pace at any frame rate
+  // Seconds since the last picture if the next would differ from it, or 0. Standing still, next to nothing is drawn.
+  const last = { h: 9, x: 0, z: 0, ph: 0, n: -1, t: 0 };
+  function moved(heading, dt) {
+    const p = G.player, l = last; l.t += dt;
+    const turn = Math.abs(heading - l.h); // a turn shows at the rim of the map at once; the rest will do thirty times a second
+    if (turn < 0.004 && l.t < 1 / 32) return 0;
+    if (turn < 0.0006 && !lively && l.t < 0.5 && Math.abs(p.heading - l.ph) < 0.004 && Math.abs(p.pos.x - l.x) + Math.abs(p.pos.z - l.z) < 0.03 && l.n === G.markers.length) return 0;
+    l.h = heading; l.x = p.pos.x; l.z = p.pos.z; l.ph = p.heading; l.n = G.markers.length; const d = Math.min(0.5, l.t); l.t = 0; return d;
+  }
   // w is the side of the square in device pixels, em the interface size, heading the way that is up.
   function drawMini(g, w, h, em, heading, dt) {
     underFrame(); sheet(em);
     const p = G.player.pos, sp = Math.abs(G.player.speed || 0), driving = !!G.player.vehicle;
-    const px = w / 2, py = h * (driving ? 0.68 : 0.56);
+    const spotY = driving ? 0.68 : 0.56; low = low && !motion.posed ? low + (spotY - low) * ease(dt, 5) : spotY;
+    const px = w / 2, py = h * low, step = motion.posed ? 1 : dt / 0.2; pass++;
     const want = (em / 10.5) * (driving ? Math.max(0.64, 0.98 - sp * 0.013) : 1.12);
-    zoom += (want - zoom) * Math.min(1, dt * 1.5);
+    zoom += (want - zoom) * ease(dt, 1.5); lively = Math.abs(want - zoom) > 0.002 || Math.abs(spotY - low) > 0.001 || G.player.wanted > 0;
     const ch = Math.cos(heading), sh = Math.sin(heading);
     const at = (x, z) => { const dx = x - p.x, dz = z - p.z; return [px + (dx * ch + dz * sh) * zoom, py + (-dx * sh + dz * ch) * zoom]; };
     g.fillStyle = TONE.sea; g.fillRect(0, 0, w, h);
@@ -205,12 +218,19 @@ export function createMap(G) {
     const R = Math.hypot(w / 2, Math.max(py, h - py)) / zoom + 2, x0 = Math.max(area.x0, p.x - R), z0 = Math.max(area.z0, p.z - R), x1 = Math.min(area.x1, p.x + R), z1 = Math.min(area.z1, p.z + R);
     if (x1 > x0 && z1 > z0) g.drawImage(base, (x0 - area.x0) * S, (z0 - area.z0) * S, (x1 - x0) * S, (z1 - z0) * S, x0 - p.x, z0 - p.z, x1 - x0, z1 - z0);
     g.restore();
-    strokeRoute(g, at, em * 0.42);
+    if (gps.pts) routeWas = gps.pts;
+    if (routeA !== (gps.pts ? 1 : 0)) { routeA = Math.min(1, Math.max(0, routeA + (gps.pts ? step : -step))); lively = true; }
+    if (routeA > 0) { g.globalAlpha = routeA; strokeRoute(g, at, em * 0.42, routeWas); g.globalAlpha = 1; }
 
     // Icons, the most important first; one that would touch another is left out.
     seen.length = 0;
     const edge = em * 0.95, free = (x, y, r) => !seen.some((q) => Math.abs(q.x - x) < r && Math.abs(q.y - y) < r);
-    const spot = (kind, glyph, x, z, goal, s, grow) => {
+    // How far in the icon of a thing is; a goal that turns from an icon to an arrow fades in again.
+    const shade = (q, kind, glyph, x, z, goal, s, arrowed) => {
+      let e = lit.get(q); if (!e || e.arrowed !== arrowed) { e = { a: 0, arrowed }; lit.set(q, e); }
+      e.a = Math.min(1, e.a + step); if (e.a < 1) lively = true; e.n = pass; e.glyph = glyph; e.x = x; e.z = z; e.goal = goal; e.s = s; return e.a;
+    };
+    const spot = (q, kind, glyph, x, z, goal, s, grow) => {
       let [bx, by] = at(x, z);
       const inside = bx > edge && by > edge && bx < w - edge && by < h - edge;
       if (!inside && !goal) return;
@@ -219,21 +239,27 @@ export function createMap(G) {
         const k = Math.min(dx > 0 ? (w - m - px) / dx : dx < 0 ? (m - px) / dx : Infinity, dy > 0 ? (h - m - py) / dy : dy < 0 ? (m - py) / dy : Infinity);
         bx = px + dx * k; by = py + dy * k;
         if (!free(bx, by, em)) return;
-        g.save(); g.translate(bx, by); g.rotate(Math.atan2(dx, -dy)); g.beginPath(); g.moveTo(0, -em * 0.55); g.lineTo(em * 0.5, em * 0.4); g.lineTo(-em * 0.5, em * 0.4); g.closePath();
+        g.save(); g.globalAlpha = shade(q, kind, glyph, x, z, goal, s, true); g.translate(bx, by); g.rotate(Math.atan2(dx, -dy)); g.beginPath(); g.moveTo(0, -em * 0.55); g.lineTo(em * 0.5, em * 0.4); g.lineTo(-em * 0.5, em * 0.4); g.closePath();
         g.lineJoin = 'round'; g.lineWidth = em * 0.3; g.strokeStyle = TONE.ink; g.stroke(); g.fillStyle = TONE.accent; g.fill(); g.restore();
         seen.push({ kind, x: bx, y: by, edge: true, goal: true }); return;
       }
       if (!free(bx, by, em * 1.5)) return;
-      stamp(g, bx, by, s, glyph, goal, grow); seen.push({ kind, x: bx, y: by, edge: false, goal: !!goal });
+      g.globalAlpha = shade(q, kind, glyph, x, z, goal, s, false); stamp(g, bx, by, s, glyph, goal, grow); g.globalAlpha = 1; seen.push({ kind, x: bx, y: by, edge: false, goal: !!goal });
     };
     // Only the place to go moves: it breathes, slowly.
     const breath = 1 + 0.07 * Math.sin(G.time.t * 2.6);
-    for (const m of G.markers) if (m.blip && isGoal(m)) spot(m.kind, glyphOf(m), m.x, m.z, true, em * 1.5, !gps.target || gps.target === m ? breath : 1);
-    for (const m of G.markers) if (m.blip && !isGoal(m) && m.kind === 'mission') spot(m.kind, glyphOf(m), m.x, m.z, false, em * 1.45);
-    for (const m of G.markers) if (m.blip && !isGoal(m) && m.kind !== 'mission') spot(m.kind, glyphOf(m), m.x, m.z, false, em * 1.25);
-    for (const q of stations) spot('station', 'train', q.x, q.z, false, em * 1.25);
-    for (const q of map.SERVICES.hospitals) spot('hospital', 'cross', q.x, q.z, false, em * 1.25);
-    for (const q of map.SERVICES.policeStations) spot('police', 'shield', q.x, q.z, false, em * 1.25);
+    for (const m of G.markers) if (m.blip && isGoal(m)) lively = true, spot(m, m.kind, glyphOf(m), m.x, m.z, true, em * 1.5, !gps.target || gps.target === m ? breath : 1);
+    for (const m of G.markers) if (m.blip && !isGoal(m) && m.kind === 'mission') spot(m, m.kind, glyphOf(m), m.x, m.z, false, em * 1.45);
+    for (const m of G.markers) if (m.blip && !isGoal(m) && m.kind !== 'mission') spot(m, m.kind, glyphOf(m), m.x, m.z, false, em * 1.25);
+    for (const q of stations) spot(q, 'station', 'train', q.x, q.z, false, em * 1.25);
+    for (const q of map.SERVICES.hospitals) spot(q, 'hospital', 'cross', q.x, q.z, false, em * 1.25);
+    for (const q of map.SERVICES.policeStations) spot(q, 'police', 'shield', q.x, q.z, false, em * 1.25);
+    // What is no longer shown fades where it was.
+    for (const [q, e] of lit) if (e.n !== pass) {
+      e.a -= step; if (e.a <= 0 || e.arrowed) { lit.delete(q); continue; }
+      const [x, y] = at(e.x, e.z); if (x < 0 || y < 0 || x > w || y > h) { lit.delete(q); continue; }
+      lively = true; g.globalAlpha = e.a; stamp(g, x, y, e.s, e.glyph, e.goal); g.globalAlpha = 1;
+    }
     // Police, only while they are after the player: a small mark, half red, half blue.
     if (G.player.wanted > 0) {
       const cop = (q, r) => { const [x, y] = at(q.pos.x, q.pos.z); if (x < r || y < r || x > w - r || y > h - r) return; g.beginPath(); g.arc(x, y, r * 1.3, 0, TAU); g.fillStyle = TONE.ink; g.fill(); g.beginPath(); g.arc(x, y, r, Math.PI / 2, Math.PI * 1.5); g.fillStyle = TONE.red; g.fill(); g.beginPath(); g.arc(x, y, r, -Math.PI / 2, Math.PI / 2); g.fillStyle = TONE.blue; g.fill(); };
@@ -328,7 +354,7 @@ export function createMap(G) {
   const legend = () => [['objective', 'Where to go', true], ['waypoint', 'Your pin', true], ...LEGEND, ['station', 'Trains'], ['hospital', 'Hospital'], ['police', 'Police']];
 
   return {
-    build, base, gps, updateGps, setWaypoint, iconUrl, drawMini, drawFull, view, toWorld, toScreen, short, seen, legend, FONT,
+    build, base, gps, updateGps, setWaypoint, iconUrl, drawMini, drawFull, moved, stir() { last.h = 9; }, view, toWorld, toScreen, short, seen, legend, FONT,
     // The whole city, in the part of the screen the legend leaves free.
     fit(w, h) { const side = w > h * 1.3 ? 0.18 : 0; view.fit = view.zoom = Math.min((w * (1 - side)) / (area.x1 - area.x0 + 60), h / (B.maxZ - B.minZ + 60)); view.x = (area.x0 + area.x1) / 2 + (w * side) / 2 / view.zoom; view.z = (B.minZ + B.maxZ) / 2; },
     // Keeps the view over the city, between the whole of it and a street corner.

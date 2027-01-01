@@ -1,0 +1,445 @@
+{
+ "suite": "fx9",
+ "about": "Round 9: what the wheels throw up, and the autorickshaw's engine.",
+ "scenarios": [
+  {
+   "name": "fx9-dry",
+   "about": "Steady driving on dry tarmac at 30, 80 and 140 km/h: nothing comes off the tyres.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 15.5,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G; G.player.god = true; window.keys = (...k) => { for (const a of ['forward', 'back', 'left', 'right', 'handbrake']) __game.debug.input(a, k.includes(a)); }; window.clearRoad = (x, z) => { for (const o of [...G.vehicles]) if (o !== G.player.vehicle && Math.hypot(o.pos.x - x, o.pos.z - z) < 110) G.vehicleSys.despawn(o); }; window.put = (type, x, z, deg, kmh) => { keys(); __game.debug.cam(); if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } clearRoad(x, z); __game.debug.teleport(x, z, deg); const v = G.vehicleSys.spawn(type, x, z, deg / 57.2958, {}); G.playerSys.enterVehicle(v, true); window.V = v; for (let i = 0; i < 40; i++) __game.step(6); clearRoad(x, z); const h = v.heading, s = kmh / 3.6; v.speed = s; v.vel.set(Math.sin(h) * s, 0, -Math.cos(h) * s); window.N0 = { ...G.vehicleSys.wheelFx }; }; window.run = (n) => { for (let i = 0; i < n; i += 2) __game.step(2); }; window.made = () => { const n = { ...G.vehicleSys.wheelFx }, d = __game.telemetry().draw; for (const k in n) n[k] -= N0[k]; return { ...n, soft: G.render.particles.soft, kmh: Math.round(V.speed * 3.6), slip: +V.slip.toFixed(2), surf: V.surf, calls: d.calls, tris: d.triangles, programs: d.programs }; }; window.look = (deg, d, h, fov = 50, up = 0.5) => { const a = V.heading + deg / 57.2958; __game.debug.cam(V.pos.x + Math.sin(a) * d, V.pos.y + h, V.pos.z - Math.cos(a) * d, a * 57.2958 + 180, -Math.atan2(h - up, d) * 57.2958, fov); __game.step(1); __game.step(1); }; window.sk = () => { let m = null; G.scene.traverse((o) => { if (o.name === 'veh-skids') m = o; }); return m; }; window.gap = () => { const g = sk().geometry, p = g.attributes.position.array, a = g.attributes.aA.array, c = Math.cos(V.heading), s = Math.sin(V.heading); let best = 9; for (let i = 0; i < p.length; i += 3) if (a[(i / 3) * 4 + 2]) for (const w of V.spec.wheelPos) best = Math.min(best, Math.hypot(p[i] - (V.pos.x + w[0] * c - w[1] * s), p[i + 2] - (V.pos.z + w[0] * s + w[1] * c))); return best; }; window.sandSpot = () => { const W = G.world; let best = null; for (let x = -760; x < -560; x += 6) for (let z = -900; z < -700; z += 6) for (let a = 0; a < 360; a += 30) { let n = 0; while (n < 22 && W.surface(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3) === 'sand' && !W.colliders.blocked(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3, 1.6, 0.6)) n++; if (!best || n > best[3]) best = [x, z, a, n]; } return best.slice(0, 3); }; return 1; })() "
+    },
+    {
+     "eval": "put('sedan', -476, -120, 0, 30); keys('forward'); run(60); window.R = made(); R",
+     "as": "dry30"
+    },
+    {
+     "shot": "chase-30",
+     "settle": 0
+    },
+    {
+     "assert": "R.smoke + R.dust + R.grit + R.spray + R.drops + R.marks + R.tracks === 0 && R.soft === 0",
+     "msg": "30 km/h: no particles and no marks"
+    },
+    {
+     "eval": "put('sedan', -476, -120, 0, 80); keys('forward'); run(60); window.R = made(); R",
+     "as": "dry80"
+    },
+    {
+     "shot": "chase-80",
+     "settle": 0
+    },
+    {
+     "assert": "R.smoke + R.dust + R.grit + R.spray + R.drops + R.marks + R.tracks === 0 && R.soft === 0",
+     "msg": "80 km/h: no particles and no marks"
+    },
+    {
+     "eval": "put('sports', -476, -120, 0, 140); keys('forward'); run(40); window.R = made(); R",
+     "as": "dry140"
+    },
+    {
+     "shot": "chase-140",
+     "settle": 0
+    },
+    {
+     "assert": "R.smoke + R.dust + R.grit + R.spray + R.drops + R.marks + R.tracks === 0 && R.soft === 0",
+     "msg": "140 km/h: no particles and no marks"
+    }
+   ]
+  },
+  {
+   "name": "fx9-handbrake",
+   "about": "Handbrake turn from 75 km/h: smoke and black marks from the sliding wheels; both are gone later.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 15.5,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G; G.player.god = true; window.keys = (...k) => { for (const a of ['forward', 'back', 'left', 'right', 'handbrake']) __game.debug.input(a, k.includes(a)); }; window.clearRoad = (x, z) => { for (const o of [...G.vehicles]) if (o !== G.player.vehicle && Math.hypot(o.pos.x - x, o.pos.z - z) < 110) G.vehicleSys.despawn(o); }; window.put = (type, x, z, deg, kmh) => { keys(); __game.debug.cam(); if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } clearRoad(x, z); __game.debug.teleport(x, z, deg); const v = G.vehicleSys.spawn(type, x, z, deg / 57.2958, {}); G.playerSys.enterVehicle(v, true); window.V = v; for (let i = 0; i < 40; i++) __game.step(6); clearRoad(x, z); const h = v.heading, s = kmh / 3.6; v.speed = s; v.vel.set(Math.sin(h) * s, 0, -Math.cos(h) * s); window.N0 = { ...G.vehicleSys.wheelFx }; }; window.run = (n) => { for (let i = 0; i < n; i += 2) __game.step(2); }; window.made = () => { const n = { ...G.vehicleSys.wheelFx }, d = __game.telemetry().draw; for (const k in n) n[k] -= N0[k]; return { ...n, soft: G.render.particles.soft, kmh: Math.round(V.speed * 3.6), slip: +V.slip.toFixed(2), surf: V.surf, calls: d.calls, tris: d.triangles, programs: d.programs }; }; window.look = (deg, d, h, fov = 50, up = 0.5) => { const a = V.heading + deg / 57.2958; __game.debug.cam(V.pos.x + Math.sin(a) * d, V.pos.y + h, V.pos.z - Math.cos(a) * d, a * 57.2958 + 180, -Math.atan2(h - up, d) * 57.2958, fov); __game.step(1); __game.step(1); }; window.sk = () => { let m = null; G.scene.traverse((o) => { if (o.name === 'veh-skids') m = o; }); return m; }; window.gap = () => { const g = sk().geometry, p = g.attributes.position.array, a = g.attributes.aA.array, c = Math.cos(V.heading), s = Math.sin(V.heading); let best = 9; for (let i = 0; i < p.length; i += 3) if (a[(i / 3) * 4 + 2]) for (const w of V.spec.wheelPos) best = Math.min(best, Math.hypot(p[i] - (V.pos.x + w[0] * c - w[1] * s), p[i + 2] - (V.pos.z + w[0] * s + w[1] * c))); return best; }; window.sandSpot = () => { const W = G.world; let best = null; for (let x = -760; x < -560; x += 6) for (let z = -900; z < -700; z += 6) for (let a = 0; a < 360; a += 30) { let n = 0; while (n < 22 && W.surface(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3) === 'sand' && !W.colliders.blocked(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3, 1.6, 0.6)) n++; if (!best || n > best[3]) best = [x, z, a, n]; } return best.slice(0, 3); }; return 1; })() "
+    },
+    {
+     "eval": "put('sedan', -476, -120, 0, 75); run(4); 0"
+    },
+    {
+     "eval": "keys('handbrake', 'left'); run(50); window.R = made(); R",
+     "as": "slide"
+    },
+    {
+     "shot": "chase",
+     "settle": 0
+    },
+    {
+     "assert": "R.smoke > 20 && R.marks > 30",
+     "msg": "smoke and skid marks"
+    },
+    {
+     "assert": "gap() < 0.5",
+     "msg": "a mark ends under a tyre"
+    },
+    {
+     "eval": "look(180, 6, 1.5); 0"
+    },
+    {
+     "shot": "behind",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x, 9, V.pos.z + 7, 0, -55, 55); run(4); 0"
+    },
+    {
+     "shot": "above",
+     "settle": 0
+    },
+    {
+     "eval": "keys('handbrake'); for (let i = 0; i < 45; i++) __game.step(6); window.Q = { ...made(), marks: sk().visible }; Q",
+     "as": "stopped"
+    },
+    {
+     "assert": "Q.soft === 0 && Q.marks",
+     "msg": "four and a half seconds later the smoke has cleared and the marks remain"
+    },
+    {
+     "shot": "stopped",
+     "settle": 0
+    },
+    {
+     "eval": "for (let i = 0; i < 300; i++) __game.step(6); window.Q = { visible: sk().visible }; Q",
+     "as": "later"
+    },
+    {
+     "assert": "!Q.visible",
+     "msg": "the marks have faded and cost no draw call"
+    }
+   ]
+  },
+  {
+   "name": "fx9-brake-spin",
+   "about": "Hard braking; a sports car lighting its tyres; an auto that cannot; a motorbike with its back wheel locked.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 15.5,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G; G.player.god = true; window.keys = (...k) => { for (const a of ['forward', 'back', 'left', 'right', 'handbrake']) __game.debug.input(a, k.includes(a)); }; window.clearRoad = (x, z) => { for (const o of [...G.vehicles]) if (o !== G.player.vehicle && Math.hypot(o.pos.x - x, o.pos.z - z) < 110) G.vehicleSys.despawn(o); }; window.put = (type, x, z, deg, kmh) => { keys(); __game.debug.cam(); if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } clearRoad(x, z); __game.debug.teleport(x, z, deg); const v = G.vehicleSys.spawn(type, x, z, deg / 57.2958, {}); G.playerSys.enterVehicle(v, true); window.V = v; for (let i = 0; i < 40; i++) __game.step(6); clearRoad(x, z); const h = v.heading, s = kmh / 3.6; v.speed = s; v.vel.set(Math.sin(h) * s, 0, -Math.cos(h) * s); window.N0 = { ...G.vehicleSys.wheelFx }; }; window.run = (n) => { for (let i = 0; i < n; i += 2) __game.step(2); }; window.made = () => { const n = { ...G.vehicleSys.wheelFx }, d = __game.telemetry().draw; for (const k in n) n[k] -= N0[k]; return { ...n, soft: G.render.particles.soft, kmh: Math.round(V.speed * 3.6), slip: +V.slip.toFixed(2), surf: V.surf, calls: d.calls, tris: d.triangles, programs: d.programs }; }; window.look = (deg, d, h, fov = 50, up = 0.5) => { const a = V.heading + deg / 57.2958; __game.debug.cam(V.pos.x + Math.sin(a) * d, V.pos.y + h, V.pos.z - Math.cos(a) * d, a * 57.2958 + 180, -Math.atan2(h - up, d) * 57.2958, fov); __game.step(1); __game.step(1); }; window.sk = () => { let m = null; G.scene.traverse((o) => { if (o.name === 'veh-skids') m = o; }); return m; }; window.gap = () => { const g = sk().geometry, p = g.attributes.position.array, a = g.attributes.aA.array, c = Math.cos(V.heading), s = Math.sin(V.heading); let best = 9; for (let i = 0; i < p.length; i += 3) if (a[(i / 3) * 4 + 2]) for (const w of V.spec.wheelPos) best = Math.min(best, Math.hypot(p[i] - (V.pos.x + w[0] * c - w[1] * s), p[i + 2] - (V.pos.z + w[0] * s + w[1] * c))); return best; }; window.sandSpot = () => { const W = G.world; let best = null; for (let x = -760; x < -560; x += 6) for (let z = -900; z < -700; z += 6) for (let a = 0; a < 360; a += 30) { let n = 0; while (n < 22 && W.surface(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3) === 'sand' && !W.colliders.blocked(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3, 1.6, 0.6)) n++; if (!best || n > best[3]) best = [x, z, a, n]; } return best.slice(0, 3); }; return 1; })() "
+    },
+    {
+     "eval": "put('sedan', -476, -120, 0, 90); keys('back'); run(44); window.R = made(); R",
+     "as": "brake"
+    },
+    {
+     "assert": "R.smoke > 5 && R.marks > 10",
+     "msg": "hard braking smokes and marks"
+    },
+    {
+     "eval": "look(120, 6, 1.2); 0"
+    },
+    {
+     "shot": "brake",
+     "settle": 0
+    },
+    {
+     "eval": "put('sports', -476, -120, 0, 0); keys('forward'); run(40); window.R = made(); R",
+     "as": "launch"
+    },
+    {
+     "assert": "R.smoke > 10 && R.marks > 5",
+     "msg": "wheelspin from rest"
+    },
+    {
+     "eval": "look(140, 5, 1.0); 0"
+    },
+    {
+     "shot": "launch",
+     "settle": 0
+    },
+    {
+     "eval": "put('auto', -476, -120, 0, 0); keys('forward'); run(60); window.R = made(); R",
+     "as": "auto"
+    },
+    {
+     "assert": "R.smoke === 0 && R.marks === 0",
+     "msg": "an auto pulls away without smoke"
+    },
+    {
+     "eval": "put('bike', -476, -120, 0, 60); keys('handbrake', 'right'); run(36); window.R = made(); R",
+     "as": "bike"
+    },
+    {
+     "assert": "R.smoke > 5",
+     "msg": "the bike's locked wheel smokes"
+    },
+    {
+     "eval": "look(120, 5, 1.1); 0"
+    },
+    {
+     "shot": "bike",
+     "settle": 0
+    },
+    {
+     "eval": "put('auto', -476, -120, 0, 45); keys('handbrake', 'left'); run(24); window.R = made(); R",
+     "as": "auto-slide"
+    },
+    {
+     "eval": "look(150, 5, 1.1); 0"
+    },
+    {
+     "shot": "auto",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "fx9-sand",
+   "about": "Chowpatty: a plume behind a moving car, sand kicked back pulling away.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 15.5,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G; G.player.god = true; window.keys = (...k) => { for (const a of ['forward', 'back', 'left', 'right', 'handbrake']) __game.debug.input(a, k.includes(a)); }; window.clearRoad = (x, z) => { for (const o of [...G.vehicles]) if (o !== G.player.vehicle && Math.hypot(o.pos.x - x, o.pos.z - z) < 110) G.vehicleSys.despawn(o); }; window.put = (type, x, z, deg, kmh) => { keys(); __game.debug.cam(); if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } clearRoad(x, z); __game.debug.teleport(x, z, deg); const v = G.vehicleSys.spawn(type, x, z, deg / 57.2958, {}); G.playerSys.enterVehicle(v, true); window.V = v; for (let i = 0; i < 40; i++) __game.step(6); clearRoad(x, z); const h = v.heading, s = kmh / 3.6; v.speed = s; v.vel.set(Math.sin(h) * s, 0, -Math.cos(h) * s); window.N0 = { ...G.vehicleSys.wheelFx }; }; window.run = (n) => { for (let i = 0; i < n; i += 2) __game.step(2); }; window.made = () => { const n = { ...G.vehicleSys.wheelFx }, d = __game.telemetry().draw; for (const k in n) n[k] -= N0[k]; return { ...n, soft: G.render.particles.soft, kmh: Math.round(V.speed * 3.6), slip: +V.slip.toFixed(2), surf: V.surf, calls: d.calls, tris: d.triangles, programs: d.programs }; }; window.look = (deg, d, h, fov = 50, up = 0.5) => { const a = V.heading + deg / 57.2958; __game.debug.cam(V.pos.x + Math.sin(a) * d, V.pos.y + h, V.pos.z - Math.cos(a) * d, a * 57.2958 + 180, -Math.atan2(h - up, d) * 57.2958, fov); __game.step(1); __game.step(1); }; window.sk = () => { let m = null; G.scene.traverse((o) => { if (o.name === 'veh-skids') m = o; }); return m; }; window.gap = () => { const g = sk().geometry, p = g.attributes.position.array, a = g.attributes.aA.array, c = Math.cos(V.heading), s = Math.sin(V.heading); let best = 9; for (let i = 0; i < p.length; i += 3) if (a[(i / 3) * 4 + 2]) for (const w of V.spec.wheelPos) best = Math.min(best, Math.hypot(p[i] - (V.pos.x + w[0] * c - w[1] * s), p[i + 2] - (V.pos.z + w[0] * s + w[1] * c))); return best; }; window.sandSpot = () => { const W = G.world; let best = null; for (let x = -760; x < -560; x += 6) for (let z = -900; z < -700; z += 6) for (let a = 0; a < 360; a += 30) { let n = 0; while (n < 22 && W.surface(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3) === 'sand' && !W.colliders.blocked(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3, 1.6, 0.6)) n++; if (!best || n > best[3]) best = [x, z, a, n]; } return best.slice(0, 3); }; return 1; })() "
+    },
+    {
+     "eval": "window.SP = sandSpot(); put('suv', ...SP, 45); keys('forward'); run(44); window.R = made(); R",
+     "as": "moving"
+    },
+    {
+     "assert": "R.surf === 'sand' && R.dust > 20 && R.smoke === 0 && R.marks === 0",
+     "msg": "dust, no rubber smoke and no black marks"
+    },
+    {
+     "shot": "chase",
+     "settle": 0
+    },
+    {
+     "eval": "look(130, 7, 1.5); 0"
+    },
+    {
+     "shot": "side",
+     "settle": 0
+    },
+    {
+     "eval": "put('sedan2', ...SP, 0); keys('forward'); run(44); window.R = made(); R",
+     "as": "start"
+    },
+    {
+     "assert": "R.grit > 10 && R.dust > 5",
+     "msg": "sand is thrown back on acceleration"
+    },
+    {
+     "eval": "look(125, 4, 0.9, 50, 0.3); 0"
+    },
+    {
+     "shot": "start",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "fx9-rain",
+   "about": "Monsoon: spray that grows with speed, and wet tracks.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 15.5,
+    "weather": "rain",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G; G.player.god = true; window.keys = (...k) => { for (const a of ['forward', 'back', 'left', 'right', 'handbrake']) __game.debug.input(a, k.includes(a)); }; window.clearRoad = (x, z) => { for (const o of [...G.vehicles]) if (o !== G.player.vehicle && Math.hypot(o.pos.x - x, o.pos.z - z) < 110) G.vehicleSys.despawn(o); }; window.put = (type, x, z, deg, kmh) => { keys(); __game.debug.cam(); if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } clearRoad(x, z); __game.debug.teleport(x, z, deg); const v = G.vehicleSys.spawn(type, x, z, deg / 57.2958, {}); G.playerSys.enterVehicle(v, true); window.V = v; for (let i = 0; i < 40; i++) __game.step(6); clearRoad(x, z); const h = v.heading, s = kmh / 3.6; v.speed = s; v.vel.set(Math.sin(h) * s, 0, -Math.cos(h) * s); window.N0 = { ...G.vehicleSys.wheelFx }; }; window.run = (n) => { for (let i = 0; i < n; i += 2) __game.step(2); }; window.made = () => { const n = { ...G.vehicleSys.wheelFx }, d = __game.telemetry().draw; for (const k in n) n[k] -= N0[k]; return { ...n, soft: G.render.particles.soft, kmh: Math.round(V.speed * 3.6), slip: +V.slip.toFixed(2), surf: V.surf, calls: d.calls, tris: d.triangles, programs: d.programs }; }; window.look = (deg, d, h, fov = 50, up = 0.5) => { const a = V.heading + deg / 57.2958; __game.debug.cam(V.pos.x + Math.sin(a) * d, V.pos.y + h, V.pos.z - Math.cos(a) * d, a * 57.2958 + 180, -Math.atan2(h - up, d) * 57.2958, fov); __game.step(1); __game.step(1); }; window.sk = () => { let m = null; G.scene.traverse((o) => { if (o.name === 'veh-skids') m = o; }); return m; }; window.gap = () => { const g = sk().geometry, p = g.attributes.position.array, a = g.attributes.aA.array, c = Math.cos(V.heading), s = Math.sin(V.heading); let best = 9; for (let i = 0; i < p.length; i += 3) if (a[(i / 3) * 4 + 2]) for (const w of V.spec.wheelPos) best = Math.min(best, Math.hypot(p[i] - (V.pos.x + w[0] * c - w[1] * s), p[i + 2] - (V.pos.z + w[0] * s + w[1] * c))); return best; }; window.sandSpot = () => { const W = G.world; let best = null; for (let x = -760; x < -560; x += 6) for (let z = -900; z < -700; z += 6) for (let a = 0; a < 360; a += 30) { let n = 0; while (n < 22 && W.surface(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3) === 'sand' && !W.colliders.blocked(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3, 1.6, 0.6)) n++; if (!best || n > best[3]) best = [x, z, a, n]; } return best.slice(0, 3); }; return 1; })() "
+    },
+    {
+     "eval": "__game.debug.setWeather('rain'); 0"
+    },
+    {
+     "eval": "put('sedan', -476, -120, 0, 30); keys('forward'); run(50); window.R30 = made(); R30",
+     "as": "rain30"
+    },
+    {
+     "shot": "chase-30",
+     "settle": 0
+    },
+    {
+     "eval": "put('sedan', -476, -120, 0, 80); keys('forward'); run(50); window.R80 = made(); R80",
+     "as": "rain80"
+    },
+    {
+     "shot": "chase-80",
+     "settle": 0
+    },
+    {
+     "eval": "put('sports', -476, -120, 0, 140); keys('forward'); run(40); window.R140 = made(); R140",
+     "as": "rain140"
+    },
+    {
+     "shot": "chase-140",
+     "settle": 0
+    },
+    {
+     "assert": "R30.spray > 5 && R80.spray > R30.spray * 1.5 && R140.spray / 40 > R80.spray / 50",
+     "msg": "spray grows with speed"
+    },
+    {
+     "assert": "R80.tracks > 20 && R80.smoke === 0",
+     "msg": "wet tracks, no smoke"
+    },
+    {
+     "eval": "put('sedan', -476, -120, 0, 70); keys('forward'); run(50); look(150, 6, 1.2); 0"
+    },
+    {
+     "shot": "side",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x, 5, V.pos.z + 13, 0, -22, 55); __game.step(2); 0"
+    },
+    {
+     "shot": "tracks",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "fx9-traffic",
+   "about": "Somebody else's car stamps on its brakes, then slides: it smokes too.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 15.5,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G; G.player.god = true; window.keys = (...k) => { for (const a of ['forward', 'back', 'left', 'right', 'handbrake']) __game.debug.input(a, k.includes(a)); }; window.clearRoad = (x, z) => { for (const o of [...G.vehicles]) if (o !== G.player.vehicle && Math.hypot(o.pos.x - x, o.pos.z - z) < 110) G.vehicleSys.despawn(o); }; window.put = (type, x, z, deg, kmh) => { keys(); __game.debug.cam(); if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } clearRoad(x, z); __game.debug.teleport(x, z, deg); const v = G.vehicleSys.spawn(type, x, z, deg / 57.2958, {}); G.playerSys.enterVehicle(v, true); window.V = v; for (let i = 0; i < 40; i++) __game.step(6); clearRoad(x, z); const h = v.heading, s = kmh / 3.6; v.speed = s; v.vel.set(Math.sin(h) * s, 0, -Math.cos(h) * s); window.N0 = { ...G.vehicleSys.wheelFx }; }; window.run = (n) => { for (let i = 0; i < n; i += 2) __game.step(2); }; window.made = () => { const n = { ...G.vehicleSys.wheelFx }, d = __game.telemetry().draw; for (const k in n) n[k] -= N0[k]; return { ...n, soft: G.render.particles.soft, kmh: Math.round(V.speed * 3.6), slip: +V.slip.toFixed(2), surf: V.surf, calls: d.calls, tris: d.triangles, programs: d.programs }; }; window.look = (deg, d, h, fov = 50, up = 0.5) => { const a = V.heading + deg / 57.2958; __game.debug.cam(V.pos.x + Math.sin(a) * d, V.pos.y + h, V.pos.z - Math.cos(a) * d, a * 57.2958 + 180, -Math.atan2(h - up, d) * 57.2958, fov); __game.step(1); __game.step(1); }; window.sk = () => { let m = null; G.scene.traverse((o) => { if (o.name === 'veh-skids') m = o; }); return m; }; window.gap = () => { const g = sk().geometry, p = g.attributes.position.array, a = g.attributes.aA.array, c = Math.cos(V.heading), s = Math.sin(V.heading); let best = 9; for (let i = 0; i < p.length; i += 3) if (a[(i / 3) * 4 + 2]) for (const w of V.spec.wheelPos) best = Math.min(best, Math.hypot(p[i] - (V.pos.x + w[0] * c - w[1] * s), p[i + 2] - (V.pos.z + w[0] * s + w[1] * c))); return best; }; window.sandSpot = () => { const W = G.world; let best = null; for (let x = -760; x < -560; x += 6) for (let z = -900; z < -700; z += 6) for (let a = 0; a < 360; a += 30) { let n = 0; while (n < 22 && W.surface(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3) === 'sand' && !W.colliders.blocked(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3, 1.6, 0.6)) n++; if (!best || n > best[3]) best = [x, z, a, n]; } return best.slice(0, 3); }; return 1; })() "
+    },
+    {
+     "eval": "put('sedan', -476, -120, 0, 0); window.T = __game.G.vehicleSys.spawn('sedan', -474, -128, 0, { driver: 'ai' }); T.vel.set(0, 0, -24); T.speed = 24; for (let i = 0; i < 34; i++) { T.ctrl.throttle = 0; T.ctrl.brake = 1; __game.step(1); } window.R = made(); R",
+     "as": "ai-brake"
+    },
+    {
+     "assert": "R.smoke > 3 && R.marks > 5",
+     "msg": "an emergency stop ahead smokes and marks"
+    },
+    {
+     "shot": "ai-brake",
+     "settle": 0
+    },
+    {
+     "eval": "window.N0 = { ...__game.G.vehicleSys.wheelFx }; T.vel.set(3, 0, -17); for (let i = 0; i < 40; i++) { T.ctrl.brake = 0; T.ctrl.handbrake = true; T.ctrl.steer = 1; __game.step(1); } window.R = made(); R",
+     "as": "ai-slide"
+    },
+    {
+     "assert": "R.smoke > 10",
+     "msg": "a sliding car ahead smokes"
+    },
+    {
+     "shot": "ai-slide",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "fx9-cost",
+   "about": "Nine cars sliding at once with the pool full: under 0.3 ms of processor time a frame.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 15.5,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1,
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G; G.player.god = true; window.keys = (...k) => { for (const a of ['forward', 'back', 'left', 'right', 'handbrake']) __game.debug.input(a, k.includes(a)); }; window.clearRoad = (x, z) => { for (const o of [...G.vehicles]) if (o !== G.player.vehicle && Math.hypot(o.pos.x - x, o.pos.z - z) < 110) G.vehicleSys.despawn(o); }; window.put = (type, x, z, deg, kmh) => { keys(); __game.debug.cam(); if (G.player.vehicle) { const o = G.player.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn(o); } clearRoad(x, z); __game.debug.teleport(x, z, deg); const v = G.vehicleSys.spawn(type, x, z, deg / 57.2958, {}); G.playerSys.enterVehicle(v, true); window.V = v; for (let i = 0; i < 40; i++) __game.step(6); clearRoad(x, z); const h = v.heading, s = kmh / 3.6; v.speed = s; v.vel.set(Math.sin(h) * s, 0, -Math.cos(h) * s); window.N0 = { ...G.vehicleSys.wheelFx }; }; window.run = (n) => { for (let i = 0; i < n; i += 2) __game.step(2); }; window.made = () => { const n = { ...G.vehicleSys.wheelFx }, d = __game.telemetry().draw; for (const k in n) n[k] -= N0[k]; return { ...n, soft: G.render.particles.soft, kmh: Math.round(V.speed * 3.6), slip: +V.slip.toFixed(2), surf: V.surf, calls: d.calls, tris: d.triangles, programs: d.programs }; }; window.look = (deg, d, h, fov = 50, up = 0.5) => { const a = V.heading + deg / 57.2958; __game.debug.cam(V.pos.x + Math.sin(a) * d, V.pos.y + h, V.pos.z - Math.cos(a) * d, a * 57.2958 + 180, -Math.atan2(h - up, d) * 57.2958, fov); __game.step(1); __game.step(1); }; window.sk = () => { let m = null; G.scene.traverse((o) => { if (o.name === 'veh-skids') m = o; }); return m; }; window.gap = () => { const g = sk().geometry, p = g.attributes.position.array, a = g.attributes.aA.array, c = Math.cos(V.heading), s = Math.sin(V.heading); let best = 9; for (let i = 0; i < p.length; i += 3) if (a[(i / 3) * 4 + 2]) for (const w of V.spec.wheelPos) best = Math.min(best, Math.hypot(p[i] - (V.pos.x + w[0] * c - w[1] * s), p[i + 2] - (V.pos.z + w[0] * s + w[1] * c))); return best; }; window.sandSpot = () => { const W = G.world; let best = null; for (let x = -760; x < -560; x += 6) for (let z = -900; z < -700; z += 6) for (let a = 0; a < 360; a += 30) { let n = 0; while (n < 22 && W.surface(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3) === 'sand' && !W.colliders.blocked(x + Math.sin(a / 57.3) * n * 3, z - Math.cos(a / 57.3) * n * 3, 1.6, 0.6)) n++; if (!best || n > best[3]) best = [x, z, a, n]; } return best.slice(0, 3); }; return 1; })() "
+    },
+    {
+     "eval": "(async () => { put('sedan', -476, -120, 0, 75); const G = __game.G, L = [V]; for (let i = 0; i < 8; i++) L.push(G.vehicleSys.spawn('sedan', -480 + (i % 3) * 5, -150 - (i >> 1) * 9, 0, { driver: 'ai' })); const P = G.render.particles; let ms = 0, n = 0, soft = 0; for (let i = 0; i < 240; i++) { for (const v of L) { v.vel.set(12, 0, -12); v.slip = 1; v.slipR = v.slipF = 0.6; v.asleep = false; v.ctrl.handbrake = true; v.pos.x = Math.min(v.pos.x, -465); } __game.step(1); if (i > 60) { ms += P.ms; n++; soft = Math.max(soft, P.soft); } } const W = await import('/src/vehicles/wheelfx.js'), c = { ...G.vehicleSys.wheelFx }, fx = W.createWheelFx(G, { mark() {} }, c), t0 = performance.now(); for (let k = 0; k < 2000; k++) for (const v of L) fx.step(v); window.COST = { pool: +(ms / n).toFixed(3), wheels: +((performance.now() - t0) / 2000).toFixed(3), soft, live: P.count, programs: __game.telemetry().draw.programs }; })(); 1 "
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.COST || Date.now() - t0 > 90000) { clearInterval(k); r(!!window.COST); } }, 50); })",
+     "msg": "measured"
+    },
+    {
+     "eval": "COST",
+     "as": "cost"
+    },
+    {
+     "assert": "COST.pool + COST.wheels < 0.3",
+     "msg": "under 0.3 ms a frame"
+    },
+    {
+     "assert": "COST.soft <= 390",
+     "msg": "the pool is capped"
+    }
+   ]
+  },
+  {
+   "name": "fx9-auto-engine",
+   "about": "The autorickshaw's engine measured at three rev levels against rounds 1 to 5 (the one the player liked) and round 8.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "eval": "(async () => { const E = await import('/harness/lib/fx9-engine.js'); const r = await E.run('auto'); window.EN = { now: r, old: E.ROUND5, r8: E.ROUND8 }; })(); 1"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.EN || Date.now() - t0 > 90000) { clearInterval(k); r(!!window.EN); } }, 50); })",
+     "msg": "rendered"
+    },
+    {
+     "eval": "EN",
+     "as": "engine"
+    },
+    {
+     "assert": "['idle', 'mid', 'high'].every((k) => Math.abs(EN.now[k].pulse / EN.old[k].pulse - 1) < 0.05)",
+     "msg": "it pops as often as it did in round 5"
+    },
+    {
+     "assert": "['idle', 'mid', 'high'].every((k) => Math.abs(EN.now[k].cen / EN.old[k].cen - 1) < 0.1 && Math.abs(EN.now[k].depth - EN.old[k].depth) < 0.08)",
+     "msg": "as bright, and the pops as separate"
+    },
+    {
+     "assert": "['idle', 'mid', 'high'].every((k) => Math.abs(EN.now[k].rms / EN.old[k].rms - 1) < 0.15)",
+     "msg": "as loud"
+    }
+   ]
+  }
+ ]
+}

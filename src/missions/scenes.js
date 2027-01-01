@@ -392,7 +392,7 @@ export function createScenes(G) {
       view.choice.sel = r.sel;
       if (d >= 0 && d < n) choose(d); else if (key || raw.pressed('interact') || (I.locked && raw.pressed('fire'))) choose(r.sel);
     } else if (r.line >= 0 && r.line < L.length) {
-      r.lineT += dt;
+      r.lineT += dt; if (r.lineT >= r.lineDur && G.voice?.holding(view.line)) { r.lineDur += dt; r.dur += dt; } // not cut off in the middle of a word
       if (r.lineT >= r.lineDur + 0.12 || (on && r.lineT > 0.12)) { if (r.line + 1 < L.length) speak(r.line + 1); else { r.line = L.length; r.speaker = null; view.who = view.line = ''; if (on) r.dur = r.st; } }
     } else if (r.shot.choice && !r.over) ask();
     else if (r.st >= r.dur || on) { r.last = r.shot.fade; next(); if (run !== r) return; }
