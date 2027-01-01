@@ -1,0 +1,647 @@
+{
+ "telemetry": [
+  {
+   "label": "bad",
+   "value": []
+  }
+ ],
+ "final": {
+  "ready": true,
+  "fps": 18.8,
+  "frameMs": {
+   "p50": 53.2,
+   "p95": 97,
+   "max": 264.9,
+   "late": 100
+  },
+  "cpuMs": {
+   "p50": 53.2,
+   "p95": 97
+  },
+  "stepMs": 1.516,
+  "draw": {
+   "calls": 255,
+   "triangles": 901596,
+   "lines": 0,
+   "points": 0,
+   "geometries": 537,
+   "textures": 64,
+   "programs": 38,
+   "maxCalls": 318,
+   "warmCalls": 473
+  },
+  "gl": {
+   "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (AMD)",
+   "software": false
+  },
+  "heapMB": 425.1,
+  "player": {
+   "mode": "foot",
+   "x": -298.03,
+   "y": 0,
+   "z": -80.62,
+   "heading": 1.818,
+   "speed": 0,
+   "speedKmh": 0,
+   "health": 100,
+   "armour": 0,
+   "cash": 60,
+   "wanted": 0,
+   "weapon": "pistol",
+   "vehicle": null,
+   "surface": "road",
+   "road": "Veer Nariman Road"
+  },
+  "counts": {
+   "vehicles": 29,
+   "peds": 62,
+   "pickups": 17,
+   "markers": 34,
+   "police": 0,
+   "colliders": 25378
+  },
+  "time": {
+   "t": 39,
+   "step": 2340,
+   "frame": 118,
+   "clock": 20,
+   "hours": 20,
+   "night": 1,
+   "phase": "night",
+   "paused": false,
+   "date": "06-10",
+   "season": null
+  },
+  "weather": {
+   "kind": "clear",
+   "rain": 0,
+   "wetness": 0,
+   "haze": 0.15
+  },
+  "mission": {
+   "id": "m1_delivery",
+   "stage": 1,
+   "objective": "Get back in the taxi: press F beside it"
+  },
+  "systems": {
+   "render": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0,
+    "quality": "high",
+    "scale": 1,
+    "gpuMs": 0,
+    "probeMs": 31.8,
+    "weak": true,
+    "glows": 2043,
+    "particles": 0,
+    "contacts": 58,
+    "loadMs": 890,
+    "exposure": 2.52,
+    "sunEl": -16.3,
+    "lamps": 1,
+    "windows": 1,
+    "light": 0.3,
+    "reversedDepth": true,
+    "size": [
+     960,
+     540
+    ]
+   },
+   "world": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": {
+     "field": 247,
+     "textures": 4,
+     "roads": 330,
+     "land": 388,
+     "edges": 219,
+     "landmarks": 376,
+     "streets": 219,
+     "blocks": 881,
+     "mesh": 32,
+     "props": 685,
+     "bake": 7,
+     "tiles": 14
+    },
+    "buildings": 3540,
+    "landmarks": 35,
+    "nearTris": 1079616,
+    "farTris": 82766,
+    "shore": {
+     "rocks": 286,
+     "bushes": 82
+    },
+    "sealed": 296,
+    "tower": 195.8,
+    "count": {
+     "lamps": 1750,
+     "signs": 2711,
+     "vendors": 483,
+     "parking": 72,
+     "trees": 2103,
+     "dressed": 4758
+    },
+    "detailMs": 30.5,
+    "detailSum": 515.2,
+    "interiors": {
+     "rooms": 9,
+     "inside": null,
+     "built": 0
+    }
+   },
+   "vehicles": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.509,
+    "live": 29,
+    "awake": 21,
+    "drawCalls": 23,
+    "drawn": 19,
+    "near": 5,
+    "mid": 11,
+    "cap": 71,
+    "tris": 82967,
+    "spawned": 78,
+    "collisions": 0,
+    "crashes": 0,
+    "playerHits": 0,
+    "knocked": 0,
+    "explosions": 0,
+    "runovers": 0
+   },
+   "player": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.066,
+    "mode": "foot",
+    "phase": null,
+    "clip": "idle",
+    "down": false,
+    "airborne": false,
+    "y": 0,
+    "aiming": false,
+    "inCover": false,
+    "sitting": false,
+    "characters": 23,
+    "enters": 1,
+    "exits": 1,
+    "pullOuts": 0,
+    "bails": 0
+   },
+   "camera": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.029,
+    "mode": "foot",
+    "cycle": 0,
+    "yaw": 1.818,
+    "pitch": -0.14,
+    "arm": 3.3,
+    "swing": 0,
+    "rise": 0,
+    "fov": 55,
+    "x": -301.27,
+    "y": 1.96,
+    "z": -81.15
+   },
+   "ai": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.831,
+    "stepParts": {
+     "traffic": 0.449,
+     "peds": 0.373,
+     "police": 0.008,
+     "ambient": 0.019
+    },
+    "traffic": {
+     "view": {
+      "vehicles": 22,
+      "moving": 20,
+      "clear": 13,
+      "clearMoving": 12,
+      "parked": 0
+     },
+     "agents": 96,
+     "live": 29,
+     "held": {
+      "red": 2
+     },
+     "hour": 1.13,
+     "bodies": 21,
+     "bodiesMoving": 19,
+     "meanSpeed": 4.58,
+     "allMoving": 94,
+     "allMeanSpeed": 7.82,
+     "dangers": 0,
+     "afraid": 0,
+     "stoppedAtRed": 2,
+     "givingWay": 0,
+     "stoppedInBox": 0,
+     "zones": 0,
+     "offRoad": 0,
+     "offList": [],
+     "wrongWay": 0,
+     "capacity": 310,
+     "stuck": 0,
+     "maxStuck": 0,
+     "latErrMax": 0.76,
+     "parkedLive": 0,
+     "parkedSlots": 40,
+     "byType": {
+      "sedan": 7,
+      "scooter": 11,
+      "super1": 1,
+      "van": 3,
+      "sports5": 3,
+      "auto": 5,
+      "taxi": 26,
+      "suv": 9,
+      "bike": 7,
+      "sedan2": 4,
+      "sports3": 1,
+      "hatch": 11,
+      "sports2": 2,
+      "sedan3": 6
+     },
+     "spawned": 215,
+     "removed": 119,
+     "jamsResolved": 0,
+     "collisions": 0,
+     "playerHits": 0,
+     "redRuns": 0,
+     "overtakes": 67,
+     "laneChanges": 154,
+     "honks": 7,
+     "bailed": 0,
+     "panics": 0,
+     "backedOff": 0,
+     "reacquired": 0,
+     "filters": 9,
+     "pedYields": 8,
+     "maxStuckEver": 4.3,
+     "thinned": 95,
+     "missedTurns": 8,
+     "cleared": 1,
+     "vehicleService": "drive"
+    },
+    "peds": {
+     "view": {
+      "people": 38,
+      "clear": 23
+     },
+     "crowding": {
+      "pairs": 0,
+      "most": 1
+     },
+     "nearest": 6.21,
+     "total": 62,
+     "characters": 21,
+     "crowd": 41,
+     "moving": 34,
+     "byState": {
+      "vend": 17,
+      "idle": 4,
+      "talk": 1,
+      "walk": 21,
+      "chat": 2,
+      "stroll": 17
+     },
+     "byRole": {
+      "vendor": 17,
+      "civilian": 45
+     },
+     "atWall": 0,
+     "strayOnRoad": 0,
+     "inWall": 0,
+     "water": 0,
+     "bad": [],
+     "slots": 1784,
+     "slotR": 34,
+     "matches": [
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      }
+     ],
+     "spawned": 77,
+     "killed": 0,
+     "hit": 0,
+     "fled": 0,
+     "fights": 0,
+     "crossings": 3,
+     "punches": 0,
+     "returned": 0,
+     "unstuck": 4,
+     "chats": 2,
+     "hands": 0,
+     "shoved": 0,
+     "startled": 0,
+     "greets": 2
+    },
+    "police": {
+     "stars": 0,
+     "heat": 0,
+     "searching": false,
+     "arrestBlocked": "",
+     "arrestRule": {
+      "pinnedGraceS": 10,
+      "gunfireGraceS": 5,
+      "missionCombat": false
+     },
+     "unseen": 0,
+     "cars": 0,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 0,
+     "officerClips": {},
+     "roadblocks": 0,
+     "nearestCar": 999,
+     "nearestOfficer": 999,
+     "carTypes": [],
+     "total": {
+      "spawnedCars": 0,
+      "spawnedOfficers": 0,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 0,
+      "relieved": 0,
+      "rams": 0,
+      "pits": 0,
+      "ramSpeed": 0,
+      "longestPursuit": 0,
+      "seen": false,
+      "maxStars": 1,
+      "crimes": 0,
+      "now": 38.99999999999907
+     }
+    },
+    "ambient": {
+     "boats": 22,
+     "launches": 3,
+     "trains": 9,
+     "trainHorns": 1,
+     "trainsAtPlatform": 2,
+     "coaches": 0,
+     "aboard": null,
+     "flocks": 26,
+     "scattered": 0
+    }
+   },
+   "combat": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.005,
+    "shots": 0,
+    "hits": 0,
+    "kills": 0,
+    "melee": 0,
+    "explosions": 0,
+    "damageTaken": 0,
+    "npcShots": 0,
+    "weapon": "pistol",
+    "clip": 12,
+    "ammo": 12,
+    "reloading": false,
+    "down": null,
+    "downs": 0,
+    "pickups": 17,
+    "collected": 0,
+    "dummies": 0,
+    "people": {
+     "legs": 0,
+     "arms": 0,
+     "heads": 0,
+     "disarmed": 0,
+     "dying": 0,
+     "calls": 0,
+     "drops": 0,
+     "stained": 0,
+     "mended": 0
+    },
+    "thrown": {
+     "thrown": 0,
+     "fires": 0,
+     "burnt": 0
+    },
+    "found": 0,
+    "hidden": 13
+   },
+   "missions": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.042,
+    "stoodDown": 0,
+    "scene": null,
+    "report": null,
+    "active": "m1_delivery",
+    "stage": 1,
+    "stages": 7,
+    "timer": 96.62279477438865,
+    "bars": [
+     [
+      "dal",
+      1
+     ]
+    ],
+    "done": [],
+    "next": "m1_delivery",
+    "prompt": "",
+    "guide": {
+     "mode": "job",
+     "title": "Hot Tiffin, Cold Rain",
+     "text": "Get back in the taxi: press F beside it",
+     "dist": 1,
+     "target": "obj:3"
+    },
+    "retry": false,
+    "shops": 23,
+    "races": [
+     {
+      "id": "necklace",
+      "length": 1344,
+      "checkpoints": 10
+     },
+     {
+      "id": "fort",
+      "length": 1272,
+      "checkpoints": 10
+     },
+     {
+      "id": "colaba",
+      "length": 859,
+      "checkpoints": 7
+     }
+    ],
+    "fare": null,
+    "train": null,
+    "race": null,
+    "save": false
+   },
+   "audio": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.009,
+    "muted": true,
+    "context": "none",
+    "played": 11,
+    "plays": {
+     "horn_car": 2,
+     "start_oldpetrol": 1,
+     "stage": 1,
+     "train": 1,
+     "horn_taxi": 2,
+     "horn_sports": 1,
+     "engine_off": 1,
+     "horn_hatch": 1,
+     "horn_scooter": 1
+    },
+    "impacts": {
+     "crash": 0,
+     "bump": 0,
+     "tap": 0
+    },
+    "radio": "Chowpatty Surf 96.6",
+    "stations": 10,
+    "bustle": 0.87,
+    "voices": 0,
+    "pool": 0,
+    "coast": 999,
+    "quiet": 1
+   },
+   "ui": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.008,
+    "film": false,
+    "panel": true,
+    "hints": [
+     "map",
+     "pause",
+     "aim"
+    ],
+    "pointer": {
+     "on": false,
+     "edge": false,
+     "x": 610,
+     "y": 209,
+     "text": "Delivery · 410 m"
+    },
+    "start": null,
+    "line": "Get back in the taxi: press F beside it",
+    "card": null,
+    "place": null,
+    "dial": null,
+    "slip": false,
+    "visible": true,
+    "menu": null,
+    "tab": "night",
+    "draws": 118,
+    "objective": "Get back in the taxi: press F beside it",
+    "subtitle": "The buyer: She is beautiful. I never saw her. What yacht?",
+    "toasts": [],
+    "district": "churchgate",
+    "road": "Veer Nariman Road",
+    "gps": {
+     "x": -298,
+     "z": -82,
+     "dist": 1,
+     "points": 0
+    },
+    "banner": {
+     "head": "Paid out",
+     "title": "Borrowed Tide"
+    },
+    "prompt": "Enter kaali-peeli"
+   }
+  },
+  "events": [
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:depart",
+   "train:departed",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:depart",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:horn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "player:exitVehicle",
+   "vehicle:horn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:horn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:arrive",
+   "train:doors",
+   "train:arrived",
+   "vehicle:horn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn"
+  ],
+  "errors": [],
+  "params": {
+   "seed": 1947,
+   "q": "high",
+   "manual": true
+  }
+ }
+}

@@ -137,6 +137,7 @@ time. The title stays "SoBo Nights" unless the user picks an original one.
 | 5 | 3 | 4 | 3 | 5 | 5 | 5 | 4 | 4.1 |
 | 6 | 3 | 3 | 2 | 4 | 5 | 4 | 4 | 3.6 |
 | 7 | 4 | 4 | 3 | 5 | 6 | 3 | 5 | 4.3 |
+| 8 | 3 | 5 | 4 | 5 | 6 | 4 | 5 | 4.6 |
 
 Round 0 has no game to judge, so no critic ran.
 
@@ -152,6 +153,7 @@ Round 0 has no game to judge, so no critic ran.
 | 5 | 6 (PEOPLE 326,867 + PLAY 545,574 + LOOK 332,026 + CITY 127,355 + VEHICLES 256,818 + LIFE 559,176 = 2,147,816; PLAY and LIFE include a second pass each, and resumed runs and CITY's figure probably understate it) | 1 (279,027) | 2,426,843 | 10,357,157 |
 | 6 | 16 (PEOPLE 251,626 + CITY 262,831 + 213,864 + 191,640 + LOOK 281,040 + PLAY 300,768 + VEHICLES 278,140 + LIFE 292,055 + 240,258 + SOUND 299,134 + TRANSIT 310,920 + CARS 254,790 + GUIDE 306,668 + ARMS 340,577 + SOCIAL 268,203 + BALANCE 293,931 = 4,386,445; ten of them built features the user asked for during the round) | 1 (290,474) | 4,676,919 | 15,034,076 |
 | 7 | 4 (VIEW 337,442 + PEOPLE 330,211 + LOOK 343,108 + LIFE 312,308 = 1,323,069) | 1 (251,953) | 1,575,022 | 16,609,098 |
+| 8 | 14 (first wave RENDER 352,979 + PEOPLE 292,455 + CITY 266,589 + LIFE 300,137; second wave SEASONS 279,365 + SCENES 140,192 + GAIT 347,292 + MAPUI 285,359 + HILL 361,899 + MANSION 353,435 + MISSIONS 134,034 + TRAFFIC 315,335 + SETPIECE 357,412 + FIXER 257,925 = 4,044,408, approximate: see the round 8 result) | 1 (262,211) | 4,306,619 | 20,915,717 |
 
 Subagent token counts are the figures each subagent run reports back. The orchestrator
 (Fable 5.2) is not a subagent; its own spend is not metered per round by any tool it can
@@ -1193,7 +1195,7 @@ Critic's top 10, worst first: (1) 148 of 241 real-time rows miss 60 fps, rain dr
 Usage: 4 builders (1,323,069 tokens) and one critic (251,953) = 1,575,022; project
 total 16,609,098.
 
-## Final report (28 Dec 2026)
+## Report at the first stop (28 Dec 2026; superseded by the final report at the end of this file)
 
 The run stops here: weekly usage reached the 80% stop the user set, after round 7 of a
 permitted 8. The PC is left on at the user's request.
@@ -1498,3 +1500,90 @@ and MANSION resumed where they stopped.
 - `full-m10-s1`, `soak-marine-drive`, `cam7-cafe`, and after my mix change `life8-chase-5-marine-1947`: handed to one FIXER builder (Opus).
 
 **FIXER report (Opus).** All four remaining failures pass; no assertion changed. (1) `full-m10-s1`: the scripted player was at fault, not the mission: during the glide stage it still obeyed "too far to walk, fetch the car", landed at Chowpatty, walked back through the sea and drowned; one condition in `src/missions/driver.js`. (2) `soak-marine-drive`: a taxi was placed at world fill 9.8 m short of a red light at 10.9 m/s, too fast to stop; cars are now placed at a speed they can stop from; that exposed a car stuck 9.5 s beside the standing player, so a car crawling past a motionless player accepts a smaller gap. (3) `life8-chase-5-marine-1947`: a physics bug: a sleeping car being pushed fell asleep again every step and two sleeping cars were never checked against each other; pushed cars now stay awake (`src/vehicles/physics.js`); worst overlap 3.2 m to 0.02 m. (4) `cam7-cafe`: the pillar was not covering the player (the check was probably catching the player's own arm, unproven); the pillar moved from the z -1.5 beam to the z 1.5 beam and all 12 turns pass. Final-tree reruns passing: `soak-marine` 2/2, `soak-regal`, `signals`, `traffic-gunfire`, `wanted-chase`, `night-mix`, `retry-m10`, `cam7-cafe`, `chase7-4` 6/6, `chase7-5` 6/6, `life8-chase` 4/4, `full-m10` 2/2, smoke 4/4, and four extra soaks. Unverified: each ran once; the full set and the `driven-*` missions were not rerun after these edits (the scored capture runs them all). Files: `src/missions/driver.js`, `src/ai/traffic.js`, `src/vehicles/physics.js`, `src/world/rooms.js`.
+
+**Scored capture (1 Jan 2027).** Run in parts, because a serial run of every scenario on the
+integrated GPU was on course for seven hours: the performance suites (`integ`, `render`,
+`render8`, `smoke`, `view7`, `views`; part `p`) ran alone on the integrated GPU, and
+`arms` to `hill8` (part `a`) had already run there; everything else ran on the GTX, three
+at a time (five ran the machine out of memory: another program on the laptop held about
+16 GB). The harness gained `--resume` (results are saved as they finish and a restarted run
+keeps them) and a comma list for `--only`. Only 8 of the 39 `traffic8` scenarios were
+captured (each takes about 8 minutes). Scenarios that failed on the overloaded machine were
+run again singly (`rr-*` parts). Decision: frame-time and load figures are quoted from part
+`p` only.
+
+### Round 8 result
+
+Scored capture: 650 scenarios, 642 pass after second runs, zero console errors
+(`captures/round-8/NOTES.md`). Failures: three of the eighteen scripted mission runs
+(`driven-m1-seed7` fails partway; `driven-m3-seed2026` never boards the train;
+`driven-m4-seed2026` dies in the getaway at five stars), `alt-m10-car` (one route through
+the tower mission: beaten to death indoors), and four of the eight `traffic8` scenarios
+captured (the 2x direction limit on Marine Drive and SB Singh Road; a thin main road at
+night). Peak 454 draw calls, 39 programs, peak 1.45 M triangles, all within budget.
+**Performance on the integrated GPU, measured alone: the median frame is on target (16.3 ms)
+but every one of the 21 real-time rows misses the 95% rule (p95 23.7 to 32.7 ms, 6% to 37% of
+frames late), and every load is over 8 s (median 8.7 s).** Those are the 21 rows with a timed
+performance sample; the critic, reading every real-time row of part `p`, found p95 up to
+40.9 ms, up to 44% of frames late and 250 ms hitches (`play-police-siren`, `r-noon`). Round 7's packet was measured on a
+busy laptop, so the two rounds' performance figures are not comparable.
+
+Critic (Fable 5.2, fresh, 101 screenshots, 262,211 tokens; full report in
+`captures/round-8/CRITIC.md`):
+
+| | Graphics | Driving | On-foot | City life | Authenticity | Performance | Bugs | Mean |
+|---|---|---|---|---|---|---|---|---|
+| Round 7 | 4 | 4 | 3 | 5 | 6 | 3 | 5 | 4.3 |
+| Round 8 | 3 | 5 | 4 | 5 | 6 | 4 | 5 | 4.6 |
+
+**The mean rose by 0.3: this round closed some of the gap.**
+
+Critic's top 10, worst first: 1. Story mission 3 soft-locks with the player standing on the track bed at Churchgate waiting for a train that is never boarded (`rr-c3a/driven-m3-seed2026/end.png`), and `driven-m1-seed7`, `driven-m4-seed2026` and `alt-m10-car` also fail on both runs, so every mission must complete on every seed with the wait marker on the platform. 2. On the only clean measurement (part `p`, integrated GPU, 960×540) every real-time row misses the 95%-within-16.6 ms rule with p95 23.7–40.9 ms, 22–44% late frames and 250 ms hitches, and all 71 loads exceed 8 s (median 8.7 s, cold 20.1 s). 3. Faces are faceted masks with painted eyes, no expression, tube arms and mitten hands, shown a metre from the camera in cutscenes (`c2/people-lineup/faces-close.png`, `d1a/scenes8-cutscene/4-choice.png`). 4. Malabar Hill is a near-flat lawn disc with seven toy houses, blob trees and detached backdrop islets rather than a built-up headland (`a/hill8-aerial/view.png`, `b1/lm-malabar-day/malabar.png`). 5. Ground-floor shopfronts under correctly lettered signs are blank grey or beige slabs with no door, glass or goods (`a/arms-guns-a/pistol-use.png`, `c3/combat-cover/return-fire.png`). 6. Crashes leave almost no visible deformation, damage reads as camouflage blotches, and a flat-shaded low-detail car appears a few metres from the player at speed (`a/crash-and-burn/crumpled.png`, `a/damage-look/row.png`, `c1/mapui8-drive-night/wanted-night.png`). 7. Four of eight traffic scenarios fail on a more-than-2:1 direction imbalance on Marine Drive and SB Singh Road and on thin 3 am flow, and Marine Drive's near carriageway is empty at 6:30 pm (`d2/traffic8-evening-1-1947/end.png`). 8. Mission interiors are bare dark boxes: a flat beige lift lobby cut by a wall across the camera, a fight in near-total darkness and a murky study (`c1/full-m10-s1/lift.png`, `c1/alt-m10-car/end.png`, `d1a/m4-dial/activity.png`). 9. Pose and staging faults: a paraglide with the player standing upright in mid-air (`c1/full-m10-s1/glide.png`), two pedestrians inside each other (`c2/p8-rain/people.png`), a death camera inside a vehicle (`rr-c3b/driven-m4-seed2026/end.png`), pigeons drawn as grey boxes (`a/gait8-player/player-run-side.png`) and cutscene shots blocked by props (`c1/cuts-m8/0-m8-open.png`). 10. Local details are wrong: kaali-peeli taxis in silver and beige bodies (`a/city8-causeway-day/causeway.png`), CST facing an invented parasol plaza (`b1/lm-cst-lettering-day/lettering.png`), Chowpatty as an empty brown plane (`p/view-chowpatty/chowpatty.png`), a beach on Colaba and spotless pavements.
+
+Usage: 14 builder runs (4,044,408 tokens) and one critic (262,211) = 4,306,619;
+project total 20,915,717. **The builder figure is approximate.** This round's builders were
+stopped and resumed several times at the user's "pause all"; a resumed agent reports a count
+for the segment or the context it ended with, not a clean total, so the largest figure seen
+for each agent is used (for MISSIONS only the last segment's figure was ever reported, so it
+is an undercount).
+
+## Final report (1 Jan 2027)
+
+The run stops here: round 8 was the last round the user permitted. The PC is left on, as the
+user asked. The weekly usage limit reset on 29 Dec; the earlier 80% stop was lifted by the
+user before this round was resumed.
+
+- **State of the build.** `main` is the round 8 build, tagged `round-8`; every tagged commit
+  is a working game. Run it with `node server.mjs` and open <http://localhost:5173>.
+- **What round 8 added.** The round 7 critic's list (frame rate, people, buildings, police
+  chases, trees, water); then, at the user's request: ten story missions with cutscenes,
+  conversations with remembered choices, banter and set-pieces (safe-cracking, sneaking, a
+  foot chase, a library search, an auction, a boat leg, a train leg) in place of driving to
+  markers, with no guidance before a mission is started; a calmer walk and run; seasons
+  (summer, monsoon, winter) on top of the full day and night; traffic in both directions;
+  no street under 7 m wide; a drivable Malabar Hill with seven mansions and an original
+  tower, Aasmaan House, and three missions set in them; a flat, plain minimap and map.
+- **Scores by round** (mean of seven, a new critic each round): 4.3, 3.9, 5.1, 5.0, 4.1, 3.6,
+  4.3, 4.6. The brief said the AAA bar would not be reached, and it was not.
+- **Known defects at the stop.** 60 fps is not held on the integrated GPU (the median frame
+  is on time, but 6% to 37% of frames are late) and load takes 8 to 9 s; three of eighteen
+  scripted mission runs and one route through the tower mission fail; in mission 3 the wait
+  for a train can drag and falling off the platform is fatal; traffic is still more than
+  twice as heavy one way as the other on parts of Marine Drive and SB Singh Road, and autos
+  are a little over one in eight in two places; only 8 of 39 traffic scenarios were in the
+  scored capture; no human has played the new missions, so their lengths (6 to 10 minutes)
+  are estimates from a scripted player; some set-pieces do not read as the activity (the
+  duck and handover in mission 3, the watchmen in mission 4, the compass in mission 6);
+  subtitles lag when dialogue is skipped fast; skin shows through the sari skirt; heat haze
+  is colour only; sea spray looks like smoke; nobody has listened to the audio; the coach
+  camera still hides part of the player.
+- **Not done from the user's requests.** Taxi rides as a passenger, pedestrian subways, a CST
+  concourse, line names on the map, scissor doors, a vada pav visible in the hand. The real
+  Antilia is not in the game: it is a living person's home and stands north of the map, so
+  the tower is an original design with an invented family.
+- **Usage.** 20,915,717 subagent tokens over eight rounds (table above; round 8's share is
+  approximate).
+- **Top 3 if there were a round 9.** (1) Every story mission must finish on every seed: the
+  mission 3 train boarding, the mission 4 getaway and the tower fight. (2) Frame pacing and
+  load time on the integrated GPU: the median frame is on time, the late frames and hitches
+  are not. (3) Faces and hands that hold up at a metre, now that cutscenes put them there.

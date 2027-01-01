@@ -1,11 +1,12 @@
 // Headless capture harness: seeded screenshots, telemetry, play traces, console errors.
 //   npm run harness                      all suites → captures/latest
 //   npm run harness -- --suite smoke     one or more suites (comma separated)
-//   npm run harness -- --only gateway    scenarios whose name contains the text
+//   npm run harness -- --only gateway    scenarios whose name contains the text (several, comma separated)
+//   npm run harness -- --resume          keep what an interrupted run into the same folder finished
 //   npm run harness -- --round 1         write to captures/round-1
 //   npm run harness -- --headed          watch it run
 // See ARCHITECTURE.md section 10.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -25,6 +26,8 @@ const only = arg('only');
 const round = arg('round');
 const outDir = join(ROOT, arg('out') || (round !== null ? `captures/round-${round}` : 'captures/latest'));
 const headed = !!arg('headed');
+// --resume: keep what an interrupted run already finished (results.jsonl) and run only the rest, plus anything that failed.
+const resume = !!arg('resume');
 
 function findBrowser() {
   const env = process.env.BROWSER_PATH;
@@ -51,7 +54,7 @@ function loadScenarios() {
       all.push({ ...sc, suite: file.suite, params: { ...(file.defaults || {}), ...(sc.params || {}) }, steps: [...(file.before || []), ...(sc.steps || []), ...(file.after || [])] });
     }
   }
-  return all.filter((s) => (!suites || suites.includes(s.suite)) && (!only || s.name.includes(String(only))));
+  return all.filter((s) => (!suites || suites.includes(s.suite)) && (!only || String(only).split(',').some((o) => s.name.includes(o))));
 }
 
 // A `look` block is turned into an explicit cam= parameter so the URL alone reproduces the shot.
@@ -224,7 +227,9 @@ function writeIndex(results, meta) {
 async function main() {
   const scenarios = loadScenarios();
   if (!scenarios.length) { console.error('no scenarios match'); process.exit(2); }
-  rmSync(outDir, { recursive: true, force: true });
+  const log = join(outDir, 'results.jsonl'), kept = new Map();
+  if (resume && existsSync(log)) for (const line of readFileSync(log, 'utf8').split('\n')) { if (!line.trim()) continue; try { const r = JSON.parse(line); if (r.failures.length) kept.delete(r.name); else kept.set(r.name, r); } catch { /* a line cut short by a crash */ } }
+  if (!resume) rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const { server, url: base } = await startServer(+(arg('port') || 0));
   const browser = await puppeteer.launch({
@@ -244,10 +249,12 @@ async function main() {
     ],
   });
   const results = [];
-  console.log(`harness: ${scenarios.length} scenario(s) → ${relative(ROOT, outDir)}`);
+  console.log(`harness: ${scenarios.length} scenario(s) → ${relative(ROOT, outDir)}${kept.size ? `  (${kept.size} kept from an earlier run)` : ''}`);
   for (const sc of scenarios) {
+    if (kept.has(sc.name)) { results.push(kept.get(sc.name)); continue; }
     const r = await runScenario(browser, base, sc);
     results.push(r);
+    try { appendFileSync(log, JSON.stringify(r) + '\n'); } catch { /* disk trouble must not stop the run */ }
     console.log(`  ${r.failures.length ? 'FAIL' : 'ok  '} ${r.name.padEnd(28)} ${String(r.peakDrawCalls).padStart(4)} calls  ${r.shots.length} shot(s)  ${(r.ms / 1000).toFixed(1)}s${r.failures.length ? '\n       ' + r.failures.join('\n       ') : ''}`);
   }
   await browser.close();
