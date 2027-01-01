@@ -15,12 +15,13 @@ export const PRINT = { plain: 0, stripe: 1, check: 2, print: 3, denim: 4, drape:
 const PARS = /* glsl */`#include <common>
 varying vec3 vBind; varying vec3 vAux; varying float vFill; varying float vMouth; varying vec4 vFace; varying vec2 vLook;
 float cHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+vec4 cH4(vec4 x, vec4 y, float z) { x = fract(x * 0.1031); y = fract(y * 0.1030); z = fract(z * 0.0973); vec4 d = x * (y + 33.33) + y * (x + 33.33) + z * (z + 33.33); return fract((x + y + d + d) * (z + d)); } // cHash at four corners at once
 vec4 cNd(vec3 p) { // value noise and its gradient
   vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
-  float a = cHash(i), b = cHash(i + vec3(1,0,0)), c = cHash(i + vec3(0,1,0)), d = cHash(i + vec3(1,1,0)), e = cHash(i + vec3(0,0,1)), g = cHash(i + vec3(1,0,1)), h = cHash(i + vec3(0,1,1)), k = cHash(i + vec3(1,1,1));
-  float k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d, k5 = a - c - e + h, k6 = a - b - e + g, k7 = -a + b + c - d + e - g - h + k;
-  return vec4(a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z,
-    du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x, k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y));
+  vec4 X = i.x + vec4(0, 1, 0, 1), Y = i.y + vec4(0, 0, 1, 1), A = cH4(X, Y, i.z), D = cH4(X, Y, i.z + 1.0) - A; // across z
+  vec4 M = A + D * u.z; vec2 a = M.xz, b = M.yw - M.xz; vec2 q = a + b * u.x; // along x, then y
+  vec2 t = mix(D.xz, D.yw, u.x);
+  return vec4(mix(q.x, q.y, u.y), du * vec3(mix(b.x, b.y, u.y), q.y - q.x, mix(t.x, t.y, u.y)));
 }
 float cNoise(vec3 p) { return cNd(p).x; }
 float cBand(float d, float w, float aa) { return (1.0 - smoothstep(w - aa, w + aa, abs(d))) * min(1.0, 1.4 * w / aa); } // fades out when thinner than a pixel

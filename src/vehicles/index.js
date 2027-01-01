@@ -2,6 +2,7 @@
 // Contract: ARCHITECTURE.md sections 4.3 and 4.4. Handling maths lives in physics.js,
 // tuning in specs.js, models in cars.js / others.js, drawing in render.js.
 import * as THREE from 'three';
+import { modelReady } from './model-store.js';
 import { SPECS } from './specs.js';
 import { stepVehicle, initState, wrap, SEA_Y, separate } from './physics.js';
 import { createVehicleRenderer } from './render.js';
@@ -444,7 +445,7 @@ export default function create(G) {
       const types = {};
       for (const [id, s] of Object.entries(SPECS)) types[id] = s;
       R = createVehicleRenderer(G); wheelFx = createWheelFx(G, R, thrown); street = createStreet(G); street.warm(); rescue = createRescue(G);
-      for (const id of Object.keys(SPECS)) { R.buildType(id); await new Promise((r) => setTimeout(r, 0)); }
+      for (const id of Object.keys(SPECS)) { await modelReady(id); R.buildType(id); }
       // Hard cap for `G.vehicles.length`. Moored boats are allowed for here, so callers compare directly.
       Object.defineProperty(G, 'vehicleCap', { configurable: true, enumerable: true, get: () => { let n = LIVE_CAP; for (const v of G.vehicles) if (v.moor) n++; return n; } });
       G.vehicleSys = { types, spawn, despawn, nearest, tipOver, renderer: R, moorBoats, meter, street, rescue, wheelFx: thrown };

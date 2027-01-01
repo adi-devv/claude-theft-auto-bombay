@@ -1871,3 +1871,55 @@ are still working in, and because measurements taken beside five builders mean l
 - Weak: `view9-escape` fails when it runs first in a cold browser (first frame stalls about 0.5 s and the Escape tap is lost; looks like `core/input.js` not holding short taps); the first fade in a fresh browser stalls about 0.4 s once and the first map opening about 0.35 s; `?manual=1` switches transitions off, so the manual suites do not exercise them.
 - Not checked in motion: minimap icon and route fades, map drag, hints, cutscene bars, interiors, low-health pulse, reduced motion, title hand-over, integrated graphics. Not changed: loading screen, first/third-person switch, train boarding.
 - Files: new `src/ui/motion.js`; edited `src/ui/{hud,index,map,menus,pointer,scene,style,talk,hints}.js`; `harness/scenarios/ui9.json`.
+
+### VIEW builder report (round 9, first-person view, mouse look, Escape)
+
+- First person on foot, in every vehicle class and on the local train; `C` cycles views; saved with the game; `cam=fp`. Escape toggles pause (sub-pages first); short key taps are now held until sampled.
+- Causes found: on the sea wall, auto-framing kept swinging the camera and clicks also stood the player up; everywhere, mouse turn was applied per simulation step and then interpolated (up to 75% error a frame), now about 0.
+- Last run `view9` + `smoke` 12/12 (it lengthened `view9-escape`'s warm-up wait and removed traffic from `view9-smooth` because shunts turned the car).
+- Failing: `cam7-platform` (chest check blocked by the player's own arm), `driven-m1-seed7` 0/2 (timed out; not investigated), `arms-police` errors 2/2 (`pos` of undefined; not investigated).
+- Unverified: first person in the metro, in cover, talking, in cutscenes, when pulled out; some car variants; only `view9`/`smoke` rerun after the last fix.
+- Cost third → first person: on foot 156 → 156 calls, 542k → 562k triangles; car 240 → 223 calls, 684k → 763k triangles; 40 programs.
+- Files: `src/camera/index.js`, `src/core/{input,params}.js`, `src/player/index.js`, `src/missions/save.js`, `src/ui/{menus,hints}.js`, `README.md`, `ARCHITECTURE.md`, `view9.json`.
+
+All fifteen builder tasks of round 9 are in. Next: quiet measurement on integrated graphics, then the second performance pass alone.
+
+### Quiet measurement before the second performance pass (2 Jan 2027)
+
+Integrated AMD Radeon, machine idle, 960×540, suites smoke, render, render8, views, perf9 (60 scenarios, 59 pass; 24 carry frame data). Round 8's part `p` beside it.
+
+| | Round 8 (`p`) | Round 9 before pass 2 |
+|---|---|---|
+| Frame p50 | 16.3 ms | 16.4 ms |
+| Median p95 | 24.6 ms | 16.9 ms |
+| Scenarios with p95 ≤ 16.7 ms | 1 of 25 | 10 of 24 |
+| Late frames, median | 13.1% | 4.6% |
+| Late frames, worst scenario | 46.1% | 46.5% (`boot-default`) |
+| Load, median | 8.7 s | 9.16 s (none under 8 s; cold first run 16.7 s) |
+| Sim step, median / max | 4.5 / 6.6 ms | 4.5 / 6.4 ms |
+| Programs, max | 39 | 40 |
+
+Still wrong: worst frames 161.6 ms (`perf9-drive`) and 250 ms (`perf9-chase`); `perf9-chase` 30.8% late; load got slower; `render8-rain-drive` fails because the resolution governor ends at 0.8 in rain. These go to the second performance pass (builder PERF2, alone on the machine).
+
+### PERF2 builder report (round 9, second performance pass; integrated graphics, before = one run, after = two runs)
+
+| | Before | After |
+|---|---|---|
+| Load, warm | 9.16 s median | 7.0–7.3 s |
+| Load, cold | 16.7 s | 12.8 / 13.3 s |
+| Late frames, `boot-default` | 46.5% | 8.3 / 16.9% |
+| Late frames, `perf9-chase` | 30.8% | 8.8 / 12.1% |
+| Late frames, `perf9-drive` | 15.4% | 4.6 / 5.4% |
+| Late frames, `perf9-stand` | 6.7% | 0.8 / 1.7% |
+| Worst frame, drive | 161.6 ms | 73.9 / 62.9 ms |
+| Worst frame, chase | 250 ms (capped) | 32.7 / 32.6 ms |
+| Sim step | 4.5 ms median, 6.4 max | 5.1–6.6 ms |
+| Programs, street / room | 40 / 41 | 37 / 38 |
+
+- Changed: vehicle meshes build in a worker; world chunks build in idle time; damage overlays pre-warmed (first-hit stall); shaders merged; character shader compiles earlier.
+- Trades: far chunks may appear later; footpath/level-of-detail checks run every third frame; kiosk, sign, fallen-lamp and coach-shadow materials simplified (only three screenshots viewed).
+- Still misses: cold load; late share at boot and in the chase; 1–2 drive frames over 50 ms; sim step not improved; `render8-rain-drive` still fails (scale 0.85 warm, 0.7 cold). Not done: 720p/1080p; tracing which programs round 9 added. `fleet-perf` passes; its earlier 2.5 ms unexplained.
+- Checks: integrated `perf9` + `smoke` 9/9 twice; default GPU smoke, perf9, render, render8, views, drive, cars9, people9, view9, ui9, fx9, jack9 144/145 (`jack9-super` fails as it did before this pass); samples of chatter9, weather9, details9, hill9, shops9, missions9, traffic9 9/9.
+- Files: new `src/vehicles/{models,model-store}.js`; `src/vehicles/{render,index,geo,others,street}.js`, `src/world/{mapdata,field,ground,dress,lm-lettering,geo,index}.js`, `src/render/index.js`, `src/player/{characters,detail}.js`, `src/missions/shops.js`, `src/ai/trains.js`, `src/ui/index.js`.
+
+Decision: the scored capture doubles as the combined check this round (828 scenarios, so one pass, not two): parts `a`, `b`, `c` on the GTX three at once, part `p` alone on integrated graphics afterwards; failures are fixed and rerun into `rr-*` parts as in round 8.

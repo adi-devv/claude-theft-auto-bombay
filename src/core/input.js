@@ -14,6 +14,7 @@ const MOUSE = { 0: 'fire', 2: 'aim' };
 
 export function createInput(target = null) {
   const live = new Set(); // actions held right now (async, from DOM events)
+  const taps = new Set(); // pressed since the last sample: a tap shorter than a slow frame still counts once
   let now = new Set(), prev = new Set();
   let mdx = 0, mdy = 0, wheel = 0;
   const look = { dx: 0, dy: 0, wheel: 0 };
@@ -29,19 +30,22 @@ export function createInput(target = null) {
     for (const a of [action, ...(ALIAS[action] || [])]) down ? live.add(a) : live.delete(a);
   };
 
+  const press = (a) => { set(a, true); taps.add(a); for (const b of ALIAS[a] || []) taps.add(b); };
+  const drop = () => { live.clear(); taps.clear(); };
+
   if (target && typeof window !== 'undefined') {
     window.addEventListener('keydown', (e) => {
       const a = KEYS[e.code];
       if (!a) return;
       if (e.code !== 'Escape') e.preventDefault();
-      if (!e.repeat) set(a, true);
+      if (!e.repeat) press(a);
       if (want && !locked && !e.repeat && e.code !== 'Escape') ask();
     });
     window.addEventListener('keyup', (e) => { const a = KEYS[e.code]; if (a) set(a, false); });
-    window.addEventListener('blur', () => live.clear());
+    window.addEventListener('blur', drop);
     target.addEventListener('mousedown', (e) => {
       if (want && !locked) { ask(); if (!spared) { spared = true; return; } } // the click that takes the mouse back is not a blow
-      const a = MOUSE[e.button]; if (a) set(a, true);
+      const a = MOUSE[e.button]; if (a) press(a);
     });
     window.addEventListener('mouseup', (e) => { const a = MOUSE[e.button]; if (a) set(a, false); });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -64,7 +68,7 @@ export function createInput(target = null) {
     // Called by the loop exactly once per simulation step.
     sample() {
       prev = now;
-      now = new Set(live);
+      now = new Set(live); for (const a of taps) now.add(a); taps.clear();
       look.dx = mdx; look.dy = mdy; look.wheel = wheel;
       mdx = mdy = wheel = 0;
     },
@@ -79,7 +83,7 @@ export function createInput(target = null) {
     },
     inject: (action, isDown) => set(action, isDown),
     injectLook: (dx, dy) => { mdx += dx; mdy += dy; },
-    clear: () => live.clear(),
+    clear: drop,
     held: () => [...now],
   };
 }

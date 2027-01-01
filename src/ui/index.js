@@ -12,6 +12,7 @@ import { motion, MOTION_CSS } from './motion.js';
 
 export default function create(G) {
   const root = document.getElementById('ui');
+  let warm = null;
   let film, say, pointer, card, cardT = 0, cardE = null, map, hud, menus, ticket, down, fade;
   let visible = true, acc = 1, gpsT = 0, ticketT = 0, ticketOut = false, draws = 0;
   const banners = []; let lastBanner = null;
@@ -111,6 +112,11 @@ export default function create(G) {
       if (P.manual || P.cam || !P.hud || P.mute || P.mission) menus.started = true;
       else menus.openTitle();
       menus.applySettings();
+      // The browser builds a shader for each kind of overlay (masks, glows, a greyed-out picture) the first time it is
+      // shown: the first hit taken froze the game for most of a second. Each is shown once over the loading screen, too faint to see.
+      warm = document.createElement('div'); warm.style.cssText = 'position:fixed;inset:0;z-index:11;pointer-events:none;overflow:hidden';
+      warm.innerHTML = '<div class="hurt"></div><div class="hurt steel"></div><div class="from" style="transform:rotate(.4rad)"></div><div class="hm"></div><div class="fade"></div><div style="position:absolute;inset:0"><div class="down on" style="animation:none"><div class="wash" style="animation:none"></div></div></div><div class="ticket on" style="display:block;animation:none">.</div>';
+      for (const e of warm.children) e.style.opacity = '.01'; document.body.append(warm);
     },
     update(dt) {
       menus.update();
@@ -132,6 +138,7 @@ export default function create(G) {
       if ((gpsT -= dt) <= 0) { gpsT = 0.8; map.updateGps(); }
     },
     frame(alpha, frameDt) {
+      if (warm) { warm.remove(); warm = null; }
       const D = G.combat?.down;
       const kind = D?.kind && !D.respawned ? D.kind : null;
       if (down.dataset.k !== String(kind)) {

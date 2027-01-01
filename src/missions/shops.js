@@ -158,9 +158,9 @@ export function createShops(G) {
       signIdx.push(b, b + 2, b + 1, b, b + 3, b + 2);
       G.world.colliders.addBox(s.stall.x, s.stall.z, 1.15, 0.5, s.heading, { y0: 0, y1: 1.05, low: true, tag: 'shop' });
     });
-    const body = new THREE.Mesh(mergeWorld(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
+    const body = new THREE.InstancedMesh(mergeWorld(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), 1); body.setMatrixAt(0, new THREE.Matrix4()); // one instance: shares the shader of other small things
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(signPos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(signUv, 2)); geo.setIndex(signIdx); geo.computeVertexNormals();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(signPos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(signUv, 2)); geo.setIndex(signIdx);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const sign = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
     body.name = 'shop-kiosks'; sign.name = 'shop-signs';

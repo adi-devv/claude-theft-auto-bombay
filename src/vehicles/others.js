@@ -1,6 +1,6 @@
 // Bodies that are not saloon-shaped: autorickshaw, double-decker bus, scooter, motorbike.
 // Also the shared wheel geometry.
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/build/three.core.js'; // by path, for the worker has no import map; the page's 'three' is made of this same file
 import { Builder, HALF, M, PART, mat, withPart, curve, lerp, sstep, clamp } from './geo.js';
 import { person } from './cars.js';
 

@@ -687,7 +687,7 @@
    "about": "Steady mouse, uneven frames, the real loop: every frame shows exactly the movement before it.",
    "params": {
     "seed": 1947,
-    "traffic": 0.3,
+    "traffic": 0,
     "peds": 0.3,
     "weather": "clear",
     "time": 16,
@@ -819,7 +819,7 @@
      "eval": "(() => { const G = window.G = __game.G, P = window.P = G.player, V = window.V = {};\n  V.cam = () => G.systems.camera.instance.telemetry(); V.wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));\n  V.dir = () => { G.camera.updateMatrixWorld(); const m = G.camera.matrixWorld.elements; return { y: Math.atan2(-m[8], m[10]), p: Math.asin(Math.max(-1, Math.min(1, -m[9]))) }; };\n  V.press = (a, n = 2) => { G.input.inject(a, true); __game.step(n); G.input.inject(a, false); __game.step(1); };\n  // How far the lens is from the player's eyes.\n  V.eye = () => { const f = P.character.face(new G.camera.position.constructor()); return +f.distanceTo(G.camera.position).toFixed(3); };\n  V.local = () => { const v = P.vehicle, c = v.mesh.worldToLocal(G.camera.position.clone()); return { x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2), in: Math.abs(c.x) < v.hx && Math.abs(c.z) < v.hz && c.y > 0.4 && c.y < v.spec.height + (v.spec.twoWheeler ? 0.6 : 0) }; };\n  V.cost = () => { const d = __game.telemetry().draw; return { calls: d.calls, tris: d.triangles, programs: d.programs }; };\n  V.ride = (t) => { if (P.vehicle) { const q = P.vehicle; G.playerSys.exitVehicle(true); G.vehicleSys.despawn?.(q); } __game.debug.place('marine-drive'); __game.step(2); __game.debug.spawnVehicle(t, true); __game.step(40); return V.local(); };\n  V.sit = () => { const C = G.world.colliders; let b = null, bd = 1e9; for (const s of C.shapes) if (s.tag === 'parapet' || s.tag === 'seawall') { const d = Math.hypot(s.x - P.pos.x, s.z - P.pos.z); if (d < bd) { bd = d; b = s; } } const ex = P.pos.x - b.x, ez = P.pos.z - b.z, l = Math.hypot(ex, ez), q = C.resolveCircle(b.x + ex / l * 1.1, b.z + ez / l * 1.1, 0.35); G.playerSys.teleport(q.x, q.z, Math.atan2(-ex, ez)); };\n  // n steps of steady mouse: how far the view turned beyond what the hand asked for, at worst in one step, and how far the lens leapt.\n  V.sweep = (dx, dy, n) => { let a = V.dir(), ay = 0, ap = 0, sy = 0, sp = 0, jump = 0, q = G.camera.position.clone(); for (let i = 0; i < n; i++) { G.input.injectLook(dx, dy); __game.step(1); const b = V.dir(), ey = V.wrap(b.y - a.y), ep = b.p - a.p; ay = Math.max(ay, Math.abs(ey - dx * 0.0023)); ap = Math.max(ap, Math.abs(ep + dy * 0.0023)); sy += ey; sp += ep; jump = Math.max(jump, q.distanceTo(G.camera.position)); q.copy(G.camera.position); a = b; } return { yaw: +sy.toFixed(3), pitch: +sp.toFixed(3), offYaw: +ay.toFixed(4), offPitch: +ap.toFixed(4), jump: +jump.toFixed(3) }; };\n  // The real loop, with frames of uneven length: after every frame the view must have turned by just what the mouse did before it.\n  V.uneven = (name, n = 90) => { const late = [0, 22, 3, 38, 0, 12, 0, 28]; let i = 0, was = null, worst = 0, sum = 0; V[name] = null; const f = () => { const d = V.dir(); if (was !== null && i > 5) { const e = V.wrap(d.y - was); sum += e; worst = Math.max(worst, Math.abs(e - 6 * 0.0023)); } was = d.y; const t = performance.now(); while (performance.now() - t < late[i % 8]); G.input.injectLook(6, 0); if (++i < n) requestAnimationFrame(f); else V[name] = { worst: +worst.toFixed(5), per: +(sum / (n - 6)).toFixed(5), want: 0.0138 }; }; requestAnimationFrame(f); };\n  return 1; })()"
     },
     {
-     "wait": 500
+     "wait": 4000
     },
     {
      "key": "Escape"

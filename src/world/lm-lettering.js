@@ -71,10 +71,13 @@ function paint(x, b, px, py, pw, ph) {
 // Foremost point of the facade behind a board: the smallest local z among the triangles over it.
 function frontOf(g, def, h, b) {
   const c = Math.cos(h), s = Math.sin(h), x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, y0 = b.y - b.h / 2 + 0.14, y1 = b.y + b.h / 2 + 0.14; let z = 1e9;
-  const L = (i) => { const X = g.p[i * 3] - def.x, Z = g.p[i * 3 + 2] - def.z; return [X * c + Z * s, g.p[i * 3 + 1], -X * s + Z * c]; };
-  for (let i = 0; i < g.ni; i += 3) {
-    const t = [L(g.ix[i]), L(g.ix[i + 1]), L(g.ix[i + 2])], lo = (k) => Math.min(t[0][k], t[1][k], t[2][k]), hi = (k) => Math.max(t[0][k], t[1][k], t[2][k]);
-    if (lo(2) < z && hi(0) > x0 && lo(0) < x1 && hi(1) > y0 && lo(1) < y1) z = lo(2);
+  const { p, ix, ni } = g;
+  for (let i = 0; i < ni; i += 3) {
+    const a = ix[i] * 3, b = ix[i + 1] * 3, d = ix[i + 2] * 3, ya = p[a + 1], yb = p[b + 1], yd = p[d + 1]; if ((ya <= y0 && yb <= y0 && yd <= y0) || (ya >= y1 && yb >= y1 && yd >= y1)) continue;
+    const aX = p[a] - def.x, aZ = p[a + 2] - def.z, bX = p[b] - def.x, bZ = p[b + 2] - def.z, dX = p[d] - def.x, dZ = p[d + 2] - def.z;
+    const lo = Math.min(-aX * s + aZ * c, -bX * s + bZ * c, -dX * s + dZ * c); if (lo >= z) continue;
+    const xa = aX * c + aZ * s, xb = bX * c + bZ * s, xd = dX * c + dZ * s;
+    if (Math.max(xa, xb, xd) > x0 && Math.min(xa, xb, xd) < x1) z = lo;
   }
   return z;
 }

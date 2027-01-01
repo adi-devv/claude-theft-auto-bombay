@@ -46,7 +46,7 @@ export function createTrains(G, traffic, peds, mat) {
   function setsFor(id) {
     if (sets[id]) return;
     sets[id] = { near: new Instances(G.scene, nearCoach(LIVERY[id]), close.material, 12, { shadow: true }), mid: new Instances(G.scene, nearCoach(LIVERY[id], true), close.material, 12, { shadow: true }), far: new Instances(G.scene, farCoach(LIVERY[id]), mat, 60), cab: new Instances(G.scene, cab(LIVERY[id]), mat, 12) };
-    sets[id].near.mesh.receiveShadow = sets[id].mid.mesh.receiveShadow = true; sets[id].near.mesh.userData.shadowGeo = sets[id].mid.mesh.geometry; sets[id].near.mesh.name = 'coach'; sets[id].mid.mesh.name = 'coach-mid';
+    sets[id].near.mesh.receiveShadow = sets[id].mid.mesh.receiveShadow = true; sets[id].near.mesh.userData.shadowGeo = sets[id].mid.mesh.geometry; sets[id].near.mesh.onBeforeShadow = sets[id].mid.mesh.onBeforeShadow = (r, o, c, sc, g, m) => { m.map = null; }; /* solid, so its picture has no place in the shadow shader */ sets[id].near.mesh.name = 'coach'; sets[id].mid.mesh.name = 'coach-mid';
   }
   const pantos = new Instances(G.scene, pantograph(), mat, 24);
   let aboard = null, hitT = -9, offT = -9, was = 0, coachesDrawn = 0;

@@ -26,7 +26,7 @@ export default function create(G) {
   const W = G.world, { map, roadnet, colliders } = W;
   const group = new THREE.Group(); group.name = 'city'; group.matrixAutoUpdate = false;
   const walks = [], thin = [], chunks = new Map(), stats = { buildings: 0, landmarks: 0, nearTris: 0, farTris: 0, ms: {} };
-  let flood, props, city, rooms = null, tick = 0, warm = null;
+  let flood, props, city, rooms = null, tick = 0, warm = null, seenX = 1e9, seenZ = 1e9, seenK = 0;
   const free = function () { this.array = null; }; // the GPU has it; give the heap back
 
   const chunk = (x, z) => { const i = Math.floor(x / CH), j = Math.floor(z / CH), k = `${i},${j}`; let c = chunks.get(k); if (!c) chunks.set(k, (c = { near: new Geo(), far: new Geo(), todo: [], i, j })); return c; };
@@ -45,15 +45,22 @@ export default function create(G) {
   const level = (m, l) => { const L = m.geometry.userData.lod; if (L && m.userData.l !== l) { m.userData.l = l; m.geometry.setDrawRange(0, L[l]); } };
   const shed = (m) => { const L = m.geometry.userData.lod; if (!L) return; thin.push(m); m.onBeforeShadow = (r, o, c, sc) => { if (sc.right > 50) m.geometry.setDrawRange(0, L[sc.right > 200 ? 0 : 1]); }; m.onAfterShadow = () => m.geometry.setDrawRange(0, L[m.userData.l ?? 2]); };
   // Full detail of one chunk, built when it is first wanted (or when nothing else is waiting).
-  // A chunk takes 5 to 50 ms, so in play it is written a few buildings a frame within `budget` ms,
-  // and the last step, sorting and measuring, has a frame to itself.
+  // A chunk takes 5 to 50 ms, so in play it is written a few buildings at a time within `budget` ms,
+  // and so is the last part, sorting and measuring (Geo.stages).
   function detail(c, budget = Infinity) {
-    const t = performance.now(), g = c.near; c.at ??= 0;
-    while (c.at < c.todo.length) { c.todo[c.at++](g); if (performance.now() - t > budget) break; }
-    if (c.at < c.todo.length || (budget < Infinity && performance.now() - t > 1)) { const ms = performance.now() - t; stats.sliceMs = Math.max(stats.sliceMs || 0, +ms.toFixed(1)); stats.detailSum = +((stats.detailSum || 0) + ms).toFixed(1); return; }
-    c.todo = null; stats.nearTris += g.tris; c.near = null; c.detail = false;
-    const b = build(g); if (b) { c.near = mesh(b, { name: 'near' }); c.near.visible = false; c.near.userData.tris = g.tris; shed(c.near); } const ms = performance.now() - t; stats.detailMs = Math.max(stats.detailMs || 0, +ms.toFixed(1)); stats.detailSum = +((stats.detailSum || 0) + ms).toFixed(1);
+    const t = performance.now(), g = c.near, over = () => performance.now() - t > budget; c.at ??= 0; let done = false;
+    while (c.at < c.todo.length && !over()) c.todo[c.at++](g);
+    if (c.at >= c.todo.length) { c.last ??= g.stages(); while (!done && !over()) { const r = c.last.next(); if (r.done) { done = true; c.geo = r.value; } } }
+    const ms = performance.now() - t; stats.sliceMs = Math.max(stats.sliceMs || 0, +ms.toFixed(1)); stats.detailSum = +((stats.detailSum || 0) + ms).toFixed(1);
+    if (!done) return;
+    c.todo = c.last = null; stats.nearTris += g.tris; c.near = null; c.detail = false; const b = c.geo; c.geo = null;
+    if (b) { for (const k in b.attributes) b.attributes[k].onUpload(free); b.index.onUpload(free); b.userData.lod = g.lod; c.near = mesh(b, { name: 'near' }); c.near.visible = false; c.near.userData.tris = g.tris; shed(c.near); }
   }
+  // Blocks that are not wanted yet are built in the time the browser has left over between frames.
+  // What it does not get round to is done in the frame once it is close (frame() below).
+  let wanted = null, asked = false; const idle = typeof requestIdleCallback === 'function' && !G.params?.manual && !G.params?.freeze;
+  function spare(dl) { asked = false; const c = wanted, left = dl.timeRemaining() - 1.5; if (c?.detail && !c.ready && left > 0.5 && !dl.didTimeout) { detail(c, Math.min(4, left)); ask(); } }
+  function ask() { if (!asked) { asked = true; requestIdleCallback(spare); } }
   const pause = () => new Promise((r) => setTimeout(r, 0));
 
   function pitches() { // cricket strips laid out on the maidans
@@ -163,8 +170,11 @@ export default function create(G) {
       const hr = G.time.clock ?? 12; shopOpen.value = hr < 0.5 ? 0.6 : hr < 6.5 ? 0.1 : hr < 9 ? 0.6 : hr < 23 ? 1 : 0.8;
       const p = G.camera.position, pp = G.params?.cam ? p : G.player?.pos ?? p; props.frame();
       const zoom = Math.tan((G.camera.fov || 55) * 0.00873) * 1.92; // 1 at the normal lens
+      const jump = Math.abs(p.x - seenX) + Math.abs(p.z - seenZ) > 12 || zoom !== seenK; // the level of a whole block can wait two frames, unless the camera leapt
+      if (jump || tick % 3 === 0) { seenX = p.x; seenZ = p.z; seenK = zoom;
       for (const m of walks) { const b = m.geometry.boundingBox, d = Math.hypot(Math.max(0, b.min.x - p.x, p.x - b.max.x), Math.max(0, b.min.z - p.z, p.z - b.max.z), Math.max(0, p.y)) * zoom; m.visible = m.name === 'footpath' ? d < 170 : d >= 170; }
       for (const m of thin) { if (!m.visible || m === warm?.near) continue; const b = m.geometry.boundingBox, d = Math.hypot(Math.max(0, b.min.x - p.x, p.x - b.max.x), Math.max(0, b.min.y - p.y, p.y - b.max.y), Math.max(0, b.min.z - p.z, p.z - b.max.z)) * zoom, l = m.userData.l ?? 2, k = l < 2 ? 0.93 : 1; level(m, d > 300 * (l < 1 ? 0.93 : 1) ? 0 : d > 130 * k ? 1 : 2); }
+      }
       const h = CH / 2; let next = null, nd = 1e9;
       if (warm) { warm.near.visible = !!warm.on; warm.near.frustumCulled = true; warm.near.userData.l = -1; level(warm.near, 2); warm.ready = true; warm = null; }
       for (const c of chunks.values()) {
@@ -173,7 +183,7 @@ export default function create(G) {
         if ((c.detail || c.near) && !c.ready) { if (d < nd) { nd = d; next = c; } if (!(on && d < 60)) continue; if (c.detail) detail(c); c.ready = true; }
         if (on === c.on) continue; c.on = on; if (c.near) c.near.visible = on; if (c.far) c.far.visible = !on || !c.near;
       }
-      if (next && next.detail && !next.ready) detail(next, nd < 110 ? 5 : nd < NEAR + 60 ? 2.5 : 1); // its mesh goes up on a later frame
+      wanted = next; if (next && next.detail && !next.ready) { if (!idle) detail(next, nd < 110 ? 5 : nd < NEAR + 60 ? 2.5 : 1); else { if (nd < 110) detail(next, 4); else if (nd < NEAR + 20) detail(next, 1); ask(); } } // its mesh goes up on a later frame
       else if (next && !next.detail && !next.ready) { warm = next; next.near.geometry.setDrawRange(0, 0); next.near.frustumCulled = false; next.near.visible = true; }
       if (tick++ % 20 === 0) { let sea = !map.isLand(p.x, p.z); for (let i = 0; i < 8 && !sea; i++) sea = !map.isLand(p.x + Math.sin(i * 0.785) * 60, p.z + Math.cos(i * 0.785) * 60); W.nearSea = sea; }
     },

@@ -50,7 +50,9 @@ export function createStreet(G) {
 
   // A fallen post is drawn from the same geometry in a material without its lit globes; its own instance is hidden.
   const dead = new Map(), DEAD = 12, deadM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.05 });
-  const fallen = (e) => { const d = new THREE.InstancedMesh(e.mesh.geometry, deadM, DEAD); d.frustumCulled = false; d.name = 'fallen-' + e.mesh.name; d.next = 0; d.count = 0; d.visible = false; d.layers.mask = e.mesh.layers.mask; dead.set(e, d); G.scene.add(d); return d; };
+  // The same buffers with the colour read as three numbers: the glow in the fourth means nothing here and would be a shader of its own.
+  const plain = (g) => { const c = g.attributes.color; if (c?.itemSize !== 4 || !c.array) return g; const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(c.array, 4), 3, 0, c.normalized)); q.setIndex(g.index); return q; };
+  const fallen = (e) => { const d = new THREE.InstancedMesh(plain(e.mesh.geometry), deadM, DEAD); d.frustumCulled = false; d.name = 'fallen-' + e.mesh.name; d.next = 0; d.count = 0; d.visible = false; d.layers.mask = e.mesh.layers.mask; dead.set(e, d); G.scene.add(d); return d; };
   // One is made at start, hidden, so that its shader is built behind the loading screen.
   const warm = () => { meshes(); for (const e of byName.values()) if (/lamp/.test(e.mesh.name) && !dead.has(e)) { fallen(e); break; } };
   function lay(e, p, j) {

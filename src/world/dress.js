@@ -96,6 +96,9 @@ export const DRESS = {
 export function dressOpenGround(G, F, out, api) {
   const { pools, clash, take, loose, lampAt, vendor, plant, cellOf, skip, SIGN, park } = api, { map, roadnet, colliders, spawnPoints } = G.world, stats = { placed: 0 };
   const quiet = [...Object.values(map.PLACES), ...map.SERVICES.hospitals, ...map.SERVICES.policeStations, { x: 184, z: 520 }, ...spawnPoints.parking, ...spawnPoints.moorings];
+  const near = new Map(), nk = (a, b) => (a + 2000) * 8192 + b + 2000; // the quiet spots in a 4.5 m hash
+  for (const q of quiet) { const k = nk(Math.floor(q.x / 4.5), Math.floor(q.z / 4.5)), c = near.get(k); if (c) c.push(q); else near.set(k, [q]); }
+  const hush = (x, z) => { const a = Math.floor(x / 4.5), b = Math.floor(z / 4.5); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const c = near.get(nk(i, j)); if (c) for (const q of c) if (Math.abs(q.x - x) < 4.5 && Math.abs(q.z - z) < 4.5) return true; } return false; };
   const heading = (x, z) => { const k = F.seg[F.cellAt(x, z)]; if (!(k >= 0)) return 0; const r = roadnet.roads[k >> 10], p = r.pts[k & 1023], q = r.pts[(k & 1023) + 1]; return Math.atan2(q.x - p.x, -(q.z - p.z)); };
   const box = (x, z, hx, hz, h, y1, tag, o) => colliders.addBox(x, z, hx, hz, h, { y1, tag, low: y1 < 1.5, ...o });
   const tint = (R, a) => ({ tint: [1.05 - R.next() * a, 1.05 - R.next() * a, 1.05 - R.next() * a] });
@@ -131,7 +134,8 @@ export function dressOpenGround(G, F, out, api) {
   const mask = new Uint8Array(NX * NZ);
   for (const m of out.masses) {
     const c = Math.cos(m.heading), s = Math.sin(m.heading), a = m.hx + 2.8, b = m.hz + 2.8, r = Math.hypot(a, b);
-    for (let j = Math.max(0, Math.floor((m.z - r - RECT.z0) / CELL)); j <= Math.min(NZ - 1, (m.z + r - RECT.z0) / CELL); j++) for (let i = Math.max(0, Math.floor((m.x - r - RECT.x0) / CELL)); i <= Math.min(NX - 1, (m.x + r - RECT.x0) / CELL); i++) { const dx = RECT.x0 + i * CELL - m.x, dz = RECT.z0 + j * CELL - m.z; if (Math.abs(dx * c + dz * s) < a && Math.abs(-dx * s + dz * c) < b) mask[j * NX + i] = 1; }
+    const j0 = Math.max(0, Math.floor((m.z - r - RECT.z0) / CELL)), j1 = Math.min(NZ - 1, (m.z + r - RECT.z0) / CELL), i0 = Math.max(0, Math.floor((m.x - r - RECT.x0) / CELL)), i1 = Math.min(NX - 1, (m.x + r - RECT.x0) / CELL);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = RECT.x0 + i * CELL - m.x, dz = RECT.z0 + j * CELL - m.z; if (Math.abs(dx * c + dz * s) < a && Math.abs(-dx * s + dz * c) < b) mask[j * NX + i] = 1; }
   }
   // Two sweeps on offset grids: the second catches gaps the first one's steps straddled.
   for (const off of [0, S / 2]) for (let gz = B.minZ + off; gz < B.maxZ; gz += S) for (let gx = B.minX + off; gx < B.maxX + 40; gx += S) {
@@ -140,7 +144,7 @@ export function dressOpenGround(G, F, out, api) {
     if (zn && (zn.use === 'fountain' || zn.use === 'stadium')) continue; const crowd = zn?.use === 'crowd', room = dock ? FILL.dock : crowd ? FILL.crowd : FILL.other;
     if (dock && gx > 530) continue; // crane tracks stay clear
     const rl = F.railAt(gx, gz); if (rl && rl.d < rl.half + 2.4) continue; if (!F.isLand(gx + 4, gz) || !F.isLand(gx - 4, gz) || !F.isLand(gx, gz + 4)) continue;
-    if (clash(gx, gz, 2.9) || out.jets.inside(gx, gz, 4) || colliders.blocked(gx, gz, room) || quiet.some((q) => Math.abs(q.x - gx) < 4.5 && Math.abs(q.z - gz) < 4.5) || (out.statue && Math.hypot(gx - out.statue[0], gz - out.statue[1]) < 9)) continue;
+    if (clash(gx, gz, 2.9) || out.jets.inside(gx, gz, 4) || colliders.blocked(gx, gz, room) || hush(gx, gz) || (out.statue && Math.hypot(gx - out.statue[0], gz - out.statue[1]) < 9)) continue;
     const R = G.rng.at('dress', gx, gz), axis = F.inKeep(gx, gz, 0.6), keep = axis || F.inKeep(gx, gz), mix = MIX[dock ? 'dock' : crowd ? 'crowd' : axis ? 'axis' : keep ? 'plaza' : 'yard'], x = gx + R.range(-0.4, 0.4), z = gz + R.range(-0.4, 0.4);
     let k = R.pick(mix); if (k === 'lorry' && colliders.blocked(x, z, 4.6)) k = dock ? 'cargo' : 'park'; if (k === 'kiosk' && od > 14) k = 'park';
     PUT[k](x, z, (dock ? 0 : heading(gx, gz)) + (dock ? Math.PI * R.int(0, 1) : Math.round(R.range(0, 3)) * (Math.PI / 2)) + R.range(-0.06, 0.06), 0.13, R); stats.placed++;

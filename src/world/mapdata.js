@@ -390,7 +390,7 @@ export function hillY(x, z) {
     let t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz); t = t < 0 ? 0 : t > 1 ? 1 : t;
     const ex = x - a[0] - dx * t, ez = z - a[1] - dz * t; d2 = Math.min(d2, ex * ex + ez * ez);
   }
-  if (d2 < 256) { if (x < -834 && !pointInPoly(x, z, LAND)) return 0; const q = Math.sqrt(d2) / 16; y *= q * q * (3 - 2 * q); }
+  if (d2 < 256) { if (x < -834 && !isLand(x, z)) return 0; const q = Math.sqrt(d2) / 16; y *= q * q * (3 - 2 * q); }
   return y;
 }
 
@@ -413,6 +413,20 @@ export function zoneAt(x, z) {
   return null;
 }
 
+// The coast has hundreds of edges and this is asked all day: the edges are sorted once into 16 m
+// strips by z, so only those that can cross the line through the point are looked at.
+const STRIP = 16; let strips = null, z0 = 0;
 export function isLand(x, z) {
-  return pointInPoly(x, z, LAND);
+  if (!strips) {
+    let lo = 1e9, hi = -1e9; for (const p of LAND) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+    z0 = lo; strips = Array.from({ length: Math.floor((hi - lo) / STRIP) + 1 }, () => []);
+    for (let i = 0, j = LAND.length - 1; i < LAND.length; j = i++) {
+      const [xi, zi] = LAND[i], [xj, zj] = LAND[j]; if (zi === zj) continue;
+      for (let k = Math.floor((Math.min(zi, zj) - lo) / STRIP), e = Math.floor((Math.max(zi, zj) - lo) / STRIP); k <= e; k++) strips[k].push(xi, zi, xj, zj);
+    }
+  }
+  const s = strips[Math.floor((z - z0) / STRIP)]; if (!s) return false;
+  let inside = false;
+  for (let i = 0; i < s.length; i += 4) { const zi = s[i + 1], zj = s[i + 3]; if ((zi > z) !== (zj > z) && x < ((s[i + 2] - s[i]) * (z - zi)) / (zj - zi) + s[i]) inside = !inside; }
+  return inside;
 }

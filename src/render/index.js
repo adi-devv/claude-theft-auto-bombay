@@ -16,6 +16,8 @@ const CASCADES = [
   { r: 420, ahead: 330, size: 2048, back: 560, every: 0, soft: 1.3, bias: -0.00016, nbias: 0.55 },
 ];
 
+const people = import('../player/characters.js'); people.catch(() => {}); // asked for at once, used at the end of init()
+
 export default function create(G) {
   let renderer, sky, post, glows, particles, decals, rain, contacts, frameNo = 0;
   const suns = [], swapped = [], small = [], one = [];
@@ -133,7 +135,8 @@ export default function create(G) {
 
   // While the other systems load, hand every new material to the driver as soon as it is in the
   // scene: the browser compiles programs on its own threads and the first frame finds them ready.
-  let seen = 0;
+  let seen = 0, sample = null; // sample: stands in for the people, who come last and whose shader takes longest
+  const every = (f) => { G.scene.traverse(f); if (sample) f(sample); };
   // Asking the driver anything makes this thread wait until it has done all it was given. A fence
   // can be looked at without waiting, so nothing is asked before the last batch is through.
   let fence = null;
@@ -141,7 +144,7 @@ export default function create(G) {
   const idle = () => { if (!fence) return true; const gl = renderer.getContext(); if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(fence); fence = null; return true; };
   function precompile() {
     const mats = new Set();
-    G.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
+    every((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
     const t0 = performance.now();
     if (mats.size !== seen) { seen = mats.size; dress(); compileAll(); mark(); }
     // Whatever has been compiled by now; not while the city is being uploaded, which would have to queue behind it.
@@ -151,7 +154,7 @@ export default function create(G) {
   // Tell the light patch which pixels of a person are skin (detail.js names its slot cSlot). Done
   // before the first compile, or the longest shader in the game is built twice.
   function dress() {
-    G.scene.traverse((o) => {
+    every((o) => {
       const m = o.material;
       if (m) for (const n of [].concat(m)) sky.adopt(n);
       if (m?.name !== 'character' || m.userData.sbSkin || m.defines?.SB_SKIN) return;
@@ -202,11 +205,19 @@ export default function create(G) {
       for (let i = 0; i < hide.length; i += 2) hide[i].layers.mask = hide[i + 1];
     }
   }
+  const asked = new Set(); // what the driver has been given, by everything a program depends on
   function compileAll() {
+    const fresh = [];
+    every((o) => {
+      if (!o.material) return; let add = false;
+      for (const m of [].concat(o.material)) { const k = `${m.uuid}|${m.version}|${o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0}|${o.isSkinnedMesh ? 1 : 0}|${o.receiveShadow ? 1 : 0}|${o.geometry ? Object.keys(o.geometry.attributes).join() : ''}`; if (!asked.has(k)) { asked.add(k); add = true; } }
+      if (add) fresh.push(o);
+    });
+    if (!fresh.length) return;
     G.scene.environment = sky.envMap;
     const rt = renderer.getRenderTarget();
     renderer.setRenderTarget(post.target);
-    renderer.compile(G.scene, G.camera);
+    renderer.compile({ traverseVisible() {}, traverse(f) { for (const o of fresh) f(o); } }, G.camera, G.scene);
     renderer.setRenderTarget(rt);
   }
 
@@ -215,7 +226,7 @@ export default function create(G) {
   function warmUp() {
     warmed = true; const t0 = performance.now(); glows.necklace(G.world); far = batchFar(G.scene);
     for (const l of G.world.landmarks ?? []) if (FLOODLIT[l.id] && l.w) spillLight(l.x, l.z, { hx: l.w / 2, hz: l.d / 2, heading: ((l.heading ?? 0) * Math.PI) / 180, reach: 26, color: 0xffb978, power: FLOODLIT[l.id] });
-    dress(); compileAll();
+    sample = null; dress(); compileAll();
     loadMs += performance.now() - t0;
   }
 
@@ -340,6 +351,7 @@ export default function create(G) {
       probe();
       sky.refreshEnv(true);
       loadMs += performance.now() - t0;
+      try { sample = (await people).shaderSample(); precompile(); } catch (e) { console.warn('render: early compile', e); }
       const early = setInterval(() => { if (warmed) clearInterval(early); else try { precompile(); } catch (e) { clearInterval(early); console.warn('render: early compile', e); } }, 120);
       G.events.on('explosion', (e) => { G.render.flash(e.x, (e.y ?? 0) + 2, e.z, 0xff8a3a, 2600, 1.1); });
     },

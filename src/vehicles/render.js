@@ -5,20 +5,18 @@
 //   3 far    about 250 triangles (far.js), beyond LOD_MID or past the MID_MAX nearest.
 // A vehicle outside the picture only casts its shadow. Damage, lamps, the open door, occupants and char are per-instance attributes read by the shader.
 import * as THREE from 'three';
-import { SHAPES, FLOOR, buildCar } from './cars.js';
-import { FAST_LAMPS } from './fast.js';
-import { buildBoat, buildYacht } from './boats.js';
-import { buildAuto, buildBus, buildScooter, buildBike, buildWheel, BUS } from './others.js';
+import { SHAPES, FLOOR } from './cars.js';
+import { buildWheel } from './others.js';
+import { LAMPS } from './models.js';
+import { modelOf } from './model-store.js';
 import { SPECS } from './specs.js';
 import { FOLK, occupantOf } from '../player/occupant.js';
 import { SKIN, lin } from '../player/looks.js';
 import { SEA_Y } from './physics.js';
 import { HALF, M, mat } from './geo.js';
-import { farCar, farAuto, farBus, farTwo } from './far.js';
 import { buildSignAtlas, SIGNS } from './signs.js';
 
 const CAP = 72, LOD_FULL = 9, LOD_CLOSE = 32, LOD_MID = 58, FULL_MAX = 2, CLOSE_MAX = 24, MID_MAX = 18;
-const FARGLASS = mat(0x0a0e12, 0.07, 0, 0, 16); // part 16: left out of the shadow
 // How deep a dent looks for a stored one: a single hard crash (0.2) already shows, a brush with a dustbin hardly does.
 const shown = (d) => { if (!(d > 0)) return 0; const t = Math.min(1, d / 0.14); return Math.min(1, Math.sqrt(d)) * t * t * (3 - 2 * t); };
 const pack = (d, at) => Math.round(shown(d) * 200) + 0.5 + 0.45 * Math.max(-1, Math.min(1, at || 0));
@@ -274,10 +272,7 @@ export function createVehicleRenderer(G) {
   };
 
   function buildType(id) {
-    const model = (lod) => (SHAPES[id] ? buildCar(SHAPES[id], lod) : { auto: buildAuto, bus: buildBus, scooter: buildScooter, bike: buildBike, boat: buildBoat, yacht: buildYacht }[id](lod));
-    const made = model(0);
-    const spec = SPECS[id], half = new THREE.Vector3(spec.hx, spec.height, spec.hz);
-    const bodyG = made.body.build(), glassG = made.glass.p.length ? made.glass.build(50) : null;
+    const spec = SPECS[id], half = new THREE.Vector3(spec.hx, spec.height, spec.hz), D = modelOf(id), bodyG = D.body, glassG = D.glass;
     const inst = () => ({ paint: dyn(CAP, 3), dent: dyn(CAP, 4), state: dyn(CAP, 4), lamp: dyn(CAP, 4), m: null });
     const T = { id, spec, nn: 0, nc: 0, nm: 0, iM: 0, iN: 0, iC: 0, iS: 0, iF: 0, near: inst(), close: inst(), mid: inst(), far: inst(), tris: bodyG.index.count / 3 };
     const wire = (g, I = T.near) => { g.setAttribute('iPaint', I.paint); g.setAttribute('iDent', I.dent); g.setAttribute('iState', I.state); g.setAttribute('iLamp', I.lamp); };
@@ -291,26 +286,19 @@ export function createVehicleRenderer(G) {
     dm.onBeforeCompile = (sh) => { sh.uniforms.uHalf = { value: half }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', DEPTH_POS); };
     dm.customProgramCacheKey = () => 'veh-depth';
     G.scene.add(T.body);
-    const hb = model(HALF).body.build(); wire(hb, T.close); T.halfTris = hb.index.count / 3;
+    const hb = D.half; wire(hb, T.close); T.halfTris = hb.index.count / 3;
     const hm = T.half = new THREE.InstancedMesh(hb, bodyM, CAP); T.close.m = hm.instanceMatrix; hm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     hm.receiveShadow = true; hm.frustumCulled = false; hm.count = 0; hm.visible = false; hm.name = `veh-${id}-close`;
     G.scene.add(hm);
     // The middle mesh. Its instances are the mid ones first, then those nearer or outside the picture, so the
     // camera draws only the first group and the shadow pass draws both.
-    const lo = model(1), L = lo.body, wx = spec.wheelW / 2; L.absorb(lo.glass, FARGLASS); L.warp = L.door = L.hide = null; L.lod = 0;
-    const hub = spec.wheelVar === 2 ? mat(0xb9b2a4, 0.5, 0.4) : mat(0x9a9da2, 0.35, 0.7);
-    for (const [x, z] of spec.wheelPos) {
-      const R = (r, dx) => Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return [x + dx, spec.wheelR + Math.cos(a) * r * spec.wheelR, z + Math.sin(a) * r * spec.wheelR]; });
-      L.use(M.rubber).grid([R(0.66, -wx), R(1, -wx), R(1, wx), R(0.66, wx)], { wrap: true }); L.use(hub).grid([R(0.66, wx), R(0.01, wx)], { wrap: true }).grid([R(0.66, -wx), R(0.01, -wx)], { wrap: true });
-    }
-    const loG = L.build(); wire(loG, T.mid); T.midTris = loG.index.count / 3;
+    const loG = D.mid; wire(loG, T.mid); T.midTris = loG.index.count / 3;
     const low = T.low = new THREE.InstancedMesh(loG, bodyM, CAP); T.mid.m = low.instanceMatrix; low.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     low.customDepthMaterial = dm; low.castShadow = true; low.receiveShadow = true; low.frustumCulled = false; low.count = 0; low.visible = false; low.name = `veh-${id}-mid`;
     low.onBeforeShadow = () => { low.count = T.iS; }; low.onAfterShadow = () => { low.count = T.nm; };
     G.scene.add(low);
     // The far mesh: out of reach of the first shadow cascade, the only one vehicles cast into.
-    const fb = SHAPES[id] ? farCar(id, SHAPES[id], spec, LAMPS[id], FARGLASS) : id === 'auto' ? farAuto(spec, FARGLASS) : id === 'bus' ? farBus(spec, FARGLASS) : id === 'scooter' || id === 'bike' ? farTwo(id, spec) : null;
-    const farG = fb ? fb.build(40) : loG.clone(); wire(farG, T.far); T.farTris = farG.index.count / 3;
+    const farG = D.far || loG.clone(); wire(farG, T.far); T.farTris = farG.index.count / 3;
     const fm = T.farM = new THREE.InstancedMesh(farG, bodyM, CAP); T.far.m = fm.instanceMatrix; fm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     fm.receiveShadow = true; fm.frustumCulled = false; fm.count = 0; fm.visible = false; fm.name = `veh-${id}-far`;
     G.scene.add(fm);
@@ -651,14 +639,4 @@ export function createVehicleRenderer(G) {
   return { frame, mark, stats, buildType, types, plateIndex: atlas.count, poseMesh };
 }
 
-// Lamp anchor points used for flares, light pools and the player's spotlights.
-const carL = (x, y, L, tx, ty) => ({ x, y, z: -L / 2 - 0.02, tx, ty, tz: L / 2 + 0.04 });
-export const LAMPS = {
-  ...FAST_LAMPS,
-  taxi: carL(0.505, 0.66, 3.98, 0.6, 0.65), hatch: carL(0.54, 0.68, 3.6, 0.58, 0.88), sedan: carL(0.58, 0.64, 4.3, 0.56, 0.84), suv: carL(0.66, 0.86, 4.46, 0.78, 1.0), police: carL(0.66, 0.84, 4.44, 0.8, 0.97),
-  sports: carL(0.58, 0.54, 4.1, 0.45, 0.76), van: carL(0.62, 0.8, 4.46, 0.76, 0.85), auto: { x: 0, y: 0.72, z: -1.28, tx: 0.47, ty: 0.62, tz: 1.34 }, bus: { x: 0.84, y: 0.82, z: -BUS.L / 2 - 0.08, tx: 0.98, ty: 0.9, tz: BUS.L / 2 + 0.04 },
-  sedan2: carL(0.58, 0.67, 4.8, 0.62, 0.81), sedan3: carL(0.52, 0.67, 4.08, 0.64, 0.74), sports2: carL(0.66, 0.575, 4.5, 0.5, 0.74), sports3: carL(0.505, 0.57, 3.76, 0.46, 0.63),
-  boat: { x: 0, y: 1.03, z: -2.64, tx: 0.62, ty: 0.5, tz: 3.06 }, yacht: { x: 0, y: 3.78, z: -2.66, tx: 1.7, ty: 1.28, tz: 8.17 },
-  scooter: { x: 0, y: 0.94, z: -0.63, tx: 0, ty: 0.67, tz: 0.96 }, bike: { x: 0, y: 0.88, z: -0.7, tx: 0, ty: 0.83, tz: 0.93 },
-};
-
+export { LAMPS };

@@ -5,7 +5,7 @@
 //   color  vec3   base colour (linear)
 //   aMat   vec4   paint mask (0..1), roughness, metalness, part id (PART)
 //   aDoor  vec3   hinge x, hinge z, 1 if the vertex belongs to the hinged driver door
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/build/three.core.js'; // by path, for the worker has no import map; the page's 'three' is made of this same file
 
 export const PART = {
   NONE: 0, HEAD: 1, TAIL: 2, IND_L: 3, IND_R: 4, REVERSE: 5, SIREN_A: 6, SIREN_B: 7, INTERIOR: 8,

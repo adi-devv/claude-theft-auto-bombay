@@ -108,11 +108,11 @@ export function buildFootpaths(G, group, F, st = 1) {
   for (let j = 0; j < NZ - st; j += st) {
     for (let i = 0; i < NX - st; i += st) {
       const n = j * NX + i, O = F.outer, Q = F.road; if ((O[n] >= 0 && O[n + st] >= 0 && O[n + st + D] >= 0 && O[n + D] >= 0) || (Q[n] <= 0 && Q[n + st] <= 0 && Q[n + st + D] <= 0 && Q[n + D] <= 0)) continue;
+      if (Q[n] > 1 && Q[n + st] > 1 && Q[n + st + D] > 1 && Q[n + D] > 1 && O[n] < 0 && O[n + st] < 0 && O[n + st + D] < 0 && O[n + D] < 0) { full[n] = 1; continue; }
       const r = [Q[n], Q[n + st], Q[n + st + D], Q[n + D]], o = [O[n], O[n + st], O[n + st + D], O[n + D]];
       const rmin = Math.min(...r), rmax = Math.max(...r), omin = Math.min(...o), omax = Math.max(...o);
       if (rmax <= 0 || omin >= 0) continue;
       const x0 = RECT.x0 + i * CELL, z0 = RECT.z0 + j * CELL, x1 = x0 + W, z1 = z0 + W;
-      if (rmin > 1.0 && omax < 0) { full[n] = 1; continue; }
       let poly = [[x0, z0, r[0], o[0]], [x1, z0, r[1], o[1]], [x1, z1, r[2], o[2]], [x0, z1, r[3], o[3]]];
       const cut = [];
       if (rmin < 0) poly = clip(poly, (p) => p[2], cut);

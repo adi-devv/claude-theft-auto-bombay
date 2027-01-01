@@ -154,8 +154,9 @@ export function createField(G) {
 
   // Open ground kept free of ordinary buildings: forecourts and long views of landmarks.
   const keep = [];
-  const keepOpen = (x, z, tx, tz, r, spread, len) => { const l = Math.hypot(tx - x, tz - z) || 1; keep.push({ x, z, fx: (tx - x) / l, fz: (tz - z) / l, r, spread, len: len ?? l }); };
-  const inKeep = (x, z, tight = 1) => { for (let i = 0; i < keep.length; i++) { const k = keep[i], dx = x - k.x, dz = z - k.z, f = dx * k.fx + dz * k.fz; if (f > -k.r && f < k.len && Math.abs(dx * -k.fz + dz * k.fx) < (k.r + Math.max(0, f) * k.spread) * tight) return true; } return false; };
+  const keepOpen = (x, z, tx, tz, r, spread, len) => { const l = Math.hypot(tx - x, tz - z) || 1; const k = { x, z, fx: (tx - x) / l, fz: (tz - z) / l, r, spread, len: len ?? l }, w = r + k.len * spread; keep.push(k);
+    k.x0 = Math.min(x - r * k.fx, x + k.len * k.fx) - w; k.x1 = Math.max(x - r * k.fx, x + k.len * k.fx) + w; k.z0 = Math.min(z - r * k.fz, z + k.len * k.fz) - w; k.z1 = Math.max(z - r * k.fz, z + k.len * k.fz) + w; }; // nothing outside this box is ever in it (tight <= 1)
+  const inKeep = (x, z, tight = 1) => { for (let i = 0; i < keep.length; i++) { const k = keep[i]; if (x < k.x0 || x > k.x1 || z < k.z0 || z > k.z1) continue; const dx = x - k.x, dz = z - k.z, f = dx * k.fx + dz * k.fz; if (f > -k.r && f < k.len && Math.abs(dx * -k.fz + dz * k.fx) < (k.r + Math.max(0, f) * k.spread) * tight) return true; } return false; };
 
   // Can a building stand here? Samples the footprint edge and interior.
   function freeForBuilding(x, z, hx, hz, heading, clear = 0, noZones = true) {

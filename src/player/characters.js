@@ -45,11 +45,17 @@ const mir = (v) => new THREE.Vector3(-v.x, v.y, v.z), UPPER_ = { [B.armL]: UPPER
 const TURN_R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), PALM_L = new THREE.Vector3(0.013, -0.075, -0.004), hG = new THREE.Vector3(), hT = new THREE.Vector3(), hQ = new THREE.Quaternion(), hR = new THREE.Quaternion(), hM = new THREE.Matrix4(), qd = new THREE.Quaternion();
 
 const POLE_R = [0.9, -1, 0.5], POLE_L = [-0.9, -1, 0.5];
+const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, blending: THREE.CustomBlending }); // blended so a person in the camera's way fades smoothly; opaque at alpha 1
+material.defines = { ...material.defines, SB_SKIN: '( cSlot < 0.5 ? 0.1 : 0.0 )' }; // how far light bleeds red into skin (render/shared.js)
+material.name = 'character'; material.onBeforeCompile = characterDetail; material.customProgramCacheKey = () => 'character';
+material.shadowSide = THREE.BackSide; // only the far side casts: a lit face can never speckle itself with its own shadow
+// A person of one triangle, for the renderer to have this shader built with (the longest in the game:
+// seven seconds on a first visit) while the city goes up, long before there are people.
+export function shaderSample() {
+  const g = new THREE.BufferGeometry(); for (const [k, n, T, norm] of [['position', 3, Float32Array], ['normal', 3, Float32Array], ['skinIndex', 4, Uint8Array], ['skinWeight', 4, Float32Array], ['color', 4, Uint16Array, true]]) g.setAttribute(k, new THREE.BufferAttribute(new T(n * 3), n, !!norm));
+  const m = new THREE.SkinnedMesh(g, material); m.bind(new THREE.Skeleton([new THREE.Bone()])); m.castShadow = m.receiveShadow = true; return m;
+}
 export function createCharacters(G) {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, blending: THREE.CustomBlending }); // blended so a person in the camera's way fades smoothly; opaque at alpha 1
-  material.defines = { ...material.defines, SB_SKIN: '( cSlot < 0.5 ? 0.1 : 0.0 )' }; // how far light bleeds red into skin (render/shared.js)
-  material.name = 'character'; material.onBeforeCompile = characterDetail; material.customProgramCacheKey = () => 'character';
-  material.shadowSide = THREE.BackSide; // only the far side casts: a lit face can never speckle itself with its own shadow
   const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6 });
   const pool = new Map(), fresh = { step: -1, n: 0, x: 0, z: 0, cut: 0 };
   const stats = { live: 0, created: 0 };

@@ -229,32 +229,45 @@ export class Geo {
     for (let i = from; i < n; i += 3) {
       const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx;
       area += Math.sqrt(X * X + Y * Y + Z * Z) * 0.5;
-      for (const q of [a, b, c]) { if (p[q] < x0) x0 = p[q]; if (p[q] > x1) x1 = p[q]; if (p[q + 1] < y0) y0 = p[q + 1]; if (p[q + 1] > y1) y1 = p[q + 1]; if (p[q + 2] < z0) z0 = p[q + 2]; if (p[q + 2] > z1) z1 = p[q + 2]; }
+      for (let k = 0, q = a; k < 3; k++, q = k === 1 ? b : c) { if (p[q] < x0) x0 = p[q]; if (p[q] > x1) x1 = p[q]; if (p[q + 1] < y0) y0 = p[q + 1]; if (p[q + 1] > y1) y1 = p[q + 1]; if (p[q + 2] < z0) z0 = p[q + 2]; if (p[q + 2] > z1) z1 = p[q + 2]; }
     }
     const w = area / (Math.hypot(x1 - x0, y1 - y0, z1 - z0) || 1); if (w >= 1.3) return;
     const r = this.runs[w < 0.55 ? 1 : 0]; if (r.length && r[r.length - 1] === from) r[r.length - 1] = n; else r.push(from, n);
   }
   // Broad shapes first, slight ones last, so a shorter draw range is the same building without
   // what is under a pixel from there: `lod` = [far, middle, everything] in indices.
-  sorted() {
-    const ix = this.ix.subarray(0, this.ni), cls = new Uint8Array(this.ni / 3), out = new Uint32Array(this.ni); let n = 0; this.lod = [];
+  *order(BIT = Infinity) {
+    const src = this.ix, nt = this.ni / 3, cls = new Uint8Array(nt), ix = this.v < 65536 ? new Uint16Array(this.ni) : new Uint32Array(this.ni); let m = 0; this.lod = [];
     this.runs.forEach((r, k) => { for (let i = 0; i < r.length; i += 2) cls.fill(k + 1, r[i] / 3, r[i + 1] / 3); });
-    for (let k = 0; k < 3; k++) { for (let t = 0; t < cls.length; t++) if (cls[t] === k) { out[n] = ix[t * 3]; out[n + 1] = ix[t * 3 + 1]; out[n + 2] = ix[t * 3 + 2]; n += 3; } this.lod.push(n); }
-    return out;
+    for (let k = 0; k < 3; k++) {
+      for (let t = 0; t < nt;) { for (const to = Math.min(nt, t + BIT * 2); t < to; t++) if (cls[t] === k) { const q = t * 3; ix[m] = src[q]; ix[m + 1] = src[q + 1]; ix[m + 2] = src[q + 2]; m += 3; } yield; }
+      this.lod.push(m);
+    }
+    return ix;
   }
-  build() {
-    if (!this.v) return null;
+  sorted() { const it = this.order(); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+  build() { const it = this.stages(); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+  // build() in short pieces, for the blocks that are finished off during play: a dense one takes 25 ms in one go.
+  *stages() {
+    const n = this.v; if (!n) return null;
     // Views, not copies: the arrays go to the GPU once and are dropped.
-    for (let i = 0, e = this.v * 3; i < e; i += 3) if (this.p[i] < -765) this.p[i + 1] += hillY(this.p[i], this.p[i + 2]);
-    const g = new THREE.BufferGeometry(), n = this.v, p = this.p, B = (a, T) => new T(a.buffer, 0, n * 4), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    const p = this.p, BIT = 24000, B = (a, T) => new T(a.buffer, 0, n * 4); let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    for (let i = 0, e = n * 3; i < e;) {
+      for (const to = Math.min(e, i + BIT * 3); i < to; i += 3) {
+        const x = p[i], z = p[i + 2]; if (x < -765) p[i + 1] += hillY(x, z); const y = p[i + 1];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+      }
+      yield;
+    }
+    const order = this.order(BIT); let ix; for (;;) { const r = order.next(); if (r.done) { ix = r.value; break; } yield; }
+    const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p.subarray(0, n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(B(this.nn, Int8Array), 4, true));
     g.setAttribute('uv2f', new THREE.BufferAttribute(this.uv.subarray(0, n * 2), 2));
     g.setAttribute('color', new THREE.BufferAttribute(B(this.co, Uint8Array), 4, true));
     g.setAttribute('aData', new THREE.BufferAttribute(B(this.da, Uint8Array), 4, false));
-    const ix = this.sorted(); g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(ix) : ix, 1));
-    for (let i = 0; i < n * 3; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (x < lo[0]) lo[0] = x; if (x > hi[0]) hi[0] = x; if (y < lo[1]) lo[1] = y; if (y > hi[1]) hi[1] = y; if (z < lo[2]) lo[2] = z; if (z > hi[2]) hi[2] = z; }
-    g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     return g;
   }
 }
