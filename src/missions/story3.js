@@ -485,7 +485,7 @@ export function buildChapterThree({ G, kit, home, pursuit, wrecked, S: Do, by })
         enter: (c) => { T.sfx('alarm', 0.7); c.banter([['Loudspeaker', 'Good morning. There is a thief. Please remain elegant.']]); }, leave: (c) => c.banter([['Loudspeaker', 'Thank you. The roof stair is open.'], [K, 'THANK you.']]),
       })),
       T.indoors('aasmaan_in', T.climb({
-        goal: 'Run (Shift) up the long stair to the helipad', label: 'Roof door', quiet: true, timer: 70, late: 'You ran out of time and they locked the roof door', to: () => T.spot(0, -28.4),
+        goal: 'Run (Shift) up the long stair to the helipad', label: 'Roof door', quiet: true, timer: 70, late: 'You ran out of time and they locked the roof door', to: () => T.spot(0, -28.4), via: () => T.spot(0, -6.6),
         men: (c) => [[-2, 14], [2, 17], [0, 21], [1.5, 24]].slice(0, c.picked('m10.ira') === 'threat' ? 4 : 2).map(([x, z]) => T.spot(x, z)),
         enter: (c) => c.banter([['Guard', 'Stop! Those stairs were just polished!'], [K, 'A hundred and seventy metres of stairs. I drive a TAXI.']]),
       })),

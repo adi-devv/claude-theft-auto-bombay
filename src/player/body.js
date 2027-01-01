@@ -27,16 +27,21 @@ export function outfitGeometry(name, low = false) {
   return g;
 }
 export const readyGeometry = (name, low = false) => cache.get(keyOf(name, low)) || null;
-// Builds every close-up outfit in the background and reports each as it lands.
+// The worker starts with the page, not with the game: while the city is built on the main thread it
+// makes the builds the first people need, which used to be a second of the loading time.
+let onClose = null, failed = false, worker = null;
+try {
+  worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = (e) => { const { name, low, data } = e.data; if (!name) { worker.terminate(); return; } if (!readyGeometry(name, low)) cache.set(keyOf(name, low), toGeometry(data)); if (!low && name !== 'hero') onClose?.(name); };
+  worker.onerror = (e) => { e.preventDefault?.(); worker.terminate(); failed = true; if (onClose) slow(); };
+  worker.postMessage(OUTFITS);
+} catch { failed = true; }
+function slow() { const n = OUTFITS.find((q) => !readyGeometry(q)); if (!n) return; outfitGeometry(n); onClose(n); setTimeout(slow, 900); } // no worker: one at a time
+// Reports every close-up outfit as it lands, and those that already have.
 export function buildInBackground(done) {
-  const todo = OUTFITS.filter((n) => !readyGeometry(n));
-  const slow = () => { const n = todo.find((q) => !readyGeometry(q)); if (!n) return; outfitGeometry(n); done(n); setTimeout(slow, 900); }; // no worker: one at a time
-  try {
-    const w = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' });
-    w.onmessage = (e) => { const { name, low, data } = e.data; if (!name) { w.terminate(); return; } if (!readyGeometry(name, low)) cache.set(keyOf(name, low), toGeometry(data)); if (!low) done(name); };
-    w.onerror = (e) => { e.preventDefault?.(); w.terminate(); slow(); };
-    w.postMessage(todo);
-  } catch { slow(); }
+  onClose = done;
+  for (const n of OUTFITS) if (n !== 'hero' && readyGeometry(n)) done(n); // the hero's is made before anybody asks
+  if (failed) slow();
 }
 
 export const helmetGeometry = () => toGeometry(helmetData());

@@ -224,8 +224,51 @@ export function buildRoadnet(map = MAP) {
     return null;
   }
 
+  // What surface() has to look at from anywhere inside one 8 m square, found the first time it is
+  // asked there: the junctions within reach, and the segments that can be the nearest one. Same
+  // answers as nodeAt() and nearest(x, z, 24), at a fraction of the cost: every wheel asks.
+  const SQ = 8, RHO = SQ * Math.SQRT1_2 + 0.01, squares = new Map();
+  function square(i, j) {
+    const x = (i + 0.5) * SQ, z = (j + 0.5) * SQ, near = [], all = [], segs = []; let m = 24;
+    for (const n of nodes.values()) if (Math.hypot(x - n.x, z - n.z) <= n.radius + 3.5 + RHO) near.push(n);
+    const r = Math.ceil((24 + RHO) / CELL), cx0 = Math.floor(x / CELL), cz0 = Math.floor(z / CELL);
+    for (let cx = cx0 - r; cx <= cx0 + r; cx++) for (let cz = cz0 - r; cz <= cz0 + r; cz++) {
+      const cell = grid.get(key(cx, cz)); if (!cell) continue;
+      for (let k = 0; k < cell.length; k += 2) {
+        const road = cell[k], p = road.pts[cell[k + 1]], q = road.pts[cell[k + 1] + 1], dx = q.x - p.x, dz = q.z - p.z;
+        let t = ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const d = Math.hypot(x - p.x - dx * t, z - p.z - dz * t); all.push(d, road, p, q); if (d < m) m = d;
+      }
+    }
+    const reach = Math.min(24, m + RHO) + RHO;
+    for (let k = 0; k < all.length; k += 4) if (all[k] <= reach && !segs.some((s) => s.p === all[k + 2] && s.q === all[k + 3])) { const road = all[k + 1], p = all[k + 2], q = all[k + 3], dx = q.x - p.x, dz = q.z - p.z, h = headingOf(dx, dz); segs.push({ road, p, q, dx, dz, len2: dx * dx + dz * dz || 1, c: Math.cos(h), s: Math.sin(h) }); }
+    return { near, segs };
+  }
+
   // 'road' | 'footpath' | 'plaza' (roundabout island) | null
   function surface(x, z) {
+    const i = Math.floor(x / SQ), j = Math.floor(z / SQ), k = (i + 4096) * 8192 + j + 4096;
+    let sq = squares.get(k); if (!sq) squares.set(k, (sq = square(i, j)));
+    for (const n of sq.near) {
+      const dx = x - n.x, dz = z - n.z;
+      if (dx * dx + dz * dz <= n.radius * n.radius) return n.kind === 'roundabout' && Math.hypot(dx, dz) < n.island ? 'plaza' : 'road';
+    }
+    let best = null, bestD = 576, side = 0;
+    for (const g of sq.segs) {
+      let t = ((x - g.p.x) * g.dx + (z - g.p.z) * g.dz) / g.len2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const ex = x - g.p.x - g.dx * t, ez = z - g.p.z - g.dz * t, d2 = ex * ex + ez * ez;
+      if (d2 < bestD) { bestD = d2; best = g.road; side = ex * g.c + ez * g.s; }
+    }
+    if (best) {
+      const lat = Math.abs(side);
+      if (lat <= best.half) return 'road';
+      if (lat <= best.half + (side < 0 ? best.footL : best.footR)) return 'footpath';
+    }
+    for (const n of sq.near) { const dx = x - n.x, dz = z - n.z, r = n.radius + 3.5; if (dx * dx + dz * dz <= r * r) return 'footpath'; }
+    return null;
+  }
+  // The long way round, kept for checking the one above.
+  function surfaceSlow(x, z) {
     const n = nodeAt(x, z);
     if (n) {
       if (n.kind === 'roundabout') {
@@ -379,7 +422,7 @@ export function buildRoadnet(map = MAP) {
   }
 
   return {
-    nodes, roads, byId, LANE_W, KERB_H, RING_W,
+    nodes, roads, byId, LANE_W, KERB_H, RING_W, surfaceSlow,
     road: (id) => byId.get(id),
     armHeading, sample, lane, laneOffset, offsetPoint, offsetLine, nearest, nodeAt, surface,
     exits, junctionPath, signal, route, randomLanePoint, totalLength,

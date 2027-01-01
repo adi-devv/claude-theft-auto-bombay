@@ -1,5 +1,5 @@
 // Boats: a small motor launch and a motor yacht. y = 0 is the waterline, −Z the bow.
-import { Builder, M, PART, mat, withPart, curve, lerp } from './geo.js';
+import { Builder, HALF, M, PART, mat, withPart, curve, lerp } from './geo.js';
 import { person } from './cars.js';
 
 const GEL = mat(0xe9ebe8, 0.28), TEAK = mat(0x8a5a30, 0.62), TEAK2 = mat(0x6d4524, 0.62), BOOT = mat(0x7a1614, 0.5), VINYL = mat(0xd9cfb8, 0.6), SMOKED = mat(0x06080a, 0.06, 0.15), ROPE = mat(0xc2ab7c, 0.95), TYRE = mat(0x0f0f10, 0.9), LAMP = mat(0xfff2d0, 0.3, 0, 0, PART.INTERIOR);
@@ -19,7 +19,7 @@ function hull(b, { z0, z1, beam, sheer, keel, flare = 0.8, stripe = 0.16, band, 
 }
 
 export function buildBoat(lod = 0) {
-  const b = new Builder(lod), g = new Builder(lod);
+  const b = new Builder(lod), g = new Builder(lod); if (lod === HALF) lod = 0;
   const beam = curve([[-3.2, 0.03], [-2.9, 0.3], [-2.3, 0.66], [-1.4, 0.93], [0, 1.04], [3.0, 0.96]]), sheer = curve([[-3.2, 0.98], [-1.5, 0.78], [0.5, 0.66], [3.0, 0.66]]), keel = curve([[-3.2, -0.3], [-2.7, 0.12], [-1.5, 0.34], [3, 0.34]]);
   const Z = hull(b, { z0: -3.2, z1: 3.0, beam, sheer, keel, band: TEAK });
   // Foredeck, cockpit coaming, sole and inner sides.
@@ -55,7 +55,7 @@ export function buildBoat(lod = 0) {
 }
 
 export function buildYacht(lod = 0) {
-  const b = new Builder(lod), g = new Builder(lod);
+  const b = new Builder(lod), g = new Builder(lod); if (lod === HALF) lod = 0;
   const beam = curve([[-9.2, 0.04], [-8.6, 0.55], [-7, 1.42], [-4.5, 2.12], [-1, 2.42], [4, 2.4], [8.1, 2.12]]), sheer = curve([[-9.2, 2.45], [-6, 2.12], [-2, 1.82], [3, 1.6], [8.1, 1.5]]), keel = curve([[-9.2, -0.9], [-8, 0.2], [-5, 0.8], [8.1, 0.75]]);
   const Z = hull(b, { z0: -9.2, z1: 8.1, beam, sheer, keel, flare: 0.86, stripe: 0.34, n: 30 });
   // Decks: moulded foredeck, teak side decks and cockpit.

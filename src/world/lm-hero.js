@@ -13,7 +13,7 @@ function hall(g) {
   g.mat('smooth', '#b9b2a2').floor(-W, a, W, b, 0.14); g.mat('plain', '#8d2a20').floor(-0.5, a, 0.5, b, 0.146); g.mat('plain', '#efe8d6').ceil(-W, a, W, b, H);
   for (const s of [-1, 1]) {
     const box = (u0, y0, z0, u1, y1, z1, o) => g.box(Math.min(s * u0, s * u1), y0, z0, Math.max(s * u0, s * u1), y1, z1, 2, o);
-    g.mat('smooth', '#e6dfcc'); box(W, 0, a, W + 0.2, H, b); g.mat('smooth', '#a3231b'); box(W - 0.03, 0, a, W, 1.15, b); g.mat('plain', '#1f4f94'); box(W - 0.04, 2.9, a, W, 3.2, b);
+    g.mat('smooth', '#e6dfcc'); box(W, 0, a, W + 0.2, H, b, s < 0 ? { left: false } : { right: false }); g.mat('smooth', '#a3231b'); box(W - 0.03, 0, a, W, 1.15, b); g.mat('plain', '#1f4f94'); box(W - 0.04, 2.9, a, W, 3.2, b);
     for (let i = 0; i < 4; i++) { const z = 1.4 + i * 2.6; if (s < 0) { g.mat('panel', '#e8ddb8', { lit: 1 }); box(W - 0.06, 1.2, z - 0.7, W, 2.2, z + 0.7); g.mat('metal', '#4f5a60'); for (let j = -3; j <= 3; j++) box(W - 0.09, 1.2, z + j * 0.2 - 0.015, W - 0.06, 2.2, z + j * 0.2 + 0.015); g.mat('smooth', '#5b4636'); box(W - 0.35, 1.05, z - 0.85, W, 1.15, z + 0.85, { bottom: true }); } else { g.mat('panel', ['#c9803a', '#4f8f7a', '#b8485a', '#5a78b0'][i], { lit: 1 }); box(W - 0.05, 1.4, z - 0.8, W, 2.6, z + 0.8); } }
   }
   g.mat('panel', '#fff4dc', { lit: 1 }); for (let z = a + 1.5; z < b; z += 3) g.box(-2.6, H - 0.06, z - 0.12, -1.0, H, z + 0.12, 1, { top: false, bottom: true }).box(1.0, H - 0.06, z - 0.12, 2.6, H, z + 0.12, 1, { top: false, bottom: true });
@@ -190,65 +190,8 @@ export function portTrust(g, k, box, hw, hd) {
   g.mat('smooth', '#e9d8ae').dome(0, z, 4.1, 31.9, { squash: 1.05, seg: 24, ribs: 12, rows: 8 }); g.mat('plain', T).prism(0, z, 0.8, 36, 38, 8, 0.4, 0.5); g.dome(0, z, 0.9, 38, { squash: 1.1, seg: 10, rows: 4, finial: 2.6 }); g.flood(0); box(0, 0, hw, hd, 22);
 }
 
-// ---------- Malabar Hill (world coordinates) ----------
-// Spine from the mainland behind Chowpatty round to Raj Bhavan point: x, z, half-width on the
-// bay side, half-width on the ocean side, crest height.
-const SPINE = [[-1140, -668, 26, 40, 2], [-1158, -640, 70, 90, 20], [-1178, -605, 86, 112, 36], [-1205, -560, 88, 116, 44], [-1235, -505, 80, 105, 42], [-1262, -450, 70, 95, 36], [-1290, -390, 50, 64, 25], [-1312, -330, 26, 34, 12], [-1325, -290, 7, 8, 1]];
-const NORTH = [[-800, -1330, 60, 60, 12], [-930, -1300, 110, 100, 30], [-1070, -1285, 125, 110, 42], [-1210, -1280, 125, 110, 40], [-1330, -1250, 90, 90, 24], [-1420, -1220, 20, 24, 2]];
-export function malabar(g, l, SP = SPINE) {
-  const south = SP === SPINE; if (south) malabar(g, l, NORTH);
-  const R = l.rng, n = SP.length - 1, cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-  const at = (t) => { const f = Math.max(0, Math.min(n - 1e-4, t * n)), i = Math.floor(f), u = f - i, q = (j) => SP[Math.max(0, Math.min(n, j))]; return [0, 1, 2, 3, 4].map((c) => cr(q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c], u)); };
-  // Point on the hill: t along the spine, s across (−1 bay shore … 1 ocean shore).
-  const hill = (t, s) => {
-    const p = at(t), a = at(t - 0.01), b = at(t + 0.01), dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
-    const w = (s < 0 ? p[2] : p[3]) * (1 + 0.10 * Math.sin(t * 47) + 0.06 * Math.sin(t * 91 + 1)), q = Math.min(1, Math.abs(s));
-    const h = p[4] * Math.pow(1 - q * q, 0.72) * (1 + 0.10 * Math.sin(t * 33 + s * 4) + 0.07 * Math.sin(t * 71 - s * 7)) - 3.5 * Math.pow(q, 8);
-    return [p[0] + nx * s * w, h, p[1] + nz * s * w];
-  };
-  g.at(0, 0, 0, 0).flood(0);
-  const A = 90, B = 20, P = []; for (let i = 0; i <= A; i++) { const r = []; for (let j = 0; j <= B; j++) r.push(hill(i / A, (j / B) * 2 - 1)); P.push(r); }
-  const base = g.v;
-  for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) {
-    const a = P[Math.max(0, i - 1)][j], b = P[Math.min(A, i + 1)][j], c = P[i][Math.max(0, j - 1)], d = P[i][Math.min(B, j + 1)], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
-    const m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], L = (Math.hypot(...m) || 1) * (m[1] < 0 ? -1 : 1), q = P[i][j];
-    if (q[1] < 3.2) g.mat('rustic', '#7d6f5b'); else g.mat('plain', (i * 7 + j * 3) % 5 ? '#33472a' : '#3d5030'); g.vert(q[0], q[1], q[2], m[0] / L, m[1] / L, m[2] / L, i * 2.5, j * 2.2);
-  }
-  for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = base + i * (B + 1) + j, b = a + B + 1, p = P[i][j], q = P[i + 1][j], r = P[i][j + 1]; if ((q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]) > 0) { g.idx(a, b, b + 1); g.idx(a, b + 1, a + 1); } else { g.idx(a, b + 1, b); g.idx(a, a + 1, b + 1); } }
-  // Buildings: bungalows and low flats among the trees, taller blocks along the crest.
-  const taken = [], put = (t, s, w, d, h, layer, col, lit, roof) => {
-    const p = hill(t, s); for (const q of taken) if (Math.hypot(q[0] - p[0], q[1] - p[2]) < (q[2] + w) * 0.62) return; taken.push([p[0], p[2], w]);
-    const q = hill(t + 0.01, s); g.push(p[0], p[1] - 5, p[2], Math.atan2(q[2] - p[2], q[0] - p[0]) + R.range(-0.25, 0.25)); g.mat(layer, col, { lit, seed: R.int(0, 255) }); g.ring([[w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]], 0, h + 5, 3.6, 3.4);
-    if (roof) g.mat('tiles', '#d9977c').hip(-w / 2, -d / 2, w / 2, d / 2, h + 5, 4, null, 3, 0.8); else { g.mat('plain', col).box(-w / 2 - 0.4, h + 5, -d / 2 - 0.4, w / 2 + 0.4, h + 6.2, d / 2 + 0.4, 4); if (h > 40) switch (taken.length % 6) {
-      case 0: g.box(-w / 3, h + 6.2, -d / 3, w / 3, h + 13, d / 3, 4).box(-w / 5, h + 13, -d / 5, w / 5, h + 19, d / 5, 4); break; // stepped back twice
-      case 1: g.mat('tiles', '#c98a70').hip(-w / 2, -d / 2, w / 2, d / 2, h + 6.2, 9, null, 3, 0.4); break;
-      case 2: g.cyl(0, 0, d / 2.4, h + 6.2, h + 11, 14, 4); g.cbox(0, h + 11, 0, 0.6, 16, 0.6, 3); break; // drum and mast
-      case 3: g.box(-w / 2, h + 6.2, -d / 2, -w / 6, h + 18, d / 2, 4).box(-w / 6, h + 6.2, -d / 2, w / 6, h + 12, d / 2, 4); break; // sail
-      case 4: g.mat('smooth', '#d8d2c2').dome(0, 0, d / 2.2, h + 6.2, { squash: 0.9, seg: 14, ribs: 7, rows: 5, finial: 4 }); break;
-      default: for (const e of [-1, 1]) g.box(e * w / 2 - 1, h + 6.2, -d / 2, e * w / 2 + 1, h + 12, d / 2, 4); g.box(-w / 2, h + 12, -d / 2, w / 2, h + 13.2, d / 2, 4, { bottom: true }); // open frame
-    } }
-    g.pop();
-  };
-  const cols = ['#f4ecdc', '#e8dcc4', '#fff8ea', '#e2e2dc', '#f0d8b8', '#dfe4e2'], tall = ['modern', 'ribbon', 'modern', 'grid'];
-  for (let i = 0; i < (south ? 20 : 14); i++) put(0.12 + 0.60 * ((i + R.range(0.1, 0.9)) / 34), R.range(-0.42, 0.12), R.range(11, 17), R.range(10, 14), [30, 88, 44, 62, 24, 104, 50, 36, 74, 28, 58][(i * 4) % 11] * R.range(0.88, 1.12), R.pick(tall), R.pick(cols), 0.5);
-  // Raj Bhavan: white bungalows with tiled roofs under the trees at the point, and the flag.
-  if (south) for (const [t, s, w] of [[0.86, -0.35, 26], [0.895, -0.3, 20], [0.925, -0.2, 16], [0.84, -0.7, 14]]) put(t, s, w, 12, 8, 'verandah', '#ffffff', 0.9, true);
-  for (let i = 0; i < (south ? 40 : 24); i++) put(R.range(0.08, 0.82), R.range(-0.84, -0.12), R.range(10, 20), R.range(9, 13), R.range(8, 18), R.pick(['deco', 'modern', 'verandah']), R.pick(cols), 0.55, R.chance(0.35));
-  if (south) { const p = hill(0.905, 0.05); g.push(p[0], p[1], p[2], 2.2); g.mat('metal', '#f4f4f0').cbox(0, 0, 0, 0.5, 26, 0.5, 3); ['#1d6b34', '#f2f0ea', '#e0741c'].forEach((c, i) => g.mat('smooth', c).box(0, 20.2 + i * 1.6, -0.05, 7, 21.8 + i * 1.6, 0.05, 3, { bottom: true })); g.pop(); }
-  // Walkeshwar temple: white curvilinear spire by the water.
-  if (south) { const p = hill(0.76, -0.86), y = p[1]; g.flood(0.9, 1).mat('smooth', '#fff8ea').lathe(p[0], p[2], [[5, y - 3], [5, y + 6], [4.6, y + 10], [3.4, y + 16], [1.8, y + 21], [1.4, y + 22], [2.0, y + 23], [0, y + 25.5]], 12, 6); g.flood(0); }
-  // Trees: overlapping crowns over the whole bay slope and crest.
-  const greens = ['#3f5f2b', '#4b6f33', '#36532a', '#577a38', '#445f2e', '#2f4a27'], N = 5; // 15 triangles a crown: the hill is only ever seen from across the water
-  const crown = (x, y, z, r, h) => {
-    const tw = R.next(), i0 = g.v; g.mat('plain', R.pick(greens));
-    for (const [w, yy, ny] of [[0.86, 0.05, 0.15], [0.9, 0.62, 0.6]]) for (let i = 0; i < N; i++) { const a = ((i + tw) / N) * TAU, q = r * w * R.range(0.82, 1.18), m = Math.hypot(1, ny); g.vert(x + Math.sin(a) * q, y + h * yy * R.range(0.92, 1.08), z + Math.cos(a) * q, Math.sin(a) / m, ny / m, Math.cos(a) / m, x * 0.1 + i, y * 0.1); }
-    const c = g.vert(x, y + h, z, 0, 1, 0, x * 0.1, z * 0.1);
-    for (let i = 0; i < N; i++) { const e = (i + 1) % N; const a = i0 + i, b = i0 + e; g.idx(a, b, b + N); g.idx(a, b + N, a + N); g.idx(a + N, b + N, c); }
-  };
-  for (let i = 0; i < (south ? 760 : 420); i++) { const t = Math.pow(R.next(), 0.9) * 0.985, s = R.range(-0.95, 0.3), p = hill(t, s); if (p[1] < 1.2 || false) continue; const r = R.range(6.6, 11.6); crown(p[0], p[1] - 2, p[2], r, r * R.range(0.95, 1.3)); }
-  // Walkeshwar Road: the necklace carries on along the foot of the hill.
-  if (south) for (let i = 0; i < 22; i++) { const p = hill(0.2 + (i / 22) * 0.68, -0.955), y = Math.max(5, p[1] + 5); g.mat('metal', '#4a4a48').box(p[0] - 0.15, p[1] - 3, p[2] - 0.15, p[0] + 0.15, y, p[2] + 0.15, 3); l.glow(p[0], y + 0.6, p[2], 0xffb060, 3.4, 1.1); }
-}
+// Malabar Hill's unreachable ridge: see hill-ridge.js.
+export { malabar } from './hill-ridge.js';
 
 // Lokmanya Tilak's statue at the head of Chowpatty beach.
 export function tilak(g, colliders, x, z, heading) {

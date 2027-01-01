@@ -21,7 +21,7 @@ export function extendAutopilot({ G, H, onFoot, wheels, walkTo, spot, play, ctx,
   };
   onFoot.creep = function* (s) { for (let i = 0; i < 90 && H.stage() === s; i++) { yield* walkTo(spot, 1.2, s, { max: 60, done: () => H.stage() !== s || !ctx().auto.go }); for (let j = 0; j < 200 && H.stage() === s && !ctx().auto.go; j++) { H.s(3); yield; } } };
   onFoot.crank = function* (s) { yield* walkTo(spot, 1.6, s); for (let i = 0; i < 1500 && H.stage() === s; i++) { I.inject('interact', !!ctx().auto.hold); H.s(1); yield; } I.inject('interact', false); H.s(2); };
-  onFoot.climb = function* (s) { yield* walkTo(spot, 1.6, s, { run: true }); };
+  onFoot.climb = function* (s) { const v = ctx().auto.via; if (v) { ctx().auto.via = null; yield* walkTo(() => v, 1.2, s, { run: true }); } yield* walkTo(spot, 1.6, s, { run: true }); };
   // With fists the harness's gunman only keeps his distance: walk up to the nearest one and punch.
   const shoot = onFoot.fight;
   onFoot.fight = function* (s) {

@@ -1,8 +1,9 @@
-// Vehicle rendering, three levels of detail, each one InstancedMesh per *type* whatever the traffic:
-//   near  the full body, its glass, separate wheels: the NEAR_MAX nearest within LOD_NEAR metres
-//   mid   about 1500 triangles, wheels and windows baked in; also casts the shadow of near and mid
-//   far   about 250 triangles (far.js), beyond LOD_MID or past the MID_MAX nearest. Damage,
-// lamps, the open door, occupants and char are per-instance attributes read by the shader.
+// Vehicle rendering, four levels of detail, each one InstancedMesh per *type* whatever the traffic:
+//   0 near   the full body, its glass, separate wheels: the player's own and the FULL_MAX nearest within LOD_FULL metres
+//   1 close  the same car with half the segments (same panels, lamps, cabin, glass, turning wheels), out to LOD_CLOSE
+//   2 mid    about 1500 triangles, wheels and windows baked in; also casts the shadow of near, close and mid
+//   3 far    about 250 triangles (far.js), beyond LOD_MID or past the MID_MAX nearest.
+// A vehicle outside the picture only casts its shadow. Damage, lamps, the open door, occupants and char are per-instance attributes read by the shader.
 import * as THREE from 'three';
 import { SHAPES, FLOOR, buildCar } from './cars.js';
 import { FAST_LAMPS } from './fast.js';
@@ -10,12 +11,27 @@ import { buildBoat, buildYacht } from './boats.js';
 import { buildAuto, buildBus, buildScooter, buildBike, buildWheel, BUS } from './others.js';
 import { SPECS } from './specs.js';
 import { SEA_Y } from './physics.js';
-import { M, mat } from './geo.js';
+import { HALF, M, mat } from './geo.js';
 import { farCar, farAuto, farBus, farTwo } from './far.js';
 import { buildSignAtlas, SIGNS } from './signs.js';
 
-const CAP = 72, LOD_NEAR = 27, LOD_MID = 62, NEAR_MAX = 7, MID_MAX = 18;
+const CAP = 72, LOD_FULL = 9, LOD_CLOSE = 32, LOD_MID = 58, FULL_MAX = 2, CLOSE_MAX = 24, MID_MAX = 18;
 const FARGLASS = mat(0x0a0e12, 0.07, 0, 0, 16); // part 16: left out of the shadow
+// How deep a dent looks for a stored one: a single hard crash (0.2) already shows, a brush with a dustbin hardly does.
+const shown = (d) => { if (!(d > 0)) return 0; const t = Math.min(1, d / 0.14); return Math.min(1, Math.sqrt(d)) * t * t * (3 - 2 * t); };
+const pack = (d, at) => Math.round(shown(d) * 200) + 0.5 + 0.45 * Math.max(-1, Math.min(1, at || 0));
+// vbend() of the shader, for the few things that are placed on the body from here. D is the packed iDent.
+const tri = (x) => Math.abs(x - Math.floor(x) - 0.5) * 2, c01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), ss = (a, b, x) => { const t = c01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+function bend(s, D, out) {
+  const { x, y, z } = out, ux = x / s.hx, uy = y / s.height, uz = z / s.hz, d = D.map((q) => Math.floor(q) * 0.005), a = D.map((q) => (q - Math.floor(q) - 0.5) / 0.45);
+  const e = [c01((-uz - 0.3) / 0.68), c01((uz - 0.34) / 0.68)], l = [0, 1].map((i) => 1 - (0.25 + 0.45 * Math.abs(a[i])) * ss(0.2, 1.3, Math.abs(ux - a[i])));
+  const w0 = d[0] * e[0] ** 1.5 * l[0], w1 = d[1] * e[1] ** 1.5 * l[1], ends = w0 + w1, side = (i, u) => d[i] * ss(0.3, 0.72, u) * Math.exp(-(((uz - a[i]) * 2.1) ** 2));
+  const f = [0, 1].map((i) => d[i] * (1 - Math.abs(e[i] * 2 - 1)) * l[i]), n = tri(x * 1.9 + y * 1.3 + 0.2) * tri(z * 1.7 - y * 1.1 + x * 0.6), lid = ss(0.34, 0.46, uy) * (1 - ss(0.62, 0.76, uy)) * (s.height <= 2.6 ? 1 : 0);
+  out.z = z + (w0 - w1) * Math.min(s.hz * 0.34, 0.72) * (0.8 + 0.4 * tri(x * 1.6 + 0.3));
+  out.y = y + lid * (Math.min(0.36, s.hz * 0.17) * (f[0] + 0.7 * f[1]) * (0.75 + 0.5 * tri(x * 1.1 + 0.15)) + (n - 0.3) * 0.14 * ends - 0.05 * ends);
+  out.x = x + Math.sign(x) * ss(0.45, 0.72, Math.abs(ux)) * (n - 0.25) * 0.14 * ends + (side(2, -ux) - side(3, ux)) * 0.34 * (0.7 + 0.6 * tri(z * 1.4 + y * 0.9)) * (1 - 0.6 * ss(0.6, 0.85, uy));
+  return out;
+}
 const dyn = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
 
 const VERT_PARS = /* glsl */`
@@ -23,11 +39,29 @@ attribute vec4 aMat; attribute vec3 aDoor;
 attribute vec3 iPaint; attribute vec4 iDent; attribute vec4 iState; attribute vec4 iLamp;
 uniform vec3 uHalf; uniform vec3 uSunW;
 varying vec4 vMatv; varying vec3 vPaintC; varying vec3 vLocal; varying vec4 vStateV; varying vec4 vLampV; varying float vDent;
-float vhash( vec3 p ) { return fract( sin( dot( floor( p * 7.0 ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 ); }
-float vnoise( vec3 p ) { return sin( p.x * 9.0 + p.y * 5.0 ) * sin( p.z * 8.0 - p.y * 7.0 + p.x * 3.0 ); }
+float vtri( float x ) { return abs( fract( x ) - 0.5 ) * 2.0; }
+// iDent holds front, rear, left and right: the depth in 1/200ths, and in the fraction where along that side the blow landed.
+vec2 dentE( vec3 u ) { return clamp( vec2( - u.z - 0.3, u.z - 0.34 ) / 0.68, 0.0, 1.0 ); } // 0 at the cabin, 1 at the end of the nose or tail
+vec2 dentL( vec3 u, vec4 a ) { return 1.0 - ( 0.25 + 0.45 * abs( a.xy ) ) * smoothstep( 0.2, 1.3, abs( u.x - a.xy ) ); }
 vec4 dentW( vec3 p ) {
-  return vec4( smoothstep( uHalf.z * 0.25, uHalf.z, -p.z ), smoothstep( uHalf.z * 0.35, uHalf.z, p.z ),
-    smoothstep( uHalf.x * 0.45, uHalf.x, -p.x ) * ( 1.0 - 0.6 * abs( p.z ) / uHalf.z ), smoothstep( uHalf.x * 0.45, uHalf.x, p.x ) * ( 1.0 - 0.6 * abs( p.z ) / uHalf.z ) ) * iDent;
+  vec4 d = floor( iDent ) * 0.005, a = ( fract( iDent ) - 0.5 ) / 0.45; vec3 u = p / uHalf;
+  vec2 e = dentE( u ), r = ( u.z - a.zw ) * 2.1;
+  return d * vec4( e * sqrt( e ) * dentL( u, a ), smoothstep( 0.3, 0.72, vec2( - u.x, u.x ) ) * exp( - r * r ) );
+}
+// Bent metal: the end pushed in, the bonnet or boot lid folded up over it, the wings buckled, a flank stove in.
+// bend() in this file is the same sum for number plates, lamps and wheels: keep the two alike.
+vec3 vbend( vec3 p ) {
+  vec4 w = dentW( p ); vec3 u = p / uHalf;
+  vec4 d = floor( iDent ) * 0.005, a = ( fract( iDent ) - 0.5 ) / 0.45;
+  vec2 f = d.xy * ( 1.0 - abs( dentE( u ) * 2.0 - 1.0 ) ) * dentL( u, a );
+  float n = vtri( p.x * 1.9 + p.y * 1.3 + 0.2 ) * vtri( p.z * 1.7 - p.y * 1.1 + p.x * 0.6 ), ends = w.x + w.y;
+  float lid = smoothstep( 0.34, 0.46, u.y ) * ( 1.0 - smoothstep( 0.62, 0.76, u.y ) ) * step( uHalf.y, 2.6 );
+  vec3 q = p;
+  q.z += ( w.x - w.y ) * min( uHalf.z * 0.34, 0.72 ) * ( 0.8 + 0.4 * vtri( p.x * 1.6 + 0.3 ) );
+  q.y += lid * ( min( 0.36, uHalf.z * 0.17 ) * ( f.x + 0.7 * f.y ) * ( 0.75 + 0.5 * vtri( p.x * 1.1 + 0.15 ) ) + ( n - 0.3 ) * 0.14 * ends - 0.05 * ends );
+  q.x += sign( p.x ) * smoothstep( 0.45, 0.72, abs( u.x ) ) * ( n - 0.25 ) * 0.14 * ends;
+  q.x += ( w.z - w.w ) * 0.34 * ( 0.7 + 0.6 * vtri( p.z * 1.4 + p.y * 0.9 ) ) * ( 1.0 - 0.6 * smoothstep( 0.6, 0.85, u.y ) );
+  return q;
 }
 bool vgone() {
   float part = aMat.w, f = floor( iState.x + 0.5 );
@@ -37,21 +71,16 @@ bool vgone() {
   if ( part > 11.5 && part < 12.5 ) return mod( floor( f / 8.0 ), 2.0 ) > 0.5;
   return false;
 }
+bool vbent() { return dot( iDent, vec4( 1.0 ) ) > 3.0 && ! ( aMat.w > 8.5 && aMat.w < 10.5 ); } // people stay in one piece
 vec3 vdeform( vec3 p ) {
-  vec4 w = dentW( p );
-  float n = vnoise( p ), h = 0.74 + 0.26 * vnoise( p * 0.6 + 3.0 );
-  float amt = min( uHalf.z * 0.22, 0.5 );
-  p.z += ( w.x - w.y ) * amt * h;
-  p.y += ( w.x * smoothstep( 0.45, 0.9, p.y ) * 0.16 + w.y * 0.07 ) * ( 0.4 + 0.6 * n ) ;
-  p.x += w.z * 0.24 * h - w.w * 0.24 * h;
-  p += vec3( n, n * 0.6, -n ) * 0.02 * ( w.x + w.y + w.z + w.w );
+  if ( vbent() ) p = vbend( p );
   if ( aDoor.z > 0.5 && iState.w > 0.001 ) {
     float c = cos( iState.w ), s = sin( iState.w ); vec2 q = p.xz - aDoor.xy;
     p.xz = aDoor.xy + vec2( q.x * c + q.y * s, -q.x * s + q.y * c );
   }
   float hf = floor( iState.x + 0.5 ); // a bumper hanging by one end
-  if ( aMat.w > 10.5 && aMat.w < 11.5 && mod( floor( hf / 16.0 ), 2.0 ) > 0.5 ) { float k = smoothstep( -0.9, 1.0, p.x / uHalf.x ); p.y -= 0.27 * k; p.z -= 0.12 * k; }
-  if ( aMat.w > 11.5 && aMat.w < 12.5 && mod( floor( hf / 32.0 ), 2.0 ) > 0.5 ) { float k = smoothstep( -0.9, 1.0, -p.x / uHalf.x ); p.y -= 0.27 * k; p.z += 0.12 * k; }
+  if ( aMat.w > 10.5 && aMat.w < 11.5 && mod( floor( hf / 16.0 ), 2.0 ) > 0.5 ) { float k = smoothstep( -0.9, 1.0, p.x / uHalf.x * ( fract( iDent.x ) < 0.5 ? -1.0 : 1.0 ) ); p.y -= 0.3 * k; p.z -= 0.14 * k; }
+  if ( aMat.w > 11.5 && aMat.w < 12.5 && mod( floor( hf / 32.0 ), 2.0 ) > 0.5 ) { float k = smoothstep( -0.9, 1.0, p.x / uHalf.x * ( fract( iDent.y ) < 0.5 ? -1.0 : 1.0 ) ); p.y -= 0.3 * k; p.z += 0.14 * k; }
   if ( vgone() ) p = vec3( 0.0, 0.5, 0.0 );
   return p;
 }
@@ -59,13 +88,19 @@ vec3 vdeform( vec3 p ) {
 const VERT_NORMAL = /* glsl */`
 #include <beginnormal_vertex>
 {
-  vec4 w0 = dentW( position ); float dsum = min( 1.4, w0.x + w0.y + w0.z + w0.w );
-  objectNormal = normalize( objectNormal + dsum * 0.2 * vec3( vnoise( position * 1.9 ), vnoise( position.yzx * 2.3 ), vnoise( position.zxy * 2.1 ) ) );
+  if ( vbent() && dot( objectNormal, objectNormal ) > 0.5 ) { // the normal of the bent surface: bend two short steps along the panel and cross them
+    vec3 t0 = normalize( abs( objectNormal.y ) < 0.9 ? vec3( objectNormal.z, 0.0, - objectNormal.x ) : vec3( 0.0, - objectNormal.z, objectNormal.y ) ), t1 = cross( objectNormal, t0 ), b0 = vbend( position );
+    vec3 bn = cross( vbend( position + t0 * 0.03 ) - b0, vbend( position + t1 * 0.03 ) - b0 ); if ( dot( bn, bn ) > 1e-9 ) objectNormal = normalize( bn );
+  }
   if ( aDoor.z > 0.5 && iState.w > 0.001 ) { float c = cos( iState.w ), s = sin( iState.w ); objectNormal.xz = vec2( objectNormal.x * c + objectNormal.z * s, -objectNormal.x * s + objectNormal.z * c ); }
 }`;
 const VERT_POS = /* glsl */`
 vec3 transformed = vdeform( position );
-vMatv = aMat; vPaintC = iPaint; vLocal = position; vStateV = iState; vLampV = iLamp; { vec4 wd = dentW( position ); vDent = min( 1.2, wd.x + wd.y + wd.z + wd.w ); }
+vMatv = aMat; vPaintC = iPaint; vLocal = position; vStateV = iState; vLampV = iLamp; { vec4 wd = dentW( position ); vDent = min( 1.0, wd.x + wd.y + wd.z + wd.w ); }
+{ // glass cracks at the end that was hit, and at the other only when the whole car is battered
+  float cf = floor( iDent.x ), cr = floor( iDent.y ), cm = max( cf, cr );
+  if ( cm > 20.0 ) vStateV.y = max( iState.y * mix( cf, cr, smoothstep( -0.1, 0.1, position.z / uHalf.z ) ) / cm, iState.y - 0.55 );
+}
 `;
 const DEPTH_POS = VERT_POS + /* glsl */`
 if ( aMat.w > 15.5 ) transformed = vec3( 0.0, 0.5, 0.0 );
@@ -80,6 +115,8 @@ uniform float uNightV; uniform float uWetV; uniform vec3 uHalf;
 varying vec4 vMatv; varying vec3 vPaintC; varying vec3 vLocal; varying vec4 vStateV; varying vec4 vLampV; varying float vDent;
 float fh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float fn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( fh( i ), fh( i + vec2( 1, 0 ) ), f.x ), mix( fh( i + vec2( 0, 1 ) ), fh( i + 1.0 ), f.x ), f.y ); }
+// Folds too fine for the mesh: ridges of crushed sheet metal, in metres of height.
+float fold( vec3 p, float k ) { vec2 q = vec2( p.x + p.y * 0.6, p.z + p.y * 0.8 ); float a = 1.0 - abs( 2.0 * fn( q * vec2( 3.3, 4.6 ) + 3.0 ) - 1.0 ), b = 1.0 - abs( 2.0 * fn( q.yx * vec2( 9.0, 7.0 ) + 11.0 ) - 1.0 ); return k * ( a * a * 0.045 + b * b * 0.012 ); }
 `;
 
 // What polished paint and glass see: the sharp sky with its clouds, a stepped skyline, the sunlit road.
@@ -124,27 +161,44 @@ export function createVehicleRenderer(G) {
           float dirt = ( 1.0 - smoothstep( 0.18, 0.62, vLocal.y ) ) * 0.3 * ( 0.75 + 0.25 * fn( vLocal.xz * 1.7 ) ) * ( 1.0 - uWetV * 0.6 ) * step( 0.5, vMatv.x + 0.3 );
           float gls = step( 15.5, vMatv.w ); // windows baked into the middle and far bodies
           diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.10, 0.075 ), dirt ) * mix( 0.62, 1.0, smoothstep( 0.08, 0.6, vLocal.y ) );
-          // Knocks: long scrapes and chipped paint. Primer shows at the edge of a chip, steel in the middle of it.
+          // Knocks: paint scraped off along the panel in fine parallel scratches, down to grey primer and bright steel, and
+          // cracked open along the folds; the hollows between them are dark.
           float scuff = 0.0, bare = 0.0;
-          if ( vDent > 0.04 && vMatv.x > 0.5 ) {
-            vec2 sp = abs( vLocal.x ) > uHalf.x * 0.72 ? vLocal.zy : vLocal.xy + vec2( 0.0, vLocal.z * 0.6 );
-            float sf = 1.0 - smoothstep( 0.3, 1.2, fwidth( sp.y ) * 46.0 );
-            float chip = fn( sp * vec2( 3.1, 6.3 ) + 4.0 ) * 0.62 + fn( sp * vec2( 11.0, 23.0 ) ) * 0.38, k = min( vDent, 1.0 );
-            float line = fn( vec2( sp.x * 1.6, sp.y * 46.0 + sp.x * 5.0 ) ) * smoothstep( 0.35, 0.7, fn( sp * 2.3 + 9.0 ) ) * sf;
-            bare = smoothstep( 0.0, 0.05, chip + k * 0.2 - 0.90 );
-            scuff = max( smoothstep( 0.0, 0.09, chip + k * 0.2 - 0.85 ), smoothstep( 0.66, 0.84, line + k * 0.14 ) * 0.55 );
-            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.30, 0.29, 0.27 ), scuff * 0.8 );
-            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.46, 0.45, 0.43 ) * ( 0.8 + 0.4 * line ), bare );
+          if ( vDent > 0.03 && vMatv.x > 0.5 ) {
+            vec2 sp = abs( vLocal.x ) > uHalf.x * 0.72 ? vLocal.zy : vec2( vLocal.x, vLocal.y + vLocal.z * 0.7 );
+            float k = smoothstep( 0.03, 0.55, vDent ), px = fwidth( sp.y ), s1 = fn( vec2( sp.x * 1.4, sp.y * 60.0 + sp.x * 3.0 ) ), s2 = fn( vec2( sp.x * 3.7 + 5.0, sp.y * 150.0 - sp.x * 6.0 ) );
+            float band = smoothstep( 0.62 - 0.3 * k, 0.8 - 0.2 * k, fn( vec2( sp.x * 1.1 + 2.0, sp.y * 6.0 ) ) ); // where something dragged along it
+            float scr = mix( smoothstep( 0.5, 0.72, s1 * 0.6 + s2 * 0.4 ), 0.3, smoothstep( 0.006, 0.02, px ) );
+            vec2 q = vec2( vLocal.x + vLocal.y * 0.6, vLocal.z + vLocal.y * 0.8 ); float rg = 1.0 - abs( 2.0 * fn( q * vec2( 3.3, 4.6 ) + 3.0 ) - 1.0 );
+            float split = smoothstep( 0.96, 0.99, rg ) * smoothstep( 0.55, 1.0, k ) * s1 * smoothstep( 0.35, 0.65, fn( vLocal.zx * 2.3 + vLocal.y ) );
+            scuff = band * k * 0.55; bare = max( band * scr * k, split );
+            diffuseColor.rgb *= 1.0 - 0.5 * k * ( 1.0 - smoothstep( 0.1, 0.75, rg ) );
+            diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.55 + vec3( 0.045 ), scuff );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.39, 0.38 ), bare * 0.85 );
           }
           float knock = clamp( vDent, 0.0, 1.0 ) * vMatv.x;
           float grime = vStateV.z > 0.0 ? fn( vLocal.xz * 5.0 + vLocal.y * 3.0 ) * 0.6 + fn( vLocal.zy * 17.0 ) * 0.4 : 0.0;
           float burnt = clamp( vStateV.z * ( 0.75 + 0.6 * grime ), 0.0, 1.0 );
           diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.012 ), vec3( 0.075, 0.035, 0.018 ), grime * grime ), burnt );`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( clamp( vMatv.y + 0.24 * vMatv.x + dirt * 0.5 + knock * 0.16 - bare * 0.12, 0.05, 1.0 ), 0.95, burnt );')
+        .replace('#include <clearcoat_normal_fragment_begin>', /* glsl */`
+          #include <clearcoat_normal_fragment_begin>
+          {
+            vec3 dpx = dFdx( vLocal ), dpy = dFdy( vLocal ), sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition );
+            if ( vDent > 0.03 && vMatv.x > 0.5 ) {
+              float h0 = fold( vLocal, vDent ), hx = fold( vLocal + dpx, vDent ) - h0, hy = fold( vLocal + dpy, vDent ) - h0;
+              vec3 r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 );
+              vec3 fnm = abs( det ) * normal - sign( det ) * ( hx * r1 + hy * r2 ); if ( abs( det ) > 1e-12 ) normal = normalize( fnm );
+              #ifdef USE_CLEARCOAT
+              clearcoatNormal = normal;
+              #endif
+            }
+          }`)
           .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max( vMatv.z, bare * 0.55 ) * ( 1.0 - burnt );')
-          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatF0 = vec3( 0.10 + 0.08 * gls ); material.clearcoat *= max( max( vMatv.x, gls ), smoothstep( 0.42, 0.34, vMatv.y ) * ( 1.0 - vMatv.z ) ) * ( 1.0 - burnt ) * ( 1.0 - dirt * 0.7 ) * ( 1.0 - 0.7 * knock ) * ( 1.0 - scuff );')
+          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatF0 = vec3( 0.10 + 0.08 * gls ); material.clearcoat *= max( max( vMatv.x, gls ), smoothstep( 0.42, 0.34, vMatv.y ) * ( 1.0 - vMatv.z ) ) * ( 1.0 - burnt ) * ( 1.0 - dirt * 0.7 ) * ( 1.0 - 0.45 * knock ) * ( 1.0 - scuff ) * ( 1.0 - bare ) * ( 1.0 - smash );')
           .replace('#include <lights_fragment_maps>', mirror('geometryClearcoatNormal', 'clearcoatRadiance') + '\nif ( vMatv.z > 0.8 && vMatv.y < 0.2 ) radiance = mix( radiance, clearcoatRadiance, 0.85 );')
           .replace('#include <emissivemap_fragment>', /* glsl */`
+          float smash = 0.0;
           {
             float part = floor( vMatv.w + 0.5 ); vec3 e = vec3( 0.0 );
             // Moulded lenses: fine ribs that vanish with distance, and a bright filament behind them.
@@ -159,8 +213,13 @@ export function createVehicleRenderer(G) {
             else if ( part == 5.0 ) e = vec3( 0.9 ) * 2.5 * rev;
             else if ( part == 6.0 ) e = vec3( 1.0, 0.03, 0.05 ) * 9.0 * step( 0.5, vLampV.w ) * step( vLampV.w, 1.5 );
             else if ( part == 7.0 ) e = vec3( 0.05, 0.12, 1.0 ) * 11.0 * step( 1.5, vLampV.w );
-            else if ( part == 8.0 ) e = mix( vec3( 1.0, 0.8, 0.5 ), diffuseColor.rgb, 0.6 ) * 0.55 * uNightV * mod( vStateV.x, 2.0 );
-            else if ( part == 15.0 || part == 10.0 && vLocal.y > 1.0 ) e = diffuseColor.rgb * vec3( 1.0, 0.82, 0.58 ) * 0.5 * uNightV * mod( vStateV.x, 2.0 );
+            else if ( part == 8.0 ) e = mix( vec3( 1.0, 0.8, 0.5 ), diffuseColor.rgb, 0.6 ) * 0.55 * uNightV * mod( floor( vStateV.x + 0.5 ), 2.0 );
+            else if ( part == 15.0 || part == 10.0 && vLocal.y > 1.0 ) e = diffuseColor.rgb * vec3( 1.0, 0.82, 0.58 ) * 0.5 * uNightV * mod( floor( vStateV.x + 0.5 ), 2.0 );
+            // Smashed lamps: a dark hole with a few splinters left in it, and no light.
+            if ( part > 0.5 && part < 5.5 ) {
+              float side = floor( vStateV.x + 0.5 ) / ( vLocal.z < 0.0 ? 64.0 : 256.0 ), out1 = vLocal.x < 0.0 ? mod( floor( side ), 2.0 ) : mod( floor( side * 0.5 ), 2.0 );
+              if ( out1 > 0.5 ) { e = vec3( 0.0 ); diffuseColor.rgb *= 0.05 + 0.5 * step( 0.8, fn( vLocal.xy * 34.0 ) ); roughnessFactor = 0.8; metalnessFactor = 0.0; smash = 1.0; }
+            }
             totalEmissiveRadiance += e * mix( 2.0, 1.0, uNightV ) * ( 1.0 - burnt ); // lamps have to beat the sun by day
           }`)
           // Street lamps and the car's own beam must glint, not white the panel out.
@@ -182,7 +241,7 @@ export function createVehicleRenderer(G) {
             float ringL = ( 1.0 - smoothstep( 0.0026, 0.0026 + aw, abs( rk - rid ) * 0.12 ) ) * step( fh( vec2( cell, rid ) ), 0.62 ) * step( cr, 0.12 + 0.4 * vStateV.y );
             float star = 1.0 - smoothstep( 0.02, 0.05 + 0.03 * vStateV.y, cr + ( fn( q * 60.0 ) - 0.5 ) * 0.03 ), ln = max( max( ray, ringL ) * min( 1.0, 0.012 / aw + 0.4 ), star * 0.6 );
             float cl = clamp( length( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) * 4.0, 0.0, 1.0 );
-            outgoingLight = mix( outgoingLight, vec3( 0.62, 0.68, 0.70 ) * ( 0.18 + 0.82 * cl ), ln * 0.85 ); diffuseColor.a = max( diffuseColor.a, ln * 0.8 );
+            outgoingLight = mix( outgoingLight, vec3( 0.62, 0.68, 0.70 ) * ( 0.18 + 0.82 * cl ) * ( 1.0 - 0.55 * uNightV ), ln * 0.85 ); diffuseColor.a = max( diffuseColor.a, ln * 0.8 );
             if ( vStateV.y > 0.8 && cr < 0.6 && fh( vec2( cell + 7.0, rid ) ) < ( vStateV.y - 0.8 ) * 3.0 ) discard; // shards gone
           }
           if ( vStateV.z > 0.3 ) discard;
@@ -200,7 +259,7 @@ export function createVehicleRenderer(G) {
     const spec = SPECS[id], half = new THREE.Vector3(spec.hx, spec.height, spec.hz);
     const bodyG = made.body.build(), glassG = made.glass.p.length ? made.glass.build(50) : null;
     const inst = () => ({ paint: dyn(CAP, 3), dent: dyn(CAP, 4), state: dyn(CAP, 4), lamp: dyn(CAP, 4), m: null });
-    const T = { id, spec, nn: 0, nm: 0, iM: 0, iN: 0, iF: 0, near: inst(), mid: inst(), far: inst(), tris: bodyG.index.count / 3 };
+    const T = { id, spec, nn: 0, nc: 0, nm: 0, iM: 0, iN: 0, iC: 0, iS: 0, iF: 0, near: inst(), close: inst(), mid: inst(), far: inst(), tris: bodyG.index.count / 3 };
     const wire = (g, I = T.near) => { g.setAttribute('iPaint', I.paint); g.setAttribute('iDent', I.dent); g.setAttribute('iState', I.state); g.setAttribute('iLamp', I.lamp); };
     wire(bodyG);
     // One material per type only because the half-extents differ; the program is shared.
@@ -212,8 +271,12 @@ export function createVehicleRenderer(G) {
     dm.onBeforeCompile = (sh) => { sh.uniforms.uHalf = { value: half }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', DEPTH_POS); };
     dm.customProgramCacheKey = () => 'veh-depth';
     G.scene.add(T.body);
-    // The middle mesh. Its instances are the mid ones first, then the near ones, so the camera
-    // draws only the first group and the shadow pass draws both.
+    const hb = model(HALF).body.build(); wire(hb, T.close); T.halfTris = hb.index.count / 3;
+    const hm = T.half = new THREE.InstancedMesh(hb, bodyM, CAP); T.close.m = hm.instanceMatrix; hm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    hm.receiveShadow = true; hm.frustumCulled = false; hm.count = 0; hm.visible = false; hm.name = `veh-${id}-close`;
+    G.scene.add(hm);
+    // The middle mesh. Its instances are the mid ones first, then those nearer or outside the picture, so the
+    // camera draws only the first group and the shadow pass draws both.
     const lo = model(1), L = lo.body, wx = spec.wheelW / 2; L.absorb(lo.glass, FARGLASS); L.warp = L.door = L.hide = null; L.lod = 0;
     const hub = spec.wheelVar === 2 ? mat(0xb9b2a4, 0.5, 0.4) : mat(0x9a9da2, 0.35, 0.7);
     for (const [x, z] of spec.wheelPos) {
@@ -223,7 +286,7 @@ export function createVehicleRenderer(G) {
     const loG = L.build(); wire(loG, T.mid); T.midTris = loG.index.count / 3;
     const low = T.low = new THREE.InstancedMesh(loG, bodyM, CAP); T.mid.m = low.instanceMatrix; low.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     low.customDepthMaterial = dm; low.castShadow = true; low.receiveShadow = true; low.frustumCulled = false; low.count = 0; low.visible = false; low.name = `veh-${id}-mid`;
-    low.onBeforeShadow = () => { low.count = T.nm + T.nn; }; low.onAfterShadow = () => { low.count = T.nm; };
+    low.onBeforeShadow = () => { low.count = T.iS; }; low.onAfterShadow = () => { low.count = T.nm; };
     G.scene.add(low);
     // The far mesh: out of reach of the first shadow cascade, the only one vehicles cast into.
     const fb = SHAPES[id] ? farCar(id, SHAPES[id], spec, LAMPS[id], FARGLASS) : id === 'auto' ? farAuto(spec, FARGLASS) : id === 'bus' ? farBus(spec, FARGLASS) : id === 'scooter' || id === 'bike' ? farTwo(id, spec) : null;
@@ -244,15 +307,15 @@ export function createVehicleRenderer(G) {
     return T;
   }
 
-  // ---- wheels: one instanced mesh per pattern (steel, alloy, heavy, spoked), near vehicles only ----
-  const WCAP = NEAR_MAX * 4 + 8;
+  // ---- wheels: one instanced mesh per pattern (steel, alloy, heavy, spoked), near and close vehicles only ----
+  const WCAP = (CLOSE_MAX + FULL_MAX + 1) * 4, NW = 5;
   const wheelM = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: 1.2, side: THREE.DoubleSide });
   wheelM.onBeforeCompile = (sh) => {
     sh.uniforms.uSunW = uniforms.uSunW;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunW; attribute float iVar; attribute vec4 aMat; varying vec3 vWM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWM = vec3( aMat.y, aMat.z, iVar );').replace('#include <shadowmap_vertex>', VERT_SHADOW);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWM;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - vWM.z * 0.85;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max( vWM.x, vWM.z );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vWM.y * ( 1.0 - vWM.z );');
   };
-  const wheels = buildWheel().map((g, i) => {
+  const wheels = [...buildWheel(), ...buildWheel(true)].map((g, i) => { // the second five are for the close level
     const iVar = dyn(WCAP, 1); g.setAttribute('iVar', iVar);
     const w = new THREE.InstancedMesh(g, wheelM, WCAP); w.iVar = iVar; w.n = 0;
     w.instanceMatrix.setUsage(THREE.DynamicDrawUsage); w.receiveShadow = true; w.frustumCulled = false; w.count = 0; w.visible = false; w.name = `veh-wheels-${i}`;
@@ -427,7 +490,7 @@ export function createVehicleRenderer(G) {
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sph = new THREE.Sphere(), col = new THREE.Color();
 
   const lerpA = (a, b, t) => { let d = b - a; if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
-  const vis = [];
+  const vis = [], PD = [0.5, 0.5, 0.5, 0.5], q2 = new THREE.Quaternion();
   let nS = 0, nG = 0, nP = 0;
   const addPool = (x, y, z, size, r, g, b, kind, dx, dz) => { if (nP >= PCAP) return; const i = nP++; pA.array.set([x, y, z, size], i * 4); pB.array.set([r, g, b, kind], i * 4); pC.array[i * 2] = dx; pC.array[i * 2 + 1] = dz; };
   const addGlow = (x, y, z, size, r, g, b, kind, dx, dz) => { if (nG >= GCAP) return; const i = nG++; gA.array.set([x, y, z, size], i * 4); gB.array.set([r, g, b, kind], i * 4); gC.array[i * 2] = dx; gC.array[i * 2 + 1] = dz; };
@@ -453,10 +516,12 @@ export function createVehicleRenderer(G) {
     const cam = G.camera, night = G.time.night, t = G.time.t;
     uniforms.uNightV.value = Math.min(1, night * 1.3); uniforms.uWetV.value = G.weather.wetness;
     // The free camera is applied after every system's frame: take it now, or the first frame after a cut picks its detail from the old place.
-    const dc = G.debugCam; if (dc) { cam.position.set(dc.x, dc.y, dc.z); cam.rotation.set(dc.pitch, -dc.yaw, 0, 'YXZ'); if (cam.fov !== dc.fov) { cam.fov = dc.fov; cam.updateProjectionMatrix(); } }
+    // The same for the game's own camera, which moves after this: at speed, over a slow frame, its last place is far behind.
+    const dc = G.debugCam, eye = dc ? null : G.cameraSys?.eye?.(); if (eye) { cam.position.copy(eye.p); cam.rotation.set(eye.pitch, -eye.yaw, 0, 'YXZ'); if (Math.abs(cam.fov - eye.fov) > 0.01) { cam.fov = eye.fov; cam.updateProjectionMatrix(); } }
+    if (dc) { cam.position.set(dc.x, dc.y, dc.z); cam.rotation.set(dc.pitch, -dc.yaw, 0, 'YXZ'); if (cam.fov !== dc.fov) { cam.fov = dc.fov; cam.updateProjectionMatrix(); } }
     cam.updateMatrixWorld(); pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frustum.setFromProjectionMatrix(pv);
     const C = cam.position;
-    for (const k in types) { const T = types[k]; T.nn = T.nm = T.iM = T.iF = T.iN = 0; }
+    for (const k in types) { const T = types[k]; T.nn = T.nc = T.nm = T.iM = T.iF = T.iN = T.iC = T.iS = 0; }
     for (const w of wheels) w.n = 0;
     if (G.render?.sky?.lightDir) uniforms.uSunW.value.copy(G.render.sky.lightDir);
     nS = nG = nP = vis.length = 0;
@@ -464,37 +529,49 @@ export function createVehicleRenderer(G) {
       poseMesh(v, alpha);
       const P = v.mesh.position, d2 = (P.x - C.x) ** 2 + (P.z - C.z) ** 2;
       sph.center.copy(P); sph.center.y += 1; sph.radius = v.spec.radius + 1.5;
-      if (d2 > 520 * 520 || (d2 > 900 && !frustum.intersectsSphere(sph))) { if (v !== G.player.vehicle) continue; }
+      const own = v === G.player.vehicle; v._in = own || frustum.intersectsSphere(sph);
+      if ((d2 > 520 * 520 || (d2 > 900 && !v._in)) && !own) { v._lod = 3; continue; }
       v._vd = v === G.player.vehicle ? -1 : d2 / (1 + v.spec.radius * 0.12); // big things keep their detail longer
       vis.push(v);
     }
     vis.sort((a, b) => a._vd - b._vd);
-    let nNear = 0, nMid = 0;
+    let nNear = 0, nClose = 0, nMid = 0;
     for (const v of vis) { // the limits stretch a little for a vehicle already at that level, so nothing flickers on the line
       const T = types[v.type] || buildType(v.type), was = v._lod, d = v._vd;
-      v._lod = nNear < NEAR_MAX && d < (LOD_NEAR * (was === 0 ? 1.1 : 1)) ** 2 ? 0 : nMid < MID_MAX && d < (LOD_MID * (was <= 1 ? 1.08 : 1)) ** 2 ? 1 : 2;
-      if (v._lod === 0) { nNear++; T.nn++; } else if (v._lod === 1) { nMid++; T.nm++; }
+      if (!v._in) { v._lod = 3; continue; }
+      v._lod = d < 0 || nNear < FULL_MAX && d < (LOD_FULL * (was === 0 ? 1.2 : 1)) ** 2 ? 0 : nClose < CLOSE_MAX && d < (LOD_CLOSE * (was <= 1 ? 1.1 : 1)) ** 2 ? 1 : nMid < MID_MAX && d < (LOD_MID * (was <= 2 ? 1.08 : 1)) ** 2 ? 2 : 3;
+      if (v._lod === 0) { if (d >= 0) nNear++; T.nn++; } else if (v._lod === 1) { nClose++; T.nc++; } else if (v._lod === 2) { nMid++; T.nm++; }
     }
+    for (const k in types) { const T = types[k]; T.iS = T.nm; }
     for (const v of vis) {
-      const T = types[v.type], d2 = v._vd, near = d2 < 90 * 90, D = v.dent;
+      const T = types[v.type], d2 = v._vd, near = v._in && d2 < 90 * 90, A = v.dentAt, D = PD; for (let i = 0; i < 4; i++) D[i] = pack(v.dent[i], A && A[i]);
+      const bent = D[0] + D[1] + D[2] + D[3] > 5;
       const ownDriver = v.driver && v.driver !== 'player';
-      let bits = (ownDriver ? 1 : 0) + (!v.destroyed && v.occupants > (v.driver ? 1 : 0) ? 2 : 0) + (v.lost & 1 ? 4 : 0) + (v.lost & 2 ? 8 : 0) + (v.lost & 8 ? 16 : 0) + (v.lost & 16 ? 32 : 0);
+      let bits = (ownDriver ? 1 : 0) + (!v.destroyed && v.occupants > (v.driver ? 1 : 0) ? 2 : 0) + (v.lost & 1 ? 4 : 0) + (v.lost & 2 ? 8 : 0) + (v.lost & 8 ? 16 : 0) + (v.lost & 16 ? 32 : 0) + (v.lost & 36 ? 64 : 0) + (v.lost & 68 ? 128 : 0) + (v.lost & 128 ? 256 : 0) + (v.lost & 256 ? 512 : 0);
       if (v.driver === 'player') bits += 0; if (v.hideDriver) bits &= ~1; if (v.hidePass) bits &= ~2; // drawn as full characters close to the camera (player/standins.js)
       const on = v.lightsOn && !v.destroyed, blink = (t * 1.5 + v.id * 0.37) % 1 < 0.5;
-      const head = on && !(v.lost & 4) ? 1 : 0, tail = v.destroyed ? 0 : (on ? 0.3 : 0) + (v.braking ? 0.9 : 0) + (v.speed < -0.4 && v.driver ? 10 : 0);
+      const head = on && !(v.lost & 4) && (v.lost & 96) !== 96 ? 1 : 0, tail = v.destroyed ? 0 : (on ? 0.3 : 0) + (v.braking ? 0.9 : 0) + (v.speed < -0.4 && v.driver ? 10 : 0);
       const ind = v.destroyed || !blink ? 0 : v.hazard ? 2 : v.indicator || 0;
       const siren = v.ctrl.siren && !v.destroyed ? ((t * 6) % 2 < 1 ? 1 : 2) * ((t * 24) % 2 < 1.35 ? 1 : 0) : 0;
       const put = (I, i) => { v.mesh.matrix.toArray(I.m.array, i * 16); I.paint.array.set(v.paint, i * 3); I.dent.array.set(D, i * 4); I.state.array.set([bits, v.crack, v.burn, v.doorAngle], i * 4); I.lamp.array.set([head, tail, ind, siren], i * 4); };
-      if (v._lod === 0) { put(T.near, T.iN); put(T.mid, T.nm + T.iN++); } else if (v._lod === 1) put(T.mid, T.iM++); else if (T.iF < CAP) put(T.far, T.iF++);
+      // The glass is one mesh for near and close, so the near buffers hold the near ones first and the close ones after them.
+      if (!v._in) put(T.mid, T.iS++);
+      else if (v._lod === 0) { put(T.near, T.iN++); put(T.mid, T.iS++); }
+      else if (v._lod === 1) { if (T.glass) put(T.near, T.nn + T.iC); put(T.close, T.iC++); put(T.mid, T.iS++); }
+      else if (v._lod === 2) put(T.mid, T.iM++); else if (T.iF < CAP) put(T.far, T.iF++);
 
       // Wheels.
-      const s = v.spec, steer = v.steerAngle || 0, wm = wheels[s.wheelVar];
-      if (v._lod === 0) for (let k = 0; k < s.wheelPos.length && wm.n < WCAP; k++) {
+      const s = v.spec, steer = v.steerAngle || 0, wm = wheels[s.wheelVar + (v._lod ? NW : 0)];
+      if (v._in && v._lod < 2) for (let k = 0; k < s.wheelPos.length && wm.n < WCAP; k++) {
         const w = s.wheelPos[k];
         const ang = w[3] ? v.wheelAngR : v.wheelAng;
         const left = w[0] < -0.05; e.set(left ? ang : -ang, (w[2] ? -steer : 0) + (left ? Math.PI : 0), 0); q.setFromEuler(e); // the modelled face looks outwards on both sides
-        const camber = v.destroyed ? 0.05 : 0;
-        mL.compose(p3.set(w[0], s.wheelR - camber, w[1]), q, s3.set(s.wheelW, s.wheelR, s.wheelR));
+        const camber = v.destroyed ? 0.05 : 0; p3.set(w[0], s.wheelR - camber, w[1]);
+        if (bent && !s.twoWheeler) { // pushed back with the corner it stands in, and knocked out of line
+          bend(s, D, p3); const k = Math.min(0.3, Math.abs(p3.z - w[1]) * 1.6); p3.set(w[0], s.wheelR - camber, w[1] + (p3.z - w[1]) * 0.7);
+          if (k > 0.03) { e.set(0, 0, (left ? -1 : 1) * k * 0.6); q.premultiply(q2.setFromEuler(e)); e.set(0, (left ? 1 : -1) * k, 0); q.premultiply(q2.setFromEuler(e)); }
+        }
+        mL.compose(p3, q, s3.set(s.wheelW, s.wheelR, s.wheelR));
         mW.multiplyMatrices(v._base, mL); mW.toArray(wm.instanceMatrix.array, wm.n * 16); wm.iVar.array[wm.n++] = v.destroyed ? 1 : 0;
       }
       // Signs.
@@ -502,20 +579,23 @@ export function createVehicleRenderer(G) {
         if (nS >= SCAP) break;
         if ((sg.part === 1 && v.lost & 1) || (sg.part === 2 && v.lost & 2)) continue;
         const uv = atlas.uv(sg.k, v);
-        e.set(sg.rx || 0, sg.ry || 0, 0); q.setFromEuler(e); mL.compose(p3.set(sg.x, sg.y, sg.z + (sg.z < 0 ? D[0] : -D[1]) * 0.3), q, s3.set(sg.w, sg.h, 1));
+        e.set(sg.rx || 0, sg.ry || 0, 0); q.setFromEuler(e); p3.set(sg.x, sg.y, sg.z);
+        if (bent) { bend(s, D, p3); const i = sg.part === 1 && v.lost & 8 ? 0 : sg.part === 2 && v.lost & 16 ? 1 : -1; if (i >= 0) { const sd = D[i] % 1 < 0.5 ? -1 : 1, k = ss(-0.9, 1, (sg.x / s.hx) * sd); p3.y -= 0.3 * k; p3.z += (i ? 0.14 : -0.14) * k; e.set(0, 0, -sd * 0.2); q.premultiply(q2.setFromEuler(e)); } }
+        mL.compose(p3, q, s3.set(sg.w, sg.h, 1));
         mW.multiplyMatrices(v.mesh.matrix, mL); mW.toArray(signs.instanceMatrix.array, nS * 16); iUV.array.set(uv, nS * 4); iGlow.array[nS] = (sg.glow || 0) * night * (v.driver ? 1 : 0) + (on ? 0.08 : 0); nS++;
       }
       // Flares and pools.
       const LP = LAMPS[v.type], me = v.mesh.matrix.elements;
-      const fxx = -me[8], fzz = -me[10], W = (x, y, z) => { p3.set(x, y, z).applyMatrix4(v.mesh.matrix); return p3; };
+      const fxx = -me[8], fzz = -me[10], W = (x, y, z) => { p3.set(x, y, z); if (bent) bend(s, D, p3); p3.applyMatrix4(v.mesh.matrix); return p3; }, L = v.lost, one1 = (L & 100) ? 0.55 : 1; // one lamp left: about half the light
       if (head) {
         const k = 0.35 + 0.65 * night;
-        for (const sx of LP.x ? [1, -1] : [0]) { const w = W(sx * LP.x, LP.y, LP.z); addGlow(w.x, w.y, w.z, 0.46, 1.3 * k, 1.08 * k, 0.76 * k, 0, fxx, fzz); }
-        if (night > 0.15 && !v.tipped && !s.water) { const w = W(0, 0, LP.z - 0.5), dp = Math.hypot(C.x - w.x, C.z - w.z), a = (LP.x ? 1.0 : 0.8) * night * (v === G.player.vehicle ? 0.9 : 0.75 + 0.25 * Math.min(1, Math.max(0, (dp - 45) / 50))); /* the nearest have a real lamp */ addPool(w.x, (v.gyMean ?? 0) + 0.04, w.z, LP.x ? 10.5 : 7.5, a, a * 0.84, a * 0.56, 1, fxx, fzz); }
+        for (const sx of LP.x ? [1, -1] : [0]) { if (L & (sx < 0 ? 32 : 64)) continue; const w = W(sx * LP.x, LP.y, LP.z); addGlow(w.x, w.y, w.z, 0.46, 1.3 * k, 1.08 * k, 0.76 * k, 0, fxx, fzz); }
+        if (night > 0.15 && !v.tipped && !s.water) { const w = W(0, 0, LP.z - 0.5), dp = Math.hypot(C.x - w.x, C.z - w.z), a = one1 * (LP.x ? 1.0 : 0.8) * night * (v === G.player.vehicle ? 0.9 : 0.75 + 0.25 * Math.min(1, Math.max(0, (dp - 45) / 50))); /* the nearest have a real lamp */ addPool(w.x, (v.gyMean ?? 0) + 0.04, w.z, LP.x ? 10.5 : 7.5, a, a * 0.84, a * 0.56, 1, fxx, fzz); }
       }
-      if (!v.destroyed && (tail % 10) > 0.2) { const k = Math.min(1.2, tail % 10); for (const sx of LP.tx ? [1, -1] : [0]) { const w = W(sx * LP.tx, LP.ty, LP.tz); addGlow(w.x, w.y, w.z, 0.32 + 0.35 * k, 0.9 * k, 0.05 * k, 0.03 * k, 0, -fxx, -fzz); } }
+      if (!v.destroyed && (tail % 10) > 0.2) { const k = Math.min(1.2, tail % 10); for (const sx of LP.tx ? [1, -1] : [0]) { if (L & (sx < 0 ? 128 : 256)) continue; const w = W(sx * LP.tx, LP.ty, LP.tz); addGlow(w.x, w.y, w.z, 0.32 + 0.35 * k, 0.9 * k, 0.05 * k, 0.03 * k, 0, -fxx, -fzz); } }
       if (ind) for (const sd of [1, -1]) if (ind === 2 || ind === sd) { // indicators: amber at both ends of the side
-        const hx = LP.x ? LP.x + 0.06 : 0.3, tx = LP.tx || 0.12; let w = W(sd * hx, LP.y - 0.08, LP.z); addGlow(w.x, w.y, w.z, 0.42, 1.1, 0.42, 0.03, 0, fxx, fzz);
+        const hx = LP.x ? LP.x + 0.06 : 0.3, tx = LP.tx || 0.12; let w; if (!(L & (sd < 0 ? 32 : 64))) { w = W(sd * hx, LP.y - 0.08, LP.z); addGlow(w.x, w.y, w.z, 0.42, 1.1, 0.42, 0.03, 0, fxx, fzz); }
+        if (L & (sd < 0 ? 128 : 256)) continue;
         w = W(sd * tx, LP.ty - 0.06, LP.tz); addGlow(w.x, w.y, w.z, 0.42, 1.1, 0.42, 0.03, 0, -fxx, -fzz);
       }
       if (siren) { const w = W(siren === 1 ? 0.38 : -0.38, 2.0, -0.08); const r = siren === 1; const tcx = C.x - w.x, tcz = C.z - w.z, l = Math.hypot(tcx, tcz) || 1; addGlow(w.x, w.y, w.z, 1.5, r ? 2.0 : 0.12, 0.1, r ? 0.12 : 2.6, 0, tcx / l, tcz / l); if (night > 0.2) for (const dd of [1, -1]) addPool(w.x, (v.gyMean ?? 0) + 0.04, w.z, 6, r ? 1.2 * night : 0.03, 0.03, r ? 0.03 : 1.5 * night, 2, fzz * dd, -fxx * dd); }
@@ -525,19 +605,19 @@ export function createVehicleRenderer(G) {
     const sync = (I, n) => { for (const a of [I.m, I.paint, I.dent, I.state, I.lamp]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } };
     let tris = 0;
     for (const k in types) {
-      const T = types[k], n = T.iN; T.body.count = n; T.body.visible = n > 0; if (T.glass) { T.glass.count = n; T.glass.visible = n > 0; }
-      T.low.count = T.nm; T.low.visible = T.nm + n > 0; T.farM.count = T.iF; T.farM.visible = T.iF > 0;
-      if (n) { calls += T.glass ? 2 : 1; sync(T.near, n); } if (T.nm) calls++; if (T.nm + n) sync(T.mid, T.nm + n); if (T.iF) { calls++; sync(T.far, T.iF); }
-      tris += n * T.tris + T.nm * T.midTris + T.iF * T.farTris;
+      const T = types[k], n = T.iN, h = T.iC, g = n + h; T.body.count = n; T.body.visible = n > 0; T.half.count = h; T.half.visible = h > 0; if (T.glass) { T.glass.count = g; T.glass.visible = g > 0; }
+      T.low.count = T.nm; T.low.visible = T.iS > 0; T.farM.count = T.iF; T.farM.visible = T.iF > 0;
+      if (n) calls++; if (g && T.glass) calls++; if (T.glass ? g : n) sync(T.near, T.glass ? g : n); if (h) { calls++; sync(T.close, h); } if (T.nm) calls++; if (T.iS) sync(T.mid, T.iS); if (T.iF) { calls++; sync(T.far, T.iF); }
+      tris += n * T.tris + h * T.halfTris + T.nm * T.midTris + T.iF * T.farTris;
     }
     const flush = (mesh, n, attrs) => { mesh.visible = n > 0; if (mesh.isInstancedMesh) mesh.count = n; if (n) { calls++; for (const a of attrs) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } } };
     for (const w of wheels) { flush(w, w.n, [w.instanceMatrix, w.iVar]); tris += w.n * w.geometry.index.count / 3; } flush(signs, nS, [signs.instanceMatrix, iUV, iGlow]); glowG.instanceCount = nG; flush(glow, nG, [gA, gB, gC]); poolG.instanceCount = nP; flush(pools, nP, [pA, pB, pC]);
     if (drawTrails(t)) calls++;
     if (skDirty) { skPA.needsUpdate = true; skAA.needsUpdate = true; skDirty = false; }
     skids.visible = skCount > 0; if (skCount) calls++;
-    stats.calls = calls; stats.drawn = vis.length; stats.near = nNear; stats.mid = nMid; stats.tris = tris;
+    stats.calls = calls; stats.drawn = vis.length; stats.near = nNear; stats.close = nClose; stats.mid = nMid; stats.tris = tris;
   }
-  const stats = { calls: 0, drawn: 0, near: 0, mid: 0, tris: 0 };
+  const stats = { calls: 0, drawn: 0, near: 0, close: 0, mid: 0, tris: 0 };
 
   return { frame, skid, stats, buildType, types, plateIndex: atlas.count, poseMesh };
 }

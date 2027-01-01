@@ -402,7 +402,10 @@ const openingGlsl = Object.entries(OPENINGS).map(([k, o]) => `if ( layer == ${LA
 export function cityMaterial(facA, facB) {
   return std('sb-city', {
     uniforms: { uFacA: { value: facA }, uFacB: { value: facB }, uShopOpen: shopOpen }, vertexColors: true, defines: { L_PANEL: `${LAYERS.panel}.0`, L_CLOCK: `${LAYERS.clock}.0`, L_SHOP: `${LAYERS.shop}.0`, L_ASHLAR: `${LAYERS.ashlar}.0`, L_RUSTIC: `${LAYERS.rustic}.0`, L_BANDED: `${LAYERS.banded}.0`, L_BRICK: `${LAYERS.brick}.0`, L_ROOF: `${LAYERS.roof}.0` },
-    vPars: 'attribute vec2 uv2f; attribute vec4 aData; varying vec2 vFu; varying vec4 vDt;', vMain: 'vFu = uv2f; vDt = aData;',
+    vPars: `attribute vec2 uv2f; attribute vec4 aData; varying vec2 vFu; varying vec4 vDt; uniform float uShopOpen;
+      float h21( vec2 p, float s ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) + s * 0.0713 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }`,
+    // Lit chance 1 or 2 is a flag: stock put out only while its shop is open, a shutter down only while it is shut.
+    vMain: 'vFu = uv2f; vDt = aData; if ( aData.z > 0.5 && aData.z < 2.5 ) { bool open = h21( vec2( floor( aData.y + 0.5 ), 3.0 ), 1.0 ) <= uShopOpen; if ( open == ( aData.z > 1.5 ) ) transformed = vec3( 0.0, -50.0, 0.0 ); }',
     pars: /* glsl */`
       uniform highp sampler2DArray uFacA, uFacB; uniform float uShopOpen; varying vec2 vFu; varying vec4 vDt;
       bool sbIn( vec2 p, vec4 r, vec3 a ) { return p.x > r.x && p.x < r.z && p.y > r.y && ( a.y > 0.0 ? ( p.y < a.x || length( vec2( abs( p.x - ( r.x + r.z ) * 0.5 ) + a.z, p.y - a.x ) ) < a.y ) : p.y < r.w ); }
@@ -520,7 +523,7 @@ export function cityMaterial(facA, facB) {
         else {
           // Which rooms are lit, and by what: tungsten, tube light, a television.
           float lvl = lit * uWindows;
-          bool shop = layer > L_SHOP - 0.5 && layer < L_SHOP + 6.5; if ( shop ) lvl *= step( h21( vec2( seed, 3.0 ), 1.0 ), uShopOpen );
+          bool shop = layer > L_SHOP - 0.5 && layer < L_SHOP + 9.5; if ( shop ) lvl *= step( h21( vec2( seed, 3.0 ), 1.0 ), uShopOpen );
           on = step( id, lvl );
           float k = h21( cell + 17.0, seed );
           lc = k < 0.64 ? vec3( 1.0, 0.60, 0.27 ) : k < 0.86 ? vec3( 0.88, 0.95, 0.84 ) : k < 0.95 ? vec3( 1.0, 0.76, 0.46 ) : vec3( 0.42, 0.62, 1.0 );

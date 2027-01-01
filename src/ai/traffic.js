@@ -591,8 +591,10 @@ export function createTraffic(G, nav, VS) {
     // Anchor the first samples on the real body so a displaced car still sees what it will hit.
     ax[0] = v.pos.x; az[0] = v.pos.z;
     const fwX = Math.sin(v.heading), fwZ = -Math.cos(v.heading);
+    let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (let i = 0; i < N_AHEAD; i++) { const x = ax[i], z = az[i]; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (z < bz0) bz0 = z; if (z > bz1) bz1 = z; }
     const test = (x, z, r, margin) => { // → distance along the corridor, or −1
       const lim = a.hx + r + margin;
+      if (x < bx0 - lim || x > bx1 + lim || z < bz0 - lim || z > bz1 + lim) return -1; // beside the whole corridor
       for (let i = 0; i < N_AHEAD - 1; i++) {
         const dx = ax[i + 1] - ax[i], dz = az[i + 1] - az[i], L2 = dx * dx + dz * dz || 1;
         let t = ((x - ax[i]) * dx + (z - az[i]) * dz) / L2;

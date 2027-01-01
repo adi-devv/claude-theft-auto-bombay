@@ -32,6 +32,7 @@ export function createPeople(G, { spawnPickup, crime, decal, particles }) {
     ch.remap = (name) => {
       const w = WEAPONS[p.weapon];
       if (p.dead) return name === 'dead' && p.deathClip ? p.deathClip : name;
+      if (name === 'hit' && p.struck) return 'batHit';
       if (name === 'punch' && w?.melee) return w.swing;
       if (oneHand(p.weapon)) { if (name === 'aimLong') return 'aimPistol'; if (name === 'fireLong') return 'firePistol'; }
       if (p.limp && (name === 'walk' || name === 'run' || name === 'flee')) return 'limp';
@@ -64,6 +65,7 @@ export function createPeople(G, { spawnPickup, crime, decal, particles }) {
         : at === 'arm' || (gun && p.seed % 4 === 0) ? 'dieSpin' : p.seed % 3 ? 'dead' : 'dieDrop';
     if (!(w || info.weapon === 'explosion')) p.deathClip = null; // cars and the rest: LIFE's own fall
     p.fallTo = dx || dz ? head(-dx * d, -dz * d) : p.heading;
+    p.struck = info.weapon === 'bat' || info.weapon === 'lathi'; // doubled up by a stick, not thrown back by a fist
     if (p.character?.ctx) p.character.ctx.fall = d;
     dress(p);
     return amount;

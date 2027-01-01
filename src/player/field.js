@@ -1,14 +1,15 @@
 // The human rig (bones, joints, colour slots), small maths and the signed distance fields of
 // the head and torso. Bones past the 17 posed joints: two finger hinges per hand, and 'aux',
-// which moves nothing: its matrix carries per-person values to the shader (characters.js).
-export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'fingL', 'tipL', 'fingR', 'tipR', 'aux', 'indR', 'indTipR'];
-export const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15, 7, 17, 10, 19, -1, 10, 22];
+// which moves nothing: its matrix carries per-person values to the shader (characters.js); so does
+// 'mood', with the expression on the face (mood.js).
+export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'fingL', 'tipL', 'fingR', 'tipR', 'aux', 'indR', 'indTipR', 'mood'];
+export const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15, 7, 17, 10, 19, -1, 10, 22, -1];
 export const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 export const JOINT = [
   [0, 0.96, 0], [0, 1.07, 0.005], [0, 1.25, 0.01], [0, 1.475, 0.015], [0, 1.56, 0],
   [-0.185, 1.425, 0.01], [-0.215, 1.14, 0.015], [-0.225, 0.885, 0.0], [0.185, 1.425, 0.01], [0.215, 1.14, 0.015], [0.225, 0.885, 0.0],
   [-0.092, 0.92, 0], [-0.1, 0.5, -0.004], [-0.102, 0.085, 0.012], [0.092, 0.92, 0], [0.1, 0.5, -0.004], [0.102, 0.085, 0.012],
-  [-0.221, 0.8, -0.004], [-0.2145, 0.763, -0.004], [0.221, 0.8, -0.004], [0.2145, 0.763, -0.004], [0, 0, 0], [0.221, 0.8, -0.034], [0.2145, 0.763, -0.036],
+  [-0.221, 0.8, -0.004], [-0.2145, 0.763, -0.004], [0.221, 0.8, -0.004], [0.2145, 0.763, -0.004], [0, 0, 0], [0.221, 0.8, -0.034], [0.2145, 0.763, -0.036], [0, 0, 0],
 ];
 export const THIGH = 0.42, SHIN = 0.415, HIP_Y = 0.96, HIP_DROP = 0.04, ANKLE = 0.085;
 

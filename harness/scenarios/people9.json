@@ -1,0 +1,244 @@
+{
+ "suite": "people9",
+ "about": "Round 9: faces with expressions, hands, bodies apart, birds and bat blows.",
+ "scenarios": [
+  {
+   "name": "people9-faces",
+   "about": "Faces at one metre, six expressions, arms and hands, and what they cost.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0,
+    "time": 15
+   },
+   "steps": [
+    {
+     "wait": 9000
+    },
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.row=(specs,gap=0.5,D=5,turn=Math.PI)=>{(window.L||[]).forEach(c=>c.dispose());const P=G.player.pos;window.L=specs.map((o,i)=>{const c=G.characters.create(typeof o==='string'?{outfit:o,seed:77+i*31}:o);const x=P.x+(i-(specs.length-1)/2)*gap,z=P.z-D;c.setPose(x,G.world.groundY(x,z),z,turn);c.play('idle',{fade:0});c.seedInfo.v=0;c.update(0.1,0);return c});return L.map(c=>c.outfit)};window.cam=(d,h,f=45,p=0,dx=0)=>{const P=G.player.pos;__game.debug.cam(P.x+dx,P.y+h,P.z-5+d,0,p,f)};window.live=(n,f)=>{for(let i=0;i<n;i++){for(const c of L)c.update(1/60,0);f&&f(i)}};G.player.character.root.visible=false;1;window.mood=(names)=>{L.forEach((c,i)=>{const n=names[i%names.length];c.mood.name=n;c.mood.t=99;c.mood.k=1;c.eyeT=0.9;});live(40)};1"
+    },
+    {
+     "eval": "row(['shirtOld','jeansBob','hero'],0.36,5,Math.PI*0.94);cam(0.95,1.6,40);live(5);__game.step(6);1"
+    },
+    {
+     "shot": "three",
+     "settle": 0
+    },
+    {
+     "eval": "row(['sari','shirt','salwar'],0.36,5,Math.PI*0.94);cam(2.3,1.6,17);live(5);__game.step(6);1"
+    },
+    {
+     "shot": "mid-three",
+     "settle": 0
+    },
+    {
+     "eval": "row(['shirtQuiff'],0.4,5,Math.PI*0.84);cam(0.95,1.63,15);mood(['neutral']);__game.step(4);1"
+    },
+    {
+     "shot": "zoom-man",
+     "settle": 0
+    },
+    {
+     "eval": "row([{outfit:'jeansW',seed:5,build:{height:1}}],0.4,5,Math.PI*0.9);cam(0.95,1.62,15);mood(['neutral']);__game.step(4);1"
+    },
+    {
+     "shot": "zoom-woman",
+     "settle": 0
+    },
+    {
+     "eval": "row(Array.from({length:6},(_,i)=>({outfit:'shirtQuiff',seed:77,build:{height:1}})),0.27,5,Math.PI);cam(2.4,1.62,20);mood(['neutral','smile','anger','fear','pain','surprise']);__game.step(4);1"
+    },
+    {
+     "shot": "moods-man",
+     "settle": 0
+    },
+    {
+     "eval": "window.T=L.map(c=>{const g=c.root.geometry;return Math.round((g.index?g.index.count:g.attributes.position.count)/3)});window.MM=L.map(c=>[...c.rig.bones[24].matrixWorld.elements].slice(0,9));({T,MM,detail:L.map(c=>c.detail)})",
+     "as": "moods"
+    },
+    {
+     "assert": "L.every(c=>c.detail!=='mid')&&MM.every((a,i)=>MM.every((b,j)=>i===j||Math.hypot(...a.map((v,k)=>v-b[k]))>0.5))",
+     "msg": "six faces, each unlike the other five"
+    },
+    {
+     "eval": "row(Array.from({length:6},(_,i)=>({outfit:'officeW',seed:77,build:{height:1}})),0.27,5,Math.PI);cam(2.4,1.62,20);mood(['neutral','smile','anger','fear','pain','sad']);L.forEach((c,i)=>{if(i==0){c.rig.bones[21].matrixWorld.elements[15]=1.9}});__game.step(4);1"
+    },
+    {
+     "shot": "moods-woman",
+     "settle": 0
+    },
+    {
+     "eval": "row(['shirt','jeansW'],0.9,5,Math.PI);cam(1.2,1.0,34);__game.step(6);1"
+    },
+    {
+     "shot": "arms",
+     "settle": 0
+    },
+    {
+     "eval": "row(['shirt','jeansW','sari','salwar','hero'],0.6,5,Math.PI);cam(4,1.5,45);__game.step(8);window.T2=L.map(c=>{const g=c.root.geometry;return Math.round((g.index?g.index.count:g.attributes.position.count)/3)});({T2,d:L.map(c=>c.detail)})",
+     "as": "close"
+    },
+    {
+     "shot": "four-metres",
+     "settle": 0
+    },
+    {
+     "assert": "L.every(c=>c.detail==='close')&&T2.every(t=>t<11500)",
+     "msg": "at 4 m the detailed head is on, for under 11.5k triangles each"
+    }
+   ]
+  },
+  {
+   "name": "people9-birds",
+   "about": "Pigeons at 3 m: standing, then put up.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "pos": "promenade",
+    "hud": 0,
+    "time": 12
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.row=(specs,gap=0.5,D=5,turn=Math.PI)=>{(window.L||[]).forEach(c=>c.dispose());const P=G.player.pos;window.L=specs.map((o,i)=>{const c=G.characters.create(typeof o==='string'?{outfit:o,seed:77+i*31}:o);const x=P.x+(i-(specs.length-1)/2)*gap,z=P.z-D;c.setPose(x,G.world.groundY(x,z),z,turn);c.play('idle',{fade:0});c.seedInfo.v=0;c.update(0.1,0);return c});return L.map(c=>c.outfit)};window.cam=(d,h,f=45,p=0,dx=0)=>{const P=G.player.pos;__game.debug.cam(P.x+dx,P.y+h,P.z-5+d,0,p,f)};window.live=(n,f)=>{for(let i=0;i<n;i++){for(const c of L)c.update(1/60,0);f&&f(i)}};G.player.character.root.visible=false;1;window.mood=(names)=>{L.forEach((c,i)=>{const n=names[i%names.length];c.mood.name=n;c.mood.t=99;c.mood.k=1;c.eyeT=0.9;});live(40)};1"
+    },
+    {
+     "step": 30
+    },
+    {
+     "eval": "(()=>{const P=G.player.pos;const b=G.scene.children.filter(o=>o.isInstancedMesh&&o.instanceMatrix.count===90);window.B=b[0];const m=new (B.matrixWorld.constructor)();let best=null,bd=1e9;for(let i=0;i<B.count;i++){B.getMatrixAt(i,m);const e=m.elements,d=Math.hypot(e[12]-P.x,e[14]-P.z);if(d<bd){bd=d;best=[e[12],e[13],e[14]]}}window.at=best;G.player.god=true;const x=best[0]+2.1,z=best[2]-1.9;__game.debug.cam(x,best[1]+1.0,z,Math.atan2(best[0]-x,-(best[2]-z))*180/Math.PI,-17,40);__game.step(3);return {n:B.count,tris:B.geometry.attributes.position.count/3,bd}})()",
+     "as": "birds"
+    },
+    {
+     "shot": "stand",
+     "settle": 0
+    },
+    {
+     "eval": "G.events.emit('weapon:fired',{weapon:'pistol',x:at[0],z:at[2]});const m2=new (B.matrixWorld.constructor)();__game.step(28);let b2=null,d2=1e9;const c=[at[0]+2.1,at[1]+1,at[2]-1.9];for(let i=0;i<B.count;i++){B.getMatrixAt(i,m2);const e=m2.elements,d=Math.hypot(e[12]-c[0],e[14]-c[2]);if(d<d2){d2=d;b2=[e[12],e[13],e[14]]}}const k=Math.max(0,1-3/d2),x=c[0]+(b2[0]-c[0])*k,z=c[2]+(b2[2]-c[2])*k,y=Math.max(1,b2[1]-0.5);__game.debug.cam(x,y,z,Math.atan2(b2[0]-x,-(b2[2]-z))*180/Math.PI,Math.atan2(b2[1]-y,Math.hypot(b2[0]-x,b2[2]-z))*180/Math.PI,45);__game.step(1);b2",
+     "as": "up"
+    },
+    {
+     "shot": "up",
+     "settle": 0
+    },
+    {
+     "assert": "B.count>0&&B.geometry.attributes.position.count/3<220",
+     "msg": "birds are drawn, by the instances they always used"
+    }
+   ]
+  },
+  {
+   "name": "people9-apart",
+   "about": "Rain on the Causeway: nobody stands inside anybody.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 1,
+    "time": 15,
+    "weather": "clear",
+    "pos": "causeway",
+    "hud": 0
+   },
+   "steps": [
+    {
+     "eval": "window.G=__game.G;window.sample=()=>{const L=G.peds.filter(p=>!p.dead&&!p.vehicle&&!['fall','pulledOut'].includes(p.state)&&!(p.slot&&p.slot.kind.startsWith('sit'))&&Math.hypot(p.pos.x-G.player.pos.x,p.pos.z-G.player.pos.z)<45);let n=0,m=9,w=null;for(let i=0;i<L.length;i++)for(let j=0;j<i;j++){const d=Math.hypot(L[i].pos.x-L[j].pos.x,L[i].pos.z-L[j].pos.z);if(d<m){m=d;w=[L[i].state,L[j].state,L[i].slot&&L[i].slot.kind,L[j].slot&&L[j].slot.kind]}if(d<0.45)n++}return {people:L.length,inside:n,nearest:+m.toFixed(2),who:w}};__game.step(300);window.R0=sample();__game.debug.setWeather('storm');window.R=[];for(let i=0;i<16;i++){__game.step(90);R.push(sample())}[R0,...R]",
+     "as": "apart"
+    },
+    {
+     "assert": "R.every(r=>r.inside===0)&&R0.inside===0",
+     "msg": "no two bodies within 0.45 m, dry or in a storm, at 17 moments"
+    },
+    {
+     "eval": "(()=>{const L=G.peds.filter(p=>p.character&&!p.dead&&!p.vehicle),d=p=>Math.hypot(p.pos.x-G.player.pos.x,p.pos.z-G.player.pos.z);L.sort((a,b)=>d(a)-d(b));let b=null,bd=9;for(const p of L)for(const q of L)if(p!==q){const e=Math.hypot(p.pos.x-q.pos.x,p.pos.z-q.pos.z);if(e<bd){bd=e;b=[p,q]}}const x0=(b[0].pos.x+b[1].pos.x)/2,z0=(b[0].pos.z+b[1].pos.z)/2,a=Math.atan2(b[0].pos.x-b[1].pos.x,b[0].pos.z-b[1].pos.z)+1.57;let x=x0+Math.sin(a)*3.4,z=z0+Math.cos(a)*3.4;if(G.world.colliders.blocked(x,z,0.4)){x=2*x0-x;z=2*z0-z}__game.debug.cam(x,1.6,z,Math.atan2(x0-x,-(z0-z))*180/Math.PI,-6,50);__game.step(1);return bd})()",
+     "as": "closest"
+    },
+    {
+     "shot": "closest-pair",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "people9-talk",
+   "about": "A subtitle moves the mouth of whoever it belongs to; what they say shows on the face.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0,
+    "time": 21
+   },
+   "steps": [
+    {
+     "wait": 7000
+    },
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.row=(specs,gap=0.5,D=5,turn=Math.PI)=>{(window.L||[]).forEach(c=>c.dispose());const P=G.player.pos;window.L=specs.map((o,i)=>{const c=G.characters.create(typeof o==='string'?{outfit:o,seed:77+i*31}:o);const x=P.x+(i-(specs.length-1)/2)*gap,z=P.z-D;c.setPose(x,G.world.groundY(x,z),z,turn);c.play('idle',{fade:0});c.seedInfo.v=0;c.update(0.1,0);return c});return L.map(c=>c.outfit)};window.cam=(d,h,f=45,p=0,dx=0)=>{const P=G.player.pos;__game.debug.cam(P.x+dx,P.y+h,P.z-5+d,0,p,f)};window.live=(n,f)=>{for(let i=0;i<n;i++){for(const c of L)c.update(1/60,0);f&&f(i)}};G.player.character.root.visible=false;1;window.mood=(names)=>{L.forEach((c,i)=>{const n=names[i%names.length];c.mood.name=n;c.mood.t=99;c.mood.k=1;c.eyeT=0.9;});live(40)};1"
+    },
+    {
+     "eval": "row([{outfit:'officeB',seed:9},{outfit:'salwar',seed:8}],0.5,5,Math.PI*0.95);cam(1.3,1.58,34);__game.step(3);L[0].speak('Get out, you fool, enough!',3);L[1].speak('Thank you, my friend, what a lovely evening.',3);window.mm=[0,0];live(80,()=>L.forEach((c,i)=>{mm[i]=Math.max(mm[i],c.rig.bones[21].matrixWorld.elements[15]-1)}));L.forEach(c=>c.rig.bones[21].matrixWorld.elements[15]=1.8);__game.step(2);mm",
+     "as": "mouths"
+    },
+    {
+     "shot": "night-speakers",
+     "settle": 0
+    },
+    {
+     "assert": "mm[0]>0.5&&mm[1]>0.5&&L[0].mood.now[4]<-0.6&&L[1].mood.now[0]>0.6",
+     "msg": "both mouths moved; one scowls, one smiles"
+    },
+    {
+     "eval": "live(240);1"
+    },
+    {
+     "assert": "L.every(c=>c.rig.bones[21].matrixWorld.elements[15]===1&&Math.abs(c.mood.now[4])<0.2)",
+     "msg": "and both faces come to rest"
+    }
+   ]
+  },
+  {
+   "name": "people9-bat",
+   "about": "A blow with the bat folds them forward.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "weather": "clear",
+    "pos": "-476,-120,0",
+    "hud": 0,
+    "time": 12
+   },
+   "steps": [
+    {
+     "wait": 5000
+    },
+    {
+     "eval": "window.G=__game.G;window.V3=G.camera.position.constructor;window.row=(specs,gap=0.5,D=5,turn=Math.PI)=>{(window.L||[]).forEach(c=>c.dispose());const P=G.player.pos;window.L=specs.map((o,i)=>{const c=G.characters.create(typeof o==='string'?{outfit:o,seed:77+i*31}:o);const x=P.x+(i-(specs.length-1)/2)*gap,z=P.z-D;c.setPose(x,G.world.groundY(x,z),z,turn);c.play('idle',{fade:0});c.seedInfo.v=0;c.update(0.1,0);return c});return L.map(c=>c.outfit)};window.cam=(d,h,f=45,p=0,dx=0)=>{const P=G.player.pos;__game.debug.cam(P.x+dx,P.y+h,P.z-5+d,0,p,f)};window.live=(n,f)=>{for(let i=0;i<n;i++){for(const c of L)c.update(1/60,0);f&&f(i)}};G.player.character.root.visible=false;1;window.mood=(names)=>{L.forEach((c,i)=>{const n=names[i%names.length];c.mood.name=n;c.mood.t=99;c.mood.k=1;c.eyeT=0.9;});live(40)};1"
+    },
+    {
+     "eval": "row([{outfit:'shirt',seed:5}],0.5,5,Math.PI/2);cam(3,1.1,45);__game.step(3);const c=L[0],at=(i)=>new V3().setFromMatrixPosition(c.rig.bones[i].matrixWorld),F=new V3(0,0,-1).applyQuaternion(c.root.quaternion);const lean=()=>{c.root.updateMatrixWorld(true);const h=at(0),d=at(4).sub(h);return {fwd:+d.dot(F).toFixed(3),up:+d.y.toFixed(3),knee:+Math.max(at(12).sub(h).dot(F),at(15).sub(h).dot(F)).toFixed(3)}};window.B0=lean();c.play('batHit',{fade:0.05});window.BB=[];for(let i=0;i<5;i++){live(6);BB.push(lean())}live(0);[B0,...BB]",
+     "as": "bat"
+    },
+    {
+     "eval": "L[0].play('batHit',{fade:0});live(21);1"
+    },
+    {
+     "shot": "folded",
+     "settle": 0
+    },
+    {
+     "assert": "Math.max(...BB.map(b=>b.fwd))>0.2&&Math.min(...BB.map(b=>b.fwd-B0.fwd))>-0.06&&Math.min(...BB.map(b=>b.up))<B0.up-0.05&&Math.max(...BB.map(b=>b.knee))>B0.knee+0.1",
+     "msg": "head goes forward and down, never far back; a knee bends"
+    }
+   ]
+  }
+ ]
+}

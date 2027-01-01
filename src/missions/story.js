@@ -485,6 +485,8 @@ export function buildStory(kit) {
         goal: 'Drive past the Koli boats in Colaba to shake off Khemka’s men', label: 'The Koli boats', to: lane('cc2', 0.75, 1), gang: TUNE.m4.gang, near: 16,
         enter(c) { if (c.player.armour < TUNE.m4.vest) { c.player.armour = TUNE.m4.vest; c.toast('Bosco left a vest under the seat', 'good'); } },
         lines: [[T, 'The police lost the car? My people found it.'], [B, 'Past the Koli boats! My cousins will drop a net!']],
+        // Two lots of pursuers in one street: a policeman knocked down in the crush does not bring out the whole force here either.
+        check(c) { if (c.player.wanted > TUNE.m4.stars) c.wanted(TUNE.m4.stars); },
         timer: 240, late: 'You ran out of time and they reached the safe house first',
       }),
       {
@@ -493,6 +495,7 @@ export function buildStory(kit) {
         step(c) {
           // Somebody knocked down on the way brings the police back: the gate shuts behind the car all the same.
           c.objectiveText(arrive(c, safe, c.player.wanted ? 'Get the necklace to the seafront house: the gate is open, the police cannot follow' : 'Bring the necklace to the seafront house', 8));
+          if (c.player.wanted > TUNE.m4.stars) c.wanted(TUNE.m4.stars);
           if (!(c.at(safe, 8) && c.slow)) return false;
           if (c.player.wanted) c.wanted(0);
           return true;

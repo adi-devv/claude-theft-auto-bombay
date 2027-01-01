@@ -35,10 +35,12 @@ export const M = {
 export const mat = (hex, r = 0.5, m = 0, p = 0, part = 0) => ({ c: lin(hex), p, r, m, part });
 export const withPart = (mt, part) => ({ ...mt, part });
 
+export const HALF = 0.5;
 export class Builder {
   // lod = 1: the same calls give a coarse body (no small tubes, rings or trinkets) for distance and shadows.
+  // lod = HALF: every panel, lamp and seat of the full body, with about half the segments in its round parts.
   constructor(lod = 0) {
-    this.lod = lod; this.n = []; this.hide = null;
+    this.half = lod === HALF; this.lod = this.half ? 0 : lod; this.n = []; this.hide = null;
     this.p = []; this.c = []; this.m = []; this.d = [];
     this.warp = null;       // optional fn([x,y,z]) → [x,y,z] applied to every point
     this.door = null;       // [hx, hz] while building door parts
@@ -80,6 +82,7 @@ export class Builder {
   // Box, optionally subdivided (so that the body warp bends it) and rotated.
   box(cx, cy, cz, sx, sy, sz, { nx = 1, ny = 1, nz = 1, rx = 0, ry = 0, rz = 0, taperTop = 1, taperFront = 1 } = {}) {
     if (this.lod) { if (Math.max(sx, sy, sz) < 0.09 || Math.min(sx, sy, sz) < 0.012 && Math.max(sx, sy, sz) < 0.5) return this; nx = Math.ceil(nx / 3); ny = 1; nz = Math.ceil(nz / 3); }
+    if (this.half) { nx = Math.ceil(nx / 2); ny = Math.ceil(ny / 2); nz = Math.ceil(nz / 2); }
     const hx = sx / 2, hy = sy / 2, hz = sz / 2;
     const rot = rx || ry || rz ? new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)) : null;
     const v = new THREE.Vector3();
@@ -107,7 +110,7 @@ export class Builder {
   // Superellipse loft along any path. sections: [{ x,y,z, w, h, e (exponent), nx,ny,nz? }] cross-section in XY plane by
   // default (path along Z), or in XZ when `axis:'y'`.
   loft(sections, { seg = 14, axis = 'z', cap = true, pick = null } = {}) {
-    if (this.lod) { if (Math.max(...sections.map((q) => Math.max(q.w, q.h))) < 0.05) return this; seg = Math.max(6, Math.ceil(seg * 0.5)); }
+    if (this.lod) { if (Math.max(...sections.map((q) => Math.max(q.w, q.h))) < 0.05) return this; seg = Math.max(6, Math.ceil(seg * 0.5)); } else if (this.half) seg = Math.max(6, Math.ceil(seg * 0.55));
     const rows = sections.map((s) => {
       const row = [];
       const e = 2 / (s.e || 2);
@@ -129,7 +132,7 @@ export class Builder {
 
   // Tube through points.
   tube(points, r, seg = 6, cap = true) {
-    if (this.lod) { if ((Array.isArray(r) ? Math.max(...r) : r) < 0.024) return this; seg = 4; cap = false; }
+    if (this.lod) { if ((Array.isArray(r) ? Math.max(...r) : r) < 0.024) return this; seg = 4; cap = false; } else if (this.half) { seg = Math.max(3, Math.ceil(seg / 2)); cap = false; }
     const P = points.map((q) => new THREE.Vector3(...q));
     const rows = [];
     const up = new THREE.Vector3(0, 1, 0), t = new THREE.Vector3(), n = new THREE.Vector3(), b = new THREE.Vector3();
@@ -148,7 +151,7 @@ export class Builder {
   }
 
   sphere(cx, cy, cz, rx, ry = rx, rz = rx, a = 10, b = 7, v0 = 0, v1 = 1) {
-    if (this.lod) { if (Math.max(rx, ry, rz) < 0.06) return this; a = 6; b = 4; }
+    if (this.lod) { if (Math.max(rx, ry, rz) < 0.06) return this; a = 6; b = 4; } else if (this.half) { a = Math.max(5, Math.ceil(a * 0.55)); b = Math.max(3, Math.ceil(b * 0.55)); }
     const rows = [];
     for (let i = 0; i <= b; i++) {
       const v = (v0 + (v1 - v0) * (i / b)) * Math.PI, row = [];
@@ -160,7 +163,7 @@ export class Builder {
 
   // Disc / dome facing −Z (dir = −1) or +Z (dir = 1): round lamps, badges.
   lampDisc(x, y, z, r, bulge, dir = -1, seg = 14) {
-    if (this.lod) { seg = 7; if (r < 0.05) return this; }
+    if (this.lod) { seg = 7; if (r < 0.05) return this; } else if (this.half) seg = Math.max(8, Math.ceil(seg * 0.6));
     const c = [x, y, z + dir * bulge], ring = (k, d) => Array.from({ length: seg }, (_, i) => { const a = (i / seg) * Math.PI * 2; return [x + Math.cos(a) * r * k, y + Math.sin(a) * r * k, z + dir * d]; });
     const r1 = ring(0.6, bulge * 0.75), r2 = ring(1, 0);
     for (let i = 0; i < seg; i++) this.tri(c, r1[i], r1[(i + 1) % seg]);
@@ -170,6 +173,7 @@ export class Builder {
   // Torus-like ring in the XY plane.
   ring(x, y, z, r, t, seg = 16, k = 6) {
     if (this.lod) return this;
+    if (this.half) { seg = Math.max(8, Math.ceil(seg * 0.6)); k = 3; }
     const rows = [];
     for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2, row = []; for (let j = 0; j < k; j++) { const b = (j / k) * Math.PI * 2, rr = r + Math.cos(b) * t; row.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + Math.sin(b) * t]); } rows.push(row); }
     return this.grid(rows, { wrap: true });
@@ -191,16 +195,24 @@ export class Builder {
       if (l > 1e-10) { x /= l; y /= l; z /= l; }
       fn[f * 3] = x; fn[f * 3 + 1] = y; fn[f * 3 + 2] = z;
     }
-    // Point ids by quantised position, then faces around each point.
-    const ids = new Map(), pid = new Int32Array(n), at = [];
+    // Point ids by quantised position, then faces around each point (a hash table in typed arrays: this runs for every model at start-up).
+    let size = 1024; while (size < n * 2) size *= 2;
+    const mask = size - 1, head = new Int32Array(size).fill(-1), next = new Int32Array(n), pid = new Int32Array(n), K = new Int32Array(n * 3), deg = new Int32Array(n + 1);
+    let np = 0;
     for (let i = 0; i < n; i++) {
-      const k = ((Math.round(P[i * 3] * 2000) + 60000) * 60000 + Math.round(P[i * 3 + 1] * 2000) + 20000) * 120000 + Math.round(P[i * 3 + 2] * 2000) + 60000, f = (i / 3) | 0;
-      let id = ids.get(k); if (id === undefined) { id = at.length; ids.set(k, id); at.push([]); }
-      pid[i] = id; if (fa[f] >= 1e-10) at[id].push(f);
+      const x = Math.round(P[i * 3] * 2000), y = Math.round(P[i * 3 + 1] * 2000), z = Math.round(P[i * 3 + 2] * 2000);
+      const h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & mask;
+      let id = head[h]; while (id >= 0 && (K[id * 3] !== x || K[id * 3 + 1] !== y || K[id * 3 + 2] !== z)) id = next[id];
+      if (id < 0) { id = np++; K[id * 3] = x; K[id * 3 + 1] = y; K[id * 3 + 2] = z; next[id] = head[h]; head[h] = id; }
+      pid[i] = id; if (fa[(i / 3) | 0] >= 1e-10) deg[id + 1]++;
     }
+    for (let i = 0; i < np; i++) deg[i + 1] += deg[i];
+    const fill = deg.slice(), at = new Int32Array(n);
+    for (let i = 0; i < n; i++) { const f = (i / 3) | 0; if (fa[f] >= 1e-10) at[fill[pid[i]]++] = f; }
     const C = this.c, MM = this.m, D = this.d, N = this.n, looks = new Map(), look = new Int32Array(n);
-    for (let i = 0; i < n; i++) { const k = `${C[i * 3]},${C[i * 3 + 1]},${C[i * 3 + 2]},${MM[i * 4]},${MM[i * 4 + 1]},${MM[i * 4 + 2]},${MM[i * 4 + 3]},${D[i * 3 + 2]}`; if (i && MM[i * 4 + 1] === MM[i * 4 - 3] && C[i * 3] === C[i * 3 - 3] && C[i * 3 + 1] === C[i * 3 - 2] && C[i * 3 + 2] === C[i * 3 - 1] && MM[i * 4] === MM[i * 4 - 4] && MM[i * 4 + 2] === MM[i * 4 - 2] && MM[i * 4 + 3] === MM[i * 4 - 1] && D[i * 3 + 2] === D[i * 3 - 1]) { look[i] = look[i - 1]; continue; } let q = looks.get(k); if (q === undefined) looks.set(k, (q = looks.size)); look[i] = q; }
-    const pos = [], nor = [], col = [], ma = [], dr = [], index = [], weld = new Map();
+    for (let i = 0; i < n; i++) { if (i && MM[i * 4 + 1] === MM[i * 4 - 3] && C[i * 3] === C[i * 3 - 3] && C[i * 3 + 1] === C[i * 3 - 2] && C[i * 3 + 2] === C[i * 3 - 1] && MM[i * 4] === MM[i * 4 - 4] && MM[i * 4 + 2] === MM[i * 4 - 2] && MM[i * 4 + 3] === MM[i * 4 - 1] && D[i * 3 + 2] === D[i * 3 - 1]) { look[i] = look[i - 1]; continue; } const k = `${C[i * 3]},${C[i * 3 + 1]},${C[i * 3 + 2]},${MM[i * 4]},${MM[i * 4 + 1]},${MM[i * 4 + 2]},${MM[i * 4 + 3]},${D[i * 3 + 2]}`; let q = looks.get(k); if (q === undefined) looks.set(k, (q = looks.size)); look[i] = q; }
+    const pos = [], nor = [], col = [], ma = [], dr = [], index = [], W = new Int32Array(n * 2);
+    head.fill(-1); let nw = 0;
     for (let f = 0; f < nF; f++) {
       if (fa[f] < 1e-10) continue;
       const fx = fn[f * 3], fy = fn[f * 3 + 1], fz = fn[f * 3 + 2];
@@ -208,17 +220,17 @@ export class Builder {
         const i = f * 3 + q;
         let x = 0, y = 0, z = 0;
         if (N[i * 3] < 8) { x = N[i * 3]; y = N[i * 3 + 1]; z = N[i * 3 + 2]; if (x * fx + y * fy + z * fz < 0) { x = -x; y = -y; z = -z; } }
-        else for (const g of at[pid[i]]) {
-          const gx = fn[g * 3], gy = fn[g * 3 + 1], gz = fn[g * 3 + 2];
+        else for (let e = deg[pid[i]], e1 = deg[pid[i] + 1]; e < e1; e++) {
+          const g = at[e], gx = fn[g * 3], gy = fn[g * 3 + 1], gz = fn[g * 3 + 2];
           let d = gx * fx + gy * fy + gz * fz, s = 1;
           if (d < -cosC) { d = -d; s = -1; } // tolerate mixed winding between patches
           if (d >= cosC) { const w = fa[g] * s; x += gx * w; y += gy * w; z += gz * w; }
         }
         const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
-        const k = ((pid[i] * 101 + Math.round(x * 50) + 50) * 101 + Math.round(y * 50) + 50) * 101 * 512 + (Math.round(z * 50) + 50) * 512 + look[i];
-        let id = weld.get(k);
-        if (id === undefined) {
-          id = pos.length / 3; weld.set(k, id);
+        const nk = ((Math.round(x * 50) + 50) * 101 + Math.round(y * 50) + 50) * 101 + Math.round(z * 50) + 50, pk = pid[i] * 512 + look[i], h = (Math.imul(nk, 73856093) ^ Math.imul(pk, 19349663)) & mask;
+        let id = head[h]; while (id >= 0 && (W[id * 2] !== nk || W[id * 2 + 1] !== pk)) id = next[id];
+        if (id < 0) {
+          id = nw++; W[id * 2] = nk; W[id * 2 + 1] = pk; next[id] = head[h]; head[h] = id;
           pos.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nor.push(x, y, z);
           col.push(C[i * 3], C[i * 3 + 1], C[i * 3 + 2]);
           ma.push(MM[i * 4], MM[i * 4 + 1], MM[i * 4 + 2], MM[i * 4 + 3]);
@@ -241,18 +253,18 @@ export class Builder {
 
 // Piecewise smooth interpolation through key points [[z, v], ...] (monotone cubic-ish).
 export function curve(keys) {
+  const n = keys.length, M0 = [], M1 = []; // tangents at both ends of every span, worked out once
+  const m = (a, b, c) => { if (!a || !c) return !a ? (c[1] - b[1]) / (c[0] - b[0]) : (b[1] - a[1]) / (b[0] - a[0]); const s0 = (b[1] - a[1]) / (b[0] - a[0]), s1 = (c[1] - b[1]) / (c[0] - b[0]); return s0 * s1 <= 0 ? 0 : (2 * s0 * s1) / (s0 + s1); };
+  for (let i = 1; i < n; i++) { const h = keys[i][0] - keys[i - 1][0]; M0[i] = m(keys[i - 2], keys[i - 1], keys[i]) * h; M1[i] = m(keys[i - 1], keys[i], keys[i + 1]) * h; }
   return (z) => {
     if (z <= keys[0][0]) return keys[0][1];
-    for (let i = 1; i < keys.length; i++) {
+    for (let i = 1; i < n; i++) {
       if (z <= keys[i][0]) {
-        const [z0, v0] = keys[i - 1], [z1, v1] = keys[i], t = (z - z0) / (z1 - z0), h = z1 - z0;
-        const m = (a, b, c) => { if (!a || !c) { const s = !a ? (c[1] - b[1]) / (c[0] - b[0]) : (b[1] - a[1]) / (b[0] - a[0]); return s; } const s0 = (b[1] - a[1]) / (b[0] - a[0]), s1 = (c[1] - b[1]) / (c[0] - b[0]); return s0 * s1 <= 0 ? 0 : (2 * s0 * s1) / (s0 + s1); };
-        const m0 = m(keys[i - 2], keys[i - 1], keys[i]) * h, m1 = m(keys[i - 1], keys[i], keys[i + 1]) * h;
-        const t2 = t * t, t3 = t2 * t;
-        return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * m1;
+        const z0 = keys[i - 1][0], v0 = keys[i - 1][1], z1 = keys[i][0], v1 = keys[i][1], t = (z - z0) / (z1 - z0), t2 = t * t, t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * M0[i] + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * M1[i];
       }
     }
-    return keys[keys.length - 1][1];
+    return keys[n - 1][1];
   };
 }
 export const lerp = (a, b, t) => a + (b - a) * t;

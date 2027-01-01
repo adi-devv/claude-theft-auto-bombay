@@ -68,20 +68,25 @@ const mix = (a, b, t) => [[a, 1 - t], [b, t]];
 const HEAD = [[B.head, 1]];
 
 // ---------- head ----------
-const HC = [0, 1.63, -0.004], grids = new Map();
+const LIP = 1.5707, HC = [0, 1.63, -0.004], grids = new Map();
 function headGrid(f, low) {
   const key = f + (low === 3 ? 'c' : low === 2 ? 'm' : low ? 'l' : ''); if (grids.has(key)) return grids.get(key);
   const cols = low === 3 ? 48 : low === 2 ? 28 : low ? 9 : 92, th = [], span = (a, z, n) => { for (let i = 0; i < n; i++) th.push(a + ((z - a) * i) / n); };
-  if (low === 3) { span(0, 0.45, 2); span(0.45, 1.2, 5); span(1.2, 2.35, 25); span(2.35, 2.72, 3); span(2.72, PI, 1); th.push(PI); } // talking distance: every feature, half the grid
+  if (low === 3) { span(0, 0.45, 2); span(0.45, 1.2, 5); span(1.2, 2.35, 27); span(2.35, 2.72, 3); span(2.72, PI, 1); th.push(PI); } // talking distance: every feature, half the grid
   else if (low === 2) { span(0, 1.1, 6); span(1.1, 2.45, 13); span(2.45, PI, 2); th.push(PI); }
   else if (low) for (let i = 0; i <= 7; i++) th.push((i / 7) * PI);
   else { span(0, 0.45, 4); span(0.45, 1.2, 10); span(1.2, 2.35, 46); span(2.35, 2.72, 6); span(2.72, PI, 2); th.push(PI); }
   const g = { cols, dir: [], r: [], phi: [], n: [] }, sdf = (x, y, z) => headSDF(x, y, z, f), e = low === true ? 0.004 : 0.0016;
-  for (let k = 0; k < cols; k++) { const a = (k / cols) * TAU - PI; g.phi.push(low === true ? a : a - 0.6 * sin(a)); }
-  for (const t of th) {
+  for (let k = 0; k < cols; k++) { const a = (k / cols) * TAU - PI; g.phi.push(low === true ? a : a - (low === 3 ? 0.72 : 0.6) * sin(a)); }
+  // Near builds: rows of their own along the line between the lips, level across the mouth, so that it can open.
+  const rowAt = (p, y, t) => { let a = t - 0.2, z = t + 0.2; for (let i = 0; i < 12; i++) { const m = (a + z) / 2, r = shoot(sdf, ...HC, sin(m) * sin(p), cos(m), -sin(m) * cos(p), 0.16); if (HC[1] + cos(m) * r > y) a = m; else z = m; } return (a + z) / 2; };
+  let bend = null, tLip = 0; const bends = new Map(); // the rows near it follow, less and less
+  const lipRows = (T) => { if (low === true || low === 2) return T; tLip = rowAt(0, LIP, 2.16); bend = (p) => { const q = abs(p); if (q > 0.8) return tLip; let v = bends.get(q); if (v === undefined) bends.set(q, (v = lerp(tLip, rowAt(q, LIP, tLip), ss(0.8, 0.4, q)))); return v; }; const top = low === 3 ? 1.5752 : 1.5738, bot = low === 3 ? 1.5662 : 1.5676, want = [top, LIP + 0.0007, LIP - 0.0007, bot], at = want.map((y) => rowAt(0, y, 2.16)), gap = low === 3 ? 0.022 : 0.012; return [...T.filter((t) => t < at[0] - gap || t > at[3] + gap), ...at].sort((a, b) => a - b); };
+  for (const t0 of lipRows(th)) {
     const D = [], R = [], N = [];
+    const t = t0;
     for (const p of g.phi) {
-      const d = [sin(t) * sin(p), cos(t), -sin(t) * cos(p)], r = shoot(sdf, ...HC, ...d, 0.16), x = HC[0] + d[0] * r, y = HC[1] + d[1] * r, z = HC[2] + d[2] * r;
+      const t1 = bend && abs(t - tLip) < 0.3 ? t + (bend(p) - tLip) * ss(0.3, 0.05, abs(t - tLip)) : t, d = [sin(t1) * sin(p), cos(t1), -sin(t1) * cos(p)], r = shoot(sdf, ...HC, ...d, 0.16), x = HC[0] + d[0] * r, y = HC[1] + d[1] * r, z = HC[2] + d[2] * r;
       const n = [sdf(x + e, y, z) - sdf(x - e, y, z), sdf(x, y + e, z) - sdf(x, y - e, z), sdf(x, y, z + e) - sdf(x, y, z - e)], l = hypot(...n) || 1;
       D.push(d); R.push(r); N.push(n.map((v) => v / l));
     }
@@ -117,7 +122,7 @@ function head(b, o, low) {
   const f = o.female ? 1 : 0, G = headGrid(f, low), st = o.hair, n = low ? 8 : 20, far = low === true, close = low === 3; if (close) low = false;
   b.use('skin').loft([{ x: 0, y: 1.43, z: 0.02, rx: 0.07, rz: 0.062, w: mix(B.chest, B.neck, 0.3) }, { x: 0, y: 1.475, z: 0.016, rx: 0.056 - f * 0.007, rz: 0.055 - f * 0.006, w: mix(B.chest, B.neck, 0.7) }, { x: 0, y: 1.515, z: 0.01, rx: 0.053 - f * 0.008, rz: 0.054 - f * 0.007, w: [[B.neck, 1]] }, { x: 0, y: 1.555, z: 0.008, rx: 0.053 - f * 0.007, rz: 0.057 - f * 0.005, w: mix(B.neck, B.head, 0.6) }, { x: 0, y: 1.6, z: 0.012, rx: 0.054, rz: 0.062, w: HEAD }], n, { capA: false, capB: false });
   if (!far) for (const s of [1, -1]) ear(b.use('skin'), s, low || close);
-  if (!low) for (const s of [1, -1]) b.use('eye').ball(s * 0.031, 1.6395, -0.0706, 0.0156, 0.0134, 0.0127, HEAD, close ? 10 : 18, close ? 7 : 12); // seen through the lids (detail.js)
+  if (!low) for (const s of [1, -1]) b.use('eye').ball(s * 0.031, 1.6395, -0.0706, 0.0156, 0.0134, 0.0127, HEAD, close ? 12 : 18, close ? 8 : 12); // seen through the lids (detail.js)
   const rec = RECEDE(o), line = (p) => hairline(p, f, rec);
   const cover = [], K = { short: [0.012, 0.005], quiff: [0.017, 0.0045], crop: [0.0065, 0.0035], wavy: [0.019, 0.011], bun: [0.009, 0.008], long: [0.013, 0.012], braid: [0.01, 0.009], bob: [0.016, 0.014], curly: [0.024, 0.013] }[st];
   const lap = far ? 0 : 0.014; // the near builds run on past the hairline; the shader feathers them
@@ -134,7 +139,7 @@ function head(b, o, low) {
   // Skin frac: over a half on faces with eyeballs, the rest is how much scalp shadow there is.
   b.use('skin'); shell(b, G, null, undefined, (i, k, q) => !(cover[i][k] && cover[i][q] && cover[i + 1][k] && cover[i + 1][q]), (x, y, z, p) => (low ? 0 : 0.58) + (far ? 0 : 0.42 * max(K ? ss(-0.013, 0.005, y - line(p)) * (p < 2.2 ? ss(1.565, 1.6, y) : 1) : 0, o.beard ? amt(x, y, z, p) : 0)));
   if (K) b.use('hair'), shell(b, G, hairT);
-  if (K && !far && !o.cap && !low) locks(b, G, hairT, st, close, line);
+  if (K && !far && !o.cap && !low && !(f && st !== 'curly')) locks(b, G, hairT, st, close, line);
   if (o.glasses && !low) glasses(b, close);
   if (o.scarf) { // a headscarf: over the crown, close round the face, down over the collar
     const edge = (y) => track(y, [1.53, 0.12, 1.545, 0.5, 1.58, 0.93, 1.64, 1.1, 1.69, 0.8, 1.712, 0.1, 1.72, -1]);
@@ -197,14 +202,15 @@ function glasses(b, close) {
 }
 
 // ---------- limbs ----------
-function arm(b, s, o, low) {
-  const U = s > 0 ? B.armR : B.armL, Fo = s > 0 ? B.foreR : B.foreL, Ha = s > 0 ? B.handR : B.handL, f = o.female ? 1 : 0, bulk = f ? 0.82 : 1, x = (v) => s * (v - f * 0.013), sl = o.sleeve;
+function arm(b, s, o, low, close = false) {
+  const U = s > 0 ? B.armR : B.armL, Fo = s > 0 ? B.foreR : B.foreL, Ha = s > 0 ? B.handR : B.handL, f = o.female ? 1 : 0, bulk = f ? 0.86 : 1, x = (v) => s * (v - f * 0.013), sl = o.sleeve;
   const R = [ // y, x, rx (across), rz (front to back), weights
-    [1.447, 0.156, 0.02, 0.026, mix(B.chest, U, 0.4)], [1.433, 0.166, 0.036, 0.042, mix(B.chest, U, 0.55)], [1.4, 0.179, 0.045, 0.052, mix(B.chest, U, 0.85)], [1.36, 0.19, 0.0475, 0.0545, [[U, 1]]], [1.3, 0.199, 0.0445, 0.053, [[U, 1]]], [1.24, 0.207, 0.0415, 0.049, [[U, 1]]], [1.18, 0.212, 0.0385, 0.0425, mix(U, Fo, 0.2)], [1.14, 0.215, 0.039, 0.0405, mix(U, Fo, 0.5)], [1.1, 0.217, 0.0425, 0.042, mix(U, Fo, 0.8)], [1.05, 0.219, 0.0425, 0.0415, [[Fo, 1]]], [0.98, 0.222, 0.036, 0.034, [[Fo, 1]]], [0.92, 0.224, 0.028, 0.0255, [[Fo, 0.9], [Ha, 0.1]]], [0.88, 0.225, 0.0255, 0.0215, mix(Fo, Ha, 0.7)],
+    [1.447, 0.156, 0.02, 0.026, mix(B.chest, U, 0.4)], [1.433, 0.166, 0.036, 0.042, mix(B.chest, U, 0.55)], [1.4, 0.179, 0.045, 0.052, mix(B.chest, U, 0.85)], [1.36, 0.19, 0.0475, 0.0545, [[U, 1]]], [1.3, 0.199, 0.0445, 0.053, [[U, 1]]], [1.24, 0.207, 0.0415, 0.049, [[U, 1]]], [1.18, 0.212, 0.0385, 0.0435, mix(U, Fo, 0.2)], [1.14, 0.215, 0.0405, 0.0425, mix(U, Fo, 0.5)], [1.1, 0.218, 0.0445, 0.0455, mix(U, Fo, 0.8)], [1.05, 0.221, 0.0445, 0.0465, [[Fo, 1]]], [0.98, 0.223, 0.0385, 0.0415, [[Fo, 1]]], [0.92, 0.2245, 0.028, 0.0325, [[Fo, 0.9], [Ha, 0.1]]], [0.88, 0.225, 0.0225, 0.0285, mix(Fo, Ha, 0.7)],
   ];
-  const cut = { cap: 4, half: 6, three: 9, full: 12, none: 0 }[sl] ?? 6, Z = (y) => 0.012 - (y < 1.14 ? (1.14 - y) * 0.05 : 0), seg = low === 2 ? 8 : low ? 6 : 12;
+  const cut = { cap: 4, half: 6, three: 9, full: 12, none: 0 }[sl] ?? 6, Z = (y) => 0.012 - (y < 1.14 ? (1.14 - y) * 0.05 : 0), seg = close ? 10 : low === 2 ? 8 : low ? 6 : 16;
   const ring = ([y, xx, rx, rz, w], add) => ({ x: x(xx), y, z: Z(y), rx: rx * bulk + add, rz: rz * bulk + add, w });
-  if (cut < 12 && (low === true || cut)) b.use('skin').loft((low === true ? R.filter((_, i) => i % 2 === 0) : R.filter((_, i) => i >= max(0, cut - 1) && (!low || i % 2 === 0 || i > 10))).map((q) => ring(q, 0)), seg, { capA: false, capB: false });
+  if (low === true && cut < 12) b.use('skin').loft(R.filter((_, i) => i % 2 === 0).map((q) => ring(q, 0)), seg, { capA: false, capB: false });
+  const bare = low === true ? [] : R.filter((_, i) => i >= (cut ? min(11, cut - 1) : 11) && (!low || close || i % 2 === 0 || i > 10)).map((q) => ring(q, 0)); // one skin from the sleeve to the knuckles
   if (cut && low === true) {
     const S = R.slice(0, cut + 1).map((q, i) => ring(q, sl === 'full' ? (i > 10 ? 0.009 : 0.008 + 0.003 * ss(3, 8, i)) : 0.005 + i * (f ? 0.0006 : 0.0011)));
     b.use('top');
@@ -214,19 +220,19 @@ function arm(b, s, o, low) {
   }
   // Hand: palm with the heel of the thumb, four separate fingers on their own hinges, nails.
   const H = [[Ha, 1]], h = 1 - f * 0.12, P = (dx, y, z) => ({ x: x(0.226 - dx), y: 0.885 - (0.885 - y) * h, z: z * h });
-  b.use('skin').loft([{ ...P(0, 0.9, 0), rx: 0.0245 * bulk, rz: 0.0235 * bulk, w: mix(Fo, Ha, 0.6) }, { ...P(0, 0.885, -0.002), rx: 0.0215 * bulk, rz: 0.0245 * bulk, w: mix(Fo, Ha, 0.85) }, { ...P(0.001, 0.865, -0.004), rx: 0.0185, rz: 0.031 * h, w: H, e: 2.3 }, { ...P(0.003, 0.838, -0.004), rx: 0.0165, rz: 0.0395 * h, w: H, e: 2.6 }, { ...P(0.004, 0.812, -0.003), rx: 0.0132, rz: 0.0415 * h, w: H, e: 2.8 }, { ...P(0.0045, 0.8, -0.003), rx: 0.0098, rz: 0.04 * h, w: H, e: 2.8 }, { ...P(0.005, 0.791, -0.003), rx: 0.0062, rz: 0.0375 * h, w: H, e: 2.8 }], low ? 7 : 22);
+  b.use('skin').loft([...(low === true ? [{ ...P(0, 0.9, 0), rx: 0.0245 * bulk, rz: 0.0235 * bulk, w: mix(Fo, Ha, 0.6) }] : bare), { ...P(0.001, 0.865, -0.004), rx: 0.0195 * h, rz: 0.0325 * h, w: H, e: 2.2 }, { ...P(0.003, 0.838, -0.004), rx: 0.0178 * h, rz: 0.0405 * h, w: H, e: 2.5 }, { ...P(0.004, 0.812, -0.003), rx: 0.0145 * h, rz: 0.0425 * h, w: H, e: 2.8 }, ...(low && !close ? [] : [{ ...P(0.0045, 0.8, -0.003), rx: 0.0105, rz: 0.041 * h, w: H, e: 2.8 }]), { ...P(0.005, 0.791, -0.003), rx: 0.0062, rz: 0.0375 * h, w: H, e: 2.8 }], low === true ? 7 : close ? 12 : low ? 8 : 22, { capA: false });
   if (low === true) { b.loft([{ ...P(0.006, 0.79, -0.004), rx: 0.011, rz: 0.034, w: H }, { ...P(0.026, 0.72, -0.004), rx: 0.009, rz: 0.028, w: H }], 5); return; }
   const G1 = s > 0 ? B.fingR : B.fingL, G2 = s > 0 ? B.tipR : B.tipL;
   for (let i = 0; i < 4; i++) {
     const F1 = i || s < 0 ? G1 : B.indR, F2 = i || s < 0 ? G2 : B.indTipR; // the trigger finger has its own hinges
-    const z0 = -0.0345 + i * 0.0212, y0 = [0.8, 0.797, 0.799, 0.806][i], len = [0.075, 0.084, 0.078, 0.062][i], r = [0.0089, 0.0092, 0.0088, 0.0077][i], c = 0.3 + i * 0.1, q = (t) => P(0.004 + c * len * 0.5 * t * t, y0 - len * t, z0 + (i - 1.35) * 0.004 * t);
-    const rows = low ? [[-0.1, 1], [0.48, 1], [0.8, 0.9], [1, 0.55]] : [[-0.16, 0.9], [0.02, 1.06], [0.24, 0.97], [0.45, 1.02], [0.52, 1.02], [0.66, 0.93], [0.76, 0.94], [0.9, 0.86], [0.96, 0.7], [0.99, 0.45], [1.004, 0.15]];
-    b.use('skin').loft(rows.map(([t, k]) => ({ ...q(t), rx: r * k * 0.97, rz: r * k, w: t < 0 ? H : t < 0.1 ? mix(Ha, F1, 0.6) : t < 0.4 ? [[F1, 1]] : t < 0.5 ? mix(F1, F2, 0.35) : t < 0.6 ? mix(F1, F2, 0.75) : [[F2, 1]] })), low ? 4 : 12);
+    const z0 = -0.0345 + i * 0.0212, y0 = [0.8, 0.797, 0.799, 0.806][i], len = [0.075, 0.084, 0.078, 0.062][i], r = [0.0089, 0.0092, 0.0088, 0.0077][i], c = 0.3 + i * 0.1, q = (t) => P(0.004 + c * len * 0.5 * t * t, y0 - len * t, z0 + (i - 1.35) * 0.0065 * t);
+    const rows = close ? [[-0.14, 0.95], [0.1, 1.06], [0.45, 1.03], [0.55, 1], [0.85, 0.9], [0.97, 0.66], [1.004, 0.2]] : low ? [[-0.1, 1], [0.48, 1], [0.8, 0.9], [1, 0.55]] : [[-0.16, 0.9], [0.02, 1.06], [0.24, 0.97], [0.45, 1.02], [0.52, 1.02], [0.66, 0.93], [0.76, 0.94], [0.9, 0.86], [0.96, 0.7], [0.99, 0.45], [1.004, 0.15]];
+    b.use('skin').loft(rows.map(([t, k]) => ({ ...q(t), rx: r * k * 0.97, rz: r * k, w: t < 0 ? H : t < 0.1 ? mix(Ha, F1, 0.6) : t < 0.4 ? [[F1, 1]] : t < 0.5 ? mix(F1, F2, 0.35) : t < 0.6 ? mix(F1, F2, 0.75) : [[F2, 1]] })), close ? 6 : low ? 4 : 12);
     if (!low) { const j = q(0); b.use('skin').ball(j.x - s * 0.0012, j.y + 0.004, j.z, 0.0088, 0.017, r * 1.36, mix(Ha, F1, 0.5), 10, 7); } // knuckle: fills the bend of a closed hand
     if (!low) { const p = q(0.9); b.use('nail').ball(p.x + s * r * 0.66, p.y, p.z, 0.0024, 0.0058, r * 0.62, [[F2, 1]], 8, 5); }
   }
   const T = [[0.0, 0.874, -0.016, 0.012, 0.0135], [0.008, 0.85, -0.033, 0.0135, 0.0142], [0.015, 0.826, -0.047, 0.0112, 0.0112], [0.019, 0.81, -0.053, 0.0102, 0.0105], [0.0235, 0.79, -0.057, 0.0094, 0.0098], [0.0255, 0.78, -0.058, 0.0075, 0.0078], [0.0265, 0.775, -0.0585, 0.004, 0.0042]];
-  b.use('skin').loft((low ? [T[0], T[1], T[3], T[5]] : T).map(([dx, y, z, rx, rz]) => ({ ...P(dx, y, z), rx, rz, w: H })), low ? 5 : 14);
+  b.use('skin').loft((low && !close ? [T[0], T[1], T[3], T[5]] : T).map(([dx, y, z, rx, rz]) => ({ ...P(dx, y, z), rx, rz, w: H })), close ? 7 : low ? 5 : 14);
   if (!low) { const p = P(0.0215, 0.788, -0.0655); b.use('nail').ball(p.x, p.y, p.z, 0.0055, 0.0066, 0.0024, H, 8, 5); }
 }
 
@@ -343,8 +349,8 @@ export const outfitInfo = (name) => OUT[name] || OUT.shirt;
 // `low`: false for close up, 3 for talking distance (the full face on the middle body), 2 for the middle distance, true for the instanced crowd.
 export function outfitData(name, low = false) {
   const o = typeof name === 'string' ? outfitInfo(name) : name, b = new SkinBuilder(), n = low === 2 || low === 3 ? 16 : low ? 9 : 28;
-  head(b, o, low); if (low === 3) low = 2; torso(b, o, low);
-  for (const s of [1, -1]) { arm(b, s, o, low); leg(b, s, o, low); }
+  head(b, o, low); const close = low === 3; if (close) low = 2; torso(b, o, low);
+  for (const s of [1, -1]) { arm(b, s, o, low, close); leg(b, s, o, low); }
   const cw = [[B.chest, 1]], fz = (x, y, e) => clothZ(o, x, y, false) - e + 0.009, bz = (x, y, e) => clothZ(o, x, y, true) + e - 0.009;
   if (o.kurta && low === true) skirt(b, 'top', [[0.935, 0.176, 0.128, 0.01], [0.9, 0.183, 0.135, 0.01], [0.8, 0.195, 0.144, 0.01], [0.7, 0.204, 0.15, 0.01], [0.6, 0.212, 0.156, 0.01], [0.55, 0.214, 0.158, 0.01]], n);
   if (o.kurta && low !== true && !o.female) b.use('accent').ribbon([1.45, 1.4, 1.34, 1.28, 1.24].map((y) => [0, y, fz(0, y, 0.0165), 0.011, cw]));

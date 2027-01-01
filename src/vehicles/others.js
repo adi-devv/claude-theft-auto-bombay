@@ -1,14 +1,14 @@
 // Bodies that are not saloon-shaped: autorickshaw, double-decker bus, scooter, motorbike.
 // Also the shared wheel geometry.
 import * as THREE from 'three';
-import { Builder, M, PART, mat, withPart, curve, lerp, sstep, clamp } from './geo.js';
+import { Builder, HALF, M, PART, mat, withPart, curve, lerp, sstep, clamp } from './geo.js';
 import { person } from './cars.js';
 
 const YEL = mat(0xf2b705, 0.32), CANVAS = mat(0xe9ad08, 0.82), BLK = mat(0x0d0d10, 0.3);
 const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 
 export function buildAuto(lod = 0) {
-  const b = new Builder(lod), g = new Builder(lod);
+  const b = new Builder(lod), g = new Builder(lod); if (lod === HALF) lod = 0;
   // Front cowl: horizontal slices of a half-ellipse, black below, yellow band above.
   const halfPlan = (w, d, zc, y, n = 12) => range(-Math.PI / 2, Math.PI / 2, n).map((a) => [w * Math.sin(a), y, zc - d * Math.cos(a) ** 0.8]);
   const cowl = [[0.3, 0.3, 0.42, -0.62], [0.36, 0.42, 0.56, -0.6], [0.5, 0.5, 0.63, -0.58], [0.68, 0.55, 0.62, -0.56], [0.86, 0.575, 0.57, -0.56], [0.98, 0.585, 0.5, -0.56], [1.02, 0.575, 0.46, -0.56]];
@@ -104,7 +104,7 @@ function legs(b, x, y, z, part, color) {
 
 export const BUS = { L: 9.6, W: 2.5, H: 4.38, zF: -2.95, zR: 2.45, wheelR: 0.49 };
 export function buildBus(lod = 0) {
-  const b = new Builder(lod), g = new Builder(lod);
+  const b = new Builder(lod), g = new Builder(lod); if (lod === HALF) lod = 0;
   const { L, W, zF, zR, wheelR } = BUS, z0 = -L / 2, z1 = L / 2, HW = W / 2;
   const RED = { ...M.paint, r: 0.34 }, CREAM = mat(0xf0e2bd, 0.4), archR = 0.6, sill = 0.32, rc = 0.32;
   b.warp = g.warp = (x, y, z) => { const u = x / HW, k = 1 - sstep(z0, z0 + 0.8, z); return [x, y, z + k * (0.13 * u * u + 0.05 * Math.max(0, y - 2.3))]; };
@@ -192,7 +192,8 @@ export function buildBus(lod = 0) {
 }
 
 export function buildScooter(lod = 0) {
-  const b = new Builder(lod), g = new Builder(lod), P = M.paint, n = lod ? 6 : 14;
+  const b = new Builder(lod), g = new Builder(lod); if (lod === HALF) lod = 0;
+  const P = M.paint, n = lod ? 6 : 14;
   // Apron: a curved shield that wraps the rider's shins, painted outside, black trim inside.
   const arc = (w, d, zc, y, o = 0) => range(-1, 1, n).map((u) => [(w - o) * Math.sin(u * 1.45) / Math.sin(1.45), y, zc + o + d * (1 - Math.cos(u * 1.45)) / (1 - Math.cos(1.45))]);
   const AP = [[0.1, 0.03, -0.4, 0.25], [0.15, 0.09, -0.45, 0.34], [0.185, 0.13, -0.475, 0.48], [0.2, 0.14, -0.475, 0.62], [0.195, 0.13, -0.46, 0.76], [0.16, 0.1, -0.44, 0.87], [0.09, 0.06, -0.42, 0.93]];
@@ -227,7 +228,8 @@ export function buildScooter(lod = 0) {
 }
 
 export function buildBike(lod = 0) {
-  const b = new Builder(lod), g = new Builder(lod), P = M.paint;
+  const b = new Builder(lod), g = new Builder(lod); if (lod === HALF) lod = 0;
+  const P = M.paint;
   b.use(P).loft([{ x: 0, y: 0.83, z: -0.4, w: 0.06, h: 0.05 }, { x: 0, y: 0.86, z: -0.32, w: 0.135, h: 0.1, e: 2.4 }, { x: 0, y: 0.88, z: -0.12, w: 0.155, h: 0.11, e: 2.4 }, { x: 0, y: 0.84, z: 0.08, w: 0.1, h: 0.085 }, { x: 0, y: 0.81, z: 0.14, w: 0.06, h: 0.05 }], { seg: 16 });
   b.use(M.chrome).lampDisc(0, 0.985, -0.16, 0.03, 0.0, -1, 8).sphere(0, 0.985, -0.17, 0.035, 0.012, 0.035, 10, 4);
   b.use(mat(0x15120f, 0.65)).loft([{ x: 0, y: 0.8, z: 0.06, w: 0.07, h: 0.03, e: 3 }, { x: 0, y: 0.8, z: 0.2, w: 0.135, h: 0.045, e: 3 }, { x: 0, y: 0.82, z: 0.42, w: 0.14, h: 0.045, e: 3 }, { x: 0, y: 0.87, z: 0.56, w: 0.115, h: 0.045, e: 3 }, { x: 0, y: 0.89, z: 0.8, w: 0.07, h: 0.03, e: 3 }], { seg: 14 });
@@ -302,16 +304,16 @@ function rider(b, x, y, z, o) {
 // ---------------------------------------------------------------------------------------
 // Wheel geometries. Unit radius 1, unit half-width 0.5, axis X, outer face towards +X (the renderer
 // turns the left-hand ones round): 0 steel with chrome cap, 1 alloy, 2 heavy, 3 spoked, 4 scooter alloy.
-export function buildWheel() {
+export function buildWheel(half = false) {
   const parts = [], TAU = Math.PI * 2, SM = mat(0x111112, 0.92), SW = mat(0x191919, 0.72);
   for (let v = 0; v < 5; v++) {
-    const b = new Builder(), N = v === 3 ? 24 : 26;
-    const ring = (r, x, n = N, off = 0) => range(0, n - 1, n - 1).map((i) => { const a = (i / n) * TAU + off; return [x, Math.cos(a) * r, Math.sin(a) * r]; });
-    const lathe = (mt, P, n = N) => b.use(mt).grid(P.map(([r, x]) => ring(r, x, n)), { wrap: true });
+    const b = new Builder(half ? HALF : 0), N = half ? 12 : v === 3 ? 24 : 26;
+    const ring = (r, x, n = N, off = 0) => range(0, (n = Math.min(n, N)) - 1, n - 1).map((i) => { const a = (i / n) * TAU + off; return [x, Math.cos(a) * r, Math.sin(a) * r]; });
+    const lathe = (mt, P, n = N) => b.use(mt).grid((half && P.length > 3 ? P.filter((_, i) => i % 2 === 0 || i === P.length - 1) : P).map(([r, x]) => ring(r, x, n)), { wrap: true });
     const rimR = [0.66, 0.7, 0.6, 0.8, 0.6][v];
     // Tyre: bulging sidewalls, rounded shoulders, a tread with two grooves cut into it.
     lathe(SW, [[rimR, 0.4], [rimR + 0.04, 0.46], [0.86, 0.5], [0.95, 0.44], [0.985, 0.37]]); lathe(SW, [[rimR, -0.4], [0.88, -0.49], [0.985, -0.37]]);
-    if (v === 3 || v === 4) lathe(SM, [[0.985, -0.37], [1.0, -0.2], [1.005, 0], [1.0, 0.2], [0.985, 0.37]]);
+    if (half || v === 3 || v === 4) lathe(SM, [[0.985, -0.37], [1.0, -0.2], [1.005, 0], [1.0, 0.2], [0.985, 0.37]]);
     else lathe(SM, [[0.985, -0.37], [1, -0.15], [0.96, -0.13], [1, -0.11], [1, 0.11], [0.96, 0.13], [1, 0.15], [0.985, 0.37]]);
     if (v === 3) {
       lathe(M.chrome, [[0.8, -0.4], [0.76, -0.2], [0.76, 0.2], [0.8, 0.4]]);

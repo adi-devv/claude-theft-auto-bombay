@@ -1,35 +1,73 @@
 // Malabar Hill (round 8): seven walled mansions, Aasmaan House, the road up and the trees.
 // Positions come from mapdata.ESTATES. Everything is written at street level (y = 0); the
-// city's builders lift whatever stands on the hill by mapdata.hillY.
+// city's builders lift whatever stands on the hill by mapdata.hillY. The mansions are built like
+// the rest of the city: broad shapes in the far chunk, everything else when somebody comes near.
+import { Geo } from './geo.js';
+import { buildTown, coarse, turf as mown } from './hill-town.js';
+
 export function buildHill(G, F, geo, tower, out) {
   const { map, roadnet, colliders } = G.world, TAU = Math.PI * 2;
-  const HEDGE = '#35552a', LAWN = ['#4d7a30', '#568437'], cars = [];
+  const T0 = performance.now(), HEDGE = '#4a6b38', LAWN = ['#7f9a52', '#8aa45a'], cars = [];
 
-  for (const e of map.ESTATES) {
+  // live = the first pass: colliders, lamps, trees and the far shape; later passes only draw.
+  const estate = (e, geo, live) => {
     const R = G.rng.at('estate', e.x, e.z), g = e.style === 'tower' ? tower : geo, h = (e.heading * Math.PI) / 180, C = Math.cos(h), S = Math.sin(h), { hx, hz, gx, front: Z0, doorX: X } = e;
     const W = (x, z) => [e.x + x * C - z * S, e.z + x * S + z * C];
-    const solid = (x0, z0, x1, z1, y1, o = {}) => { const [x, z] = W((x0 + x1) / 2, (z0 + z1) / 2); colliders.addBox(x, z, (x1 - x0) / 2, (z1 - z0) / 2, h, { y1, tag: 'wall', ...o }); };
-    const post = (x, z, r, y1, o = {}) => { const [a, b] = W(x, z); colliders.addCircle(a, b, r, { y1, tag: 'post', ...o }); };
-    const glow = (x, y, z, c, s, i) => { const [a, b] = W(x, z); G.render?.addGlow?.(a, y, b, c, s, { intensity: i, street: true }); };
-    const tree = (x, z, s, kind) => { const [a, b] = W(x, z); out.yardTrees.push([a, b, s, kind]); };
-    const shrub = (x, z, s = 1) => { const [a, b] = W(x, z); out.shrubs.push([a, b, s, 0.14]); };
+    const solid = (x0, z0, x1, z1, y1, o = {}) => { if (!live) return; const [x, z] = W((x0 + x1) / 2, (z0 + z1) / 2); colliders.addBox(x, z, (x1 - x0) / 2, (z1 - z0) / 2, h, { y1, tag: 'wall', ...o }); };
+    const post = (x, z, r, y1, o = {}) => { if (!live) return; const [a, b] = W(x, z); colliders.addCircle(a, b, r, { y1, tag: 'post', ...o }); };
+    const glow = (x, y, z, c, s, i) => { if (!live) return; const [a, b] = W(x, z); G.render?.addGlow?.(a, y, b, c, s, { intensity: i, street: true }); };
+    const tree = (x, z, s, kind) => { if (!live) return; const [a, b] = W(x, z); out.yardTrees.push([a, b, s, kind]); };
+    const shrub = (x, z, s = 1) => { if (!live) return; const [a, b] = W(x, z); out.shrubs.push([a, b, s, 0.14]); };
     const lit = (layer, col, l = 0.55) => g.flood(0).mat(layer, col, { lit: l, seed: R.int(0, 255) });
     const block = (x0, y0, z0, x1, y1, z1, bay = 4, fl = 3.6) => g.ring([[x1, z0], [x0, z0], [x0, z1], [x1, z1]], y0, y1, bay, fl);
     const slab = (x0, y0, z0, x1, y1, z1, col, layer = 'plain') => g.flood(0).mat(layer, col).box(x0, y0, z0, x1, y1, z1, 3, { bottom: true });
-    const pave = (x0, z0, x1, z1, col, y = 0.05) => g.flood(0).mat('plain', col, { seed: 3 }).floor(x0, z0, x1, z1, y, 3);
+    const pave = (x0, z0, x1, z1, col, y = 0.06) => g.flood(0).mat('plain', col, { seed: 3 }).floor(x0, z0, x1, z1, y, 3);
+    const turf = (x0, z0, x1, z1) => mown(g, x0, z0, x1, z1, LAWN);
+    // Near detail only: blades standing off the turf, lit like the ground they grow from.
+    const Q = G.rng.at('sward', e.x, e.z), blade = (a, b, c, n) => { const v = g.vert(...a, ...n, 0, 0); g.vert(...b, ...n, 0.1, 0); g.vert(...c, ...n, 0.05, 0.1); g.idx(v, v + 1, v + 2); g.idx(v, v + 2, v + 1); };
+    const sward = (x0, z0, x1, z1, n, clear) => {
+      if (live) return; g.flood(0);
+      for (let k = 0; k < n; k += 60) {
+        const from = g.ni, X0 = Q.range(x0, x1 - 1), Z0 = Q.range(z0, z1 - 1);
+        for (let i = 0; i < 60; i++) { if (i % 12 === 0) g.mat('plain', Q.pick(['#5c7a3a', '#688646', '#4f6c33', '#74904c'])); const x = Math.min(x1, X0 + Q.range(0, 3)), z = Math.min(z1, Z0 + Q.range(0, 3)), a = Q.range(0, 3.1), c = Math.cos(a) * 0.028, s = Math.sin(a) * 0.028, h = Q.range(0.05, 0.11); if (!clear(x, z)) blade([x - c, 0.04, z - s], [x + c, 0.04, z + s], [x + s, h, z - c], [0, 1, 0]); }
+        if (g.ni > from) g.measure(from);
+      }
+    };
+    // A clipped hedge: a leafy mass with a broken top and face.
+    const hedge = (x0, z0, x1, z1, H) => {
+      g.flood(0).mat('roof', HEDGE, { seed: 7 }).box(x0, 0, z0, x1, H, z1, 1.1); if (live) return;
+      const from = g.ni, along = x1 - x0 > z1 - z0, L = along ? x1 - x0 : z1 - z0, D = along ? z1 - z0 : x1 - x0, P = (a, b, c) => (along ? [x0 + a, b, z0 + c] : [x0 + c, b, z0 + a]);
+      for (let i = 0; i < L * 30; i++) { if (i % 8 === 0) g.mat('plain', Q.pick(['#4f7238', '#3f602e', '#618448'])); const u = Q.range(0, L), o = Q.int(-1, 1), y = o ? Q.range(0.05, H) : H, v = o ? (o > 0 ? D + 0.03 : -0.03) : Q.range(0, D), r = Q.range(0.035, 0.07); blade(P(u - r, y, v), P(u + r, y + 0.02, v + o * 0.05), P(u, y + r * 1.3, v + o * 0.03), along ? [0, 0.6, o * 0.8] : [o * 0.8, 0.6, 0]); }
+      g.measure(from);
+    };
+    // A flower bed: turned earth in a brick edging, low plants in drifts of one colour.
+    const bed = (x0, z0, x1, z1) => {
+      g.flood(0).mat('brick', '#a5583e').box(x0 - 0.12, 0, z0 - 0.12, x1 + 0.12, 0.14, z1 + 0.12, 2).mat('roof', '#7a5a40').floor(x0, z0, x1, z1, 0.15, 2); if (live) return;
+      const n = Math.round((x1 - x0) * (z1 - z0) * 9), T = ['#d8486a', '#f0c23c', '#f4f0e6', '#c8502c', '#a04aa8'];
+      for (let i = 0; i < n; i++) { const x = Q.range(x0 + 0.1, x1 - 0.1), z = Q.range(z0 + 0.1, z1 - 0.1), h = Q.range(0.22, 0.42), a = Q.range(0, 6), c = T[Math.floor((x - x0) / 1.7 + (z - z0) / 1.7) % 5]; const from = g.ni; g.mat('plain', i % 3 ? '#4f7238' : '#3f602e');
+        for (let k = 0; k < 5; k++) { const t = a + k * 1.26, s = Math.sin(t), q = Math.cos(t); blade([x - q * 0.05, 0.14, z + s * 0.05], [x + q * 0.05, 0.14, z - s * 0.05], [x + s * 0.16, 0.14 + h * 0.8, z + q * 0.16], [s * 0.4, 0.9, q * 0.4]); }
+        g.mat('smooth', c); for (let k = 0; k < 4; k++) { const t = a + k * 1.57, s = Math.sin(t) * 0.1, q = Math.cos(t) * 0.1, X = x + s, Z = z + q, y = 0.14 + h * (k % 2 ? 1 : 0.8); blade([X - 0.06, y, Z - 0.03], [X + 0.06, y, Z - 0.03], [X, y + 0.07, Z + 0.05], [0, 1, 0]); } g.measure(from);
+      }
+    };
     const soffit = (x0, z0, x1, z1, y, f = 0.6) => g.flood(f, 1).mat('smooth', '#fff0d4').ceil(x0, z0, x1, z1, y, 4).flood(0);
-    const lamp = (x, z, tall = 1) => { g.flood(0).mat('metal', '#2a2c2b').cbox(x, 0, z, 0.1, 2.9 * tall, 0.1, 2).cbox(x, 0, z, 0.3, 0.3, 0.3, 2).flood(1, 1).mat('smooth', '#fff3d6').cbox(x, 2.9 * tall, z, 0.34, 0.42, 0.34, 2).flood(0); post(x, z, 0.12, 2.8, { low: true }); const [a, b] = W(x, z); out.jettyLamps.push({ x: a, z: b }); };
+    const lamp = (x, z, tall = 1) => { g.flood(0).mat('metal', '#2a2c2b').cbox(x, 0, z, 0.1, 2.9 * tall, 0.1, 2).cbox(x, 0, z, 0.3, 0.3, 0.3, 2).flood(1, 1).mat('smooth', '#fff3d6').cbox(x, 2.9 * tall, z, 0.34, 0.42, 0.34, 2).flood(0); post(x, z, 0.12, 2.8, { low: true }); const [a, b] = W(x, z); if (live) out.jettyLamps.push({ x: a, z: b }); };
     const rail = (x0, z0, x1, z1, y, col = '#f4efe2') => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.7)); g.mat('plain', col).box(Math.min(x0, x1) - 0.09, y + 0.86, Math.min(z0, z1) - 0.09, Math.max(x0, x1) + 0.09, y + 1.0, Math.max(z0, z1) + 0.09, 2, { bottom: true }); for (let i = 0; i <= n; i++) g.cbox(x0 + ((x1 - x0) * i) / n, y, z0 + ((z1 - z0) * i) / n, i % 5 ? 0.12 : 0.3, 0.88, i % 5 ? 0.12 : 0.3, 2, { top: false }); };
     const column = (x, z, y0, y1, col, r = 0.2) => g.mat('smooth', col).cyl(x, z, r, y0, y1, 8, 1, false).cbox(x, y0, z, r * 2.7, 0.22, r * 2.7, 2).cbox(x, y1 - 0.24, z, r * 2.7, 0.24, r * 2.7, 2);
     const colonnade = (x0, z0, x1, z1, y0, y1, step, col, r) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / step)); for (let i = 0; i <= n; i++) column(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, y0, y1, col, r); };
-    F.claim(e.x, e.z, hx, hz, h, 'estate'); g.at(e.x, 0.13, e.z, h).flood(0);
+    g.at(e.x, 0.13, e.z, h).flood(0);
 
     // ---- walls, gateway, watchman's cabin ----
     const T = e.style === 'tower', sea = e.style === 'terrace', flat = T || ['deco', 'modern', 'ziggurat'].includes(e.style);
-    const wallC = { bungalow: '#c8b48c', deco: '#e6d6bd', lodge: '#8d8374', ziggurat: '#d9dcc4', modern: '#8b8680', portico: '#e4c98a', terrace: '#e9e2d2', tower: '#5e5a56' }[e.style], H = T ? 3.4 : 2.5, GW = T ? 4.6 : 3.6; // GW = half the gateway
+    const wallC = { bungalow: '#c8b48c', deco: '#e6d6bd', lodge: '#8d8374', ziggurat: '#d9dcc4', modern: '#8b8680', portico: '#e4c98a', terrace: '#e9e2d2', tower: '#d9c9a6' }[e.style], H = T ? 3.4 : 2.5, WL = T ? 'ashlar' : e.style === 'lodge' || e.style === 'modern' ? 'rustic' : 'plain', GW = T ? 4.6 : 3.6; // GW = half the gateway
     const wall = (x0, z0, x1, z1) => {
       const v = x0 === x1, a = v ? x0 - 0.17 : x0, b = v ? x1 + 0.17 : x1, c = v ? z0 : z0 - 0.17, d = v ? z1 : z0 + 0.17;
-      g.mat(e.style === 'lodge' || e.style === 'modern' ? 'rustic' : 'plain', wallC, { seed: 5 }).box(a, -0.4, c, b, H, d, 3).mat('plain', '#efe7d6').box(a - 0.09, H, c - 0.09, b + 0.09, H + 0.16, d + 0.09, 3, { bottom: true }); solid(a, c, b, d, H + 0.2);
+      g.mat(WL, wallC, { seed: 5 }).box(a, -0.4, c, b, H, d, 3).mat('plain', '#efe7d6').box(a - 0.09, H, c - 0.09, b + 0.09, H + 0.16, d + 0.09, 3, { bottom: true }); solid(a, c, b, d, H + 0.2); if (!T) return;
+      // Aasmaan House: piers, a dark plinth and bronze screens let into the wall.
+      const L = v ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(L / 5.2)), at = (u) => (v ? [x0, z0 + u] : [x0 + u, z0]), l = L / n / 2 - 0.9; g.mat('rustic', '#8a7d68', { seed: 3 }).box(a - 0.07, -0.4, c - 0.07, b + 0.07, 0.8, d + 0.07, 2);
+      for (let i = 0; i <= n; i++) {
+        const [px, pz] = at((L * i) / n), [qx, qz] = at((L * (i + 0.5)) / n); g.mat('ashlar', '#efe2c4', { seed: 2 }).cbox(px, -0.3, pz, 0.72, H + 0.75, 0.72, 2).mat('plain', '#8f7048').cbox(px, H + 0.45, pz, 0.86, 0.12, 0.86, 2);
+        if (i < n) g.mat('ribs', '#a8845a').box(qx - (v ? 0.24 : l), 1.15, qz - (v ? l : 0.24), qx + (v ? 0.24 : l), H - 0.45, qz + (v ? l : 0.24), 0.9, { bottom: true });
+      }
     };
     wall(-hx, -hz, gx - GW, -hz); wall(gx + GW, -hz, hx, -hz); wall(-hx, -hz, -hx, hz); wall(hx, -hz, hx, hz); if (!sea) wall(-hx, hz, hx, hz);
     for (const s of [-1, 1]) {
@@ -45,16 +83,22 @@ export function buildHill(G, F, geo, tower, out) {
       if (flat) slab(x - w - 0.4, 2.45, z - w - 0.5, x + w + 0.4, 2.62, z + w + 0.4, '#d9d4c8'); else g.mat('tiles', '#b5593c').hip(x - w, z - w, x + w, z + w, 2.45, 0.9, null, 2, 0.35);
       g.mat('door', '#5a3d26').wall(x - w - 0.02, z - 0.4, x - w - 0.02, z + 0.4, 0, 2.05, 1, 1); solid(x - w, z - w, x + w, z + w, 2.7);
     }
-    { const [x, z] = W(gx - GW - 0.45, -hz - 0.6); out.landmarkSigns.push({ key: e.name, x, y: 1.75, z, heading: h, w: 1.0, h: 0.36 }); }
+    if (live) { const [x, z] = W(gx - GW - 0.45, -hz - 0.6); out.landmarkSigns.push({ key: e.name, x, y: 1.75, z, heading: h, w: 1.0, h: 0.36 }); }
 
     // ---- drive, lawn, planting ----
     const DR = { bungalow: '#9a5a42', deco: '#a89d8c', lodge: '#8e5743', ziggurat: '#b3a68c', modern: '#6d6a66', portico: '#b08a5a', terrace: '#b5a588', tower: '#8a857c' }[e.style];
     pave(gx - GW, -hz - 6.2, gx + GW, -hz, '#8f897d', 0.045);
-    if (T) pave(-hx + 0.3, -hz, hx - 0.3, Z0 + 1, DR);
+    if (T) { // stone setts with darker bands, and a ring of paler ones round the fountain
+      for (let x = -hx + 0.3, w = (hx * 2 - 0.6) / 6, i = 0; i < 6; i++) { g.flood(0).mat('ashlar', i % 2 ? '#c4b79c' : '#b8aa8e', { seed: 9 }).floor(x + i * w, -hz, x + (i + 1) * w - 0.7, Z0 + 1, 0.06, 2.4).mat('rustic', '#7d7362', { seed: 9 }).floor(x + (i + 1) * w - 0.7, -hz, x + (i + 1) * w, Z0 + 1, 0.06, 1.2); }
+      g.mat('ashlar', '#e2d6ba', { seed: 4 }).lathe(4, -22, [[7.4, 0.075], [4.4, 0.075]], 28, 20);
+    }
     else {
       pave(gx - 3.2, -hz, gx + 3.2, 7, DR); pave(gx + 3.2, Z0 - 7.6, X + 6, Z0 - 0.4, DR);
-      for (let k = 0, w = (hx - 0.5 - gx - 6.6) / 5; k < 5; k++) pave(gx + 6.6 + k * w, -hz + 5, gx + 6.6 + (k + 1) * w, Z0 - 8.4, LAWN[k % 2]);
-      g.mat('plain', HEDGE, { seed: 7 }).box(gx + 3.6, 0, -hz + 6, gx + 4.4, 0.8, Z0 - 8.4, 2).box(gx + 9, 0, -hz + 0.3, hx - 0.3, 1.5, -hz + 1.3, 2).box(hx - 1.3, 0, -hz + 1.3, hx - 0.3, 1.5, Z0, 2); solid(gx + 3.6, -hz + 6, gx + 4.4, Z0 - 8.4, 0.8, { low: true, tag: 'hedge' });
+      // Turf from wall to wall, a stone path round the big lawn, beds under the front wall.
+      const zb = hz - (sea ? 0.5 : 0.3), PW = '#b9ab90', l0 = gx + 6.2, l1 = hx - 3, a0 = -hz + 4.6, a1 = Z0 - 8.2; turf(-hx + 0.3, -hz + 0.3, gx - 3.2, zb); turf(gx + 3.2, -hz + 0.3, hx - 0.3, zb); turf(gx - 3.2, 13.5, gx + 3.2, zb);
+      const walk = [[l0, a0 - 1.1, l1, a0], [l1 - 1.1, a0, l1, a1], [l0, a0, l0 + 0.9, a1]]; for (const q of walk) g.flood(0).mat('concrete', PW, { seed: 8 }).floor(...q, 0.062, 1.5);
+      sward(gx + 4.6, -hz + 3, hx - 1.4, Z0 - 8.3, 7200, (x, z) => walk.some((q) => x > q[0] - 0.1 && x < q[2] + 0.1 && z > q[1] - 0.1 && z < q[3] + 0.1)); bed(gx + 10, -hz + 1.5, hx - 4.6, -hz + 2.7); bed(l1 - 3.4, a1 - 2.2, l1 - 1.5, a1 - 0.5);
+      hedge(gx + 3.6, -hz + 6, gx + 4.4, Z0 - 8.4, 0.8); hedge(gx + 9, -hz + 0.3, hx - 0.3, -hz + 1.3, 1.5); hedge(hx - 1.3, -hz + 1.3, hx - 0.3, Z0, 1.5); solid(gx + 3.6, -hz + 6, gx + 4.4, Z0 - 8.4, 0.8, { low: true, tag: 'hedge' });
       lamp(gx + 5.4, Z0 - 8.8); lamp(hx - 2.4, Z0 - 9); lamp(hx - 2.4, -hz + 3); lamp(X + 7, Z0 - 0.8, 0.8);
     }
     const GX = (e.garden.x - e.x) * C + (e.garden.z - e.z) * S, GZ = -(e.garden.x - e.x) * S + (e.garden.z - e.z) * C;
@@ -77,7 +121,7 @@ export function buildHill(G, F, geo, tower, out) {
       const a = gx - 3.4, b = gx + 3.4, z0 = 6, z1 = 13.5, top = 3.3; g.mat('plain', wallC).box(a, 0, z0, a + 0.3, top, z1, 3).box(b - 0.3, 0, z0, b, top, z1, 3).box(a, 0, z1 - 0.3, b, top, z1, 3); pave(a, z0, b, z1, '#77726a', 0.06); slab(a - 0.2, top, z0 - 0.5, b + 0.2, top + 0.35, z1 + 0.2, '#efe7d6'); soffit(a + 0.3, z0, b - 0.3, z1 - 0.3, top - 0.02, 0.8); if (!flat) g.mat('tiles', '#b5593c').hip(a, z0, b, z1, top + 0.35, 1.8, null, 2, 0.4);
       solid(a, z0, a + 0.3, z1, top); solid(b - 0.3, z0, b, z1, top); solid(a, z1 - 0.3, b, z1, top);
     }
-    cars.push({ x: e.garage.x, z: e.garage.z, heading: h, type: { tower: 'super3', bungalow: 'sedan', deco: 'sports4', lodge: 'suv', ziggurat: 'sports2', modern: 'super1', portico: 'sports5', terrace: 'sports' }[e.style], always: true, estate: e.id });
+    if (live) cars.push({ x: e.garage.x, z: e.garage.z, heading: h, type: { tower: 'super3', bungalow: 'sedan', deco: 'sports4', lodge: 'suv', ziggurat: 'sports2', modern: 'super1', portico: 'sports5', terrace: 'sports' }[e.style], always: true, estate: e.id });
 
     // ---- front door and porch ----
     const door = (y, w = 1.7, hh = 2.9, z = Z0) => {
@@ -126,14 +170,20 @@ export function buildHill(G, F, geo, tower, out) {
       const cx = 4, cz = 9, BR = '#8f7048', DK = '#4c4943';
       fountain(4, -22, 4.4, 3); for (let i = 0; i < 8; i++) shrub(4 + Math.sin(i * 0.785) * 5.6, -22 + Math.cos(i * 0.785) * 5.6, 0.8);
       for (const [x, z, k] of [[-hx + 2.5, -hz + 3, 'palm'], [-hx + 2.5, -18, 'palm'], [hx - 2.5, -hz + 3, 'palm'], [hx - 2.5, -20, 'palm'], [hx - 2.5, -8, 'palm'], [16, -hz + 3, 'palm'], [27, -hz + 3, 'palm'], [-hx + 2.5, 20, 'rain'], [hx - 3, 14, 'neem'], [hx - 3, 34, 'rain'], [-14, 34, 'rain'], [2, 34.5, 'neem'], [16, 34.5, 'neem']]) tree(x, z, 0.95, k);
-      for (const [x, z] of [[-hx + 4, -26], [-6, -hz + 5], [14, -hz + 6], [hx - 5, -26], [-hx + 4, -8], [hx - 5, -4]]) lamp(x, z, 1.2); for (let k = 0; k < 4; k++) pave(17 + k * 4.6, Z0 + 4, 21.6 + k * 4.6, hz - 1, LAWN[k % 2]); lamp(21, 14); lamp(21, 32);
+      for (const [x, z] of [[-hx + 4, -26], [-6, -hz + 5], [14, -hz + 6], [hx - 5, -26], [-hx + 4, -8], [hx - 5, -4]]) lamp(x, z, 1.2); turf(17, Z0 + 4, hx - 1.2, hz - 1); turf(-hx + 0.3, 16, -12, hz - 0.3); turf(-12, 24, 17, hz - 0.3); hedge(hx - 1.3, Z0 + 4, hx - 0.3, hz - 1, 1.6); hedge(-hx + 0.4, -hz + 6, -hx + 1.5, 0, 1.6); bed(20, 30, 22, 34.5); bed(-hx + 3.4, -hz + 1, gx - GW - 2, -hz + 2.4); bed(gx + GW + 6, -hz + 1, hx - 4, -hz + 2.4); lamp(21, 14); lamp(21, 32);
       // Podium: car hall and lobby behind stone fins, a canopy over the drive.
       const p0 = cx - 12, p1 = cx + 12, z1 = cz + 14; g.mat('ashlar', '#a39883', { seed: 3 }).box(p0, 0, Z0 + 3, p1, 11, z1, 3); lit('glazed', '#e6d6b0', 1); g.wall(p1 - 1, Z0 + 0.9, p0 + 1, Z0 + 0.9, 0, 11, 9, 3); g.flood(0.5, 1).mat('ashlar', '#c0b294'); for (let x = p0; x <= p1 + 0.1; x += 3) if (Math.abs(x - X) > 1.6) g.box(x - 0.25, 0, Z0, x + 0.25, 11, Z0 + 3, 3); slab(p0 - 0.5, 11, Z0 - 0.5, p1 + 0.5, 11.8, z1 + 0.5, DK);
+      // A stone plinth, a mezzanine line, car decks behind bronze louvres at the sides, and a portal two storeys high.
+      g.flood(0).mat('rustic', '#8a7d68', { seed: 6 }).box(p0 - 0.2, 0, Z0 + 2.9, p1 + 0.2, 1.3, z1 + 0.2, 2).flood(0.4, 1).mat('plain', '#e9dcc0').box(p0 - 0.1, 4.9, Z0 + 0.5, X - 4.9, 5.5, Z0 + 1.4, 3, { bottom: true }).box(X + 4.9, 4.9, Z0 + 0.5, p1 + 0.1, 5.5, Z0 + 1.4, 3, { bottom: true }).flood(0);
+      for (const s of [0, 1]) for (let f = 0; f < 3; f++) for (let k = 0; k < 4; k++) { const x = s ? p1 : p0, zz = Z0 + 4.2 + k * 5.6, y = 1.9 + f * 3; g.mat(f ? 'ribs' : 'glazed', f ? '#8f7048' : '#d8ccb0', { lit: f ? 0 : 0.9, seed: k }).box(x - (s ? 0.1 : 0.22), y, zz, x + (s ? 0.22 : 0.1), y + 2.4, zz + 4.6, 1.2, { bottom: true }); }
+      g.flood(0.5, 1).mat('ashlar', '#efe2c4', { seed: 2 }); for (const s of [-1, 1]) g.box(X + s * 4.2 - 0.7, 0, Z0 - 0.5, X + s * 4.2 + 0.7, 9.6, Z0 + 1.2, 3); g.box(X - 4.9, 8.4, Z0 - 0.5, X + 4.9, 9.9, Z0 + 1.2, 3, { bottom: true }).flood(0).mat('metal', BR);
+      for (let k = -3; k <= 3; k++) g.box(X + k - 0.05, k > -2 && k < 2 ? 4.1 : 0, Z0 + 0.55, X + k + 0.05, 8.4, Z0 + 0.8, 2); for (const yy of [4.1, 6.2]) g.box(X - 3.5, yy, Z0 + 0.5, X + 3.5, yy + 0.14, Z0 + 0.82, 2, { bottom: true });
+      for (const s of [-1, 1]) hedge(X + s * 7.6 - 0.95, Z0 - 1.75, X + s * 7.6 + 0.95, Z0 - 0.55, 1.1);
       slab(X - 9, 5.4, Z0 - 9, X + 9, 5.9, Z0 + 1, BR, 'metal'); soffit(X - 8.7, Z0 - 8.7, X + 8.7, Z0 + 0.8, 5.38, 0.95); for (const s of [-1, 1]) { slab(X + s * 7.6 - 0.25, 0, Z0 - 7.85, X + s * 7.6 + 0.25, 5.4, Z0 - 7.35, BR, 'metal'); post(X + s * 7.6, Z0 - 7.6, 0.4, 5.4); } door(0, 2.8, 3.6, Z0 + 0.85); solid(p0, Z0 + 0.4, p1, z1, 160, { tag: 'building' });
       // The family's cars under a lit roof, left of the lobby.
       slab(-hx + 2, 3.6, 1, p0 - 1.5, 4.1, 13, DK); soffit(-hx + 2.3, 1.3, p0 - 1.8, 12.7, 3.58, 0.9); for (const [x, z] of [[-hx + 2.4, 1.4], [p0 - 1.9, 1.4], [-hx + 2.4, 12.6], [p0 - 1.9, 12.6], [-20, 12.6]]) { slab(x - 0.17, 0, z - 0.17, x + 0.17, 3.6, z + 0.17, BR, 'metal'); post(x, z, 0.25, 3.6); }
       const planter = (x0, z0, x1, z1, y) => { // a garden floor: hedge round the edge, small crowns, creepers over the side
-        g.flood(0).mat('plain', '#5a564e').box(x0, y, z0, x1, y + 0.7, z1, 3, { bottom: true }).mat('plain', HEDGE, { seed: 9 }).box(x0 + 0.2, y + 0.7, z0 + 0.2, x1 - 0.2, y + 1.7, z1 - 0.2, 1.6).mat('plain', '#4a7236', { seed: 11 });
+        g.flood(0).mat('plain', '#5a564e').box(x0, y, z0, x1, y + 0.7, z1, 3, { bottom: true }).mat('roof', HEDGE, { seed: 9 }).box(x0 + 0.2, y + 0.7, z0 + 0.2, x1 - 0.2, y + 1.7, z1 - 0.2, 1.6).mat('plain', '#4a7236', { seed: 11 });
         for (let i = 0; i < 5; i++) for (const s of [0, 1]) { const x = x0 + 1.4 + ((x1 - x0 - 2.8) * (i + R.range(0.1, 0.9) * 0.6)) / 4.6, z = s ? z1 - 1.3 : z0 + 1.3, r = R.range(1.1, 1.8), t = y + R.range(3.0, 3.8); g.lathe(x, z, [[0, t - r * 0.9], [r, t - r * 0.2], [r * 0.8, t + r * 0.5], [0, t + r * 0.8]], 7, 3); }
         g.mat('plain', '#416a30', { seed: 12 }); for (let x = x0 + 0.6; x < x1 - 1.8; x += 2.3) { const l = R.range(1.2, 3.4), w = R.range(0.9, 1.9); g.box(x, y + 0.6 - l, z0 - 0.16, x + w, y + 0.9, z0 + 0.02, 1.2, { back: false, bottom: true }).box(x, y + 0.6 - l * 0.8, z1 - 0.02, x + w, y + 0.9, z1 + 0.16, 1.2, { front: false, bottom: true }); }
       };
@@ -145,17 +195,34 @@ export function buildHill(G, F, geo, tower, out) {
         const gap = k % 2 ? 6.4 : 5.2, x0 = cx + ox - w, x1 = cx + ox + w, a = cz + oz - d, b = cz + oz + d, M = k % 2 ? DK : BR; // an open garden floor under each house
         planter(Math.max(x0, cx - 11) + 0.6, Math.max(a, cz - 10.5) + 0.6, Math.min(x1, cx + 11) - 0.6, Math.min(b, cz + 10.5) - 0.6, y); g.flood(0.7, 1).mat('ribs', '#c9b48c').box(cx - 5, y, cz - 4.6, cx + 5, y + gap, cz + 4.6, 3, { top: false });
         for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) slab(cx + sx * 7 - 0.25, y + 0.7, cz + sz * 6.6 - 0.25, cx + sx * 7 + 0.25, y + gap, cz + sz * 6.6 + 0.25, BR, 'metal');
-        y += gap; soffit(x0, a, x1, b, y - 0.01, 0.95); g.mat('metal', M).box(x0 - 0.35, y, a - 0.35, x1 + 0.35, y + 0.7, b + 0.35, 3); lit(layer, col, l); block(x0, y + 0.7, a, x1, y + ht, b, 3.4, 3.8); slab(x0 - 0.35, y + ht, a - 0.35, x1 + 0.35, y + ht + 0.6, b + 0.35, M, 'metal');
+        y += gap; soffit(x0, a, x1, b, y - 0.01, 0.95); g.mat('metal', M).box(x0 - 0.35, y, a - 0.35, x1 + 0.35, y + 0.7, b + 0.35, 3); // Floor by floor: each house mixes tall rooms, set-back terraces, screens and glass under its own slab edges.
+        const nf = Math.round((ht - 0.7) / 3.7), fh = (ht - 0.7) / nf, KIND = [[layer, col, 3.4, 0], ['glazed', '#d2dcd8', 4.6, 1.5], ['ribs', '#9a7648', 1.5, 0.25], ['ribbon', '#e2dac8', 4, 0], ['curtain', '#b4c6c8', 2.3, 0.7], ['bronze', '#c09a62', 2.8, 0]];
+        for (let f = 0; f < nf; f++) {
+          const [fl, fc, bay, inn] = KIND[(k * 2 + f * (k % 3 === 1 ? 5 : 1)) % 6], t = y + 0.7 + f * fh, u = t + fh, ov = [0.2, 0.9, 0.45][(k + f) % 3]; lit(fl, fc, l); g.ring([[x1 - inn, a + inn], [x0 + inn, a + inn], [x0 + inn, b - inn], [x1 - inn, b - inn]], t, u - 0.36, bay, fh - 0.36);
+          slab(x0 - ov, u - 0.36, a - ov, x1 + ov, u, b + ov, f % 2 ? '#d8cdb6' : M, f % 2 ? 'plain' : 'metal'); if (inn < 1) continue;
+          g.flood(0.3, 1).mat('smooth', '#bcd0d0').box(x0 + 0.1, t, a + 0.1, x1 - 0.1, t + 1, a + 0.18, 2).box(x0 + 0.1, t, b - 0.18, x1 - 0.1, t + 1, b - 0.1, 2).flood(0); for (let q = 0; q < 5; q++) g.mat('roof', HEDGE, { seed: q }).cbox(x0 + 1.6 + ((x1 - x0 - 3.2) * q) / 4, t, a + 0.75, 1.9, 1.3 + (q % 3) * 0.35, 0.8, 1.1);
+          for (const px of [x0 + 0.5, x1 - 0.5]) for (const pz of [a + 0.5, b - 0.5]) g.mat('metal', BR).cbox(px, t, pz, 0.3, fh - 0.3, 0.3, 2, { top: false });
+        } slab(x0 - 0.35, y + ht, a - 0.35, x1 + 0.35, y + ht + 0.6, b + 0.35, M, 'metal');
         // A lit two-storey loggia on one corner with its own hedge, and fins along the front.
         const s = k % 2 ? -1 : 1, lx = s > 0 ? x1 : x0, l0 = Math.min(lx, lx - s * 5), l1 = Math.max(lx, lx - s * 5), ly = y + ht * 0.42; g.flood(0.85, 1).mat('smooth', '#e8c890').box(l0 - 0.06, ly, a - 0.08, l1 + 0.06, ly + 4.4, a + 3, 3, { back: false }).flood(0).mat('plain', HEDGE).box(l0 - 0.3, ly, a - 0.5, l1 + 0.3, ly + 1, a, 1.4).mat('metal', BR);
-        for (let x = x0 + 1.7; x < x1 - 0.5; x += 3.4) if (Math.abs(x - lx) > 5.4) g.box(x - 0.09, y + 0.7, a - 0.4, x + 0.09, y + ht, a, 3, { back: false, top: false }); for (const q of [-1, 1]) glow(cx + ox + q * w, y - 1.2, a, 0xffcf90, 5, 0.5); y += ht + 0.6;
+        if (k % 2 === 0) for (let x = x0 + 1.7; x < x1 - 0.5; x += 3.4) if (Math.abs(x - lx) > 5.4) g.box(x - 0.09, y + 0.7, a - 0.4, x + 0.09, y + ht, a, 3, { back: false, top: false }); for (const q of [-1, 1]) glow(cx + ox + q * w, y - 1.2, a, 0xffcf90, 5, 0.5); y += ht + 0.6;
       });
       // Crown: a last garden, the mast, and the helipad on its own drum.
       planter(cx - 9, cz - 8, cx + 8, cz + 8, y); g.flood(0.8, 1).mat('ribs', '#c9b48c').box(cx - 4, y, cz - 4, cx + 4, y + 6, cz + 4, 3); y += 6; soffit(cx - 7, cz - 7, cx + 7, cz + 7, y - 0.05, 0.95); g.mat('concrete', '#6c6a68').cyl(cx, cz, 10.5, y, y + 0.8, 28, 8, true).flood(0.9, 1).mat('smooth', '#f0e2b8').lathe(cx, cz, [[10.6, y + 0.3], [10.6, y + 0.62]], 28, 8).flood(0.6, 7).mat('smooth', '#ffffff').lathe(cx, cz, [[8.4, y + 0.84], [7.9, y + 0.84]], 28, 8);
       for (const [a, b, c, d] of [[-2.8, -3.4, -1.9, 3.4], [1.9, -3.4, 2.8, 3.4], [-1.9, -0.45, 1.9, 0.45]]) g.floor(cx + a, cz + b, cx + c, cz + d, y + 0.85, 2); g.flood(0); for (let i = 0; i < 8; i++) glow(cx + Math.sin(i * 0.785) * 10.4, y + 1.1, cz + Math.cos(i * 0.785) * 10.4, i % 2 ? 0x40ff90 : 0xffffff, 1.2, 0.9);
       g.mat('metal', '#cfcac0').cbox(cx + 7.4, y - 6, cz + 9, 0.5, 13, 0.5, 2); { const [a, b] = W(cx + 7.4, cz + 9); out.beacons.push({ x: a, y: y + 7.4, z: b }); } out.towerTop = y + 0.8;
     }
+  };
+
+  for (const e of map.ESTATES) { // the plots, the aprons before the gates, and the lane round Kadamba, before anything else is laid out
+    const h = (e.heading * Math.PI) / 180, C = Math.cos(h), S = Math.sin(h), keep = (x, z, a, b, ref) => F.claim(e.x + x * C - z * S, e.z + x * S + z * C, a, b, h, ref);
+    keep(0, 0, e.hx, e.hz, 'estate'); keep(e.gx, -e.hz - 6, 8, 6, 'gate'); if (e.id === 'mansion_1') { keep(-e.hx - 6, -2, 6, e.hz + 6, 'lane'); keep(0, e.hz + 3, e.hx, 3, 'lane'); }
   }
+  for (const e of map.ESTATES) {
+    if (e.style === 'tower') { estate(e, geo, true); continue; }
+    const g = new Geo(); estate(e, g, true); coarse(g, out.farGeo(e.x, e.z)); out.later(e.x, e.z, (near) => estate(e, near, false));
+  }
+  const est = Math.round(performance.now() - T0); G.world.hillTown = buildTown(G, F, out); G.world.hillTown.est = est; // counts, for the harness
 
   // ---------- the road up: a parapet on the bay side, a stone bank on the other ----------
   const r = roadnet.road('wk1');
@@ -172,15 +239,15 @@ export function buildHill(G, F, geo, tower, out) {
   const inLot = (x, z, m) => map.ESTATES.some((e) => { const h = (e.heading * Math.PI) / 180, dx = x - e.x, dz = z - e.z; return Math.abs(dx * Math.cos(h) + dz * Math.sin(h)) < e.hx + m && Math.abs(-dx * Math.sin(h) + dz * Math.cos(h)) < e.hz + m; });
   for (let i = 0; i < 520; i++) {
     const x = R.range(-1322, -800), z = R.range(-1100, -735), u = R.next(), s = R.range(0.75, 1.15);
-    if (!map.pointInPoly(x, z, zone.poly) || inLot(x, z, 1.6) || F.outerDist(x, z) < 2.2 || map.hillY(x, z) < 2 || (x > -1000 && z > -975 && u < 0.7)) continue;
+    if (!map.pointInPoly(x, z, zone.poly) || inLot(x, z, 1.6) || F.outerDist(x, z) < 2.2 || map.hillY(x, z) < 2 || (x > -1000 && z > -975 && u < 0.5) || F.overlaps(x, z, 1.2, 1.2, 0, 0)) continue;
     out.yardTrees.push([x, z, s, u < 0.45 ? 'rain' : u < 0.75 ? 'neem' : 'palm']);
   }
   // The bank above the shore is thick with scrub: part of the hill's own mesh, so the slope reads green from across the bay.
   const greens = ['#3f5f2b', '#4b6f33', '#36532a', '#445f2e'];
-  for (let i = 0, n = 0; i < 9000 && n < 520; i++) {
-    const x = R.range(-1328, -840), z = R.range(-1108, -731), y = map.hillY(x, z), top = map.hillY(x, -1021); if (y < 0.8 || y > top - 0.5 || z < -1052 || !map.pointInPoly(x, z, zone.poly) || inLot(x, z, 4) || F.outerDist(x, z) < 6) continue;
+  for (let i = 0, n = 0; i < 9000 && n < 430; i++) {
+    const x = R.range(-1328, -840), z = R.range(-1052, -731); if (F.outerDist(x, z) < 6) continue; const y = map.hillY(x, z), top = map.hillY(x, -1021); if (y < 0.8 || y > top - 0.5 || z < -1052 || !map.pointInPoly(x, z, zone.poly) || inLot(x, z, 4) || F.outerDist(x, z) < 6) continue;
     const r = R.range(2.4, 4.6), h = r * R.range(0.75, 1.1), t = R.range(0, 6); n++;
     geo.at(x, -0.8, z, t).flood(0).mat('plain', R.pick(greens), { seed: i & 63 }).lathe(0, 0, [[r * 0.9, 0], [r, h * 0.45], [r * 0.62, h * 0.88], [0, h]], 7, 3);
   }
-  return cars;
+  G.world.hillTown.all = Math.round(performance.now() - T0); return cars;
 }

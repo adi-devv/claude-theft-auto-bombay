@@ -499,8 +499,12 @@ export function createStages(kit) {
     train: (o) => base(o, 'train',
       (c, k) => { o = { ...o, waiting: [...(o.waiting || [])] }; k.i = 0; k.way = o.way; k.m = c.mark(k.way[0], { radius: 1.8, label: o.board }); },
       (c, dt, k) => {
-        const P = c.player, T = G.trains, S = G.missions.trains?.stations.find((q) => q.id === o.to), mark = (p, l) => { if (k.m.label !== l) { c.unmark(k.m); k.m = c.mark(p, { radius: 1.8, label: l }); } k.m.x = p.x; k.m.z = p.z; };
+        const P = c.player, T = G.trains, S = G.missions.trains?.stations.find((q) => q.id === o.to), mark = (p, l, r = 1.8) => { if (k.m.label !== l) { c.unmark(k.m); k.m = c.mark(p, { radius: r, label: l }); } k.m.x = p.x; k.m.z = p.z; };
         c.auto.off = false; c.auto.tr = null; if (!T || !S) return true;
+        // The platform: a strip two metres wide from the ramp to its far end.
+        const w = k.way.at(-1), W = G.missions.trains.stations.find((q) => q.id === o.from), z0 = k.way.at(-2).z - 6, z1 = W.end.z + 8, strip = () => ({ x: w.x, z: Math.max(z1, Math.min(z0, P.pos.z)) }), up = Math.abs(P.pos.x - w.x) < 1.15 && P.pos.z < z0 + 2 && P.pos.z > z1 - 4, near = P.pos.z < z0 + 16 && Math.abs(P.pos.x - w.x) < 14;
+        // Nobody dies waiting for a train here: whoever is on the rails when one runs in is pulled out.
+        T.spare = () => { if (G.missions.run?.c !== c || P.mode !== 'foot' || k.rode || !near) return null; c.toast('A porter hauls you back onto the platform. “Every day, one of you!”', 'info'); return strip(); };
         if (P.mode === 'train') {
           const tr = P.train, at = tr.doorsOpen ? tr.at || tr.station : null; if (!k.rode) { k.rode = true; k.d0 = c.dist(S); if (o.aboard) c.banter(o.aboard); c.unmark(k.m); k.m = c.mark({ x: S.start.x, z: S.start.z }, { radius: 1.8, label: S.name, route: false, beam: false }); }
           k.gone = k.gone || Math.abs(tr.speed) > 4; if (k.gone && !k.view && Math.abs(tr.speed) > 9) { k.view = true; if (o.passing) c.banter(o.passing); }
@@ -510,10 +514,14 @@ export function createStages(kit) {
         if (P.mode !== 'foot') { c.objectiveText(P.vehicle ? 'Get out of the vehicle (F)' : c.objective); return; }
         const dx = S.end.x - S.start.x, dz = S.end.z - S.start.z, u = Math.max(0, Math.min(1, ((P.pos.x - S.start.x) * dx + (P.pos.z - S.start.z) * dz) / (dx * dx + dz * dz)));
         if (k.rode) { c.nobar('way'); if (Math.hypot(S.start.x + dx * u - P.pos.x, S.start.z + dz * u - P.pos.z) < 14 && (G.world.groundY(P.pos.x, P.pos.z) < -3 || o.street)) return true; mark(S.start, S.name); c.objectiveText(`Wrong place. Make your way to ${S.name}`); return; }
+        if (up) k.i = k.way.length; if (k.i >= 2) T.hurry?.(o.from, [0, 1], 28); // in the hall: the next one is on its way
         if (k.i < k.way.length) { if (c.at(k.way[k.i], k.i ? 1.6 : 3)) { k.i++; if (k.i < k.way.length) { k.m.x = k.way[k.i].x; k.m.z = k.way[k.i].z; } } c.objectiveText(get(o.goal, c)); return; }
-        const tr = T.list.find((q) => q.line === o.line && q.track < 2 && q.at === o.from && q.doorsOpen && q.dwell > 5); c.auto.tr = tr || null;
-        if (!tr) { const w = k.way.at(-1); mark(w, 'Platform'); k.idle = (k.idle ?? 12) - dt; if (k.idle < 0 && o.waiting?.length) { k.idle = 24; c.banter(o.waiting.shift()); } c.objectiveText('Wait on the platform. The next local is coming in'); return; }
-        const q = T.coachAt(tr, 1, {}); mark({ x: q.x, z: q.z }, 'Open door'); c.auto.door = { x: q.x, z: q.z }; c.objectiveText(`The local is in. Step in at an open door`);
+        const tr = T.list.find((q) => q.line === o.line && q.track < 2 && q.at === o.from && q.doorsOpen && q.dwell > 1); c.auto.tr = tr || null;
+        if (!tr) { const next = T.due(o.from).find((q) => q.train.track < 2), s = next ? Math.ceil(next.wait) : 0; c.bar('due', next ? `Platform ${next.platform}` : 'Next local', next ? 1 - Math.min(1, next.wait / 60) : 0, 'sea', s > 90 ? `${Math.ceil(s / 60)} min` : `${s} s`); mark(w, 'Platform', 0.85); k.idle = (k.idle ?? 12) - dt; if (k.idle < 0 && o.waiting?.length) { k.idle = 24; c.banter(o.waiting.shift()); } c.objectiveText(up ? 'Wait on the platform. The next local is coming in' : near ? 'You are on the tracks. Step back up onto the platform' : 'Go back to the platform'); return; }
+        // In: it stands with its doors open for as long as the player is about, and the nearest one is marked.
+        c.nobar('due'); if (near) T.hold?.(tr); let q = null;
+        for (let n = 0; n < tr.cars; n++) { const a = T.coachAt(tr, n, {}), e = w.x < a.x ? -1 : 1; for (const d of T.DOORS) { const z = a.z + Math.sin(a.h) * e * 1.6 + Math.cos(a.h) * d, x = a.x + Math.cos(a.h) * e * 1.6 - Math.sin(a.h) * d, g = Math.abs(z - P.pos.z) - (k.door === n * 10 + d ? 1.5 : 0); if (z < z0 && z > z1 && (!q || g < q.g)) q = { x, z, g, id: n * 10 + d, in: a.x }; } }
+        if (!q) return; k.door = q.id; mark(q, 'Open door', 0.7); c.auto.door = { x: q.in, z: q.z }; c.objectiveText(`The local is in. Step in at an open door, or press E`);
       }),
     // Out on the water after somebody else's boat; alongside, a talk; then back to the steps.
     launch: (o) => base(o, 'launch',

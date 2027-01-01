@@ -1,0 +1,632 @@
+{
+ "suite": "cars9",
+ "scenarios": [
+  {
+   "name": "cars9-front",
+   "about": "Head-on into a wall at 75 km/h: one, two and four times.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.player.god = true; __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('sedan', 5000, -9000, 0), true); window.V = __game.G.player.vehicle; 0"
+    },
+    {
+     "eval": "put(75); window.BX = __game.G.world.colliders.addBox(5000, -9013, 12, 1, 0, { y0: 0, y1: 3, tag: 'test' }); 0"
+    },
+    {
+     "step": 50
+    },
+    {
+     "eval": "__game.G.world.colliders.remove(BX); V.vel.set(0,0,0); V.yawRate = 0; V.heading = 0; 0"
+    },
+    {
+     "step": 30
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "chase-1",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 3.4, 1.7, V.pos.z + -5.2, -147, -10, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "front-1",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 5.4, 1.5, V.pos.z + -0.6, -90, -7, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "side-1",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "({ h: V.health, d: V.dent, c: V.crack, l: V.lost })",
+     "as": "one"
+    },
+    {
+     "assert": "V.health > 800 && !V.onFire && !V.destroyed",
+     "msg": "one hard hit: no fire"
+    },
+    {
+     "eval": "put(75); window.BX = __game.G.world.colliders.addBox(5000, -9013, 12, 1, 0, { y0: 0, y1: 3, tag: 'test' }); 0"
+    },
+    {
+     "step": 50
+    },
+    {
+     "eval": "__game.G.world.colliders.remove(BX); V.vel.set(0,0,0); V.yawRate = 0; V.heading = 0; 0"
+    },
+    {
+     "step": 30
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "chase-2",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 3.4, 1.7, V.pos.z + -5.2, -147, -10, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "front-2",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 5.4, 1.5, V.pos.z + -0.6, -90, -7, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "side-2",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "({ h: V.health, d: V.dent, c: V.crack, l: V.lost })",
+     "as": "two"
+    },
+    {
+     "assert": "!V.onFire && !V.destroyed",
+     "msg": "two hard hits: no fire"
+    },
+    {
+     "eval": "put(75); window.BX = __game.G.world.colliders.addBox(5000, -9013, 12, 1, 0, { y0: 0, y1: 3, tag: 'test' }); 0"
+    },
+    {
+     "step": 50
+    },
+    {
+     "eval": "__game.G.world.colliders.remove(BX); V.vel.set(0,0,0); V.yawRate = 0; V.heading = 0; 0"
+    },
+    {
+     "step": 30
+    },
+    {
+     "eval": "put(75); window.BX = __game.G.world.colliders.addBox(5000, -9013, 12, 1, 0, { y0: 0, y1: 3, tag: 'test' }); 0"
+    },
+    {
+     "step": 50
+    },
+    {
+     "eval": "__game.G.world.colliders.remove(BX); V.vel.set(0,0,0); V.yawRate = 0; V.heading = 0; 0"
+    },
+    {
+     "step": 30
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "chase-4",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 3.4, 1.7, V.pos.z + -5.2, -147, -10, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "front-4",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 5.4, 1.5, V.pos.z + -0.6, -90, -7, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "side-4",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "({ h: V.health, d: V.dent, c: V.crack, l: V.lost })",
+     "as": "four"
+    }
+   ]
+  },
+  {
+   "name": "cars9-corner",
+   "about": "The left front corner only; then rammed in the side and in the back by another car.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(5000, -9000, 0); __game.G.player.god = true; __game.G.playerSys.enterVehicle(__game.G.vehicleSys.spawn('hatch', 5000, -9000, 0), true); window.V = __game.G.player.vehicle; 0"
+    },
+    {
+     "eval": "put(75); window.BX = __game.G.world.colliders.addBox(4987.7, -9013, 12, 1, 0, { y0: 0, y1: 3, tag: 'test' }); 0"
+    },
+    {
+     "step": 50
+    },
+    {
+     "eval": "__game.G.world.colliders.remove(BX); V.vel.set(0,0,0); V.yawRate = 0; V.heading = 0; 0"
+    },
+    {
+     "step": 30
+    },
+    {
+     "step": 30
+    },
+    {
+     "shot": "chase-corner",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 3.4, 1.7, V.pos.z + -5.2, -147, -10, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "front-corner",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 5.4, 1.5, V.pos.z + -0.6, -90, -7, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "side-corner",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "({ h: V.health, d: V.dent, c: V.crack, l: V.lost })",
+     "as": "corner"
+    },
+    {
+     "eval": "V.repair(); window.ram = (x, z, h, k) => { const r = __game.G.vehicleSys.spawn('suv', V.pos.x + x, V.pos.z + z, h); r.vel.set(Math.sin(h) * k / 3.6, 0, -Math.cos(h) * k / 3.6); r.speed = k / 3.6; window.RV = r; }; ram(9, 0.6, -Math.PI / 2, 90); 0"
+    },
+    {
+     "step": 60
+    },
+    {
+     "eval": "__game.G.vehicleSys.despawn(RV); V.vel.set(0,0,0); V.yawRate = 0; V.heading = 0; 0"
+    },
+    {
+     "step": 20
+    },
+    {
+     "eval": "({ h: V.health, d: V.dent, c: V.crack, l: V.lost })",
+     "as": "side"
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 4.4, 1.7, V.pos.z + 3.4, -52, -11, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "rammed-side",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    },
+    {
+     "eval": "V.repair(); ram(0, 10, 0, 100); 0"
+    },
+    {
+     "step": 60
+    },
+    {
+     "eval": "__game.G.vehicleSys.despawn(RV); V.vel.set(0,0,0); V.yawRate = 0; V.heading = 0; 0"
+    },
+    {
+     "step": 60
+    },
+    {
+     "eval": "({ h: V.health, d: V.dent, c: V.crack, l: V.lost })",
+     "as": "rear"
+    },
+    {
+     "shot": "chase-rear",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(V.pos.x + 2.6, 1.7, V.pos.z + 5.2, -27, -10, 50); 0"
+    },
+    {
+     "step": 1
+    },
+    {
+     "shot": "rammed-rear",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(); 0"
+    }
+   ]
+  },
+  {
+   "name": "cars9-types",
+   "about": "The same damage on every kind of body.",
+   "params": {
+    "pos": "-476,-120,0",
+    "time": 17,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0,
+    "manual": 1
+   },
+   "steps": [
+    {
+     "eval": "(() => { const G = __game.G, W = G.world, gy = W.groundY.bind(W), sf = W.surface.bind(W); W.groundY = (x, z) => (z < -3000 ? 0 : gy(x, z)); W.surface = (x, z) => (z < -3000 ? 'road' : sf(x, z)); window.cruise = null; setInterval(() => { const c = window.cruise, v = G.player.vehicle; if (!c || !v) return; __game.debug.input('forward', v.speed < c.v / 3.6); window.tippedOnce = window.tippedOnce || v.tipped; const s = c.slalom ? (Math.sin((G.time.t - c.t) * Math.PI * 2 / 2.4) > 0 ? 1 : -1) : c.steer || 0; __game.debug.input('right', s > 0); __game.debug.input('left', s < 0); }, 16); window.stopCruise = () => { window.cruise = null; for (const a of ['forward', 'left', 'right']) __game.debug.input(a, false); }; window.put = (kmh) => { __game.debug.teleport(5000, -9000, 0); const v = G.player.vehicle; v.speed = kmh / 3.6; v.vel.set(0, 0, -kmh / 3.6); G.player.speed = kmh / 3.6; }; })()"
+    },
+    {
+     "eval": "__game.debug.teleport(5040, -9000, 0); window.TT = [\"hatch\",\"sedan\",\"sedan2\",\"sedan3\",\"suv\",\"van\",\"taxi\",\"police\",\"sports\",\"sports3\",\"super1\",\"auto\",\"bus\"].map((t, i) => { const v = __game.G.vehicleSys.spawn(t, 5000 + (i % 5) * 4.2, -9000 + Math.floor(i / 5) * 24, Math.PI + 0.5, {}); v.dent = [0.48, 0.24, 0.3, 0]; if (v.dentAt) v.dentAt[0] = 0.5; v.crack = 0.5; v.lost = 8; return v; }); 0"
+    },
+    {
+     "step": 20
+    },
+    {
+     "eval": "__game.debug.cam(5008.4, 2.6, -8990.5, 0, -11, 62); 0"
+    },
+    {
+     "step": 2
+    },
+    {
+     "shot": "row-0",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(5008.4, 2.6, -8966.5, 0, -11, 62); 0"
+    },
+    {
+     "step": 2
+    },
+    {
+     "shot": "row-1",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(5008.4, 2.6, -8942.5, 0, -11, 62); 0"
+    },
+    {
+     "step": 2
+    },
+    {
+     "shot": "row-2",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "cars9-lod-jump",
+   "about": "The critic's case: four seconds of driving between two drawn frames. Every vehicle in view inside 30 m must be in full detail.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "weather": "clear",
+    "freeze": 1,
+    "traffic": 0.3,
+    "peds": 0.3,
+    "time": 22,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "window.LOD = (r = 30) => { const G = __game.G, c = G.camera, bad = []; let n = 0; for (const v of G.vehicles) { if (v.spec.water) continue; const P = v.mesh.position, d = Math.hypot(P.x - c.position.x, P.z - c.position.z); if (d > r) continue; const q = P.clone().setY(P.y + 0.7).project(c); if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1.2 || q.z > 1 || q.z < 0) continue; n++; if (v._lod > 1) bad.push([v.type, +d.toFixed(1), v._lod]); } const A = G.vehicleSys.renderer.stats, D = __game.telemetry().draw; return { n, bad, near: A.near, close: A.close, mid: A.mid, vt: A.tris, tris: D.triangles, calls: D.calls, programs: D.programs }; }; 0"
+    },
+    {
+     "eval": "(() => { const G = window.G = __game.G, n = G.world.roadnet, r = [...n.roads].filter((q) => q.name === 'Marine Drive').sort((a, b) => b.length - a.length)[0], p = n.lane(r, 1, 1, r.sA + 60); __game.debug.teleport(p.x, p.z, p.heading * 180 / Math.PI); __game.debug.spawnVehicle('sedan', true); __game.step(40); __game.debug.input('forward', true); __game.step(260); })()"
+    },
+    {
+     "eval": "__game.debug.setWanted(3); __game.step(240); LOD()",
+     "as": "lod"
+    },
+    {
+     "shot": "jump",
+     "settle": 0
+    },
+    {
+     "assert": "!LOD().bad.length",
+     "msg": "nothing coarse in view inside 30 m"
+    }
+   ]
+  },
+  {
+   "name": "cars9-lod-drive",
+   "about": "Full traffic at six in the evening: Marine Drive at speed, then crowded streets on foot; every drawn frame is checked.",
+   "params": {
+    "manual": 1,
+    "seed": 7,
+    "weather": "clear",
+    "traffic": 1,
+    "peds": 0.3,
+    "time": 18,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "window.LOD = (r = 30) => { const G = __game.G, c = G.camera, bad = []; let n = 0; for (const v of G.vehicles) { if (v.spec.water) continue; const P = v.mesh.position, d = Math.hypot(P.x - c.position.x, P.z - c.position.z); if (d > r) continue; const q = P.clone().setY(P.y + 0.7).project(c); if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1.2 || q.z > 1 || q.z < 0) continue; n++; if (v._lod > 1) bad.push([v.type, +d.toFixed(1), v._lod]); } const A = G.vehicleSys.renderer.stats, D = __game.telemetry().draw; return { n, bad, near: A.near, close: A.close, mid: A.mid, vt: A.tris, tris: D.triangles, calls: D.calls, programs: D.programs }; }; 0"
+    },
+    {
+     "eval": "window.W = { frames: 0, bad: 0, worst: 99, kinds: {}, maxIn: 0, near: 0, vt: 0, tris: 0, calls: 0, programs: 0 }; window.run = (k) => { W.vt = W.tris = W.calls = W.maxIn = 0; for (let i = 0; i < k; i++) { __game.step(3); const q = LOD(); W.frames++; for (const [a, b] of [['maxIn', 'n'], ['near', 'near'], ['vt', 'vt'], ['tris', 'tris'], ['calls', 'calls'], ['programs', 'programs']]) W[a] = Math.max(W[a], q[b]); if (q.bad.length) { W.bad++; for (const b of q.bad) { W.worst = Math.min(W.worst, b[1]); W.kinds[b[0] + b[2]] = (W.kinds[b[0] + b[2]] || 0) + 1; } } } return W; }; 0"
+    },
+    {
+     "eval": "(() => { const G = window.G = __game.G, n = G.world.roadnet, r = [...n.roads].filter((q) => q.name === 'Marine Drive').sort((a, b) => b.length - a.length)[0], p = n.lane(r, 1, 1, r.sA + 60); __game.debug.teleport(p.x, p.z, p.heading * 180 / Math.PI); __game.debug.spawnVehicle('sedan', true); __game.step(40); __game.debug.input('forward', true); __game.step(10); })()"
+    },
+    {
+     "eval": "run(150)",
+     "as": "marine"
+    },
+    {
+     "shot": "marine",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.input('forward', false); if (G.player.vehicle) G.playerSys.exitVehicle(true); __game.debug.place('causeway'); __game.step(400); run(60)",
+     "as": "causeway"
+    },
+    {
+     "shot": "causeway",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.input('forward', false); if (G.player.vehicle) G.playerSys.exitVehicle(true); __game.debug.place('flora'); __game.step(400); run(60)",
+     "as": "flora"
+    },
+    {
+     "shot": "flora",
+     "settle": 0
+    },
+    {
+     "assert": "W.bad === 0",
+     "msg": "nothing coarse in view inside 30 m in any frame"
+    }
+   ]
+  },
+  {
+   "name": "cars9-lod-live",
+   "about": "The same question in real time, at the wheel.",
+   "params": {
+    "seed": 7,
+    "weather": "clear",
+    "traffic": 1,
+    "peds": 0.3,
+    "time": 18,
+    "pos": "promenade"
+   },
+   "steps": [
+    {
+     "eval": "window.LOD = (r = 30) => { const G = __game.G, c = G.camera, bad = []; let n = 0; for (const v of G.vehicles) { if (v.spec.water) continue; const P = v.mesh.position, d = Math.hypot(P.x - c.position.x, P.z - c.position.z); if (d > r) continue; const q = P.clone().setY(P.y + 0.7).project(c); if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1.2 || q.z > 1 || q.z < 0) continue; n++; if (v._lod > 1) bad.push([v.type, +d.toFixed(1), v._lod]); } const A = G.vehicleSys.renderer.stats, D = __game.telemetry().draw; return { n, bad, near: A.near, close: A.close, mid: A.mid, vt: A.tris, tris: D.triangles, calls: D.calls, programs: D.programs }; }; 0"
+    },
+    {
+     "eval": "(() => { const G = window.G = __game.G, n = G.world.roadnet, r = [...n.roads].filter((q) => q.name === 'Marine Drive').sort((a, b) => b.length - a.length)[0], p = n.lane(r, 1, 1, r.sA + 60); __game.debug.teleport(p.x, p.z, p.heading * 180 / Math.PI); __game.debug.spawnVehicle('sedan', true); })()"
+    },
+    {
+     "down": "KeyW"
+    },
+    {
+     "eval": "window.LV = { n: 0, bad: 0, worst: 99, maxIn: 0 }; (function f() { const q = LOD(); LV.n++; LV.maxIn = Math.max(LV.maxIn, q.n); if (q.bad.length) { LV.bad++; for (const b of q.bad) LV.worst = Math.min(LV.worst, b[1]); } requestAnimationFrame(f); })(); 0"
+    },
+    {
+     "wait": 9000
+    },
+    {
+     "eval": "LV",
+     "as": "live"
+    },
+    {
+     "shot": "live",
+     "settle": 0
+    },
+    {
+     "up": "KeyW"
+    },
+    {
+     "assert": "LV.n > 60 && LV.bad === 0",
+     "msg": "nothing coarse in view inside 30 m in any live frame"
+    }
+   ]
+  },
+  {
+   "name": "cars9-lod-swap",
+   "about": "The same two cars from the same place, 11 m off, in the near level and then in the close one: the change must not show.",
+   "params": {
+    "manual": 1,
+    "pos": "oval",
+    "time": 15,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "eval": "window.SW = [['sedan', -147.3, 0.5], ['hatch', -144.7, 2.6]].map(([t, x, h]) => __game.G.vehicleSys.spawn(t, x, 100, h, { color: 0xb01a1e })); 0"
+    },
+    {
+     "eval": "__game.debug.cam(-146, 1.9, 108, 0, -6, 30); 0"
+    },
+    {
+     "step": 2
+    },
+    {
+     "eval": "__game.debug.cam(-146, 1.9, 111, 0, -6, 30); 0"
+    },
+    {
+     "step": 2
+    },
+    {
+     "eval": "SW.map((v) => v._lod)",
+     "as": "near"
+    },
+    {
+     "shot": "near",
+     "settle": 0
+    },
+    {
+     "eval": "__game.debug.cam(-146, 1.9, 116, 0, -6, 30); 0"
+    },
+    {
+     "step": 2
+    },
+    {
+     "eval": "__game.debug.cam(-146, 1.9, 111, 0, -6, 30); 0"
+    },
+    {
+     "step": 2
+    },
+    {
+     "eval": "SW.map((v) => v._lod)",
+     "as": "close"
+    },
+    {
+     "shot": "close",
+     "settle": 0
+    },
+    {
+     "assert": "SW.every((v) => v._lod === 1)",
+     "msg": "the second picture is the close level"
+    }
+   ]
+  },
+  {
+   "name": "cars9-taxis",
+   "about": "Every taxi is black under a yellow roof: spawned in any colour, resprayed, near, middle and far, by day and at night.",
+   "params": {
+    "manual": 1,
+    "pos": "oval",
+    "time": 12,
+    "weather": "clear",
+    "traffic": 0,
+    "peds": 0
+   },
+   "steps": [
+    {
+     "eval": "window.TX = [[-150, 100, 0xe9e8e4], [-146, 100, 0xb9a77c], [-142, 100], [-151, 68, 0xd9d9d6], [-143, 25, 0xffffff]].map(([x, z, c], i) => __game.G.vehicleSys.spawn('taxi', x, z, 0.5 + i * 1.3, { color: c })); TX[1].respray(0xe9e6da); __game.debug.cam(-146, 2.4, 109, 0, -7, 52); 0"
+    },
+    {
+     "step": 10
+    },
+    {
+     "shot": "noon",
+     "settle": 0
+    },
+    {
+     "assert": "(() => { const T = __game.G.vehicles.filter((v) => v.type === 'taxi'); return T.length > 0 && T.every((v) => Math.max(...v.paint) < 0.02); })()",
+     "msg": "every taxi has black paint"
+    },
+    {
+     "eval": "TX.map((v) => v._lod)",
+     "as": "levels"
+    },
+    {
+     "eval": "__game.debug.setTime(21); 0"
+    },
+    {
+     "step": 120
+    },
+    {
+     "shot": "night",
+     "settle": 0
+    }
+   ]
+  },
+  {
+   "name": "cars9-taxi-street",
+   "about": "The storm shot of the Causeway and its taxis.",
+   "params": {
+    "manual": 1,
+    "pos": "causeway",
+    "time": 12,
+    "weather": "storm"
+   },
+   "steps": [
+    {
+     "step": 300
+    },
+    {
+     "shot": "storm",
+     "settle": 0
+    },
+    {
+     "assert": "(() => { const T = __game.G.vehicles.filter((v) => v.type === 'taxi'); return T.length > 0 && T.every((v) => Math.max(...v.paint) < 0.02); })()",
+     "msg": "every taxi in the street has black paint"
+    }
+   ]
+  }
+ ]
+}

@@ -49,12 +49,13 @@ export default function create(G) {
       ctrl: { throttle: 0, brake: 0, steer: 0, handbrake: false, horn: false, siren: false, lights: null, indicator: 0 },
       driver, occupants: occupants ?? (driver ? 1 + (spec.seats > 4 ? 6 : (typeId === 'taxi' || typeId === 'auto') && rng.chance(0.6) ? 1 : 0) : 0),
       health: 1000, destroyed: false, onFire: false, radius: spec.radius, hx: spec.hx, hz: spec.hz,
-      ai: {}, tags: new Set(tags), dent: [0, 0, 0, 0], crack: 0, burn: 0, lost: 0, doorAngle: 0, doorTarget: 0, lightsOn: false, braking: false, indicator: 0, hazard: false,
+      ai: {}, tags: new Set(tags), dent: [0, 0, 0, 0], dentAt: [0, 0, 0, 0], lampK: 1, crack: 0, burn: 0, lost: 0, doorAngle: 0, doorTarget: 0, lightsOn: false, braking: false, indicator: 0, hazard: false,
       prev: { x, y: 0, z, h: heading, roll: 0, pitch: 0 }, skidW: [{}, {}, {}, {}], hitT: -1, fuse: 0, burnT: 0, lastBy: null, paint: null, sinkT: 0, freshGround: true,
       damage, repair, respray, seatWorld, doorWorld, right, moor: null, wake() { this.asleep = false; this.still = 0; },
     };
     initState(v);
     if (parked) v.tags.add('parked');
+    if (typeId === 'taxi') color = null; // kaali-peeli: black, whatever traffic asks for
     col.setHex(color !== undefined && color !== null ? new THREE.Color(color).getHex() : rng.pick(PAINTS[typeId]));
     const hsl = {}; col.getHSL(hsl); // small per-car shade variation
     if (!['taxi', 'police', 'bus', 'auto'].includes(typeId) && color === undefined) col.setHSL(hsl.h + rng.range(-0.008, 0.008), hsl.s, clamp(hsl.l * rng.range(0.9, 1.1), 0, 1));
@@ -119,13 +120,14 @@ export default function create(G) {
   // As new: panels, glass, lamps and engine. A burnt-out wreck stays a wreck (returns false).
   function repair() {
     if (this.destroyed) return false;
-    this.health = 1000; this.dent.fill(0); this.crack = 0; this.lost = 0; this.burn = 0; this.fuse = 0; this.onFire = false; this.burnT = 0; this.flat = false; this.lastBy = null; this.wake();
+    this.health = 1000; this.dent.fill(0); this.dentAt.fill(0); this.lampK = 1; this.crack = 0; this.lost = 0; this.burn = 0; this.fuse = 0; this.onFire = false; this.burnT = 0; this.flat = false; this.lastBy = null; this.wake();
     G.events.emit('vehicle:repair', { vehicle: this });
     return true;
   }
   // New paint (any three.js colour, or nothing for a random one from the type's palette).
   function respray(color) {
     if (this.destroyed) return false;
+    if (this.type === 'taxi') color = null;
     col.set(color ?? fxr.pick(PAINTS[this.type])); this.paint = [col.r, col.g, col.b];
     G.events.emit('vehicle:respray', { vehicle: this, color: col.getHex() });
     return true;
@@ -134,18 +136,24 @@ export default function create(G) {
   function addDent(v, x, z, amt) {
     const dx = x - v.pos.x, dz = z - v.pos.z, c = Math.cos(v.heading), s = Math.sin(v.heading), lx = (dx * c + dz * s) / v.hx, lz = (-dx * s + dz * c) / v.hz;
     const i = Math.abs(lz) > Math.abs(lx) * 0.85 ? (lz < 0 ? 0 : 1) : lx < 0 ? 2 : 3;
+    // Where along that side it landed, −1 to 1: left to right for the ends, nose to tail for the flanks.
+    v.dentAt[i] += (clamp(i < 2 ? lx : lz, -1, 1) - v.dentAt[i]) * (amt / (v.dent[i] + amt));
     v.dent[i] = Math.min(1, v.dent[i] + amt);
-    v.crack = Math.min(1, v.crack + amt * (i === 0 ? 0.7 : 0.4));
-    if (i === 0 && v.dent[0] > 0.3) v.lost |= 8; // the bumper hangs by one end, then it is gone
-    if (i === 1 && v.dent[1] > 0.3) v.lost |= 16;
-    if (i === 0 && v.dent[0] > 0.68 && !(v.lost & 1)) { v.lost |= 1; emit('debris', x, v.pos.y + 0.5, z, { count: 14 }); }
-    if (i === 1 && v.dent[1] > 0.68 && !(v.lost & 2)) { v.lost |= 2; emit('debris', x, v.pos.y + 0.5, z, { count: 12 }); }
-    if (v.dent[0] > 0.85) v.lost |= 4; // headlights gone
+    v.crack = Math.min(1, v.crack + amt * (i === 0 ? 1.2 : i === 1 ? 0.8 : 0.4));
+    if (i > 1) return;
+    const d = v.dent[i], at = v.dentAt[i], bump = i ? 2 : 1, hang = i ? 16 : 8, lampL = i ? 128 : 32;
+    if (d > 0.19) v.lost |= hang; // the bumper hangs by one end, then it is gone
+    if (d > 0.68 && !(v.lost & bump)) { v.lost |= bump; emit('debris', x, v.pos.y + 0.5, z, { count: 14 }); }
+    // The lamp on the side that was hit goes first; the other when the damage has spread.
+    const out = v.spec.twoWheeler ? (d > 0.3 ? lampL * 3 : 0) : (d > 0.15 ? (at < 0 || (at === 0 && v.id % 2) ? lampL : lampL * 2) : 0) | (d > 0.42 ? lampL * 3 : 0);
+    if (out & ~v.lost) { v.lost |= out; if (nearCam(v, 60)) emit('debris', x, v.pos.y + 0.7, z, { count: 5 }); }
+    if (i === 0 && d > 0.85) v.lost |= 4; // headlights gone
+    v.lampK = v.lost & 4 || (v.lost & 96) === 96 ? 0 : v.lost & 96 ? 0.55 : 1;
   }
 
   function crash(v, x, z, dv, other) {
     if (dv < 0.9) return;
-    if (dv > 1.6) { addDent(v, x, z, Math.min(0.24, (dv - 1.2) * 0.011) * Math.min(1.4, v.spec.crash)); if (nearCam(v, 90)) emit('sparks', x, v.pos.y + 0.5, z, { count: Math.min(24, 3 + dv * 2 | 0) }); }
+    if (dv > 1.6) { addDent(v, x, z, Math.min(0.24, (dv - 1.2) * 0.011) * Math.min(1.4, v.spec.crash)); if (nearCam(v, 90)) { emit('sparks', x, v.pos.y + 0.5, z, { count: Math.min(24, 3 + dv * 2 | 0) }); if (dv > 9 && !v.spec.water && (x - v.pos.x) * Math.sin(v.heading) - (z - v.pos.z) * Math.cos(v.heading) > v.hz * 0.6) emit('smoke', x, v.pos.y + 0.9, z, { count: 5, size: 0.9, color: 0xd8d8d4, alpha: 0.3, up: 1.4 }); } } // steam from a stove-in radiator
     // About 80 at 60 km/h into a wall, 175 at 120, 250 to 330 flat out: six to eight hard crashes wreck a car.
     const amt = Math.min(330, Math.max(0, dv - 2.4) * 4.75) * v.spec.crash;
     if (amt) v.damage(amt, { by: other ? (other.driver === 'player' ? 'player' : other) : v.lastBy, x, z, kind: 'crash' });
@@ -284,7 +292,9 @@ export default function create(G) {
       const lx = dx * c + dz * s, lz = -dx * s + dz * c, ox = v.hx + r - Math.abs(lx), oz = v.hz + r - Math.abs(lz);
       return ox > 0 && oz > 0 ? Math.min(ox, oz) : 0;
     };
+    const X = v.pos.x, Z = v.pos.z;
     for (const p of G.peds) {
+      if (p?.pos) { const dx = p.pos.x - X, dz = p.pos.z - Z; if (dx * dx + dz * dz > R2) continue; }
       if (!p || !p.pos || p.vehicle || p.inVehicle || !test(p, p.radius || 0.35)) continue;
       if (p._runT !== undefined && t - p._runT < 0.8) continue;
       if (sp < 2.2) continue;
@@ -438,7 +448,7 @@ export default function create(G) {
     async init() {
       const types = {};
       for (const [id, s] of Object.entries(SPECS)) types[id] = s;
-      R = createVehicleRenderer(G); street = createStreet(G); rescue = createRescue(G);
+      R = createVehicleRenderer(G); street = createStreet(G); street.warm(); rescue = createRescue(G);
       for (const id of Object.keys(SPECS)) { R.buildType(id); await new Promise((r) => setTimeout(r, 0)); }
       // Hard cap for `G.vehicles.length`. Moored boats are allowed for here, so callers compare directly.
       Object.defineProperty(G, 'vehicleCap', { configurable: true, enumerable: true, get: () => { let n = LIVE_CAP; for (const v of G.vehicles) if (v.moor) n++; return n; } });
@@ -487,7 +497,10 @@ export default function create(G) {
           else if (!v.spec.water && !v.driver && Math.abs(v.vel.x) + Math.abs(v.vel.z) + Math.abs(v.yawRate) < 0.03 && Math.abs(v.vy) < 0.05 && Math.abs(v.rollV) < 0.02 && !v.righting) { if ((v.still += dt) > 0.7) { v.asleep = true; v.vel.set(0, 0, 0); v.yawRate = 0; v.speed = 0; } } else v.still = 0;
         }
       }
-      for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) if (!(L[i].asleep && L[k].asleep)) pair(L[i], L[k]);
+      for (let i = 0; i < L.length; i++) { // only pairs whose circles touch go through the full test
+        const a = L[i];
+        for (let k = i + 1; k < L.length; k++) { const b = L[k], dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, r = a.radius + b.radius; if (dx * dx + dz * dz <= r * r && !(a.asleep && b.asleep)) pair(a, b); }
+      }
       separate(L, offWall);
       for (let i = 0; i < L.length; i++) { const v = L[i]; if (!v.asleep) people(v); if (!v.asleep || v.health < SMOKE) effects(v, step); }
       street.step(dt);

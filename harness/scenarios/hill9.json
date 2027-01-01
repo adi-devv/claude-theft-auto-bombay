@@ -1,0 +1,507 @@
+{
+ "suite": "hill9",
+ "about": "Round 9: Malabar Hill as one built-up headland: across the bay, in its streets, at the tower and in the gardens.",
+ "defaults": {
+  "seed": 1947,
+  "freeze": 1,
+  "hud": 0
+ },
+ "scenarios": [
+  {
+   "name": "hill9-from-marine",
+   "params": {
+    "pos": "promenade",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-497,6,-420,303,3,60"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-from-marine-night",
+   "params": {
+    "pos": "promenade",
+    "time": 20.5,
+    "weather": "clear",
+    "cam": "-497,6,-420,303,3,60"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-from-chowpatty",
+   "params": {
+    "pos": "chowpatty",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-640,19,-868,262,-3,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-from-sand",
+   "params": {
+    "pos": "chowpatty",
+    "time": 10,
+    "weather": "clear",
+    "cam": "-700,2.2,-905,275,4,62"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-aerial",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 10,
+    "weather": "clear",
+    "cam": "-900,150,-660,315,-26,62"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-aerial-east",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 15,
+    "weather": "clear",
+    "cam": "-690,120,-860,272,-16,62"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-aerial-south",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 10,
+    "weather": "clear",
+    "cam": "-1060,170,-470,345,-22,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-ridge-road",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1060,18.9,-968,275,3,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-ridge-road-west",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 15,
+    "weather": "clear",
+    "cam": "-1215,18.9,-945,110,3,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-pleasant-road",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 10,
+    "weather": "clear",
+    "cam": "-1040,18.9,-862,225,3,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-pleasant-west",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 16,
+    "weather": "clear",
+    "cam": "-1215,18.9,-841,80,4,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-climb",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 10,
+    "weather": "clear",
+    "cam": "-850,8.2,-1021,272,4,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-tower-gate",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1132.3,19,-976.7,187.8,18,76"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-tower-base",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1126,18.9,-957,187.8,12,76"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-tower-20m",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 15,
+    "weather": "clear",
+    "cam": "-1101,18.9,-953,222,14,70"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-garden",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 16.5,
+    "weather": "clear",
+    "cam": "-1111.6,18.9,-809.6,110,-3,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-garden-down",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-1111.6,18.9,-809.6,130,-20,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-mansion-3",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1184,19,-978,206,4,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-mansion-1-gate",
+   "params": {
+    "pos": "malabar-hill",
+    "time": 11,
+    "weather": "clear",
+    "cam": "-1040,19,-975,169,3,66"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    },
+    {
+     "assert": "(()=>{const d=__game.telemetry().draw;return d.triangles<=1300000&&d.calls<=450&&d.programs<=40})()",
+     "msg": "hill budget: 450 draw calls, 1.3 M triangles"
+    }
+   ]
+  },
+  {
+   "name": "hill9-map",
+   "params": {
+    "pos": "flora",
+    "time": 12,
+    "weather": "clear",
+    "cam": "-170,1750,-110,0,-89.9,62"
+   },
+   "steps": [
+    {
+     "wait": 2500
+    },
+    {
+     "shot": "view"
+    },
+    {
+     "eval": "(()=>{const d=__game.telemetry().draw,w=__game.telemetry().systems.world;return{calls:d.calls,tris:d.triangles,programs:d.programs,ms:w.ms,detailMax:w.detailMs,town:__game.G.world.hillTown,near:w.nearTris,far:w.farTris}})()",
+     "as": "cost"
+    }
+   ]
+  }
+ ]
+}

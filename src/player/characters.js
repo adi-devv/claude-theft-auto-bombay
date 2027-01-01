@@ -8,6 +8,7 @@ import { characterDetail, PRINT } from './detail.js';
 import { weaponGeometry } from './guns.js';
 import { CLIPS, PUNCH_AT, POSE_LEN, evalClip, strideLength, stepOf, FLOOR } from './clips.js';
 import { Footing, duckLegs } from './legs.js';
+import { MOOD_OF_CLIP, MOOD_OF_ACT, moodOfLine, moodStep } from './mood.js';
 import { eyeOf, zoomOf } from './standins.js';
 import { ACTS, evalAct, FIDGETS, FIDGETS_F, IDLY } from './acts.js';
 
@@ -16,7 +17,7 @@ const SARIS = [[0xb3202f, 0xe0a63a], [0x0f6b5c, 0xe7c65a], [0x6a2478, 0xd9a441],
 const BRIGHT = [0xc2335a, 0x2f8f86, 0xd98a2b, 0x6a5fb0, 0xe3dcc8, 0x3f7fbe, 0xb84a32, 0x7aa35a, 0xe8c9cf];
 const KURTAS = [0xe9e4d6, 0xd9cdb0, 0xa9bcc8, 0xc7b0a0, 0x8a9a7c, 0xf0ede6, 0x7b6a82];
 const LIDS = [0xb8241f, 0x1b3f7a, 0xe4e1d8, 0x24272c, 0xd9912b, 0x2c6b4a];
-const c0 = new THREE.Color(), AUX = B.aux;
+const c0 = new THREE.Color(), AUX = B.aux, MOOD = B.mood;
 // How far the fingers close, [knuckles, middle joints] for the right hand then the left.
 const REST = [0.3, 0.42, 0.34, 0.46], CURL = {
   walk: [0.35, 0.5, 0.35, 0.5], run: [0.95, 1.1, 0.95, 1.1], sprint: [0.6, 0.8, 0.6, 0.8], flee: [0.1, 0.2, 0.1, 0.2], punch: [1.45, 1.6, 1.45, 1.6], cover: [0.6, 0.8, 0.6, 0.8], coverHigh: [0.7, 0.9, 0.7, 0.9],
@@ -49,7 +50,7 @@ export function createCharacters(G) {
   material.name = 'character'; material.onBeforeCompile = characterDetail; material.customProgramCacheKey = () => 'character';
   material.shadowSide = THREE.BackSide; // only the far side casts: a lit face can never speckle itself with its own shadow
   const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6 });
-  const pool = new Map();
+  const pool = new Map(), fresh = { step: -1, n: 0, x: 0, z: 0, cut: 0 };
   const stats = { live: 0, created: 0 };
   let auto = 1, helmetGeo = null;
 
@@ -105,8 +106,8 @@ export function createCharacters(G) {
     const own = (src) => { const g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(src.attributes.position.count * 4), 4, true)); g.userData = src.userData; return g; };
     const mid = own(outfitGeometry(outfit, 2)), near = readyGeometry(outfit);
     const bones = BONES.map((n) => { const b = new THREE.Bone(); b.name = n; return b; }), aux = bones[AUX];
-    aux.matrixAutoUpdate = aux.matrixWorldAutoUpdate = false; // outside the hierarchy: it only carries numbers to the shader
-    for (let i = 0; i < BONES.length; i++) { if (i === AUX) continue; const p = PARENT[i], J = JOINT[i]; if (p < 0) bones[i].position.set(...J); else { bones[i].position.set(J[0] - JOINT[p][0], J[1] - JOINT[p][1], J[2] - JOINT[p][2]); bones[p].add(bones[i]); } }
+    for (const q of [aux, bones[MOOD]]) q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; // outside the hierarchy: it only carries numbers to the shader
+    for (let i = 0; i < BONES.length; i++) { if (i === AUX || i === MOOD) continue; const p = PARENT[i], J = JOINT[i]; if (p < 0) bones[i].position.set(...J); else { bones[i].position.set(J[0] - JOINT[p][0], J[1] - JOINT[p][1], J[2] - JOINT[p][2]); bones[p].add(bones[i]); } }
     const mesh = new THREE.SkinnedMesh(mid, material);
     mesh.add(bones[0]); mesh.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(bones));
@@ -115,14 +116,14 @@ export function createCharacters(G) {
     mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-1.2, -0.3, -1.2), new THREE.Vector3(1.2, 2.2, 1.2));
     const grips = {};
     for (const [side, bn] of [['right', B.handR], ['left', B.handL]]) { const o = new THREE.Object3D(); o.name = `grip-${side}`; if (side === 'right') o.position.copy(GRIP_AT); else o.position.set(0, -0.085, -0.03); o.rotation.x = -Math.PI / 2; bones[bn].add(o); grips[side] = o; }
-    return { mesh, bones, grips, outfit, full: near ? own(near) : null, close: null, mid, own, lut: null };
+    return { mesh, bones, grips, outfit, full: near ? own(near) : null, close: null, mid, own, lut: null, painted: new Map() };
   }
 
   // Colours and details into a geometry's own attribute.
   function paint(rig, g) {
     const { slots, frac } = g.userData, arr = g.attributes.color.array, lut = rig.lut;
     for (let i = 0; i < slots.length; i++) { const q = lut[slots[i]]; arr[i * 4] = q[0]; arr[i * 4 + 1] = q[1]; arr[i * 4 + 2] = q[2]; arr[i * 4 + 3] = q[3] + Math.round(204 * frac[i]); }
-    g.attributes.color.needsUpdate = true;
+    g.attributes.color.needsUpdate = true; rig.painted.set(g, lut);
   }
 
   const eul = new THREE.Euler(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
@@ -141,7 +142,7 @@ export function createCharacters(G) {
       this.feet = new Footing(); this.act = null; this.actT = 0; this.actD = 1; this.nextAct = 4 + ((this.seedInfo.o * 13) % 1) * 14; this.over = new Float32Array(POSE_LEN); this.place = null;
       this.gaze = { x: 0, y: 0, z: 0, want: 0, w: 0, yaw: 0, pitch: 0 }; this.sway = { v: 0, h: NaN, f: 0, s: 0 };
       this.wet = 0; this.wetHand = 0; this.dry = false; this.standT = 0; this.duck = { hip: 0, lean: 0, gun: 0, out: 0, bend: 0 }; this.coverTop = null; this.coverSide = 0; // cover: height of its top above the ground, or which way a wall ends
-      this.disposed = false; this.near = !!o.near;
+      this.disposed = false; this.near = !!o.near; this.mood = { now: new Float32Array(10), name: '', t: 0, k: 1, said: 0, line: '', lineMood: '', hold: 0, fill: 0 }; moodOf(this).fill(0);
       this.update(0, 0);
     }
     set aimPitch(v) { this.ctx.aimPitch = v; }
@@ -161,6 +162,10 @@ export function createCharacters(G) {
     }
     // A small act over the current clip (acts.js); false for a name it does not know.
     gesture(name, dur = 0) { if (!ACTS[name]) return false; this.act = name; this.actT = 0; this.actD = dur || ACTS[name][0]; return true; }
+    // An expression for so many seconds over whatever the face was doing (mood.js): 'smile', 'anger', 'fear', 'pain', 'sad', 'surprise', 'neutral'.
+    express(name, secs = 2, k = 1) { const m = this.mood; m.name = name; m.t = secs; m.k = k; }
+    // The mouth moves for so many seconds, with an expression to suit the words. Cutscenes move it themselves.
+    speak(text, secs = 2.5) { this.mood.said = secs; const w = moodOfLine(text); if (w) this.express(w, secs, 0.8); }
     // Turns the head (and a little of the chest) to a point in the world; lookAt(null) lets go.
     lookAt(px, py, pz) { const g = this.gaze; if (px === null || px === undefined) { g.want = 0; return; } g.x = px; g.y = py; g.z = pz; g.want = 1; }
     // What lies over the clip: acts, the gaze, leaning into a change of pace or a bend, the feet.
@@ -224,7 +229,12 @@ export function createCharacters(G) {
     lod() {
       const c = eyeOf(G), p = this.root.position, d = Math.hypot(p.x - c.x, Math.max(0, Math.abs(p.y + 0.9 - c.y) - 0.8), p.z - c.z) * zoomOf(G), R = this.rig, g = this.root.geometry, was = g === R.mid ? 0 : g === R.close ? 1 : 2;
       const want = d < (was === 2 ? 2.1 : 1.8) && R.full ? 2 : d < (was ? 7.8 : 7) ? 1 : 0; if (want === was) return;
-      if (want === 1 && !R.close) { R.close = R.own(outfitGeometry(R.outfit, 3)); paint(R, R.close); }
+      const g2 = want === 2 ? R.full : R.close;
+      if (want && (!g2 || R.painted.get(g2) !== R.lut)) { // a build this person has not worn yet: one a step, and never made on the spot in play
+        if (fresh.step !== G.time.step) { fresh.step = G.time.step; fresh.n = 0; const cut = !!G.debugCam || Math.hypot(c.x - fresh.x, c.z - fresh.z) > 3; fresh.cut = cut ? 2 : fresh.cut - 1; fresh.x = c.x; fresh.z = c.z; }
+        const cut = fresh.cut > 0; if (fresh.n > 0 && !cut) return; if (!g2 && !cut && !readyGeometry(R.outfit, 3) && (R.wait = (R.wait || 0) + 1) < 240) return;
+        fresh.n++; if (!g2) R.close = R.own(outfitGeometry(R.outfit, 3)); paint(R, want === 2 ? R.full : R.close);
+      }
       this.root.geometry = want === 2 ? R.full : want ? R.close : R.mid;
     }
     get detail() { const g = this.root.geometry; return g === this.rig.mid ? 'mid' : g === this.rig.close ? 'close' : 'full'; } // for the harness: 'close' and 'full' have the detailed head
@@ -264,6 +274,7 @@ export function createCharacters(G) {
       if (this.clip === 'arrest') this.handsOnHead(Math.min(1, this.fadeT / this.fadeD));
       // Eyes: a blink every few seconds, slow glances, shut when dead.
       this.eyeT += dt; const cyc = 2.4 + (this.seedInfo.o % 1) * 2.6, bl = this.eyeT % cyc, e = aux(this);
+      faceStep(this, this.near || this.root.geometry !== this.rig.mid, dt);
       e[13] = /^(dead|die|still)/.test(this.clip) ? 0.9 : bl < 0.16 ? Math.sin((bl / 0.16) * Math.PI) : 0; e[14] = 0.9 * Math.sin(this.eyeT * 0.43 + this.seedInfo.o) * Math.sin(this.eyeT * 0.19);
     }
     // Puts the gun where the hold wants it and both hands on it: two-bone reach for the arms, the
@@ -375,18 +386,36 @@ export function createCharacters(G) {
     const lut = rig.lut = [];
     for (const [n, i] of Object.entries(SLOT)) { c0.set(col[n] ?? 0xff00ff); lut[i] = [c0.r * 65535, c0.g * 65535, c0.b * 65535, (i * 16 + (det[n] || 0)) * 256 + 26]; }
     if (!rig.full && (role === 'player' || readyGeometry(name))) rig.full = rig.own(outfitGeometry(name));
-    paint(rig, rig.mid); if (rig.full) paint(rig, rig.full); if (rig.close) paint(rig, rig.close);
+    paint(rig, rig.mid); if (rig.full && role === 'player') paint(rig, rig.full); // the nearer builds when they are first put on
     rig.mesh.geometry = role === 'player' ? rig.full : rig.mid;
     rig.mesh.visible = true; rig.mesh.position.set(0, 0, 0); rig.mesh.quaternion.identity(); rig.mesh.name = `person-${name}`;
     stats.live++; stats.created++;
     const ch = new Character(rig, { build, still: role === 'player', gait, near: role === 'player' }, r);
-    G.scene.add(ch.root); people.add(ch); aux(ch)[12] = aux(ch)[8] = 0; features(ch, name, role === 'player', r);
+    G.scene.add(ch.root); people.add(ch); aux(ch)[12] = aux(ch)[8] = 0; aux(ch)[15] = 1; features(ch, name, role === 'player', r);
     return ch;
+  }
+  // The face near the camera: the expression, a mouth that moves while they speak, and at night a soft key light.
+  function faceStep(ch, near, dt) {
+    const M = moodOf(ch), m = ch.mood, e = aux(ch), said = m.said > 0;
+    if (said) { m.said -= dt; e[15] = 1 + (near && m.said > 0.25 ? 0.5 + 0.5 * Math.sin(ch.eyeT * 21) * Math.sin(ch.eyeT * 8.3 + 1) : 0); }
+    if (m.t > 0) m.t -= dt; if (m.hold > 0) m.hold -= dt;
+    if (!near) { M[15] = 0; if (e[8] === m.fill) e[8] = m.fill = 0; return; }
+    let want = m.t > 0 ? m.name : '', k = m.k;
+    if (e[15] > 1.02 && !said) { // speaking in a scene or under a subtitle: as the words are
+      const V = G.scenes?.view, line = (V?.on ? V.line : G.ui?.hud?.subtitle?.line) || ''; if (line !== m.line) { m.line = line; m.lineMood = moodOfLine(line); } m.hold = 1.4;
+    }
+    if (!want && ch.act && MOOD_OF_ACT[ch.act]) { want = MOOD_OF_ACT[ch.act]; k = 1; }
+    if (!want && m.hold > 0 && m.lineMood) { want = m.lineMood; k = 0.85; }
+    if (!want && G.scenes?.view?.choice && e[8] !== m.fill && !ch.near) want = 'ask';
+    if (MOOD_OF_CLIP[ch.clip] && want !== 'pain') { want = MOOD_OF_CLIP[ch.clip]; k = 1; } if (ch.jolt > 0.15) { want = 'pain'; k = 1; }
+    if (/^(dead|still)/.test(ch.clip)) { want = 'neutral'; k = 1; }
+    moodStep(m.now, want, k, dt, ch.seedInfo.o, ch.eyeT); for (let i = 0; i < 9; i++) M[i] = m.now[i]; M[15] = 1;
+    if (!ch.near && e[8] === m.fill) e[8] = m.fill = 0.035 * (G.time?.night ?? 0); // somebody else may have set it: a cutscene
   }
   // Their own face and build: numbers the vertex shader moves the shared meshes by (detail.js).
   function features(ch, name, hero, r) {
     const e = aux(ch), g = () => (hero ? 0 : Math.max(-1, Math.min(1, (r.next() + r.next() - 1) * 1.7))), f = ch.female;
-    for (let i = 0; i < 8; i++) e[i] = g();
+    for (let i = 0; i < 8; i++) e[i] = g(); if (f) { e[0] = e[0] * 0.6 - 0.22; e[4] = e[4] * 0.6 - 0.15; } // a narrower jaw, softer cheeks
     e[9] = hero ? 0 : Math.max(-0.25, g() * (f ? 0.45 : 0.8)); e[10] = g() * (f ? 0.8 : 1); e[11] = hero ? 0.25 : g() - (f ? 0.3 : 0); if (name === 'policeC') e[9] = Math.max(0.3, e[9]);
   }
   // Fades people who stand between the eye and the player (dithered in the shader).
@@ -409,10 +438,11 @@ export function createCharacters(G) {
   buildInBackground((name) => {
     stats.close++; if (stats.close >= OUTFITS.length) stats.prebuildAll = Math.round(performance.now() - t0);
     const rigs = [...people].filter((ch) => ch.outfit === name).map((ch) => ch.rig).concat(pool.get(name) || []);
-    for (const rig of rigs) if (!rig.full) { rig.full = rig.own(readyGeometry(name)); if (rig.lut) paint(rig, rig.full); }
+    for (const rig of rigs) if (!rig.full) rig.full = rig.own(readyGeometry(name));
   });
   const setFill = (ch, v) => { if (ch?.rig) aux(ch)[8] = v; }; // a little light of their own, for the player at night
   const setFade = (ch, v) => { if (ch?.rig) { ch.fade = Math.max(0, Math.min(0.94, v)); aux(ch)[12] = ch.fade; ch.root.renderOrder = ch.fade ? 5 : 0; } };
   return { create, stats, clearView, setFade, setFill, weaponGeometry, clips: Object.keys(CLIPS) };
 }
+const moodOf = (ch) => ch.rig.bones[MOOD].matrixWorld.elements;
 const aux = (ch) => ch.rig.bones[AUX].matrixWorld.elements;

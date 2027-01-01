@@ -1587,3 +1587,65 @@ user before this round was resumed.
   mission 3 train boarding, the mission 4 getaway and the tower fight. (2) Frame pacing and
   load time on the integrated GPU: the median frame is on time, the late frames and hitches
   are not. (3) Faces and hands that hold up at a metre, now that cutscenes put them there.
+
+## Round 9 (started 1 Jan 2027, at the user's word: "Start round 9")
+
+The user's stated goal for this round: the game must work in a browser on normal laptops.
+Performance on integrated graphics therefore outranks every visual item. The round is driven
+by the round 8 critic's list (`captures/round-8/CRITIC.md`), worst first.
+
+First wave, six builders (Opus 5.6), one per area, files disjoint:
+
+| Builder | Critic defects | Files |
+|---|---|---|
+| PERF | 2 (late frames, hitches, load time) | `src/render/*`, `src/world/index.js`, `bake*.js`, `src/main.js`, `src/core/telemetry.js` |
+| MISSIONS | 1 (missions that cannot finish), 8 (mission interiors), 9a/9c/9f (glide pose, death camera, blocked cutscene shots) | `src/missions/*`, `src/world/rooms-private.js`, `src/camera/index.js`, `src/combat/respawn.js` |
+| PEOPLE | 3 (faces, hands), 9b/9d/9e (overlapping people, pigeons, hit reaction) | `src/player/*`, `src/ai/{bodies,peds,crowd,ambient,manners,talk}.js`, `src/combat/people.js` |
+| HILL | 4 (Malabar Hill) | `src/world/{hill,shore,waterfront}.js`, hill entries in `mapdata.js` |
+| SHOPS | 5 (blank shopfronts and walls) | `src/world/{buildings,facade-tiles,materials,textures,signs}.js` |
+| VEHICLES | 6 (crash damage, low-detail car near the player), 10 (taxi colours) | `src/vehicles/*` |
+
+Second wave, as places free up (never more than six at once): TRAFFIC (defect 7) and DETAILS
+(the rest of defect 10: CST forecourt, Chowpatty, Colaba shore, street clutter).
+
+Decisions made without asking (rule: make the call and note it here):
+
+- Every visual builder has a cost allowance (triangles, draw calls, no new shader programs,
+  nothing added to start-up, nothing built mid-play on one frame), because the game sits at
+  1.45 M of 1.5 M triangles and 39 of 40 programs and the goal is laptop performance.
+- Malabar Hill: if the game has no ground-height support in physics, the hill gets its rise
+  from stepped building mass and a ridge behind the drivable streets, not from terrain height
+  under the wheels. Adding height to physics touches every system and is not worth the risk
+  in the same round as the performance work.
+- The critic's handbrake remark (spin almost on the spot) is outside its top ten; not taken.
+- Performance is judged on integrated graphics on a quiet machine after the builders finish;
+  builders' own frame-time numbers from the shared machine are not quoted as results.
+- Work in progress that has not passed the combined check goes to branch `wip/round-9`;
+  `main` stays at the round 8 build until round 9 is checked.
+
+### Round 9, builder SHOPS (defect 5) — report, not yet checked by the orchestrator
+
+- Cause found: `seal()` walled up arcade bays as if they were gaps, hiding shop fronts that
+  were already modelled. Sealed walls 296 → 105; each open bay has a bollard.
+- Added: music, chemist and lodge/hotel fronts matched to their signs, stocked windows,
+  steps, shutters that drop when a shop closes, side windows, drainpipes and painted
+  adverts on long walls. `G.world.shopFronts` is new. City-material `lit` values 1/255 and
+  2/255 are now reserved flags.
+- Its checks: `shops9` 9/9 (2,537 units, none walled off, 219 arcade fronts walkable); the
+  five cited shots retaken. `boot-default` and `door-cafe` failed once and passed on rerun.
+- Cost it reports (other builders' edits included): `c2-fort-shop` 259 draws / 1.108 M →
+  236 / 1.044 M; `c2-dn-road` 192 / 1.022 M → 210 / 1.009 M; `c2-causeway-night` 230 /
+  1.060 M → 231 / 1.029 M.
+- Open, for the combined check: shader programs read 40 (was 39; SHOPS says it added none);
+  `hill8-lanes` peaked at 527 draws (was 454; HILL is mid-work); five new 256 px tiles add
+  about 10% to worker painting at load, not cleanly measured; shutters very dark at 3 am.
+- Files: `src/world/{buildings,facade-tiles,materials}.js`, `harness/scenarios/shops9.json`,
+  one line in `src/world/lm-hero.js` (`hall()`).
+- Second wave: TRAFFIC (defect 7) started in the freed place.
+
+**Round 9 paused at the user's word (1 Jan 2027).** SHOPS had reported (335,087 tokens). The
+other six builders were stopped before reporting: PERF (waiting on an A/B drive), MISSIONS
+(waiting on a harness run), PEOPLE (19 of 19 of its own scenarios passing so far, `gait8`
+green, checking the program count of 40), HILL (about 333,000 tokens used, waiting on its own
+test run), VEHICLES (checking handling numbers against a baseline), TRAFFIC (early). Nothing
+here is checked as a whole; saved to `wip/round-9`. Remote `main` is still the round 8 build.

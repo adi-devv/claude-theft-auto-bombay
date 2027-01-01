@@ -1,6 +1,6 @@
 // Mumbai local trains that can be ridden: Churchgate and CST to the north edge of the map and
 // back, on the tracks CITY publishes. Motion is a pure function of simulation time, so any URL
-// shows the same trains. The doorways of a local never close: people board while it stands.
+// shows the same trains (a mission may bring one forward or hold it: hurry and hold below). The doorways of a local never close: people board while it stands.
 // Service (`G.trains`): { list, nearestBoardable(x, z, max = 3), board(train), alight(), aboard }.
 // A coach close up is src/vehicles/coach.js; the distant one and the cab are here. Owner: VEHICLES (round 6).
 import * as THREE from 'three';
@@ -133,6 +133,13 @@ export function createTrains(G, traffic, peds, mat) {
     }
     return out.sort((p, q) => p.leaves - q.leaves);
   }
+  // For a mission: a train that will stand at its terminus within `secs`. One that is out of sight up
+  // the line is moved along the timetable; the boards read the same timetable, so they agree.
+  function hurry(id, tracks, secs) {
+    const on = due(id).filter((q) => tracks.includes(q.train.track)); if (!on.length || on.some((q) => q.wait <= secs + 12)) return;
+    const q = on.filter((p) => p.train.d > 200).sort((a, b) => a.wait - b.wait)[0]; if (q) q.train.phase += q.wait - secs;
+  }
+  const hold = (tr) => { tr.holdT = G.time.t; }; // call every step: it stands with its doors open until the calls stop
   function onTrack(tr, s, out) {
     const S = tr.s;
     let i = 1, hi = S.length - 1; // first point at or beyond s, however closely the track is sampled
@@ -287,6 +294,7 @@ export function createTrains(G, traffic, peds, mat) {
     const t = G.time.t, dt = clamp(t - was, 0, 0.1); was = t;
     for (const tr of list) {
       const old = tr.state;
+      if (tr.holdT > t - 0.1 && tr.doorsOpen && tr.dwell < 4) tr.phase += tr.cycle - dt;
       setState(tr, t);
       if (G.time.step > 2) { if (tr.state === 'platform' && tr.dwell < 2.5 && tr.dwell > 0.5) horn(tr); else if (tr.state === 'in' && tr.eta < 14 && tr.eta > 11) horn(tr); else if ((G.time.step + tr.track) % 15 === 0 && onTheLine(tr)) horn(tr, true); }
       coachAt(tr, tr.cars >> 1); tr.x = C.x; tr.y = C.y; tr.z = C.z; tr.heading = C.h;
@@ -309,7 +317,7 @@ export function createTrains(G, traffic, peds, mat) {
         if (Math.abs(l.x) > HALF + 0.32 || Math.abs(l.z) > CAR_L / 2 + 0.3) continue;
         // Walking in at an open doorway: no key needed.
         if (tr.doorsOpen && tr.dwell > 0.8 && t - offT > 0.9 && DOORS.some((d) => Math.abs(l.z - d) < 0.66)) { const g = P.pos.y - C.y, into = -(P.vel.x * Math.cos(C.h) + P.vel.z * Math.sin(C.h)) * Math.sign(l.x); if (g > 0.35 && g < 1.4 && into > 0.4 && board(tr, 'walk')) return; }
-        if (Math.abs(tr.speed) > 1.5 && P.pos.y < C.y + 0.35 && t - hitT > 1) { hitT = t; G.combat?.damagePlayer?.(200, { by: null, kind: 'runover' }); }
+        if (Math.abs(tr.speed) > 1.5 && P.pos.y < C.y + 0.35 && t - hitT > 1) { hitT = t; const safe = api.spare?.(tr); if (safe) { step(safe.x, safe.z, P.heading); G.events.emit('train:spared', { train: tr }); return; } G.combat?.damagePlayer?.(200, { by: null, kind: 'runover' }); }
         world(C, (l.x < 0 ? -1 : 1) * (HALF + 0.33), l.z, w); P.pos.x = w.x; P.pos.z = w.z;
       }
     }
@@ -374,7 +382,7 @@ export function createTrains(G, traffic, peds, mat) {
   build();
   for (const tr of list) { setState(tr, G.time.t); coachAt(tr, tr.cars >> 1); tr.x = C.x; tr.y = C.y; tr.z = C.z; tr.heading = C.h; }
   peds?.extras?.push(riders, platformFolk, (crowd) => G.metro?.riders?.(crowd, makeLook, POSE));
-  const api = { list, due, HALTS, nearestBoardable, board, alight, coachAt, FLOOR, get aboard() { return aboard; } };
+  const api = { list, due, hurry, hold, spare: null /* (train) → a place to put the player instead of killing them */, HALTS, DOORS, nearestBoardable, board, alight, coachAt, FLOOR, get aboard() { return aboard; } };
   G.trains = api;
   return {
     update, draw, api,

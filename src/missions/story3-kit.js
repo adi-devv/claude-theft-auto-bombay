@@ -229,12 +229,14 @@ export function chapterKit(G, kit, Do) {
 
   // Up a stair with people behind you.
   const climb = (o) => kind(o, 'climb',
-    (c, k) => { k.p = o.to(c); c.mark(k.p, { radius: 1.8, label: o.label }); k.crew = c.crew(o.men(c), { health: 60 }); k.z0 = P.pos.z; },
+    (c, k) => { k.p = o.to(c); c.auto.via = o.via?.(c) || null; c.mark(k.p, { radius: 1.8, label: o.label }); k.crew = c.crew(o.men(c), { health: 60 }); k.z0 = P.pos.z; },
     (c, dt, k) => { const left = Math.abs(P.pos.z - k.p.z); c.bar('up', 'To the roof', 1 - left / Math.max(1, Math.abs(k.z0 - k.p.z)), 'sea', `${Math.max(0, Math.round(left))} m`); c.objectiveText(o.goal); if (near(c, k.p, 2.2)) { c.callOff(); return true; } });
 
   // Off a roof under a canopy: A and D steer, W dives, S slows.
   function wing() {
     const L = []; for (let i = -5; i <= 5; i++) { const a = i * 0.17; L.push([Math.sin(a) * 4.6, Math.cos(a) * 4.6 - 0.4, 0, 0.86, 0.09, 2.1, i % 2 ? '#ffb347' : '#c8303a', 0, -a]); if (i % 2) L.push([Math.sin(a) * 2.4, 0.4 + Math.cos(a) * 1.9, 0.1, 0.014, 3.6, 0.014, '#d8d2c4', 0, -a * 1.15]); }
+    // The harness: two risers, a strap round the chest, a board to sit on.
+    for (const x of [-0.2, 0.2]) L.push([x * 1.2, 0.3, 0.02, 0.045, 0.75, 0.03, '#2a2d33', 0, x * 0.25], [x, -0.42, 0.16, 0.05, 0.75, 0.03, '#2a2d33']); L.push([0, -0.68, -0.14, 0.46, 0.06, 0.42, '#2a2d33'], [0, -0.3, 0.22, 0.38, 0.5, 0.1, '#c8303a']);
     return shape(L);
   }
   // A wedding in one piece: the mandap with its marigolds, and a table that groans.
@@ -257,10 +259,10 @@ export function chapterKit(G, kit, Do) {
       k.bank += (s - k.bank) * Math.min(1, dt * 2.5); k.h += k.bank * k.turn * dt; k.v += (13 + f * 4 - k.v) * Math.min(1, dt); const up0 = k.y - (G.world.groundY(k.to.x, k.to.z) || 0), sink = d < 34 ? clamp(up0 / 1.3, 5, 16) : clamp(up0 / (d / 13 + 1.5), 2, 9) * (1 + f * 0.18); // over the beach it comes down, whichever way it points
       k.x += Math.sin(k.h) * k.v * dt; k.z -= Math.cos(k.h) * k.v * dt; k.y -= sink * dt;
       for (const a of [...k.air]) if (Math.hypot(a.x - k.x, a.z - k.z) < 13) { k.air.splice(k.air.indexOf(a), 1); c.unmark(a.m); k.kites++; c.data.bonus = (c.data.bonus || 0) + 2500; sfx('checkpoint'); if (k.kites === 1) c.banter([['Kabir', 'Kai po che! Somebody’s kite. Sorry, somebody.']]); }
-      P.mode = 'cutscene'; P.pos.set(k.x, Math.max(g, k.y), k.z); P.heading = wrap(k.h); P.vel.set(0, 0, 0); P.speed = 0; k.g.position.set(k.x, P.pos.y + 1.5, k.z); k.g.rotation.set(0.08 - f * 0.12, -k.h, -k.bank * 0.4, 'YXZ');
+      P.mode = 'cutscene'; P.pos.set(k.x, Math.max(g, k.y), k.z); P.heading = wrap(k.h); P.vel.set(0, 0, 0); P.speed = 0; if (P.character) { P.character.play?.('glide', { fade: 0.25 }); if (P.character.ctx) P.character.ctx.steer = k.bank; } k.g.position.set(k.x, P.pos.y + 1.5, k.z); k.g.rotation.set(0.08 - f * 0.12, -k.h, -k.bank * 0.4, 'YXZ');
       c.bar('high', 'Height', (k.y - g) / 200, 'sea', `${Math.max(0, Math.round(k.y - g))} m`); c.objectiveText(`${o.goal}: A and D steer, W dives, S slows`);
       if (k.y > g + 0.1) return;
-      bin(k.g); P.mode = 'foot'; G.playerSys?.teleport?.(k.x, k.z, P.heading); if (d > 60) return { fail: 'You came down in the wrong place and the police were quicker' }; c.data.kites = k.kites; return true;
+      bin(k.g); P.character?.play?.('idle', { fade: 0.3 }); if (P.character?.ctx) P.character.ctx.steer = 0; P.mode = 'foot'; G.playerSys?.teleport?.(k.x, k.z, P.heading); if (d > 60) return { fail: 'You came down in the wrong place and the police were quicker' }; c.data.kites = k.kites; return true;
     });
 
   return { mandap, hook, roof, keepOn, pad, spot, indoors, go, when, meet, call, sfx, rocket, overhear, snap, dog, cameras, climb, glide, near, out, prowl, creep, crank, bandTruck };

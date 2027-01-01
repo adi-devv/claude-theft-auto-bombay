@@ -1,0 +1,61 @@
+{
+ "suite": "perf9",
+ "scenarios": [
+  {
+   "name": "perf9-drive",
+   "about": "Along Marine Drive at noon: frame pacing while the city is built ahead of the car.",
+   "params": { "pos": "-480,-210,0", "veh": "sedan", "time": 12, "weather": "clear" },
+   "steps": [
+    { "wait": 2000 },
+    { "eval": "__game.resetPeaks()" },
+    { "down": ["KeyW"] }, { "wait": 9000 }, { "up": ["KeyW"] },
+    { "telemetry": "perf" }, { "shot": "drive" },
+    { "assert": "__game.telemetry().draw.programs<=40", "msg": "at most 40 shader programs" }
+   ]
+  },
+  {
+   "name": "perf9-chase",
+   "about": "Three stars at night, driving.",
+   "params": { "pos": "-480,-210,0", "veh": "sedan", "time": 22, "wanted": 3 },
+   "steps": [
+    { "wait": 2000 },
+    { "eval": "__game.resetPeaks()" },
+    { "down": ["KeyW"] }, { "wait": 8000 }, { "up": ["KeyW"] },
+    { "telemetry": "perf" }, { "shot": "chase" },
+    { "assert": "__game.telemetry().draw.programs<=40", "msg": "at most 40 shader programs" }
+   ]
+  },
+  {
+   "name": "perf9-stand",
+   "about": "The default start, standing still.",
+   "params": {},
+   "steps": [{ "wait": 2000 }, { "perf": 6000, "label": "perf" }, { "shot": "stand" }]
+  },
+  {
+   "name": "perf9-lamp",
+   "about": "Nothing new is compiled in play: a lamp post goes down without a new shader program.",
+   "params": { "pos": "-480,-210,0", "veh": "sedan", "time": 21, "weather": "clear", "manual": 1 },
+   "steps": [
+    { "step": 5 },
+    { "eval": "(()=>{const G=__game.G,gl=G.render.renderer.getContext(),l=gl.linkProgram.bind(gl);window.__links=0;gl.linkProgram=(p)=>{__links++;return l(p)};const v=G.player.vehicle,d=(s)=>Math.hypot(s.x-v.pos.x,s.z-v.pos.z),q=[...G.world.colliders.shapes].filter(s=>/lamp/.test(s.tag)).sort((a,b)=>d(a)-d(b))[0];window.__lamp=q?q.tag:null;if(q){v.pos.x=q.x;v.pos.z=q.z+6;v.heading=0;v.vel.set(0,0,-18)}})()" },
+    { "step": 20 }, { "step": 20 }, { "shot": "lamp" },
+    { "eval": "({tag:__lamp,links:__links,knocked:__game.telemetry().systems.vehicles.knocked})", "as": "lamp" },
+    { "assert": "__lamp&&__game.telemetry().systems.vehicles.knocked>0", "msg": "a lamp post was knocked over" },
+    { "assert": "__links===0", "msg": "no program was linked in play" }
+   ]
+  },
+  {
+   "name": "perf9-rates",
+   "about": "The loop: the same ten seconds at any frame rate; no step is lost or doubled by clock jitter.",
+   "params": { "manual": 1 },
+   "steps": [
+    { "eval": "import('/src/core/pacing.js').then(({createPacer})=>{const run=(f,n)=>{const p=createPacer(1/60,4),h={};let s=0;for(let i=0;i<n;i++){const k=p(f(i)).steps;s+=k;h[k]=(h[k]||0)+1}return{s,h}};window.__r={h60:run(i=>16.67+(i%2?0.9:-0.9),600),h30:run(()=>33.3,300),h75:run(()=>13.333,750),h144:run(()=>1000/144,1440),h50:run(()=>20,500),h20:run(()=>50,200),stall:run(()=>900,1)}})" },
+    { "wait": 400 }, { "eval": "window.__r", "as": "rates" },
+    { "assert": "__r.h60.h[1]===600", "msg": "60 Hz with jitter: exactly one step every frame" },
+    { "assert": "__r.h30.h[2]===300", "msg": "30 Hz: exactly two steps every frame" },
+    { "assert": "[__r.h75,__r.h144,__r.h50,__r.h20].every(q=>Math.abs(q.s-600)<=2)", "msg": "75, 144, 50 and 20 Hz: ten seconds are 600 steps" },
+    { "assert": "__r.stall.s===2", "msg": "after a stall the game goes on instead of leaping" }
+   ]
+  }
+ ]
+}

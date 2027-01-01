@@ -375,16 +375,18 @@ export const DISTRICTS = [
 // Height of the natural ground above the street level of the city: 0 everywhere but Malabar Hill,
 // which climbs from x = -765 to a level top and falls away in its last 16 m to the shore.
 export const HILL_TOP = 17;
-const HILL_SHORE = [[-834, -1000], [-868, -988], [-920, -955], [-965, -880], [-985, -800], [-1030, -748], [-1110, -728], [-1210, -732],
-  [-1290, -765], [-1325, -840], [-1332, -940], [-1318, -1040], [-1270, -1096], [-1100, -1112], [-900, -1108], [-830, -1100]];
+const HILL_SHORE = [[-834, -1000], [-868, -988], [-920, -955], [-965, -880], [-985, -800], [-1030, -748], [-1110, -728], [-1210, -732], [-1222, -737],
+  null, [-1308, -803], [-1325, -840], [-1332, -940], [-1318, -1040], [-1270, -1096], [-1100, -1112], [-900, -1108], [-830, -1100]];
 export function hillY(x, z) {
   if (x > -765 || x < -1332 || z > -728 || z < -1112) return 0;
   // Constant grade with a 28 m round at the foot and at the crest.
   const L = 240, r = 28, g = HILL_TOP / (L - r), u = Math.min(L, -765 - x);
   let y = u < r ? (g * u * u) / (2 * r) : u < L - r ? g * (u - r / 2) : HILL_TOP - (g * (L - u) * (L - u)) / (2 * r);
+  if ((x > -1280 && x < -1010 && z > -1050 && z < -800) || (x >= -1010 && x < -858 && z > -1050 && z < -1011)) return y; // nowhere near the shore
   let d2 = 256;
   for (let i = 0; i + 1 < HILL_SHORE.length; i++) {
-    const a = HILL_SHORE[i], b = HILL_SHORE[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+    const a = HILL_SHORE[i], b = HILL_SHORE[i + 1]; if (!a || !b) continue; // the gap: here the ridge goes on up (hill-ridge.js)
+    const dx = b[0] - a[0], dz = b[1] - a[1];
     let t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz); t = t < 0 ? 0 : t > 1 ? 1 : t;
     const ex = x - a[0] - dx * t, ez = z - a[1] - dz * t; d2 = Math.min(d2, ex * ex + ez * ez);
   }

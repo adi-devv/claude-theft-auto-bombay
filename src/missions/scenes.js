@@ -181,15 +181,15 @@ export function createScenes(G) {
   // The camera stays on one side of the line between two people, whichever shoulder it is over.
   function side(a, b) { const [m, n] = a.who < b.who ? [a, b] : [b, a], d = Math.hypot(n.x - m.x, n.z - m.z) || 1; return { x: -(n.z - m.z) / d, z: (n.x - m.x) / d }; }
   const S = {
-    over: (a, b, k) => (o) => {
+    over: (a, b, k) => Object.assign((o) => {
       const A = a.head, T = b.head, d = Math.hypot(T.x - A.x, T.z - A.z) || 1, ux = (A.x - T.x) / d, uz = (A.z - T.z) / d, n = side(a, b), s = k % 2 ? -1 : 1, out = [0.44, 0.62, 0.95][k >> 1], back = [0.62, 0.45, 0.1][k >> 1];
       const ex = A.x + ux * back + n.x * s * out, ez = A.z + uz * back + n.z * s * out; return put(o, ex, Math.max(A.y, T.y - 0.25) + 0.07, ez, T.x + n.x * s * 0.1, T.y - 0.09, T.z + n.z * s * 0.1, lens(0.98, Math.hypot(T.x - ex, T.z - ez)));
-    },
-    two: (a, b, k) => (o) => {
+    }, { who: [b] }),
+    two: (a, b, k) => Object.assign((o) => {
       const A = a.head, T = b.head, mx = (A.x + T.x) / 2, mz = (A.z + T.z) / 2, n = side(a, b), d = Math.hypot(A.x - T.x, A.z - T.z), t = [0.22, -0.3, 0.75, -0.8][k >> 1], s = k % 2 ? -1 : 1, c = Math.cos(t), z = Math.sin(t), nx = (n.x * c - n.z * z) * s, nz = (n.x * z + n.z * c) * s;
       const r = clamp((d + 0.85) * 1.05, 1.9, 4.5), y = (A.y + T.y) / 2; return put(o, mx + nx * r, y - 0.03, mz + nz * r, mx, y - 0.17, mz, clamp((2 * Math.atan(((d + 1.25) / 2 / r) * 0.5625) * 180) / Math.PI, 26, 48));
-    },
-    close: (a, k) => (o) => { const A = a.head, t = a.h + [0.42, -0.42, 0.15, 0.8, -0.8, 1.25, -1.25][k], r = 1.75; return put(o, A.x + Math.sin(t) * r, A.y + 0.02, A.z - Math.cos(t) * r, A.x, A.y - 0.07, A.z, lens(0.8, r)); },
+    }, { who: [a, b] }),
+    close: (a, k) => Object.assign((o) => { const A = a.head, t = a.h + [0.42, -0.42, 0.15, 0.8, -0.8, 1.25, -1.25][k], r = 1.75; return put(o, A.x + Math.sin(t) * r, A.y + 0.02, A.z - Math.cos(t) * r, A.x, A.y - 0.07, A.z, lens(0.8, r)); }, { who: [a] }),
     wide: (a, k, far = 7.5) => (o) => { const A = a.head, t = a.h + 0.6 + [0, -1.2, 0.8, -2, 1.6, 2.5, -2.8][k % 7], r = k > 6 ? far * 0.6 : far; return put(o, A.x + Math.sin(t) * r, A.y + 0.75, A.z - Math.cos(t) * r, A.x, A.y - 0.55, A.z, 40); },
     // From over the dashboard, back at whoever drives and whoever rides.
     dash: (a, k) => (o) => { const w = P.vehicle, s = w.spec.seat[0], T = a.head, sx = s[0] > 0 ? -1 : 1; v.set(s[0] + sx * (k ? 0.12 : 0.34), s[1] + 0.66, s[2] - 0.7).applyMatrix4(w.mesh.matrix); return put(o, v.x, v.y, v.z, T.x, T.y - 0.06, T.z, 58, true); },
@@ -227,20 +227,23 @@ export function createScenes(G) {
     const a = actorNamed(m[2].trim()), b = m[1] === 'close' ? a : typeof cam.look === 'string' ? actorNamed(cam.look) : other(a);
     return !b || b === s ? cam : m[1] === 'close' ? { ...cam, at: `close:${s.who}`, look: undefined } : { ...cam, at: `over:${b.who}`, look: s.who };
   }
+  // Whose faces a set-up has to show: both for two people side by side, the one faced otherwise.
+  const seen = (f) => (f.who || []).map((a) => a.head);
   function frame(cam) {
     run.cam = cam; const list = setups(cam); let best = list[0], bs = -9, near = typeof cam.at === 'object';
     for (let k = 0; bs < 0.9; k++) {
       // No room for the shot asked for: come in closer.
       if (k === list.length) { if (bs > 0.7 || near) break; near = true; const a = lead(), b = other(a); if (b) for (let i = 0; i < 8; i++) list.push(S.two(a, b, i)); for (let i = 0; i < 7; i++) list.push(S.close(a, i)); }
-      const o = list[k](rig); let s = (o.free ? 1 : G.cameraSys?.sight?.(o) ?? 1) - k * 0.012;
+      const o = list[k](rig); o.faces = seen(list[k]); let s = (o.free ? 1 : G.cameraSys?.sight?.(o) ?? 1) - k * 0.012;
       if (!o.free) for (const a of run.actors.values()) if (a.seat === null && Math.hypot(a.head.x - o.ex, a.head.z - o.ez) < 0.4) s -= 1;
       if (s > bs) { bs = s; best = list[k]; }
     }
-    run.set = best; run.setT = 0; run.cut = true;
+    run.set = best; run.setT = 0; run.cut = true; rig.faces = null;
     // Nobody stands right before the lens at a cut: they are behind it.
     const o = best(rig); if (o.free) return; const d = Math.hypot(o.lx - o.ex, o.lz - o.ez) || 1, ux = (o.lx - o.ex) / d, uz = (o.lz - o.ez) / d;
     for (const p of G.peds) {
-      if (p.mission || p.persistent || p.slot || p.vehicle || p.dead) continue; const x = p.pos.x - o.ex, z = p.pos.z - o.ez, f = x * ux + z * uz;
+      if (p.mission || p.vehicle || p.dead) continue; const x = p.pos.x - o.ex, z = p.pos.z - o.ez, f = x * ux + z * uz;
+      if (p.persistent || p.slot) { if (p.character?.root?.visible && f > -0.3 && f < d + 2.2 && Math.abs(x * uz - z * ux) < 0.6 + f * 0.5 && ![...run.actors.values()].some((a) => a.ch === p.character)) { p.character.root.visible = false; run.hidden.push(p.character.root); } continue; } // a constable at his post, a vendor at his stall: out of the picture until it is over
       if (f > -0.3 && f < Math.min(d, 3.2) && Math.abs(x * uz - z * ux) < 0.5 + f * 0.7 && !blocked(o.ex - ux * 1.8, o.ez - uz * 1.8)) { p.pos.x = o.ex - ux * 1.8 + uz * (p.id % 3 - 1) * 0.6; p.pos.z = o.ez - uz * 1.8 - ux * (p.id % 3 - 1) * 0.6; }
     }
   }

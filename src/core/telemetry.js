@@ -6,7 +6,7 @@ const RING = 240;
 
 export function createTelemetry(G) {
   const frameMs = new Float32Array(RING), cpuMs = new Float32Array(RING);
-  let n = 0, stepMsEma = 0;
+  let n = 0, stepMsEma = 0, over50 = 0, worst = null, before = null;
   const draw = { calls: 0, triangles: 0, lines: 0, points: 0, geometries: 0, textures: 0, programs: 0, maxCalls: 0 };
   const sysMs = {};
   let gl = null;
@@ -22,7 +22,14 @@ export function createTelemetry(G) {
     failed: null,
     G,
     // --- recording, called by the loop ---
-    recordFrame(intervalMs, workMs) { frameMs[n % RING] = intervalMs; cpuMs[n % RING] = workMs; n++; },
+    // An interval is long because of the callback before it, so the worst one is kept with that
+    // frame's work: `sim` in `steps` steps, the rest is drawing; what neither explains was the GPU.
+    recordFrame(intervalMs, workMs, simMs = 0, steps = 0) {
+      frameMs[n % RING] = intervalMs; cpuMs[n % RING] = workMs; n++;
+      if (intervalMs > 50) over50++;
+      if (before && (!worst || intervalMs > worst.ms)) worst = { ms: +intervalMs.toFixed(1), work: +before.w.toFixed(1), sim: +before.s.toFixed(1), steps: before.n, t: +G.time.t.toFixed(2) };
+      before ??= {}; before.w = workMs; before.s = simMs; before.n = steps;
+    },
     recordStep(ms) { stepMsEma += (ms - stepMsEma) * 0.05; },
     recordSystem(name, ms) { sysMs[name] = (sysMs[name] ?? ms) * 0.95 + ms * 0.05; },
     recordDraw(renderer) {
@@ -49,7 +56,7 @@ export function createTelemetry(G) {
         } catch { gl = { renderer: 'unknown', vendor: 'unknown', software: false }; }
       }
     },
-    resetPeaks() { draw.maxCalls = 0; n = 0; },
+    resetPeaks() { draw.maxCalls = 0; n = 0; over50 = 0; worst = null; before = null; },
 
     // --- reading ---
     telemetry() {
@@ -62,9 +69,9 @@ export function createTelemetry(G) {
         systems[name] = { ok: s.ok, stub: !!s.stub, error: s.error || null, ms: +(sysMs[name] || 0).toFixed(3), ...extra };
       }
       return {
-        ready: api.ready,
+        ready: api.ready, boot: api.boot,
         fps: p50 ? +(1000 / p50).toFixed(1) : 0,
-        frameMs: { p50: +p50.toFixed(2), p95: +pct(frameMs, count, 0.95).toFixed(2), max: +pct(frameMs, count, 1).toFixed(2), late: +(() => { let k = 0; for (let i = 0; i < count; i++) if (frameMs[i] > 18.5) k++; return count ? (100 * k) / count : 0; })().toFixed(1) },
+        frameMs: { p50: +p50.toFixed(2), p95: +pct(frameMs, count, 0.95).toFixed(2), max: +pct(frameMs, count, 1).toFixed(2), late: +(() => { let k = 0; for (let i = 0; i < count; i++) if (frameMs[i] > 18.5) k++; return count ? (100 * k) / count : 0; })().toFixed(1), over50, worst },
         cpuMs: { p50: +pct(cpuMs, count, 0.5).toFixed(2), p95: +pct(cpuMs, count, 0.95).toFixed(2) },
         stepMs: +stepMsEma.toFixed(3),
         draw: { ...draw },

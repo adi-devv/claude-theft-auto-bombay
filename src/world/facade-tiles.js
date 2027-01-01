@@ -312,6 +312,34 @@ layer('shopf', (t) => { // curios, lamps, shoes, fans
     }
   }
 });
+layer('shopg', (t) => { // music: guitars on the wall, record sleeves in browsers
+  const R = rnd(113); inside(t, [0.46, 0.36, 0.26]);
+  for (let i = 0; i < 7; i++) {
+    const x = 0.08 + i * 0.14, c = [[0.66, 0.36, 0.12], [0.50, 0.12, 0.08], [0.78, 0.58, 0.28], [0.10, 0.09, 0.09]][i % 4], o = { col: c, h: 0.05, bev: 0.012, ro: 0.25, gl: 0.85 }, neck = { col: [0.22, 0.13, 0.08], h: 0.05, gl: 0.7 };
+    t.circle(x, 0.545, 0.050, o).circle(x, 0.620, 0.037, o).rect(x - 0.030, 0.56, x + 0.030, 0.61, o).circle(x, 0.585, 0.015, { col: DARK, gl: 0.3 }).rect(x - 0.007, 0.60, x + 0.007, 0.80, neck).rect(x - 0.013, 0.80, x + 0.013, 0.85, neck).rect(x - 0.016, 0.517, x + 0.016, 0.525, { col: DARK, gl: 0.4 });
+  }
+  for (let i = 0; i < 9; i++) { const x = 0.05 + i * 0.102; t.rect(x, 0.885, x + 0.086, 0.975, { col: PACK[Math.floor(R() * 8)], gl: 0.8 }).circle(x + 0.043, 0.93, 0.030, { col: R() < 0.5 ? DARK : [0.80, 0.74, 0.58], gl: 0.8 }).circle(x + 0.043, 0.93, 0.009, { col: [0.74, 0.30, 0.16], gl: 0.9 }); }
+  for (const y of [0.06, 0.26]) shelf(t, R, 0.03, 0.97, y, 0.17, [...PACK, [0.80, 0.77, 0.68]], 0.055, 0.075, { label: true });
+});
+layer('shoph', (t) => { // chemist: white cabinets of cartons and bottles, a green cross, a counter
+  const R = rnd(131), board = [0.58, 0.62, 0.60], BROWN = [0.52, 0.28, 0.12], CROSS = { col: [0.05, 0.42, 0.18], gl: 1 }; inside(t, [0.56, 0.60, 0.56], 0.7);
+  for (let i = 0; i < 5; i++) for (const [a, b] of [[0.03, 0.35], [0.65, 0.97]]) shelf(t, R, a, b, 0.36 + i * 0.115, 0.09, [[0.84, 0.84, 0.80], [0.70, 0.80, 0.84], [0.84, 0.66, 0.60], [0.66, 0.80, 0.66], BROWN, [0.86, 0.80, 0.56]], 0.014, 0.036, { board, label: true });
+  for (let i = 0; i < 3; i++) shelf(t, R, 0.38, 0.62, 0.36 + i * 0.10, 0.08, [BROWN, [0.20, 0.36, 0.22], [0.84, 0.84, 0.80]], 0.014, 0.024, { board });
+  t.rect(0.39, 0.69, 0.61, 0.95, { col: [0.72, 0.74, 0.70], gl: 0.7 }).rect(0.47, 0.72, 0.53, 0.92, CROSS).rect(0.42, 0.79, 0.58, 0.85, CROSS);
+  t.rect(0.02, 0.03, 0.98, 0.28, { col: [0.76, 0.80, 0.78], h: 0.05 }).rect(0.04, 0.08, 0.96, 0.24, { col: [0.50, 0.58, 0.58], gl: 0.9 });
+  for (let i = 0; i < 24; i++) { const x = 0.05 + i * 0.038; t.rect(x, 0.09, x + 0.028, 0.13 + R() * 0.07, { col: [[0.84, 0.82, 0.76], [0.68, 0.24, 0.18], [0.24, 0.44, 0.60]][Math.floor(R() * 3)], gl: 0.9 }); }
+});
+layer('lodge', (t) => { // glazed double doors with a reception desk and key board behind
+  const R = rnd(151), TEAK = [0.34, 0.20, 0.11], F = { h: 0.0, col: TEAK, un: 1, gl: 0, ro: 0.4 }; t.fill([0.84, 0.83, 0.80], 0.86, 0.14, 0.02).ashlar(8, 4, 0.02, 0.10);
+  t.rect(0.10, 0, 0.90, 0.95, { h: 0.08, bev: 0.012, mul: 1.06 }).rect(0.14, 0, 0.86, 0.91, { h: -0.06, col: TEAK, un: 1, ro: 0.45 });
+  t.rect(0.16, 0.08, 0.84, 0.89, { h: -0.12, col: [0.64, 0.55, 0.38], gl: 0.8, un: 1, ro: 0.3 });
+  t.rect(0.16, 0.08, 0.84, 0.13, { col: [0.36, 0.14, 0.10], gl: 0.7 }).rect(0.42, 0.13, 0.84, 0.36, { col: [0.40, 0.24, 0.13], gl: 0.75 }).rect(0.42, 0.35, 0.84, 0.375, { col: [0.62, 0.44, 0.26], gl: 0.85 }).rect(0.52, 0.45, 0.80, 0.68, { col: [0.30, 0.18, 0.10], gl: 0.75 });
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const x = 0.535 + i * 0.043, y = 0.465 + j * 0.052; t.rect(x, y, x + 0.032, y + 0.035, { col: [0.56, 0.40, 0.22], gl: 0.8 }).rect(x + 0.013, y + 0.005, x + 0.020, y + 0.027, { col: R() < 0.7 ? [0.86, 0.68, 0.26] : TEAK, gl: 0.9 }); }
+  t.circle(0.30, 0.60, 0.055, { col: [0.88, 0.86, 0.78], gl: 0.95 }).rect(0.297, 0.60, 0.303, 0.645, { col: DARK, gl: 0.4 }).rect(0.30, 0.597, 0.33, 0.603, { col: DARK, gl: 0.4 }).rect(0.20, 0.13, 0.38, 0.27, { col: [0.16, 0.34, 0.36], gl: 0.7 }).rect(0.20, 0.25, 0.38, 0.38, { col: [0.20, 0.42, 0.44], gl: 0.75 });
+  for (const [a, b] of [[0.14, 0.175], [0.475, 0.525], [0.825, 0.86]]) t.rect(a, 0, b, 0.91, F);
+  for (const [a, b] of [[0, 0.09], [0.73, 0.77], [0.88, 0.91]]) t.rect(0.14, a, 0.86, b, F);
+  t.rect(0.497, 0, 0.503, 0.73, { h: -0.05, mul: 0.4 }); for (const x of [0.462, 0.532]) t.rect(x, 0.34, x + 0.008, 0.48, { h: 0.06, col: [0.78, 0.60, 0.24], un: 1, gl: 0, ro: 0.25 });
+});
 layer('glazed', (t) => { // plate glass in a teak or steel frame, dim interior behind
   t.fill([0.42, 0.30, 0.19], 0.45, 0.14, 0.01); t.rect(0, 0, 1, 1, { un: 1 });
   for (const [a, b] of [[0.03, 0.485], [0.515, 0.97]]) t.rect(a, 0.03, b, 0.74, { h: -0.10, col: [0.09, 0.085, 0.075], ro: 0.06, gl: 1, un: 1 }).rect(a, 0.78, b, 0.97, { h: -0.10, col: [0.10, 0.10, 0.09], ro: 0.06, gl: 1, un: 1 });
@@ -323,9 +351,30 @@ layer('container', (t) => {
 });
 layer('roller', (t) => {
   t.fill([0.62, 0.61, 0.58], 0.8, 0.12, 0.012);
-  t.rect(0.06, 0.02, 0.94, 0.80, { h: -0.08, col: [0.40, 0.43, 0.44], ro: 0.5, un: 1 });
+  t.rect(0.06, 0.02, 0.94, 0.80, { h: -0.08, col: [0.66, 0.68, 0.68], ro: 0.5, un: 0.2 });
   for (let i = 0; i < 26; i++) t.rect(0.07, 0.03 + i * 0.0295, 0.93, 0.045 + i * 0.0295, { h: -0.05, bev: 0.006, mul: 1.18 });
   t.rect(0.46, 0.05, 0.54, 0.065, { h: 0.02, col: DARK, un: 1 }).rect(0.02, 0.80, 0.98, 0.90, { h: 0.06, bev: 0.01, mul: 0.8 });
+});
+// Advertisements painted straight on to a wall and left to the sun: two to a tile, one above the other.
+// Bare wall keeps the building's own tint; the letters are cut from a small canvas.
+const ADS = {
+  mural: [['#c9a227', '#7a1712', 'SAGAR SWEETS', 'गरम जलेबी • रोज ताजी'], ['#1d4f7a', '#f2ead2', 'KOLI SOAP', 'कोळी साबण — कपडे चकाचक']],
+  muralb: [['#8a2218', '#f6e3b0', 'चाय  CHAI', 'IRANI TEA HOUSE'], [null, '#8e1b14', 'STICK NO BILLS', 'जाहिरात लावू नये']],
+};
+for (const name in ADS) layer(name, (t) => {
+  t.fill([0.88, 0.88, 0.88], 0.86, 0.10, 0.018);
+  const c = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(N, N), x = c?.getContext('2d', { willReadFrequently: true }); if (!x) return;
+  ADS[name].forEach(([bg, fg, a, b], k) => {
+    const y = k * 128, fit = (s, w, size, font) => { do x.font = `${w} ${size--}px ${font}`; while (x.measureText(s).width > 212 && size > 10); };
+    if (bg) { x.fillStyle = bg; x.fillRect(5, y + 7, 246, 114); x.strokeStyle = fg; x.lineWidth = 2; x.strokeRect(11, y + 13, 234, 102); }
+    x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+    fit(a, 900, 52, '"Arial Black", "Nirmala UI", sans-serif'); x.fillText(a, 128, y + 50); fit(b, 700, 24, '"Nirmala UI", "Segoe UI", sans-serif'); x.fillText(b, 128, y + 91);
+  });
+  const d = x.getImageData(0, 0, N, N).data;
+  for (let y = 0; y < N; y++) for (let u = 0; u < N; u++) {
+    const i = y * N + u, j = ((N - 1 - y) * N + u) * 4, g = t.n[i * 4 + 3] / 255, f = (d[j + 3] / 255) * (0.92 - 0.75 * sstep(0.56, 0.72, (t.n[i * 4] / 255) * 0.75 + g * 0.25)); if (f <= 0) continue;
+    for (let k = 0; k < 3; k++) t.c[i * 3 + k] += ((d[j + k] / 255) * (0.9 + 0.2 * g) - t.c[i * 3 + k]) * f; t.un[i] = f;
+  }
 });
 layer('door', (t) => { // building entrance
   t.fill([0.84, 0.83, 0.80], 0.86, 0.14, 0.02).ashlar(8, 4, 0.02, 0.10);

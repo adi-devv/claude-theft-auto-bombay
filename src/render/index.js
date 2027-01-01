@@ -134,12 +134,69 @@ export default function create(G) {
   // While the other systems load, hand every new material to the driver as soon as it is in the
   // scene: the browser compiles programs on its own threads and the first frame finds them ready.
   let seen = 0;
+  // Asking the driver anything makes this thread wait until it has done all it was given. A fence
+  // can be looked at without waiting, so nothing is asked before the last batch is through.
+  let fence = null;
+  const mark = () => { const gl = renderer.getContext(); if (fence) gl.deleteSync(fence); fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); };
+  const idle = () => { if (!fence) return true; const gl = renderer.getContext(); if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(fence); fence = null; return true; };
   function precompile() {
     const mats = new Set();
     G.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
-    if (mats.size === seen) return;
-    seen = mats.size;
-    const t0 = performance.now(); compileAll(); loadMs += performance.now() - t0;
+    const t0 = performance.now();
+    if (mats.size !== seen) { seen = mats.size; dress(); compileAll(); mark(); }
+    else if (idle()) { firstDraws(); mark(); } // whatever has been compiled by now
+    loadMs += performance.now() - t0;
+  }
+  // Tell the light patch which pixels of a person are skin (detail.js names its slot cSlot). Done
+  // before the first compile, or the longest shader in the game is built twice.
+  function dress() {
+    G.scene.traverse((o) => {
+      const m = o.material;
+      if (m) for (const n of [].concat(m)) sky.adopt(n);
+      if (m?.name !== 'character' || m.userData.sbSkin || m.defines?.SB_SKIN) return;
+      const own = m.onBeforeCompile; m.userData.sbSkin = true;
+      m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); if (/\bcSlot\s*=/.test(sh.fragmentShader)) sh.fragmentShader = '#define SB_SKIN ( cSlot < 0.5 ? 1.0 : 0.0 )\n' + sh.fragmentShader; };
+    });
+  }
+  // A compiled program is not a finished one: the driver builds the real thing at the first draw,
+  // and that froze the game for up to two seconds whenever something new came into view (the first
+  // skid mark, the first lamp post knocked over). So each kind of material is drawn once, as one
+  // triangle, into the real targets while the loading screen is up; the driver works on it in its
+  // own process while the city is being built.
+  const drawn = new Set();
+  let waiting = 0; // kinds whose program the driver has not finished
+  function firstDraws() {
+    waiting = 0;
+    const pick = [], progs = [], hide = [], kin = new Map(), geos = new Map(), undo = [];
+    G.scene.traverse((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine) || !o.material || o.name === 'far') return; // batchFar() still needs the arrays of 'far'
+      for (const m of [].concat(o.material)) {
+        const k = `${m.uuid}|${o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0}|${o.isSkinnedMesh ? 1 : 0}|${o.receiveShadow ? 1 : 0}|${o.castShadow ? 1 : 0}`;
+        if (drawn.has(k) || !o.geometry?.attributes.position?.count) continue;
+        const P = renderer.properties.get(m).currentProgram; if (!P || !P.isReady()) { waiting++; continue; }
+        drawn.add(k); progs.push(P); if (!pick.includes(o)) pick.push(o);
+      }
+    });
+    if (!pick.length) return;
+    for (const P of progs) { P.getUniforms(); P.getAttributes(); } // these wait for the driver: all of them before the first draw, not one behind each
+    const chosen = new Set(pick);
+    G.scene.traverse((o) => { if (!chosen.has(o) && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) { hide.push(o, o.layers.mask); o.layers.mask = 0; } });
+    for (const o of pick) {
+      for (let p = o; p; p = p.parent) if (!kin.has(p)) { kin.set(p, p.visible); p.visible = true; }
+      undo.push([o, o.layers.mask, o.frustumCulled, o.count]); o.layers.mask = 1; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1;
+      const g = o.geometry; if (geos.has(g)) continue;
+      geos.set(g, [g.drawRange.start, g.drawRange.count, g.instanceCount]); g.setDrawRange(0, 3); if (g.isInstancedBufferGeometry && !(g.instanceCount > 0)) g.instanceCount = 1;
+    }
+    G.scene.environment = sky.envMap; G.camera.updateMatrixWorld(); fitCascade(0); fitCascade(1);
+    const swept = suns.map((L) => L.shadow._frustum.view); for (const L of suns) L.shadow._frustum.view = null;
+    try { post.render(G.scene, G.camera, { exposure: 1, wet: 0, night: 0, time: 0, ssrOn: false }); }
+    finally {
+      suns.forEach((L, i) => { L.shadow._frustum.view = swept[i]; });
+      for (const [g, [s, c, n]] of geos) { g.setDrawRange(s, c); if (g.isInstancedBufferGeometry) g.instanceCount = n; }
+      for (const [o, m, f, n] of undo) { o.layers.mask = m; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
+      for (const [o, was] of kin) o.visible = was;
+      for (let i = 0; i < hide.length; i += 2) hide[i].layers.mask = hide[i + 1];
+    }
   }
   function compileAll() {
     G.scene.environment = sky.envMap;
@@ -154,17 +211,20 @@ export default function create(G) {
   function warmUp() {
     warmed = true; const t0 = performance.now(); glows.necklace(G.world); far = batchFar(G.scene);
     for (const l of G.world.landmarks ?? []) if (FLOODLIT[l.id] && l.w) spillLight(l.x, l.z, { hx: l.w / 2, hz: l.d / 2, heading: ((l.heading ?? 0) * Math.PI) / 180, reach: 26, color: 0xffb978, power: FLOODLIT[l.id] });
-    // Tell the light patch which pixels of a person are skin (detail.js names its slot cSlot).
-    G.scene.traverse((o) => {
-      const m = o.material;
-      if (m) for (const n of [].concat(m)) sky.adopt(n);
-      if (m?.name !== 'character' || m.userData.sbSkin || m.defines?.SB_SKIN) return;
-      const own = m.onBeforeCompile; m.userData.sbSkin = true;
-      m.onBeforeCompile = (sh, r) => { own.call(m, sh, r); if (/\bcSlot\s*=/.test(sh.fragmentShader)) sh.fragmentShader = '#define SB_SKIN ( cSlot < 0.5 ? 1.0 : 0.0 )\n' + sh.fragmentShader; };
-    });
-    compileAll();
+    dress(); compileAll();
     loadMs += performance.now() - t0;
   }
+
+  // The last thing before the first frame: wait for the driver here, behind the loading screen, and
+  // not in the first seconds of play. Without blocking, and not for ever: on a machine so busy that
+  // the driver is still at it after `most` ms, the game starts and the rest comes as it is seen.
+  async function settle(most = 12000) {
+    const t0 = performance.now(), nap = () => new Promise((r) => setTimeout(r, 12));
+    if (!warmed) { G.camera.updateMatrixWorld(); warmUp(); }
+    for (let calm = 0; calm < 2 && performance.now() - t0 < most; await nap()) if (idle()) { const n = drawn.size; firstDraws(); mark(); calm = waiting || drawn.size > n ? 0 : calm + 1; }
+    warmStats = { kinds: drawn.size, left: waiting, ms: Math.round(performance.now() - t0) };
+  }
+  let warmStats = null;
 
   // Headlights: a real spot for the player's vehicle; the road shader draws the nearest ten.
   const near = [];
@@ -185,11 +245,11 @@ export default function create(G) {
       if (!ve) { B[i].z = 0; continue; }
       const h = ve.heading;
       A[i].set(ve.pos.x, ve.pos.z, Math.sin(h), -Math.cos(h));
-      const k = ve === pv ? 4.2 : 2.8; // strength of the pool on the road; the tail glow keeps its own level
+      const k = Math.max(0.01, (ve === pv ? 4.2 : 2.8) * (ve.lampK ?? 1)); // lampK: what broken headlamps leave; strength of the pool on the road; the tail glow keeps its own level
       B[i].set(ve.hz ?? (ve.spec?.length ?? 4) / 2, ve.hx ?? 0.8, k, (ve.ctrl?.brake > 0.05 ? 2.2 : 1) / k);
     }
     const on = pv && !pv.destroyed && !pv.spec?.water && (pv.ctrl?.lights ?? dark);
-    head.intensity = on ? 210 * Math.max(0.12, S.b[2]) : 0;
+    head.intensity = on ? 210 * (pv.lampK ?? 1) * Math.max(0.12, S.b[2]) : 0;
     if (on) {
       const h = pv.heading, sx = Math.sin(h), sz = -Math.cos(h), l = pv.hz ?? 2;
       head.position.set(pv.pos.x + sx * l, pv.pos.y + 0.75, pv.pos.z + sz * l);
@@ -252,7 +312,7 @@ export default function create(G) {
 
       G.render = {
         renderer, clock, quality: q, envMap: null, sky, SHADOW_LAYER,
-        render,
+        render, settle,
         info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, glows: glows.count, particles: particles.count }),
         // opts.spill = metres: the lamp also lights the ground, people and vehicles around it.
         addGlow(x, y, z, color, size, opts) {
@@ -276,7 +336,7 @@ export default function create(G) {
       probe();
       sky.refreshEnv(true);
       loadMs += performance.now() - t0;
-      const early = setInterval(() => { if (warmed) clearInterval(early); else try { precompile(); } catch (e) { clearInterval(early); console.warn('render: early compile', e); } }, 30);
+      const early = setInterval(() => { if (warmed) clearInterval(early); else try { precompile(); } catch (e) { clearInterval(early); console.warn('render: early compile', e); } }, 120);
       G.events.on('explosion', (e) => { G.render.flash(e.x, (e.y ?? 0) + 2, e.z, 0xff8a3a, 2600, 1.1); });
     },
 
@@ -297,7 +357,7 @@ export default function create(G) {
       }
     },
 
-    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), gpuMs: +(gov.gpuMs ?? 0).toFixed(1), probeMs: +(gov.probeMs ?? 0).toFixed(1), weak, glows: glows.count, particles: particles.count, contacts: contacts.count, loadMs: Math.round(loadMs), exposure: +sky.exposure.toFixed(2), sunEl: +((Math.asin(sky.sunDir.y) * 180) / Math.PI).toFixed(1), lamps: +S.b[2].toFixed(2), windows: +S.c[3].toFixed(2), light: +sky.lightIntensity.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
+    telemetry: () => (renderer ? { quality: q, scale: +gov.scale.toFixed(2), gpuMs: +(gov.gpuMs ?? 0).toFixed(1), probeMs: +(gov.probeMs ?? 0).toFixed(1), weak, glows: glows.count, particles: particles.count, contacts: contacts.count, loadMs: Math.round(loadMs), warm: warmStats, exposure: +sky.exposure.toFixed(2), sunEl: +((Math.asin(sky.sunDir.y) * 180) / Math.PI).toFixed(1), lamps: +S.b[2].toFixed(2), windows: +S.c[3].toFixed(2), light: +sky.lightIntensity.toFixed(2), reversedDepth: renderer.state.buffers.depth.getReversed(), size: [renderer.domElement.width, renderer.domElement.height] } : {}),
   };
 
   // Monsoon swell breaking on the Marine Drive tetrapods: a burst of spray every second or two

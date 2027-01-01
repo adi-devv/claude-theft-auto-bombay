@@ -2,6 +2,7 @@
 import { parseParams } from './core/params.js';
 import { createGameState, advanceEnvironment, STEP } from './core/state.js';
 import { createTelemetry } from './core/telemetry.js';
+import { createPacer } from './core/pacing.js';
 
 // Init order. Each entry's default export is create(G) → system.
 const SYSTEMS = [
@@ -47,14 +48,18 @@ function disable(rec, where, err) {
 }
 
 async function boot() {
+  // Every module is asked for at once; each system still waits for its own and is made in order.
+  const mods = SYSTEMS.map(([, load]) => load()), t0 = performance.now();
+  for (const m of mods) m.catch(() => {}); // reported below, by the system it belongs to
+  T.boot = { start: Math.round(t0) };
   for (let i = 0; i < SYSTEMS.length; i++) {
-    const [name, load] = SYSTEMS[i];
+    const [name] = SYSTEMS[i], s0 = performance.now();
     const rec = { name, ok: false, stub: false, error: null, instance: null };
     G.systems[name] = rec;
     loadingText.textContent = `Loading ${name}…`;
     loadingBar.style.width = `${Math.round((i / SYSTEMS.length) * 100)}%`;
     try {
-      const mod = await load();
+      const mod = await mods[i];
       rec.instance = mod.default(G);
       rec.stub = !!rec.instance.stub;
       await rec.instance.init?.();
@@ -62,6 +67,7 @@ async function boot() {
     } catch (err) {
       disable(rec, 'init', err);
     }
+    T.boot[name] = Math.round(performance.now() - s0);
     await new Promise((r) => setTimeout(r, 0)); // let the loading bar paint
   }
 
@@ -76,10 +82,16 @@ async function boot() {
     if (!params.hud) G.ui?.setHudVisible?.(false);
   } catch (err) { fail('scene params', err); }
 
+  const g0 = performance.now();
+  try { await G.render?.settle?.(); } catch (err) { fail('shader warm-up', err); }
+  T.boot.settle = Math.round(performance.now() - g0);
+
   loading.classList.add('done');
   if (params.manual || params.freeze) loading.style.display = 'none'; // captures must not catch the fade
   T.step = manualStep;
+  const f0 = performance.now();
   renderFrame(0, STEP);
+  T.boot.firstFrame = Math.round(performance.now() - f0); T.boot.total = Math.round(performance.now());
   T.ready = true;
   if (!params.manual) requestAnimationFrame((t) => { last = t; requestAnimationFrame(tick); });
 }
@@ -123,18 +135,17 @@ function renderFrame(alpha, frameDt) {
   T.recordDraw(r);
 }
 
-let last = 0, acc = 0;
+let last = 0;
+const pace = createPacer(STEP, MAX_STEPS);
 function tick(now) {
   requestAnimationFrame(tick);
-  const interval = Math.min(250, now - last);
+  const interval = now - last, { steps, alpha, dt } = pace(interval);
   last = now;
   const w0 = performance.now();
-  acc += Math.min(0.1, interval / 1000);
-  let n = 0;
-  while (acc >= STEP && n < MAX_STEPS) { simStep(); acc -= STEP; n++; }
-  if (n === MAX_STEPS) acc = 0;
-  renderFrame(acc / STEP, interval / 1000);
-  T.recordFrame(interval, performance.now() - w0);
+  for (let i = 0; i < steps; i++) simStep();
+  const w1 = performance.now();
+  renderFrame(alpha, dt);
+  T.recordFrame(Math.min(250, interval), performance.now() - w0, w1 - w0, steps);
 }
 
 // Manual mode (?manual=1): the harness owns time. Deterministic.

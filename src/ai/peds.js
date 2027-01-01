@@ -660,12 +660,18 @@ export function createPeds(G, nav, traffic) {
   }
 
   // ---------- slots: people who belong to a place ----------
+  const stood = new Map(); // places to stand, by 2 m squares
   function addSlot(x, z, heading, kind, o = {}) {
     if (!o.free) {
       if (col.blocked(x, z, 0.3)) return false;
       const h = net.nearest(x, z, 24);
       if (h && h.s > h.road.sA && h.s < h.road.sB && Math.abs(h.side) < h.road.half + 0.6) return false; // not within reach of a wing mirror
       for (const [ox, oz] of [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) if (net.surface(x + ox, z + oz) === 'road') return false; // nor where a bus swings round a corner
+    }
+    if (!kind.startsWith('sit')) { // nobody is given a place where somebody else already stands
+      const cx = Math.floor(x / 2), cz = Math.floor(z / 2);
+      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of stood.get((cx + i) * 4096 + cz + j) || []) if ((q.x - x) ** 2 + (q.z - z) ** 2 < 0.5) return false;
+      const k = cx * 4096 + cz; (stood.get(k) || stood.set(k, []).get(k)).push({ x, z });
     }
     slots.push({ x, z, heading, kind, seatY: o.seatY || 0, role: o.role || 'civilian', r: o.r ?? slotRng.next(), ped: null, cool: 0, weight: o.weight || 1, sea: !!o.sea || seaSlots });
     return true;
@@ -1206,22 +1212,26 @@ export function createPeds(G, nav, traffic) {
     populated = true;
   }
   // Two bodies never share the same ground.
-  const MOVES = { walk: 1, stroll: 1, return: 1, slot: 0, chat: 0 }, body = [];
+  // Only those who belong to a place, or to a mission, hold their ground: all others give way.
+  const body = [], DOWN = { dead: 1, fall: 1, pulledOut: 1 }, gives = (p) => (p.state === 'slot' || p.mission || p.persistent || (p.slot && p.state === 'chat') ? 0 : 1), APART = 0.64;
+  function shift(p, x, z) { // straight away from the other, or round whatever is behind
+    if (!col.blocked(p.pos.x + x, p.pos.z + z, 0.25)) { p.pos.x += x; p.pos.z += z; return; }
+    for (const s of p.id & 1 ? [1, -1] : [-1, 1]) if (!col.blocked(p.pos.x - z * s, p.pos.z + x * s, 0.25)) { p.pos.x -= z * s; p.pos.z += x * s; return; }
+  }
   function keepApart() {
     body.length = 0;
-    for (const p of peds) if (!p.dead && MOVES[p.state] !== undefined && !(p.slot && p.slot.kind.startsWith('sit')) && eyeD2(p) < 50 * 50) body.push(p);
+    for (const p of peds) if (!p.dead && !DOWN[p.state] && !p.vehicle && !(p.slot && p.slot.kind.startsWith('sit')) && eyeD2(p) < 50 * 50) body.push(p);
     for (let i = 0; i < body.length; i++) for (let j = i + 1; j < body.length; j++) {
       const p = body[i], q = body[j];
       let dx = p.pos.x - q.pos.x, dz = p.pos.z - q.pos.z;
       const D = dx * dx + dz * dz;
-      if (D > 0.36) continue;
-      const mp = MOVES[p.state], mq = MOVES[q.state];
+      if (D > APART * APART || Math.abs(p.pos.y - q.pos.y) > 1.2) continue;
+      const mp = gives(p), mq = gives(q);
       if (!mp && !mq) continue;
       let d = Math.sqrt(D);
       if (d < 0.02) { dx = Math.sin(p.id); dz = Math.cos(p.id); d = 1; }
-      const k = Math.min(0.03, (0.6 - Math.min(0.6, Math.sqrt(D))) * 0.5) / d / Math.max(1, mp + mq) * 2;
-      if (mp && !col.blocked(p.pos.x + dx * k, p.pos.z + dz * k, 0.25)) { p.pos.x += dx * k; p.pos.z += dz * k; }
-      if (mq && !col.blocked(q.pos.x - dx * k, q.pos.z - dz * k, 0.25)) { q.pos.x -= dx * k; q.pos.z -= dz * k; }
+      const k = Math.min(D < 0.3 ? 0.1 : 0.03, (APART - Math.sqrt(D)) * 0.5 + 0.002) / d / Math.max(1, mp + mq) * 2;
+      if (mp) shift(p, dx * k, dz * k); if (mq) shift(q, -dx * k, -dz * k);
     }
   }
   // Further off people keep to their lines, so whoever is in somebody else drops back or steps aside.

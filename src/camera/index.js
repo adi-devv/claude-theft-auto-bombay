@@ -29,7 +29,7 @@ export default function create(G) {
   const room = () => G.world.interiors?.inside?.bounds || null; // the walk-in room the player is in, if any
   // Everything near the player that could stand between them and the lens, as upright boxes. The
   // hard ones stop the arm; the rest (posts, benches, counters) only count as being in the way.
-  const near = [], list = []; let n = 0, coach = null;
+  const near = [], list = [], car = {}, down = () => P.mode === 'dead'; let n = 0, coach = null;
   function put(x, z, cos, sin, hx, hz, y0, y1, hard) { const b = list[n] || (list[n] = {}); n++; b.x = x; b.z = z; b.cos = cos; b.sin = sin; b.hx = hx; b.hz = hz; b.y0 = y0; b.y1 = y1; b.hard = hard; }
   function gather(x, z, r) {
     n = 0; const C = G.world.colliders;
@@ -41,7 +41,12 @@ export default function create(G) {
     }
     if (avoid) for (const v of G.vehicles) {
       if (v === P.vehicle || v.spec.twoWheeler || passing(v)) continue; const dx = v.pos.x - x, dz = v.pos.z - z, far = r + v.radius; if (dx * dx + dz * dz > far * far) continue;
-      put(v.pos.x, v.pos.z, Math.cos(v.heading), Math.sin(v.heading), v.hx, v.hz, v.pos.y - 0.2, v.pos.y + v.spec.height, true);
+      put(v.pos.x, v.pos.z, Math.cos(v.heading), Math.sin(v.heading), v.hx, v.hz + (down() ? 0.35 : 0), v.pos.y - 0.2, v.pos.y + v.spec.height + (down() ? 0.25 : 0), true); // with the spare wheel and the light bar on, when the picture is of somebody lying beside it
+    }
+    // A local standing at the platform is as solid as a wall to somebody outside it.
+    const T = G.trains; if (T && P.mode !== 'train') for (const tr of T.list) {
+      if (Math.abs(tr.x - x) + Math.abs(tr.z - z) > 160) continue;
+      for (let c = 0; c < tr.cars; c++) { T.coachAt(tr, c, car); if (Math.abs(car.x - x) + Math.abs(car.z - z) < r + 12) put(car.x, car.z, Math.cos(car.h), Math.sin(car.h), 1.62, 9.6, car.y + 0.3, car.y + 4.1, true); }
     }
   }
   // Where the line o + d·t enters a box grown by m: its distance, 0 from inside, or -1 for a miss.
@@ -83,15 +88,15 @@ export default function create(G) {
   }
   // Where to put the lens when straight behind will not do: swing aside, rise, or both, by as
   // little as shows the whole of the player from far enough off. Turned to, not jumped to.
-  const seat = { yaw: 0, up: 0, wait: 0 }, SWING = [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.3, -1.3, 1.65, -1.65], RISE = [0, 0.25, 0.5, 0.75], eye = new THREE.Vector3(), look2 = new THREE.Vector3();
+  const seat = { yaw: 0, up: 0, wait: 0 }, SWING = [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.3, -1.3, 1.65, -1.65, 2.05, -2.05, 2.5, -2.5, 3.1], RISE = [0, 0.25, 0.5, 0.75], HIGH = [0, 0.25, 0.5, 0.75, 0.95],  eye = new THREE.Vector3(), look2 = new THREE.Vector3();
   let offY = 0, lift = 0;
-  function seek(dt, o, cy, cp, len, need, now_, { swing = 11, low = 1, floor = -1.25 } = {}) {
+  function seek(dt, o, cy, cp, len, need, now_, { swing = 11, low = 1, floor = -1.25, rise = RISE, keen = 1 } = {}) { // keen: how little it minds swinging and rising
     if (!now_ && (seat.wait -= dt) > 0) return; seat.wait = 0.08;
     let bs = Infinity, by = 0, bu = 0;
-    for (let i = 0; i < swing; i++) for (const up of RISE) {
+    for (let i = 0; i < swing; i++) for (const up of rise) {
       const dy = SWING[i]; if (cp - up < floor) continue;
       forward(cy + dy, cp - up, look2); const f = clear(o, look2, len); eye.copy(o).addScaledVector(look2, -f);
-      const l = lost(eye, cy + dy, low), short = Math.max(0, need - f); let c = short * 3 + l * 2.4 + Math.abs(dy) * 0.42 + up * 0.5 + (inside(eye.x, eye.y, eye.z, 0.5) ? 0.4 : 0); // not with a wall filling one side of the picture either
+      const l = lost(eye, cy + dy, low), short = Math.max(0, need - f); let c = short * 3 + l * 2.4 + (Math.abs(dy) * 0.42 + up * 0.5) / keen + (inside(eye.x, eye.y, eye.z, 0.5) ? 0.4 : 0); // not with a wall filling one side of the picture either
       if (!i && !up && c < 0.01) { seat.yaw = seat.up = 0; return; }
       c += Math.abs(dy - seat.yaw) * 0.12 + Math.abs(up - seat.up) * 0.12; if (c < bs) { bs = c; by = dy; bu = up; }
     }
@@ -173,9 +178,9 @@ export default function create(G) {
     want.set(P.pos.x, y - low, P.pos.z);
     if (snapNext) piv.copy(want); else { const k = aim ? 24 : 11; piv.x = damp(piv.x, want.x, k, dt); piv.z = damp(piv.z, want.z, k, dt); piv.y = damp(piv.y, want.y, 10, dt); }
     const run = clamp(P.speed / 5.6, 0, 1);
-    const tilt = indoors && !aim && !sit ? (snug ? 0.03 : 0.16) : 0, cp = clamp(pitch - tilt, -1.25, 0.85), len = indoors ? (aim ? 1.8 : 2.75) : aim ? 2.35 : (sit ? 4.6 : cycle === 1 ? 5.0 : cycle === 2 ? 2.5 : 3.3) + run * 0.9;
+    const tilt = indoors && !aim && !sit ? (snug ? 0.03 : 0.16) : 0, cp = clamp(pitch - tilt, -1.25, 0.85), len = down() && !indoors ? 4.2 : indoors ? (aim ? 1.8 : 2.75) : aim ? 2.35 : (sit ? 4.6 : cycle === 1 ? 5.0 : cycle === 2 ? 2.5 : 3.3) + run * 0.9;
     gather(P.pos.x, P.pos.z, len + 1.2);
-    if (aim) { seat.yaw = seat.up = 0; } else seek(dt, piv, cy, cp, len, Math.min(len, 2.3), snapNext, { low: P.mode === 'dead' ? 0.25 : sit ? 0.7 : 1 }); settle(dt);
+    if (aim) { seat.yaw = seat.up = 0; } else seek(dt, piv, cy, cp, len, Math.min(len, down() ? 3.6 : 2.3), snapNext, P.mode === 'dead' ? { low: 0.25, swing: 16, rise: HIGH, floor: -1.4, keen: 4 } : { low: sit ? 0.7 : 1 }); settle(dt);
     const vy = cy + offY, vx = Math.cos(vy), vz = Math.sin(vy); forward(vy, cp - lift, dir);
     // Shoulder offset, pulled in if there is a wall beside the player.
     let so = side; while (so > 0 && inside(piv.x + vx * so, piv.y, piv.z + vz * so)) so = Math.max(0, so - 0.07);
@@ -243,8 +248,19 @@ export default function create(G) {
     sight(o) {
       const len = survey(o); let s = clear(lk, dir, len) / len; if (inside(o.ex, o.ey, o.ez, 0.3)) s -= 0.5;
       for (let i = 0; i < n; i++) if (!list[i].hard && enter(list[i], eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, len - 0.3, 0.05) >= 0) s -= 0.3;
+      // The faces the picture is about: nothing crosses the line to any of them, posts and awnings of a stall included.
+      for (const f of o.faces || []) {
+        const dx = f.x - eye.x, dy = f.y - eye.y, dz = f.z - eye.z, l = Math.hypot(dx, dy, dz) || 1; let hit = false;
+        for (let i = 0; i < n && !hit; i++) { const b = list[i]; hit = enter(b, eye.x, eye.y, eye.z, dx / l, dy / l, dz / l, l - 0.25, 0.1) >= 0; }
+        for (const q of near) { if (hit) break; const R = ROOF[q.tag]; if (R && q.type !== 'circle') hit = enter({ x: q.x, z: q.z, cos: q.cos, sin: q.sin, hx: q.hx + R[0], hz: q.hz + R[1], y0: q.y0, y1: R[3] }, eye.x, eye.y, eye.z, dx / l, dy / l, dz / l, l - 0.25, 0) > 0.05; }
+        if (hit) s -= 0.5;
+      }
+      // Nor does a bin or a bollard fill the near corner of the frame.
+      const hl = Math.hypot(dir.x, dir.z) || 1, ux = dir.x / hl, uz = dir.z / hl, tv = Math.tan(((o.fov || 40) * Math.PI) / 360), th = tv * 1.78;
+      for (let i = 0; i < n; i++) { const b = list[i], rx = b.x - eye.x, rz = b.z - eye.z, f = rx * ux + rz * uz, w = Math.min(b.hx, b.hz); if (b.hx < 1.2 && b.hz < 1.2 && f > 0.15 && f < len + 0.6 && Math.abs(rx * uz - rz * ux) < f * th + w && b.y1 > eye.y - f * tv * 0.9) { s -= 0.25; break; } }
       return s;
     },
+    eye: () => (mode === 'free' ? null : now), // where the picture of this step is taken from, before frame() has moved the lens there
     shake(a) { trauma = Math.min(1, trauma + (a || 0)); },
     setMode(m) { const auto = !m || m === 'chase' || m === 'foot' || m === 'aim'; forced = auto ? null : m; if (m === 'cinematic') orbit = yaw; },
     // Where the crosshair points: starts beside the player's head, so nothing behind them is hit.

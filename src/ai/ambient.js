@@ -2,6 +2,7 @@
 // scatter; it also runs the local trains (trains.js). Everything is instanced.
 // Trains and boats are pure functions of simulation time, so any URL shows the same scene.
 // Owner: LIFE.
+import { birdBody, birdWing } from './bird.js';
 import * as THREE from 'three';
 import { createTrains } from './trains.js';
 import { GeoBuilder, Instances, clamp, wrap, headingTo, TAU } from './util.js';
@@ -44,10 +45,7 @@ export function createAmbient(G, traffic, peds) {
   const boats = new Instances(G.scene, smallBoat(), mat, 26, { colors: true });
   const ferries = new Instances(G.scene, launch(), mat, 5);
   const lamps = new Instances(G.scene, unit(), glow, 260, { colors: true });
-  const birdB = new Instances(G.scene, new GeoBuilder().box(0.1, 0.1, 0.24, 0, 0.1, 0.02, 0xffffff, { tx: 0.6, tz: 0.8 }).box(0.07, 0.07, 0.09, 0, 0.18, -0.13, 0xffffff).box(0.07, 0.02, 0.14, 0, 0.11, 0.19, 0xffffff).build(), matD, 90, { colors: true });
-  const wing = new GeoBuilder();
-  wing.quad([0.02, 0, -0.08], [0.02, 0, 0.09], [0.34, 0, 0.07], [0.34, 0, -0.02], [1, 1, 1]);
-  const birdW = new Instances(G.scene, wing.build(), matD, 180, { colors: true });
+  const birdB = new Instances(G.scene, birdBody(), matD, 90, { colors: true }), birdW = new Instances(G.scene, birdWing(), matD, 180, { colors: true });
 
   // ---------- boats ----------
   const fleet = [];

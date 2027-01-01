@@ -44,8 +44,13 @@ export default function create(G) {
   const level = (m, l) => { const L = m.geometry.userData.lod; if (L && m.userData.l !== l) { m.userData.l = l; m.geometry.setDrawRange(0, L[l]); } };
   const shed = (m) => { const L = m.geometry.userData.lod; if (!L) return; thin.push(m); m.onBeforeShadow = (r, o, c, sc) => { if (sc.right > 50) m.geometry.setDrawRange(0, L[sc.right > 200 ? 0 : 1]); }; m.onAfterShadow = () => m.geometry.setDrawRange(0, L[m.userData.l ?? 2]); };
   // Full detail of one chunk, built when it is first wanted (or when nothing else is waiting).
-  function detail(c) {
-    const t = performance.now(), g = c.near; for (const fn of c.todo) fn(g); c.todo = null; stats.nearTris += g.tris; c.near = null; c.detail = false;
+  // A chunk takes 5 to 50 ms, so in play it is written a few buildings a frame within `budget` ms,
+  // and the last step, sorting and measuring, has a frame to itself.
+  function detail(c, budget = Infinity) {
+    const t = performance.now(), g = c.near; c.at ??= 0;
+    while (c.at < c.todo.length) { c.todo[c.at++](g); if (performance.now() - t > budget) break; }
+    if (c.at < c.todo.length || (budget < Infinity && performance.now() - t > 1)) { const ms = performance.now() - t; stats.sliceMs = Math.max(stats.sliceMs || 0, +ms.toFixed(1)); stats.detailSum = +((stats.detailSum || 0) + ms).toFixed(1); return; }
+    c.todo = null; stats.nearTris += g.tris; c.near = null; c.detail = false;
     const b = build(g); if (b) { c.near = mesh(b, { name: 'near' }); c.near.visible = false; c.near.userData.tris = g.tris; shed(c.near); } const ms = performance.now() - t; stats.detailMs = Math.max(stats.detailMs || 0, +ms.toFixed(1)); stats.detailSum = +((stats.detailSum || 0) + ms).toFixed(1);
   }
   const pause = () => new Promise((r) => setTimeout(r, 0));
@@ -167,7 +172,7 @@ export default function create(G) {
         if ((c.detail || c.near) && !c.ready) { if (d < nd) { nd = d; next = c; } if (!(on && d < 60)) continue; if (c.detail) detail(c); c.ready = true; }
         if (on === c.on) continue; c.on = on; if (c.near) c.near.visible = on; if (c.far) c.far.visible = !on || !c.near;
       }
-      if (next && next.detail && !next.ready && (nd < NEAR + 60 || tick % 4 === 0)) detail(next); // its mesh goes up on a later frame
+      if (next && next.detail && !next.ready) detail(next, nd < 110 ? 5 : nd < NEAR + 60 ? 2.5 : 1); // its mesh goes up on a later frame
       else if (next && !next.detail && !next.ready) { warm = next; next.near.geometry.setDrawRange(0, 0); next.near.frustumCulled = false; next.near.visible = true; }
       if (tick++ % 20 === 0) { let sea = !map.isLand(p.x, p.z); for (let i = 0; i < 8 && !sea; i++) sea = !map.isLand(p.x + Math.sin(i * 0.785) * 60, p.z + Math.cos(i * 0.785) * 60); W.nearSea = sea; }
     },

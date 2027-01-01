@@ -1,12 +1,13 @@
 // Lofted car bodies: one parametric builder, shaped by profile curves per type.
 // Model space: −Z forward, +X right (driver side), y = 0 at the road.
-import { Builder, M, PART, mat, withPart, curve, lerp, clamp, sstep } from './geo.js';
+import { Builder, HALF, M, PART, mat, withPart, curve, lerp, clamp, sstep } from './geo.js';
 import { FAST } from './fast.js';
 
 export const FLOOR = 0.035; // cabin floor above the sill; spec.floorY tells the PEOPLE side where feet may go
 // Builds { body, glass } Builders. `p` is the shape description (see SHAPES below). lod = 1 gives
 // a coarse shell without cabin or trim, for distance and for casting shadows.
 export function buildCar(p, lod = 0) {
+  const level = lod, half = lod === HALF; if (half) lod = 0; // HALF: the full car with fewer stations
   const { L, W, sill, zF, zR, wheelR } = p;
   const archR = p.archR || wheelR + 0.07;
   const z0 = -L / 2, z1 = L / 2, HW = W / 2;
@@ -46,7 +47,7 @@ export function buildCar(p, lod = 0) {
     return [x, y, z];
   };
 
-  const b = new Builder(lod), g = new Builder(lod);
+  const b = new Builder(level), g = new Builder(level);
   b.warp = g.warp = warp;
   const cab = p.cabin;
   const paint = M.paint, roofMat = p.roofMat || paint;
@@ -58,10 +59,10 @@ export function buildCar(p, lod = 0) {
   const hasLid = (q) => q[1] - q[0] > 0.3;
 
   // ---- stations ----
-  const st = new Set([z0, ...(lod ? [] : [0.004, 0.015, 0.031].flatMap((q) => [z0 + q, z1 - q])), z0 + 0.05, z0 + 0.14, z0 + 0.3, z1 - 0.3, z1 - 0.12, z1 - 0.05, z1, cab.lines[0][0], cab.lines[cab.lines.length - 1][0], doorZ0, doorZ1]);
-  const nArch = lod ? 6 : 14;
-  for (const a of [zF, zR]) { for (let i = 0; i <= nArch; i++) st.add(a - Math.cos((i / nArch) * Math.PI) * archR); if (!lod) for (const o of [0.06, 0.13, 0.2]) { st.add(a - archR - o); st.add(a + archR + o); } }
-  if (!lod) for (let z = z0 + 0.45; z < z1 - 0.4; z += 0.2) if (Math.abs(z - zF) > archR + 0.26 && Math.abs(z - zR) > archR + 0.26) st.add(z);
+  const st = new Set([z0, ...(lod ? [] : half ? [0.015] : [0.004, 0.015, 0.031].flatMap((q) => [z0 + q, z1 - q])), z0 + 0.05, z0 + 0.14, z0 + 0.3, z1 - 0.3, z1 - 0.12, z1 - 0.05, z1, cab.lines[0][0], cab.lines[cab.lines.length - 1][0], doorZ0, doorZ1]);
+  const nArch = lod ? 6 : half ? 8 : 14;
+  for (const a of [zF, zR]) { for (let i = 0; i <= nArch; i++) st.add(a - Math.cos((i / nArch) * Math.PI) * archR); if (!lod) for (const o of half ? [0.15] : [0.06, 0.13, 0.2]) { st.add(a - archR - o); st.add(a + archR + o); } }
+  if (!lod) for (let z = z0 + 0.45; z < z1 - 0.4; z += half ? 0.4 : 0.2) if (Math.abs(z - zF) > archR + 0.26 && Math.abs(z - zR) > archR + 0.26) st.add(z);
   const cuts = lod ? [dz0, dz1] : [...p.seams, ...[lidF, lidR].filter(hasLid).flat()];
   let S = [...st].filter((z) => z >= z0 && z <= z1 && (Math.abs(z - z0) < 0.01 || Math.abs(z - z1) < 0.01 || !cuts.some((q) => Math.abs(q - z) < 0.045)));
   for (const q of cuts) { if (lod) S.push(q); else S.push(q - GAP, q + GAP); }
@@ -72,7 +73,7 @@ export function buildCar(p, lod = 0) {
 
   // One station of the flank, sill to shoulder, for the right-hand side: [x, y, z, normal].
   // Normals come from the true surface, not the facets, so that reflections run clean along the car.
-  const ANG = lod ? [90] : [24, 46, 68, 90];
+  const ANG = lod ? [90] : half ? [46, 90] : [24, 46, 68, 90];
   const at = (z, y, a) => {
     if (a <= 0) return [sideX(z, y), y, z];
     const hi = yTopSide(z), xs = sideX(z, hi), xi = cabHW(z), r = (a * Math.PI) / 180;
@@ -85,19 +86,19 @@ export function buildCar(p, lod = 0) {
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1, k = nx < 0 ? -1 / l : 1 / l;
     return [nx * k, ny * k, nz * k];
   };
-  const memo = new Map();
+  const memo = new Map(), NB = lod ? 4 : half ? 6 : 8;
   const column = (z, sx) => {
     let q = memo.get(z);
     if (!q) {
       const lo = arch(z), hi = Math.max(yTopSide(z), lo + 0.012), y1 = clamp(yLine(z), lo + 0.004, hi - 0.007), y2 = Math.min(y1 + CW, hi - 0.003);
-      const ys = lod ? [lo, lerp(lo, y1, 0.5), y1, hi] : [lo, lerp(lo, y1, 0.16), lerp(lo, y1, 0.38), lerp(lo, y1, 0.62), lerp(lo, y1, 0.84), y1, y2, hi];
-      q = ys.map((y, i) => [...at(z, y, 0), ...nrm(z, !lod && i === 5 ? y - 0.005 : !lod && i === 6 ? y + 0.005 : y, 0)]);
+      const ys = lod ? [lo, lerp(lo, y1, 0.5), y1, hi] : half ? [lo, lerp(lo, y1, 0.18), lerp(lo, y1, 0.57), y1, y2, hi] : [lo, lerp(lo, y1, 0.16), lerp(lo, y1, 0.38), lerp(lo, y1, 0.62), lerp(lo, y1, 0.84), y1, y2, hi];
+      q = ys.map((y, i) => [...at(z, y, 0), ...nrm(z, !lod && i === NB - 3 ? y - 0.005 : !lod && i === NB - 2 ? y + 0.005 : y, 0)]);
       for (const a of ANG) { const v = at(z, hi, a); q.push(a === 90 ? v : [...v, ...nrm(z, hi, a)]); }
       memo.set(z, q);
     }
     return sx > 0 ? q : q.map((v) => (v.length > 3 ? [-v[0], v[1], v[2], -v[3], v[4], v[5]] : [-v[0], v[1], v[2]]));
   };
-  const NB = lod ? 4 : 8, NS = NB + ANG.length, bare = (v) => [v[0], v[1], v[2]];
+  const NS = NB + ANG.length, bare = (v) => [v[0], v[1], v[2]];
   for (const sx of [1, -1]) {
     for (let i = 0; i < S.length - 1; i++) {
       const a = column(S[i], sx), c = column(S[i + 1], sx);
@@ -105,15 +106,16 @@ export function buildCar(p, lod = 0) {
       b.door = isDoor ? hinge : null;
       if (isCut(S[i], S[i + 1], p.seams)) { // a real shut line: two walls and a dark floor
         const d = (v) => [v[0] - sx * 0.02, v[1], v[2]];
-        for (let j = 0; j < NB; j++) { const A = bare(a[j]), A2 = bare(a[j + 1]), C = bare(c[j]), C2 = bare(c[j + 1]); b.use(M.black).quad(A, d(A), d(A2), A2).quad(d(A), d(C), d(C2), d(A2)).quad(d(C), C, C2, d(C2)); }
+        if (half) for (let j = 0; j < NB; j++) b.use(M.black).quad(d(a[j]), d(c[j]), d(c[j + 1]), d(a[j + 1]));
+        else for (let j = 0; j < NB; j++) { const A = bare(a[j]), A2 = bare(a[j + 1]), C = bare(c[j]), C2 = bare(c[j + 1]); b.use(M.black).quad(A, d(A), d(A2), A2).quad(d(A), d(C), d(C2), d(A2)).quad(d(C), C, C2, d(C2)); }
         for (let j = NB; j < NS - 1; j++) b.use(paint).quad(a[j], c[j], c[j + 1], a[j + 1]);
         continue;
       }
       for (let j = 0; j < NS - 1; j++) {
-        const low = !lod && j < (p.cladRows || 0) && arch(S[i]) < sill + 0.02 && arch(S[i + 1]) < sill + 0.02, edge = !lod && j === 5;
+        const low = !lod && j < (p.cladRows || 0) && arch(S[i]) < sill + 0.02 && arch(S[i + 1]) < sill + 0.02, edge = !lod && j === NB - 3;
         b.use(low ? M.trim : p.twoTone && j < 3 ? p.twoTone : paint);
         if (edge) b.quad(bare(a[j]), bare(c[j]), bare(c[j + 1]), bare(a[j + 1])); else b.quad(a[j], c[j], c[j + 1], a[j + 1]);
-        if (isDoor && !lod) { // inner door card
+        if (isDoor && !lod && !half) { // inner door card
           const q = (v) => [v[0] - 0.05, v[1], v[2]];
           b.use(M.interior).quad(q(a[j]), q(c[j]), q(c[j + 1]), q(a[j + 1]));
         }
@@ -129,25 +131,25 @@ export function buildCar(p, lod = 0) {
   }
   b.door = null;
   // ---- decks (bonnet, boot), with sunken shut lines round the lids ----
-  const D = lod ? [-1, -0.5, 0, 0.5, 1] : [-1, -0.915, -0.9075, -0.9, -0.72, -0.4, 0, 0.4, 0.72, 0.9, 0.9075, 0.915, 1];
-  const bulge = p.bonnetBulge || 0;
+  const D = lod ? [-1, -0.5, 0, 0.5, 1] : half ? [-1, -0.915, -0.9075, -0.9, -0.4, 0.4, 0.9, 0.9075, 0.915, 1] : [-1, -0.915, -0.9075, -0.9, -0.72, -0.4, 0, 0.4, 0.72, 0.9, 0.9075, 0.915, 1];
+  const bulge = p.bonnetBulge || 0, nd = D.length;
   const lidOf = (z) => (lod ? null : [lidF, lidR].find((q) => hasLid(q) && z > q[0] - 0.01 && z < q[1] + 0.01));
   const deckRow = (z, sunk = 0) => D.map((u, k) => {
     const front = z < cab.lines[0][0] ? 1 : 0;
     const ridge = front && bulge ? bulge * Math.max(0, 1 - Math.abs(Math.abs(u) - 0.55) / 0.25) * sstep(z0, z0 + 0.4, z) : 0;
-    const groove = !lod && (k === 2 || k === 10) && lidOf(z) ? 0.016 : 0;
+    const groove = !lod && (k === 2 || k === nd - 3) && lidOf(z) ? 0.016 : 0;
     return [u * cabHW(z), deck(z) + crown * (1 - u * u) + ridge - Math.max(groove, Math.abs(u) < 0.91 ? sunk : 0), z];
   });
   for (let i = 0; i < S.length - 1; i++) {
     const zm = (S[i] + S[i + 1]) / 2;
     if (inCabin(zm)) continue;
     const lid = lidOf(zm);
-    if (lid && isCut(S[i], S[i + 1], lid)) { b.grid([deckRow(S[i]), deckRow(zm, 0.016), deckRow(S[i + 1])], { pick: (r, k) => (k < 1 || k > 10 ? paint : M.black) }); continue; }
-    b.grid([deckRow(S[i]), deckRow(S[i + 1])], { pick: (r, k) => (lid && (k === 1 || k === 2 || k === 9 || k === 10) ? M.black : paint) });
+    if (lid && isCut(S[i], S[i + 1], lid)) { b.grid([deckRow(S[i]), deckRow(zm, 0.016), deckRow(S[i + 1])], { pick: (r, k) => (k < 1 || k > nd - 3 ? paint : M.black) }); continue; }
+    b.grid([deckRow(S[i]), deckRow(S[i + 1])], { pick: (r, k) => (lid && (k === 1 || k === 2 || k === nd - 4 || k === nd - 3) ? M.black : paint) });
   }
   // ---- nose and tail caps: join left and right end columns ----
   for (const [z, front] of [[z0, true], [z1, false]]) {
-    const col = column(z, 1).map(bare), U = lod ? [-1, -0.4, 0.4, 1] : [-1, -0.8, -0.5, -0.2, 0.2, 0.5, 0.8, 1];
+    const col = column(z, 1).map(bare), U = lod ? [-1, -0.4, 0.4, 1] : half ? [-1, -0.7, -0.25, 0.25, 0.7, 1] : [-1, -0.8, -0.5, -0.2, 0.2, 0.5, 0.8, 1];
     const rows = col.map((q, j) => U.map((u) => [u * q[0], q[1] + (j === col.length - 1 ? crown * (1 - u * u) : 0), z]));
     b.use(paint).grid(rows);
     b.use(M.black).quad([-col[0][0], sill, z], [col[0][0], sill, z], [col[0][0] * 0.96, sill, z + (front ? 0.5 : -0.5)], [-col[0][0] * 0.96, sill, z + (front ? 0.5 : -0.5)]);
@@ -156,7 +158,7 @@ export function buildCar(p, lod = 0) {
   for (const a of [zF, zR]) for (const sx of [1, -1]) {
     const inner = HW - 0.42, rows = [[], []], lip = [[], [], []];
     const start = Math.asin(clamp((sill - wheelR) / archR, -0.98, 0.98));
-    const nl = lod ? 6 : 18;
+    const nl = lod ? 6 : half ? 9 : 18;
     for (let i = 0; i <= nl; i++) {
       const th = start + (Math.PI - 2 * start) * (i / nl), z = a + Math.cos(th) * archR, y = wheelR + Math.sin(th) * archR * (p.archFlat ?? 1);
       const x = sideX(z, y);
@@ -177,8 +179,8 @@ export function buildCar(p, lod = 0) {
   const seatY = p.seatY, seatZ = p.seatZ, seatX = p.seatX;
   b.use(M.interior);
   const fy = sill + FLOOR; b.quad([-ihw, fy, cz0], [ihw, fy, cz0], [ihw, fy, cz1], [-ihw, fy, cz1]);
-  b.quad([-ihw, sill, cz0], [-ihw, belt, cz0], [-ihw, belt, cz1], [-ihw, sill, cz1]);
-  b.quad([ihw, sill, doorZ1], [ihw, belt, doorZ1], [ihw, belt, cz1], [ihw, sill, cz1]);
+  // Trim inside the flanks, in short lengths so that it gives way with the skin when the side is stove in.
+  for (const [x, za] of [[-ihw, cz0], [ihw, doorZ1]]) { const n = lod ? 1 : Math.ceil((cz1 - za) / 0.3); b.grid(Array.from({ length: n + 1 }, (_, i) => { const z = lerp(za, cz1, i / n); return [[x, sill, z], [x, (sill + belt) / 2, z], [x, belt, z]]; })); }
   if (lod) b.box(0, belt - 0.13, cz0 + 0.22, ihw * 2, 0.26, 0.44, { nx: 4 }); // dashboard
   else {
     const X = [-1, -0.6, -0.2, 0.2, 0.6, 1], dash = [[0.03, -0.01], [0.26, 0.004], [0.37, -0.005], [0.42, -0.035], [0.43, -0.1], [0.4, -0.15], [0.33, -0.27]], PL = mat(0x26231f, 0.7), wx = seatX, wz0 = cz0 + 0.36;
@@ -222,7 +224,7 @@ export function buildCar(p, lod = 0) {
   const bulgeX = cab.bulge ?? 0.025;
   const side = (ln, t, sx, inset = 0) => { const A = baseP(ln[0], sx), B = roofP(ln[1], sx); return [lerp(A[0], B[0], t) + sx * (Math.sin(Math.PI * t) * bulgeX - inset), lerp(A[1], B[1], t), lerp(A[2], B[2], t)]; };
   const mixL = (a, c, s) => [lerp(a[0], c[0], s), lerp(a[1], c[1], s)];
-  const TV = lod ? [0, 1] : [0, 0.05, 0.35, 0.65, 0.9, 1];
+  const TV = lod ? [0, 1] : half ? [0, 0.05, 0.5, 1] : [0, 0.05, 0.35, 0.65, 0.9, 1];
   for (const sx of [1, -1]) for (let i = 0; i < nL - 1; i++) {
     if (p.open && i > 0) break;
     const A = LN[i], C = LN[i + 1], win = LN[i][2] === 'w';
@@ -244,7 +246,7 @@ export function buildCar(p, lod = 0) {
   b.door = g.door = null;
   // Windscreen and rear window.
   const screen = (ln, bow, dir) => {
-    const X = lod ? [-1, -0.94, 0, 0.94, 1] : [-1, -0.955, -0.6, -0.2, 0.2, 0.6, 0.955, 1], Y = lod ? [0, 0.05, 0.94, 1] : [0, 0.05, 0.35, 0.65, 0.94, 1];
+    const X = lod ? [-1, -0.94, 0, 0.94, 1] : [-1, -0.955, -0.6, -0.2, 0.2, 0.6, 0.955, 1], Y = lod ? [0, 0.05, 0.94, 1] : half ? [0, 0.05, 0.5, 0.94, 1] : [0, 0.05, 0.35, 0.65, 0.94, 1];
     const pt = (u, t, ins) => { const q = side(ln, t, 1, 0); return [u * q[0], q[1] + (crown * (1 - t) + cab.crown * t) * (1 - u * u), q[2] + dir * (bow * (1 - u * u) - ins)]; };
     for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Y.length - 1; j++) {
       const edge = i === 0 || i === X.length - 2 || j === 0 || j === Y.length - 2;
@@ -261,7 +263,7 @@ export function buildCar(p, lod = 0) {
   if (!lod) for (const [u0, u1] of [[-0.75, -0.15], [0.05, 0.7]]) { const a = wpt(u0, 0.07, -0.012), c = wpt(u1, 0.16, -0.012); b.tube([a, c], 0.007, 4); }
   // Roof.
   if (!p.open) {
-    const zr0 = LN[0][1], zr1 = LN[nL - 1][1], rows = [], n = lod ? 3 : 9;
+    const zr0 = LN[0][1], zr1 = LN[nL - 1][1], rows = [], n = lod ? 3 : half ? 5 : 9;
     const U = lod ? [-1, -0.6, 0, 0.6, 1] : [-1, -0.93, -0.78, -0.4, 0, 0.4, 0.78, 0.93, 1];
     for (let i = 0; i <= n; i++) {
       const t = i / n, zz = lerp(zr0, zr1, t);
@@ -274,7 +276,7 @@ export function buildCar(p, lod = 0) {
   // ---- surface-following helpers ----
   const sidePatch = (z, y, dz, dy, mt, sx, off = 0.004) => {
     if (lod && (dz < 0.12 || dy < 0.05)) return;
-    b.use(mt); const n = Math.max(1, Math.ceil(dz / (lod ? 0.9 : 0.12))), m = Math.max(1, Math.ceil(dy / 0.16));
+    b.use(mt); const n = Math.max(1, Math.ceil(dz / (lod ? 0.9 : half ? 0.3 : 0.12))), m = Math.max(1, Math.ceil(dy / 0.16));
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const P = (u, v) => { const zz = z + dz * u, yy = y + dy * v; return [sx * (sideX(zz, yy) + off), yy, zz]; }; b.quad(P(i / n, j / m), P((i + 1) / n, j / m), P((i + 1) / n, (j + 1) / m), P(i / n, (j + 1) / m)); }
   };
   const nearDoor = (z) => (z >= dz0 - 1e-3 && z <= dz1 + 1e-3);
@@ -287,7 +289,7 @@ export function buildCar(p, lod = 0) {
     b.door = null;
     // Side repeater on the wing, fuel flap on the left quarter.
     if (!lod && !p.old) { const z = zF + archR + 0.12, y = yLine(z) - 0.09; b.use(sx > 0 ? M.indR : M.indL).box(sx * (sideX(z, y) + 0.004), y, z, 0.012, 0.02, 0.07); }
-    if (!lod && sx < 0 && !p.noFlap) { const z = Math.min(zR + archR * 0.75, z1 - 0.42), y = yLine(z) - 0.02, R = Array.from({ length: 15 }, (_, i) => (i / 14) * Math.PI * 2), rr = (r) => R.map((a) => { const zz = z + Math.cos(a) * r, yy = y + Math.sin(a) * r * 0.9; return [-(sideX(zz, yy) + 0.002), yy, zz]; }); b.use(M.black).grid([rr(0.076), rr(0.069)]); }
+    if (!lod && !half && sx < 0 && !p.noFlap) { const z = Math.min(zR + archR * 0.75, z1 - 0.42), y = yLine(z) - 0.02, R = Array.from({ length: 15 }, (_, i) => (i / 14) * Math.PI * 2), rr = (r) => R.map((a) => { const zz = z + Math.cos(a) * r, yy = y + Math.sin(a) * r * 0.9; return [-(sideX(zz, yy) + 0.002), yy, zz]; }); b.use(M.black).grid([rr(0.076), rr(0.069)]); }
     b.door = null;
     if (p.beltTrim && !lod) for (let z = z0 + 0.35; z < z1 - 0.3; z += 0.25) { b.door = sx > 0 && z >= dz0 && z + 0.25 <= dz1 ? hinge : null; sidePatch(z, p.beltTrim, Math.min(0.25, z1 - 0.3 - z), 0.02, M.chrome, sx, 0.006); }
     b.door = null;
@@ -300,7 +302,7 @@ export function buildCar(p, lod = 0) {
   const body = b;
   // Panels on the nose (dir −1) and tail (dir +1) that follow the warp.
   const face = (dir, corners, depth, mt, n = 6, b = body) => { // corners: [[x,y]*4] BL, BR, TR, TL
-    if (lod) { const X = corners.map((q) => q[0]), Y = corners.map((q) => q[1]), w = Math.max(...X) - Math.min(...X), h = Math.max(...Y) - Math.min(...Y); if (h < 0.03 || w < 0.05) return; n = w > 0.8 ? 4 : 1; }
+    if (lod) { const X = corners.map((q) => q[0]), Y = corners.map((q) => q[1]), w = Math.max(...X) - Math.min(...X), h = Math.max(...Y) - Math.min(...Y); if (h < 0.03 || w < 0.05) return; n = w > 0.8 ? 4 : 1; } else if (half) n = Math.ceil(n / 2);
     if (mt) b.use(mt); const z = dir < 0 ? z0 : z1, zz = z + dir * depth, [bl, brr, tr, tl] = corners;
     const P = (u, v, d) => { const x = lerp(lerp(bl[0], brr[0], u), lerp(tl[0], tr[0], u), v), y = lerp(lerp(bl[1], brr[1], u), lerp(tl[1], tr[1], u), v); return [x, y, d]; };
     for (let i = 0; i < n; i++) { const a = i / n, c = (i + 1) / n; b.quad(P(a, 0, zz), P(c, 0, zz), P(c, 0.5, zz), P(a, 0.5, zz)); b.quad(P(a, 0.5, zz), P(c, 0.5, zz), P(c, 1, zz), P(a, 1, zz)); b.quad(P(a, 0, z), P(c, 0, z), P(c, 0, zz), P(a, 0, zz)); b.quad(P(a, 1, zz), P(c, 1, zz), P(c, 1, z), P(a, 1, z)); }

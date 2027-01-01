@@ -201,7 +201,7 @@ export function createTalk(G, S, stats) {
     const w = wrap(headingTo(dx, dz) - P.heading); P.heading = wrap(P.heading + Math.max(-5 * dt, Math.min(5 * dt, w)));
     p.character?.lookAt?.(P.pos.x, P.pos.y + 1.62, P.pos.z); P.character?.lookAt?.(p.pos.x, p.pos.y + 1.58 * (p.scale || 1), p.pos.z);
     if (reply && (replyT -= dt) <= 0) {
-      const r = reply; reply = null; G.ui?.subtitle?.(name(p), r.t, 3.4); p.character?.gesture?.(r.act); G.events.emit('talk:line', { ped: p, text: r.t });
+      const r = reply; reply = null; G.ui?.subtitle?.(name(p), r.t, 3.4); p.character?.gesture?.(r.act); p.character?.speak?.(r.t, Math.min(3.2, 0.8 + r.t.length * 0.05)); G.events.emit('talk:line', { ped: p, text: r.t });
       if (r.pay) pay(r.pay, r.why || 'robbery'); if (r.why === undefined && (r.pay || r.crime)) G.events.emit('crime', { type: 'robbery', severity: 1, x: p.pos.x, z: p.pos.z, by: 'player' });
     }
     if (closing && (closing -= dt) <= 0) return end('over');
