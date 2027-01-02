@@ -1969,3 +1969,7 @@ State of the build at the stop:
 Usage this round so far (subagent tokens; resumed agents counted per segment, so these are floors): SHOPS 335,087; HILL ~343,517; PERF 1 ~332,238; VEHICLES ≥173,620; PEOPLE ≥190,876; DETAILS 305,245 + ~327,000; MISSIONS ~480,000; TRAFFIC ≥117,000; VIEW ≥237,588; FX ~160,000; CHATTER ~232,000; WEATHER ~480,000; JACK 361,434; UI-MOTION 258,121; PERF 2 ~450,000; fixer (player/UI/missions) 270,557; fixer (traffic/police) 249,239. About 5.3 M, all Opus. Critic (Fable): stopped, not counted.
 
 To finish round 9 when usage allows: run one fresh Fable critic on `captures/round-9/` (brief as in earlier rounds, writes `CRITIC.md`), add the scores row and the top 3 here and in README, commit, tag `round-9`, push `main` and the tag, delete `wip/round-9`.
+
+### Hosted on GitHub Pages (2 Jan 2027)
+
+At the player's request the game is live at https://adi-devv.github.io/claude-theft-auto-bombay/ from a `gh-pages` branch holding only `index.html`, `src/` and `vendor/` (361 files). Pages was switched from the unused Actions setting to serve that branch. The hosted build is round 9 as it stood at the usage stop (`cf23c96`: checked, not yet scored). Seen loading and running on the live address with no console errors. Decisions: GitHub Pages over Firebase (no new project needed; none of the existing Firebase projects was for the game); the title stays "SoBo Nights".

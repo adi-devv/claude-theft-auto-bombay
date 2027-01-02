@@ -92,3 +92,9 @@ to choose one). It fails if any scenario logs a console error or exceeds 600 dra
 mission, interface or music from any existing game. Landmarks and roads carry their real
 names; every business, person and radio station is fictional. three.js is MIT licensed
 (`vendor/three/LICENSE`).
+
+## Play online
+
+The game is hosted on GitHub Pages: https://adi-devv.github.io/claude-theft-auto-bombay/
+
+The `gh-pages` branch holds only what the browser needs (`index.html`, `src/`, `vendor/`). It is updated by hand from a checked build, not on every commit.
