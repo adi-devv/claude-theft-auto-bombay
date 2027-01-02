@@ -1,0 +1,712 @@
+{
+ "telemetry": [
+  {
+   "label": "result",
+   "value": {
+    "ev": [
+     [
+      "mission:failed",
+      "Sparrow got too far ahead and escaped"
+     ]
+    ],
+    "stage": -1
+   }
+  }
+ ],
+ "final": {
+  "ready": true,
+  "boot": {
+   "start": 211,
+   "render": 1001,
+   "world": 5112,
+   "vehicles": 165,
+   "player": 11,
+   "camera": 1,
+   "ai": 502,
+   "combat": 198,
+   "missions": 219,
+   "audio": 2,
+   "ui": 42,
+   "settle": 2153,
+   "firstFrame": 419,
+   "total": 10538
+  },
+  "fps": 97.1,
+  "frameMs": {
+   "p50": 10.3,
+   "p95": 15,
+   "max": 40.5,
+   "late": 0.8,
+   "over50": 4,
+   "worst": {
+    "ms": 188.9,
+    "work": 178.6,
+    "sim": 0,
+    "steps": 0,
+    "t": 0.25
+   }
+  },
+  "cpuMs": {
+   "p50": 10.3,
+   "p95": 15
+  },
+  "stepMs": 0.306,
+  "draw": {
+   "calls": 217,
+   "triangles": 754702,
+   "lines": 0,
+   "points": 0,
+   "geometries": 439,
+   "textures": 42,
+   "programs": 37,
+   "maxCalls": 300,
+   "warmCalls": 184
+  },
+  "gl": {
+   "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 (0x00001F9D) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (NVIDIA)",
+   "software": false
+  },
+  "heapMB": 416.9,
+  "player": {
+   "mode": "foot",
+   "x": 150,
+   "y": 0.15,
+   "z": 700,
+   "heading": 0,
+   "speed": 0,
+   "speedKmh": 0,
+   "health": 100,
+   "armour": 0,
+   "cash": 60,
+   "wanted": 0,
+   "weapon": "fist",
+   "vehicle": null,
+   "surface": "footpath",
+   "road": "P. J. Ramchandani Marg"
+  },
+  "counts": {
+   "vehicles": 7,
+   "peds": 0,
+   "pickups": 17,
+   "markers": 40,
+   "police": 0,
+   "colliders": 26143
+  },
+  "time": {
+   "t": 35,
+   "step": 2100,
+   "frame": 413,
+   "clock": 20,
+   "hours": 20,
+   "night": 1,
+   "phase": "night",
+   "paused": false,
+   "date": "06-10",
+   "season": null
+  },
+  "weather": {
+   "kind": "haze",
+   "rain": 0,
+   "wetness": 0,
+   "haze": 0.6,
+   "severe": 0,
+   "flood": 0
+  },
+  "mission": {
+   "id": null,
+   "stage": 0,
+   "objective": ""
+  },
+  "systems": {
+   "render": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0,
+    "quality": "high",
+    "scale": 1,
+    "gpuMs": 0,
+    "probeMs": 13.6,
+    "weak": false,
+    "glows": 2083,
+    "particles": 0,
+    "contacts": 1,
+    "loadMs": 590,
+    "warm": {
+     "kinds": 122,
+     "left": 0,
+     "ms": 2152
+    },
+    "exposure": 2.52,
+    "sunEl": -16.3,
+    "lamps": 1,
+    "windows": 1,
+    "light": 0.3,
+    "reversedDepth": true,
+    "size": [
+     960,
+     540
+    ]
+   },
+   "world": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": {
+     "field": 302,
+     "textures": 5,
+     "roads": 438,
+     "land": 518,
+     "edges": 328,
+     "landmarks": 623,
+     "streets": 281,
+     "blocks": 1445,
+     "mesh": 61,
+     "props": 1045,
+     "bake": 10,
+     "tiles": 55
+    },
+    "buildings": 3579,
+    "landmarks": 35,
+    "nearTris": 1137747,
+    "farTris": 108174,
+    "shore": {
+     "rocks": 386,
+     "bushes": 9,
+     "landing": 17
+    },
+    "sealed": 105,
+    "tower": 195.8,
+    "count": {
+     "lamps": 1786,
+     "signs": 2711,
+     "vendors": 744,
+     "parking": 88,
+     "trees": 2028,
+     "dressed": 4686
+    },
+    "sliceMs": 45,
+    "detailSum": 800,
+    "interiors": {
+     "rooms": 9,
+     "inside": null,
+     "built": 0
+    }
+   },
+   "vehicles": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.106,
+    "live": 7,
+    "awake": 5,
+    "drawCalls": 2,
+    "drawn": 5,
+    "near": 0,
+    "mid": 0,
+    "cap": 71,
+    "tris": 10014,
+    "spawned": 37,
+    "collisions": 0,
+    "crashes": 0,
+    "playerHits": 0,
+    "knocked": 0,
+    "explosions": 0,
+    "runovers": 0
+   },
+   "player": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.042,
+    "mode": "foot",
+    "phase": null,
+    "clip": "idle",
+    "down": false,
+    "airborne": false,
+    "y": 0.15,
+    "aiming": false,
+    "inCover": false,
+    "sitting": false,
+    "characters": 1,
+    "enters": 0,
+    "exits": 0,
+    "pullOuts": 0,
+    "bails": 0
+   },
+   "camera": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.012,
+    "mode": "foot",
+    "cycle": 0,
+    "first": false,
+    "yaw": 0,
+    "pitch": -0.12,
+    "arm": 3.3,
+    "swing": 0,
+    "rise": 0,
+    "fov": 55,
+    "x": 150.28,
+    "y": 2.05,
+    "z": 703.28
+   },
+   "ai": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.052,
+    "stepParts": {
+     "traffic": 0.03,
+     "peds": 0.012,
+     "police": 0.002,
+     "ambient": 0.013,
+     "cyclists": 0.002
+    },
+    "traffic": {
+     "view": {
+      "vehicles": 2,
+      "moving": 2,
+      "clear": 0,
+      "clearMoving": 0,
+      "parked": 1
+     },
+     "agents": 2,
+     "live": 7,
+     "held": {},
+     "hour": 1.13,
+     "bodies": 0,
+     "bodiesMoving": 0,
+     "meanSpeed": 0,
+     "allMoving": 2,
+     "allMeanSpeed": 8.22,
+     "dangers": 0,
+     "afraid": 0,
+     "stoppedAtRed": 0,
+     "givingWay": 0,
+     "stoppedInBox": 0,
+     "zones": 0,
+     "offRoad": 0,
+     "offList": [],
+     "wrongWay": 0,
+     "capacity": 130,
+     "stuck": 0,
+     "maxStuck": 0,
+     "latErrMax": 0,
+     "parkedLive": 0,
+     "parkedSlots": 57,
+     "byType": {
+      "sedan": 1,
+      "hatch": 1
+     },
+     "spawned": 68,
+     "removed": 66,
+     "jamsResolved": 0,
+     "collisions": 0,
+     "playerHits": 0,
+     "redRuns": 0,
+     "overtakes": 0,
+     "laneChanges": 3,
+     "honks": 0,
+     "bailed": 0,
+     "panics": 0,
+     "backedOff": 0,
+     "reacquired": 0,
+     "filters": 0,
+     "pedYields": 0,
+     "maxStuckEver": 0,
+     "thinned": 11,
+     "missedTurns": 1,
+     "vehicleService": "drive"
+    },
+    "peds": {
+     "view": {
+      "people": 0,
+      "clear": 0
+     },
+     "crowding": {
+      "pairs": 0,
+      "most": 0
+     },
+     "nearest": 99,
+     "total": 0,
+     "characters": 0,
+     "crowd": 0,
+     "moving": 0,
+     "byState": {},
+     "byRole": {},
+     "atWall": 0,
+     "strayOnRoad": 0,
+     "inWall": 0,
+     "water": 0,
+     "bad": [],
+     "slots": 2063,
+     "slotR": 34,
+     "matches": [
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      }
+     ],
+     "spawned": 0,
+     "killed": 0,
+     "hit": 0,
+     "fled": 0,
+     "fights": 0,
+     "crossings": 0,
+     "punches": 0,
+     "returned": 0,
+     "unstuck": 0,
+     "chats": 0,
+     "hands": 0,
+     "shoved": 0,
+     "startled": 0,
+     "greets": 0,
+     "barks": {}
+    },
+    "police": {
+     "stars": 0,
+     "heat": 0,
+     "searching": false,
+     "arrestBlocked": "",
+     "arrestRule": {
+      "pinnedGraceS": 3,
+      "gunfireGraceS": 5,
+      "missionCombat": false
+     },
+     "unseen": 0,
+     "cars": 0,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 0,
+     "officerClips": {},
+     "roadblocks": 0,
+     "nearestCar": 999,
+     "nearestOfficer": 999,
+     "carTypes": [],
+     "total": {
+      "spawnedCars": 0,
+      "spawnedOfficers": 0,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 0,
+      "relieved": 0,
+      "rams": 0,
+      "pits": 0,
+      "ramSpeed": 0,
+      "longestPursuit": 0,
+      "seen": false,
+      "maxStars": 0,
+      "crimes": 0,
+      "now": 34.9999999999993
+     }
+    },
+    "ambient": {
+     "boats": 22,
+     "launches": 3,
+     "trains": 9,
+     "trainHorns": 0,
+     "trainsAtPlatform": 1,
+     "coaches": 0,
+     "aboard": null,
+     "flocks": 26,
+     "scattered": 0
+    },
+    "cyclists": {
+     "count": 0,
+     "wanted": 8,
+     "fallen": 0,
+     "knocked": 0,
+     "spawned": 0
+    }
+   },
+   "combat": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.007,
+    "shots": 0,
+    "hits": 0,
+    "kills": 0,
+    "melee": 0,
+    "explosions": 0,
+    "damageTaken": 0,
+    "npcShots": 0,
+    "weapon": "fist",
+    "clip": null,
+    "ammo": null,
+    "reloading": false,
+    "down": null,
+    "downs": 0,
+    "pickups": 17,
+    "collected": 0,
+    "dummies": 0,
+    "people": {
+     "legs": 0,
+     "arms": 0,
+     "heads": 0,
+     "disarmed": 0,
+     "dying": 0,
+     "calls": 0,
+     "drops": 0,
+     "stained": 0,
+     "mended": 0
+    },
+    "thrown": {
+     "thrown": 0,
+     "fires": 0,
+     "burnt": 0
+    },
+    "found": 0,
+    "hidden": 13
+   },
+   "missions": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.05,
+    "stoodDown": 0,
+    "scene": null,
+    "report": {
+     "kinds": [
+      "board",
+      "chase"
+     ],
+     "scenes": [
+      "m2-open"
+     ],
+     "choices": {},
+     "id": "m2_chase",
+     "seconds": 34,
+     "stages": [
+      0,
+      34
+     ],
+     "lowestHealth": 100,
+     "healthLost": 0,
+     "maxStars": 0,
+     "pursuerCars": 0,
+     "pursuerShots": 0,
+     "pursuerRams": 0
+    },
+    "active": null,
+    "stage": null,
+    "stages": null,
+    "timer": null,
+    "bars": [],
+    "done": [
+     "m1_delivery"
+    ],
+    "next": "m2_chase",
+    "prompt": "Try “Sparrow in a White Sedan” again",
+    "guide": {
+     "mode": "retry",
+     "title": "Job blown: Sparrow in a White Sedan",
+     "text": "Press E to try again",
+     "dist": null,
+     "target": null
+    },
+    "retry": true,
+    "shops": 23,
+    "races": [
+     {
+      "id": "necklace",
+      "length": 1344,
+      "checkpoints": 10
+     },
+     {
+      "id": "fort",
+      "length": 1272,
+      "checkpoints": 10
+     },
+     {
+      "id": "colaba",
+      "length": 859,
+      "checkpoints": 7
+     }
+    ],
+    "fare": null,
+    "train": null,
+    "race": null,
+    "save": false
+   },
+   "audio": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.003,
+    "muted": true,
+    "context": "none",
+    "played": 2,
+    "plays": {
+     "stage": 1,
+     "failed": 1
+    },
+    "impacts": {
+     "crash": 0,
+     "bump": 0,
+     "tap": 0
+    },
+    "radio": "Radio off",
+    "stations": 10,
+    "bustle": 0.87,
+    "speech": {
+     "on": true,
+     "volume": 0.9,
+     "muted": true,
+     "local": [],
+     "chosen": {},
+     "byRank": {
+      "ambient": {
+       "asked": 0,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      },
+      "reaction": {
+       "asked": 0,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      },
+      "mission": {
+       "asked": 4,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      }
+     },
+     "words": 0,
+     "babble": 0,
+     "silent": 4,
+     "failed": 0,
+     "maxWait": 0,
+     "waiting": 0,
+     "now": null,
+     "log": []
+    },
+    "voices": 0,
+    "pool": 0,
+    "coast": 999,
+    "quiet": 1
+   },
+   "ui": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.019,
+    "film": false,
+    "panel": false,
+    "hints": [],
+    "pointer": {
+     "on": false,
+     "edge": true,
+     "x": 348,
+     "y": 205,
+     "text": "Sparrow · 820 m"
+    },
+    "start": null,
+    "line": "Press E to try again",
+    "card": null,
+    "place": null,
+    "dial": null,
+    "slip": false,
+    "visible": true,
+    "menu": null,
+    "tab": "night",
+    "draws": 413,
+    "objective": "",
+    "subtitle": "Bosco: My grandmother rides faster. She is dead, Kabby.",
+    "toasts": [],
+    "district": "apollo",
+    "road": "P. J. Ramchandani Marg",
+    "gps": null,
+    "banner": {
+     "head": "Job blown",
+     "title": "Sparrow in a White Sedan"
+    },
+    "prompt": "Try “Sparrow in a White Sedan” again"
+   }
+  },
+  "events": [
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "train:depart",
+   "train:departed",
+   "vehicle:spawn",
+   "train:arrive",
+   "train:doors",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "train:depart",
+   "vehicle:despawn",
+   "train:depart",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "train:depart",
+   "train:departed",
+   "train:arrive",
+   "train:doors",
+   "train:arrived",
+   "train:depart",
+   "train:depart",
+   "train:departed",
+   "train:depart",
+   "train:departed",
+   "train:depart",
+   "mission:failed",
+   "vehicle:despawn",
+   "vehicle:despawn"
+  ],
+  "errors": [],
+  "params": {
+   "seed": 1947,
+   "q": "high",
+   "manual": true
+  }
+ }
+}

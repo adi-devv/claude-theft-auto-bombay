@@ -1,0 +1,739 @@
+{
+ "telemetry": [
+  {
+   "label": "prompt",
+   "value": [
+    "driving",
+    "Meter down: find a paying passenger"
+   ]
+  },
+  {
+   "label": "riding",
+   "value": "ride"
+  },
+  {
+   "label": "paid",
+   "value": {
+    "n": 1,
+    "cash": 1395
+   }
+  }
+ ],
+ "final": {
+  "ready": true,
+  "boot": {
+   "start": 379,
+   "render": 1234,
+   "world": 4304,
+   "vehicles": 119,
+   "player": 12,
+   "camera": 1,
+   "ai": 382,
+   "combat": 142,
+   "missions": 179,
+   "audio": 1,
+   "ui": 36,
+   "settle": 425,
+   "firstFrame": 363,
+   "total": 8847
+  },
+  "fps": 39.7,
+  "frameMs": {
+   "p50": 25.2,
+   "p95": 105.2,
+   "max": 114.1,
+   "late": 76.7,
+   "over50": 4,
+   "worst": {
+    "ms": 105.2,
+    "work": 103,
+    "sim": 0,
+    "steps": 0,
+    "t": 2.58
+   }
+  },
+  "cpuMs": {
+   "p50": 25.2,
+   "p95": 105.2
+  },
+  "stepMs": 1.477,
+  "draw": {
+   "calls": 132,
+   "triangles": 254192,
+   "lines": 0,
+   "points": 0,
+   "geometries": 418,
+   "textures": 43,
+   "programs": 37,
+   "maxCalls": 258,
+   "warmCalls": 185
+  },
+  "gl": {
+   "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 (0x00001F9D) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (NVIDIA)",
+   "software": false
+  },
+  "heapMB": 289.4,
+  "player": {
+   "mode": "driving",
+   "x": -596.82,
+   "y": 0,
+   "z": 368.24,
+   "heading": -2.591,
+   "speed": 0,
+   "speedKmh": 0,
+   "health": 100,
+   "armour": 0,
+   "cash": 1455,
+   "wanted": 0,
+   "weapon": "fist",
+   "vehicle": {
+    "type": "taxi",
+    "health": 1000,
+    "speed": 0,
+    "steer": 0,
+    "roll": 0
+   },
+   "surface": "road",
+   "road": "Marine Drive"
+  },
+  "counts": {
+   "vehicles": 14,
+   "peds": 1,
+   "pickups": 17,
+   "markers": 33,
+   "police": 0,
+   "colliders": 26143
+  },
+  "time": {
+   "t": 3.33,
+   "step": 200,
+   "frame": 31,
+   "clock": 20,
+   "hours": 20,
+   "night": 1,
+   "phase": "night",
+   "paused": false,
+   "date": "06-10",
+   "season": null
+  },
+  "weather": {
+   "kind": "haze",
+   "rain": 0,
+   "wetness": 0,
+   "haze": 0.6,
+   "severe": 0,
+   "flood": 0
+  },
+  "mission": {
+   "id": "fare",
+   "stage": 0,
+   "objective": "Pick up the exam topper on Madame Cama Road"
+  },
+  "systems": {
+   "render": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.007,
+    "quality": "high",
+    "scale": 1,
+    "gpuMs": 0,
+    "probeMs": 29.7,
+    "weak": true,
+    "glows": 2083,
+    "particles": 21,
+    "contacts": 7,
+    "loadMs": 1691,
+    "warm": {
+     "kinds": 122,
+     "left": 0,
+     "ms": 424
+    },
+    "exposure": 2.52,
+    "sunEl": -16.3,
+    "lamps": 1,
+    "windows": 1,
+    "light": 0.3,
+    "reversedDepth": true,
+    "size": [
+     960,
+     540
+    ]
+   },
+   "world": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": {
+     "field": 294,
+     "textures": 4,
+     "roads": 423,
+     "land": 458,
+     "edges": 252,
+     "landmarks": 472,
+     "streets": 270,
+     "blocks": 1170,
+     "mesh": 66,
+     "props": 854,
+     "bake": 7,
+     "tiles": 33
+    },
+    "buildings": 3579,
+    "landmarks": 35,
+    "nearTris": 492190,
+    "farTris": 108174,
+    "shore": {
+     "rocks": 386,
+     "bushes": 9,
+     "landing": 17
+    },
+    "sealed": 105,
+    "tower": 195.8,
+    "count": {
+     "lamps": 1786,
+     "signs": 2711,
+     "vendors": 744,
+     "parking": 88,
+     "trees": 2028,
+     "dressed": 4686
+    },
+    "sliceMs": 34.5,
+    "detailSum": 242.1,
+    "interiors": {
+     "rooms": 9,
+     "inside": null,
+     "built": 0
+    }
+   },
+   "vehicles": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.332,
+    "live": 14,
+    "awake": 7,
+    "drawCalls": 6,
+    "drawn": 2,
+    "near": 0,
+    "mid": 0,
+    "cap": 71,
+    "tris": 16356,
+    "spawned": 28,
+    "collisions": 0,
+    "crashes": 0,
+    "playerHits": 0,
+    "knocked": 0,
+    "explosions": 0,
+    "runovers": 0,
+    "player": {
+     "type": "taxi",
+     "speedKmh": 0,
+     "rpm": 0.14,
+     "gear": 1,
+     "slip": 0,
+     "rollDeg": 0,
+     "pitchDeg": 0,
+     "yawRateDeg": 0,
+     "driftDeg": 0,
+     "health": 1000,
+     "tipped": false,
+     "surf": "road",
+     "dent": [
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   "player": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.065,
+    "mode": "driving",
+    "phase": null,
+    "clip": "sitCar",
+    "down": false,
+    "airborne": false,
+    "y": 0,
+    "aiming": false,
+    "inCover": false,
+    "sitting": false,
+    "characters": 1,
+    "enters": 1,
+    "exits": 0,
+    "pullOuts": 0,
+    "bails": 0
+   },
+   "camera": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.064,
+    "mode": "chase",
+    "cycle": 0,
+    "first": false,
+    "yaw": -2.683,
+    "pitch": -0.12,
+    "arm": 5.98,
+    "swing": -0.01,
+    "rise": 0,
+    "fov": 57,
+    "x": -594.27,
+    "y": 2.64,
+    "z": 362.9
+   },
+   "ai": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.642,
+    "stepParts": {
+     "traffic": 0.419,
+     "peds": 0.209,
+     "police": 0.007,
+     "ambient": 0.026,
+     "cyclists": 0.084
+    },
+    "traffic": {
+     "view": {
+      "vehicles": 0,
+      "moving": 0,
+      "clear": 0,
+      "clearMoving": 0,
+      "parked": 0
+     },
+     "agents": 18,
+     "live": 14,
+     "held": {},
+     "hour": 1.13,
+     "bodies": 6,
+     "bodiesMoving": 6,
+     "meanSpeed": 5.49,
+     "allMoving": 18,
+     "allMeanSpeed": 5.89,
+     "dangers": 0,
+     "afraid": 0,
+     "stoppedAtRed": 0,
+     "givingWay": 0,
+     "stoppedInBox": 0,
+     "zones": 0,
+     "offRoad": 0,
+     "offList": [],
+     "wrongWay": 0,
+     "capacity": 175,
+     "stuck": 0,
+     "maxStuck": 0,
+     "latErrMax": 0.02,
+     "parkedLive": 0,
+     "parkedSlots": 57,
+     "byType": {
+      "scooter": 3,
+      "hatch": 3,
+      "suv": 3,
+      "van": 1,
+      "taxi": 5,
+      "sports": 1,
+      "auto": 1,
+      "sedan2": 1
+     },
+     "spawned": 58,
+     "removed": 40,
+     "jamsResolved": 0,
+     "collisions": 0,
+     "playerHits": 0,
+     "redRuns": 0,
+     "overtakes": 2,
+     "laneChanges": 7,
+     "honks": 0,
+     "bailed": 0,
+     "panics": 0,
+     "backedOff": 0,
+     "reacquired": 0,
+     "filters": 0,
+     "pedYields": 0,
+     "maxStuckEver": 0,
+     "thinned": 8,
+     "vehicleService": "drive"
+    },
+    "peds": {
+     "view": {
+      "people": 0,
+      "clear": 0
+     },
+     "crowding": {
+      "pairs": 0,
+      "most": 1
+     },
+     "nearest": 99,
+     "total": 1,
+     "characters": 0,
+     "crowd": 1,
+     "moving": 0,
+     "byState": {
+      "idle": 1
+     },
+     "byRole": {
+      "mission": 1
+     },
+     "atWall": 0,
+     "strayOnRoad": 0,
+     "inWall": 0,
+     "water": 0,
+     "bad": [],
+     "slots": 2063,
+     "slotR": 88,
+     "matches": [
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      }
+     ],
+     "spawned": 2,
+     "killed": 0,
+     "hit": 0,
+     "fled": 0,
+     "fights": 0,
+     "crossings": 0,
+     "punches": 0,
+     "returned": 0,
+     "unstuck": 0,
+     "chats": 0,
+     "hands": 0,
+     "shoved": 0,
+     "startled": 0,
+     "greets": 0,
+     "barks": {}
+    },
+    "police": {
+     "stars": 0,
+     "heat": 0,
+     "searching": false,
+     "arrestBlocked": "",
+     "arrestRule": {
+      "pinnedGraceS": 3,
+      "gunfireGraceS": 5,
+      "missionCombat": false
+     },
+     "unseen": 0,
+     "cars": 0,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 0,
+     "officerClips": {},
+     "roadblocks": 0,
+     "nearestCar": 999,
+     "nearestOfficer": 999,
+     "carTypes": [],
+     "total": {
+      "spawnedCars": 0,
+      "spawnedOfficers": 0,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 0,
+      "relieved": 0,
+      "rams": 0,
+      "pits": 0,
+      "ramSpeed": 0,
+      "longestPursuit": 0,
+      "seen": false,
+      "maxStars": 0,
+      "crimes": 0,
+      "now": 3.3333333333333264
+     }
+    },
+    "ambient": {
+     "boats": 22,
+     "launches": 3,
+     "trains": 9,
+     "trainHorns": 0,
+     "trainsAtPlatform": 5,
+     "coaches": 0,
+     "aboard": null,
+     "flocks": 26,
+     "scattered": 0
+    },
+    "cyclists": {
+     "count": 8,
+     "wanted": 8,
+     "fallen": 0,
+     "knocked": 0,
+     "spawned": 8
+    }
+   },
+   "combat": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.018,
+    "shots": 0,
+    "hits": 0,
+    "kills": 0,
+    "melee": 0,
+    "explosions": 0,
+    "damageTaken": 0,
+    "npcShots": 0,
+    "weapon": "fist",
+    "clip": null,
+    "ammo": null,
+    "reloading": false,
+    "down": null,
+    "downs": 0,
+    "pickups": 17,
+    "collected": 0,
+    "dummies": 0,
+    "people": {
+     "legs": 0,
+     "arms": 0,
+     "heads": 0,
+     "disarmed": 0,
+     "dying": 0,
+     "calls": 0,
+     "drops": 0,
+     "stained": 0,
+     "mended": 0
+    },
+    "thrown": {
+     "thrown": 0,
+     "fires": 0,
+     "burnt": 0
+    },
+    "found": 0,
+    "hidden": 13
+   },
+   "missions": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.241,
+    "stoodDown": 0,
+    "scene": null,
+    "report": null,
+    "active": "fare",
+    "stage": null,
+    "stages": null,
+    "timer": null,
+    "bars": [],
+    "done": [],
+    "next": "m1_delivery",
+    "prompt": "",
+    "guide": {
+     "mode": "job",
+     "title": "Meter down",
+     "text": "Pick up the exam topper on Madame Cama Road",
+     "dist": 146,
+     "target": null
+    },
+    "retry": false,
+    "shops": 23,
+    "races": [
+     {
+      "id": "necklace",
+      "length": 1344,
+      "checkpoints": 10
+     },
+     {
+      "id": "fort",
+      "length": 1272,
+      "checkpoints": 10
+     },
+     {
+      "id": "colaba",
+      "length": 859,
+      "checkpoints": 7
+     }
+    ],
+    "fare": "pickup",
+    "train": null,
+    "race": null,
+    "save": false
+   },
+   "audio": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.013,
+    "muted": true,
+    "context": "none",
+    "played": 3,
+    "plays": {
+     "start_oldpetrol": 1,
+     "meter": 1,
+     "cash": 1
+    },
+    "impacts": {
+     "crash": 0,
+     "bump": 0,
+     "tap": 0
+    },
+    "radio": "Chowpatty Surf 96.6",
+    "stations": 10,
+    "bustle": 0.87,
+    "speech": {
+     "on": true,
+     "volume": 0.9,
+     "muted": true,
+     "local": [],
+     "chosen": {},
+     "byRank": {
+      "ambient": {
+       "asked": 0,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      },
+      "reaction": {
+       "asked": 0,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      },
+      "mission": {
+       "asked": 1,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      }
+     },
+     "words": 0,
+     "babble": 0,
+     "silent": 1,
+     "failed": 0,
+     "maxWait": 0,
+     "waiting": 0,
+     "now": null,
+     "log": []
+    },
+    "voices": 0,
+    "pool": 0,
+    "coast": 999,
+    "quiet": 1
+   },
+   "ui": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.088,
+    "film": false,
+    "panel": true,
+    "hints": [
+     "gas",
+     "steer",
+     "brake"
+    ],
+    "pointer": {
+     "on": true,
+     "edge": true,
+     "x": 285,
+     "y": 377,
+     "text": "Passenger · 150 m"
+    },
+    "start": null,
+    "line": "Pick up the exam topper on Madame Cama Road",
+    "card": null,
+    "place": null,
+    "dial": null,
+    "slip": false,
+    "visible": true,
+    "menu": null,
+    "tab": "night",
+    "draws": 31,
+    "objective": "Pick up the exam topper on Madame Cama Road",
+    "subtitle": "Trumpet player: Late for my own band. Again.",
+    "toasts": [
+     "Passenger waiting on Mahatma Gandhi Road"
+    ],
+    "district": "nariman",
+    "road": "Marine Drive",
+    "gps": {
+     "x": -597,
+     "z": 368,
+     "dist": 0,
+     "points": 0
+    },
+    "banner": null,
+    "prompt": null
+   }
+  },
+  "events": [
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "player:enterVehicle",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:depart",
+   "train:departed",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:arrive",
+   "train:doors",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "cash:changed"
+  ],
+  "errors": [],
+  "params": {
+   "seed": 1947,
+   "q": "high",
+   "manual": true
+  }
+ }
+}

@@ -1,0 +1,733 @@
+{
+ "telemetry": [
+  {
+   "label": "s0",
+   "value": "18 glide"
+  },
+  {
+   "label": "s1",
+   "value": null
+  },
+  {
+   "label": "s2",
+   "value": null
+  }
+ ],
+ "final": {
+  "ready": true,
+  "boot": {
+   "start": 157,
+   "render": 684,
+   "world": 3383,
+   "vehicles": 97,
+   "player": 7,
+   "camera": 1,
+   "ai": 368,
+   "combat": 103,
+   "missions": 140,
+   "audio": 1,
+   "ui": 29,
+   "settle": 1463,
+   "firstFrame": 281,
+   "total": 6870
+  },
+  "fps": 13.2,
+  "frameMs": {
+   "p50": 75.8,
+   "p95": 196.4,
+   "max": 196.4,
+   "late": 100,
+   "over50": 5,
+   "worst": {
+    "ms": 196.4,
+    "work": 67.8,
+    "sim": 0,
+    "steps": 0,
+    "t": 1.25
+   }
+  },
+  "cpuMs": {
+   "p50": 75.8,
+   "p95": 196.4
+  },
+  "stepMs": 2.112,
+  "draw": {
+   "calls": 77,
+   "triangles": 382712,
+   "lines": 0,
+   "points": 0,
+   "geometries": 416,
+   "textures": 45,
+   "programs": 38,
+   "maxCalls": 278,
+   "warmCalls": 199
+  },
+  "gl": {
+   "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 (0x00001F9D) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (NVIDIA)",
+   "software": false
+  },
+  "heapMB": 409.1,
+  "player": {
+   "mode": "cutscene",
+   "x": -1080.06,
+   "y": 181.93,
+   "z": -919.32,
+   "heading": 0.974,
+   "speed": 0,
+   "speedKmh": 0,
+   "health": 100,
+   "armour": 0,
+   "cash": 60,
+   "wanted": 0,
+   "weapon": "fist",
+   "vehicle": null,
+   "surface": "grass",
+   "road": null
+  },
+  "counts": {
+   "vehicles": 20,
+   "peds": 19,
+   "pickups": 17,
+   "markers": 45,
+   "police": 1,
+   "colliders": 26143
+  },
+  "time": {
+   "t": 3.1,
+   "step": 186,
+   "frame": 7,
+   "clock": 3.6,
+   "hours": 27.6,
+   "night": 1,
+   "phase": "late",
+   "paused": false,
+   "date": "06-10",
+   "season": null
+  },
+  "weather": {
+   "kind": "haze",
+   "rain": 0,
+   "wetness": 0,
+   "haze": 0.6,
+   "severe": 0,
+   "flood": 0
+  },
+  "mission": {
+   "id": "m10_aasmaan",
+   "stage": 18,
+   "objective": "Glide to Chowpatty beach: A and D steer, W dives, S slows"
+  },
+  "systems": {
+   "render": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0,
+    "quality": "high",
+    "scale": 1,
+    "gpuMs": 0,
+    "probeMs": 16.9,
+    "weak": false,
+    "glows": 2083,
+    "particles": 191,
+    "contacts": 4,
+    "loadMs": 436,
+    "warm": {
+     "kinds": 122,
+     "left": 0,
+     "ms": 1462
+    },
+    "exposure": 2.62,
+    "sunEl": -60,
+    "lamps": 1,
+    "windows": 0.45,
+    "light": 0.3,
+    "reversedDepth": true,
+    "size": [
+     960,
+     540
+    ]
+   },
+   "world": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": {
+     "field": 253,
+     "textures": 4,
+     "roads": 359,
+     "land": 411,
+     "edges": 230,
+     "landmarks": 353,
+     "streets": 250,
+     "blocks": 877,
+     "mesh": 54,
+     "props": 565,
+     "bake": 5,
+     "tiles": 21
+    },
+    "buildings": 3579,
+    "landmarks": 35,
+    "nearTris": 338308,
+    "farTris": 108174,
+    "shore": {
+     "rocks": 386,
+     "bushes": 9,
+     "landing": 17
+    },
+    "sealed": 105,
+    "tower": 195.8,
+    "count": {
+     "lamps": 1786,
+     "signs": 2711,
+     "vendors": 744,
+     "parking": 88,
+     "trees": 2028,
+     "dressed": 4686
+    },
+    "sliceMs": 22.3,
+    "detailSum": 123.9,
+    "interiors": {
+     "rooms": 9,
+     "inside": null,
+     "built": 0
+    }
+   },
+   "vehicles": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.24,
+    "live": 20,
+    "awake": 12,
+    "drawCalls": 0,
+    "drawn": 0,
+    "near": 0,
+    "mid": 0,
+    "cap": 71,
+    "tris": 0,
+    "spawned": 72,
+    "collisions": 0,
+    "crashes": 0,
+    "playerHits": 0,
+    "knocked": 0,
+    "explosions": 0,
+    "runovers": 0
+   },
+   "player": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.028,
+    "mode": "cutscene",
+    "phase": null,
+    "clip": "glide",
+    "down": false,
+    "airborne": false,
+    "y": 181.93,
+    "aiming": false,
+    "inCover": false,
+    "sitting": false,
+    "characters": 2,
+    "enters": 0,
+    "exits": 0,
+    "pullOuts": 0,
+    "bails": 0
+   },
+   "camera": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.026,
+    "mode": "foot",
+    "cycle": 0,
+    "first": false,
+    "yaw": 1.222,
+    "pitch": -0.12,
+    "arm": 3.3,
+    "swing": 0,
+    "rise": 0,
+    "fov": 55,
+    "x": -1083.92,
+    "y": 184.31,
+    "z": -917.35
+   },
+   "ai": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 1.681,
+    "stepParts": {
+     "traffic": 0.987,
+     "peds": 0.148,
+     "police": 0.006,
+     "ambient": 0.015,
+     "cyclists": 0.001
+    },
+    "traffic": {
+     "view": {
+      "vehicles": 8,
+      "moving": 8,
+      "clear": 4,
+      "clearMoving": 4,
+      "parked": 3
+     },
+     "agents": 25,
+     "live": 20,
+     "held": {},
+     "hour": 0.27,
+     "bodies": 12,
+     "bodiesMoving": 12,
+     "meanSpeed": 8.45,
+     "allMoving": 25,
+     "allMeanSpeed": 8.65,
+     "dangers": 0,
+     "afraid": 0,
+     "stoppedAtRed": 0,
+     "givingWay": 0,
+     "stoppedInBox": 0,
+     "zones": 0,
+     "offRoad": 0,
+     "offList": [],
+     "wrongWay": 0,
+     "capacity": 130,
+     "stuck": 0,
+     "maxStuck": 0,
+     "latErrMax": 0.03,
+     "parkedLive": 1,
+     "parkedSlots": 57,
+     "byType": {
+      "sedan2": 1,
+      "sedan3": 1,
+      "taxi": 10,
+      "sedan": 3,
+      "scooter": 3,
+      "suv": 1,
+      "auto": 1,
+      "bike": 3,
+      "sports3": 1,
+      "hatch": 1
+     },
+     "spawned": 223,
+     "removed": 198,
+     "jamsResolved": 0,
+     "collisions": 0,
+     "playerHits": 0,
+     "redRuns": 0,
+     "overtakes": 4,
+     "laneChanges": 4,
+     "honks": 0,
+     "bailed": 0,
+     "panics": 0,
+     "backedOff": 0,
+     "reacquired": 0,
+     "filters": 0,
+     "pedYields": 0,
+     "maxStuckEver": 0,
+     "thinned": 18,
+     "missedTurns": 1,
+     "vehicleService": "drive"
+    },
+    "peds": {
+     "view": {
+      "people": 15,
+      "clear": 11
+     },
+     "crowding": {
+      "pairs": 0,
+      "most": 1
+     },
+     "nearest": 62.66,
+     "total": 19,
+     "characters": 1,
+     "crowd": 18,
+     "moving": 5,
+     "byState": {
+      "walk": 15,
+      "vend": 4
+     },
+     "byRole": {
+      "civilian": 14,
+      "vendor": 4,
+      "cop": 1
+     },
+     "atWall": 0,
+     "strayOnRoad": 0,
+     "inWall": 0,
+     "water": 0,
+     "bad": [],
+     "slots": 2063,
+     "slotR": 100,
+     "matches": [
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      },
+      {
+       "live": false,
+       "players": 0,
+       "balls": 0
+      }
+     ],
+     "spawned": 221,
+     "killed": 0,
+     "hit": 0,
+     "fled": 0,
+     "fights": 0,
+     "crossings": 0,
+     "punches": 0,
+     "returned": 0,
+     "unstuck": 0,
+     "chats": 0,
+     "hands": 0,
+     "shoved": 0,
+     "startled": 0,
+     "greets": 0,
+     "barks": {}
+    },
+    "police": {
+     "stars": 0,
+     "heat": 0,
+     "searching": false,
+     "arrestBlocked": "",
+     "arrestRule": {
+      "pinnedGraceS": 20,
+      "gunfireGraceS": 5,
+      "missionCombat": true
+     },
+     "unseen": 0,
+     "cars": 0,
+     "carsDriving": 0,
+     "carsDirect": 0,
+     "officers": 0,
+     "officerClips": {},
+     "roadblocks": 0,
+     "nearestCar": 999,
+     "nearestOfficer": 999,
+     "carTypes": [],
+     "total": {
+      "spawnedCars": 0,
+      "spawnedOfficers": 0,
+      "roadblocks": 0,
+      "busts": 0,
+      "escapes": 0,
+      "dismounts": 0,
+      "relieved": 0,
+      "rams": 0,
+      "pits": 0,
+      "ramSpeed": 0,
+      "longestPursuit": 0,
+      "seen": false,
+      "maxStars": 0,
+      "crimes": 0,
+      "now": 3.099999999999994
+     }
+    },
+    "ambient": {
+     "boats": 22,
+     "launches": 3,
+     "trains": 9,
+     "trainHorns": 0,
+     "trainsAtPlatform": 5,
+     "coaches": 0,
+     "aboard": null,
+     "flocks": 26,
+     "scattered": 0
+    },
+    "cyclists": {
+     "count": 0,
+     "wanted": 0,
+     "fallen": 0,
+     "knocked": 0,
+     "spawned": 0
+    }
+   },
+   "combat": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.03,
+    "shots": 0,
+    "hits": 0,
+    "kills": 0,
+    "melee": 0,
+    "explosions": 0,
+    "damageTaken": 0,
+    "npcShots": 0,
+    "weapon": "fist",
+    "clip": null,
+    "ammo": null,
+    "reloading": false,
+    "down": null,
+    "downs": 0,
+    "pickups": 17,
+    "collected": 0,
+    "dummies": 0,
+    "people": {
+     "legs": 0,
+     "arms": 0,
+     "heads": 0,
+     "disarmed": 0,
+     "dying": 0,
+     "calls": 0,
+     "drops": 0,
+     "stained": 0,
+     "mended": 0
+    },
+    "thrown": {
+     "thrown": 0,
+     "fires": 0,
+     "burnt": 0
+    },
+    "found": 0,
+    "hidden": 13
+   },
+   "missions": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.064,
+    "stoodDown": 0,
+    "scene": null,
+    "report": {
+     "kinds": [
+      "board"
+     ],
+     "scenes": [
+      "m10-open"
+     ],
+     "choices": {},
+     "id": "m10_aasmaan",
+     "seconds": 0,
+     "stages": [
+      0
+     ],
+     "lowestHealth": 100,
+     "healthLost": 0,
+     "maxStars": 0,
+     "pursuerCars": 0,
+     "pursuerShots": 0,
+     "pursuerRams": 0
+    },
+    "active": "m10_aasmaan",
+    "stage": 18,
+    "stages": 23,
+    "timer": null,
+    "bars": [
+     [
+      "high",
+      0.82
+     ]
+    ],
+    "done": [],
+    "next": "m1_delivery",
+    "prompt": "",
+    "guide": {
+     "mode": "job",
+     "title": "Nothing Above Us",
+     "text": "Glide to Chowpatty beach: A and D steer, W dives, S slows",
+     "dist": 515,
+     "target": "obj:2"
+    },
+    "retry": false,
+    "shops": 23,
+    "races": [
+     {
+      "id": "necklace",
+      "length": 1344,
+      "checkpoints": 10
+     },
+     {
+      "id": "fort",
+      "length": 1272,
+      "checkpoints": 10
+     },
+     {
+      "id": "colaba",
+      "length": 859,
+      "checkpoints": 7
+     }
+    ],
+    "fare": null,
+    "train": null,
+    "race": null,
+    "save": false
+   },
+   "audio": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.003,
+    "muted": true,
+    "context": "none",
+    "played": 2,
+    "plays": {
+     "failed": 1,
+     "stage": 1
+    },
+    "impacts": {
+     "crash": 0,
+     "bump": 0,
+     "tap": 0
+    },
+    "radio": "Radio off",
+    "stations": 10,
+    "bustle": 0.18,
+    "speech": {
+     "on": true,
+     "volume": 0.9,
+     "muted": true,
+     "local": [],
+     "chosen": {},
+     "byRank": {
+      "ambient": {
+       "asked": 0,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      },
+      "reaction": {
+       "asked": 0,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      },
+      "mission": {
+       "asked": 1,
+       "started": 0,
+       "ended": 0,
+       "cancelled": 0,
+       "dropped": 0
+      }
+     },
+     "words": 0,
+     "babble": 0,
+     "silent": 1,
+     "failed": 0,
+     "maxWait": 0,
+     "waiting": 0,
+     "now": null,
+     "log": []
+    },
+    "voices": 0,
+    "pool": 0,
+    "coast": 999,
+    "quiet": 1
+   },
+   "ui": {
+    "ok": true,
+    "stub": false,
+    "error": null,
+    "ms": 0.032,
+    "film": false,
+    "panel": true,
+    "hints": [],
+    "pointer": {
+     "on": false,
+     "edge": false,
+     "x": 0,
+     "y": 0,
+     "text": ""
+    },
+    "start": "Nothing Above UsThe true deed to Kabir’s lane is in the vault of Aasmaan House. Bosco has a guest’s supercar and a valet’s cap.First Glide to Chowpatty beach: A and D steer, W dives, S slows",
+    "line": "Glide to Chowpatty beach: A and D steer, W dives, S slows",
+    "card": "Bosco PintoPanel beater, retired from racing",
+    "place": null,
+    "dial": null,
+    "slip": false,
+    "visible": true,
+    "menu": null,
+    "tab": "night",
+    "draws": 7,
+    "objective": "Glide to Chowpatty beach: A and D steer, W dives, S slows",
+    "subtitle": "Bosco: You fell out of the tallest house in Bombay? STYLISH.",
+    "toasts": [],
+    "district": "malabar",
+    "road": null,
+    "gps": {
+     "x": -650,
+     "z": -870,
+     "dist": 515,
+     "points": 91
+    },
+    "banner": {
+     "head": "Job blown",
+     "title": "Nothing Above Us"
+    },
+    "prompt": null
+   }
+  },
+  "events": [
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:depart",
+   "train:departed",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "train:arrive",
+   "train:doors",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:despawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:spawn",
+   "vehicle:despawn"
+  ],
+  "errors": [],
+  "params": {
+   "seed": 1947,
+   "q": "high",
+   "manual": true
+  }
+ }
+}

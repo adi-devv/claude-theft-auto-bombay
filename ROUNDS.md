@@ -1938,3 +1938,34 @@ The scored capture doubled as the combined check. Build: commit `10b1375`.
 Failures (15): `arms-police` (scenario error, no officer left standing), `jack9-super` (hands leave the driver), `traffic9-marine-1947`, `traffic9-lines-evening-1947`, `traffic9-marine-7`, `traffic9-lines-night-7`, `traffic8-morning-1-1947` (two-way balance), `wanted-5` (patrol cars do not ram; failed again on rerun), `chase7-3-marine-7` (no contact in 25 s), `menus` (P resumes), `radio-picker` (HUD names the station), `sound-events` (door and engine sounds), `driven-m1-seed7`, `driven-m6` (not passed by driving), `m6-library` (timed out).
 
 Two Opus fixers took them: one for traffic and police (`src/ai/traffic.js`, `src/ai/police.js`), one for player, UI, missions and sound. Fixed scenarios are rerun into `rr-*` parts.
+
+### Round 9 fixes after the first capture pass (commit `e460601`)
+
+**Fixer, player / UI / missions / sound (Opus, 270,557 tokens).** Each scenario seen passing twice.
+- `menus`: the new "sub-page closes first" rule had been applied to P as well as Escape. P resumes from any page again (`src/ui/menus.js`).
+- `radio-picker`, `sound-events`: the game was right and the scenarios were out of step (one Escape now only goes back a page; the scenario was entering a moving traffic car). Steps changed in `play.json` and `sound.json`; assertions untouched.
+- `jack9-super`: the player stood too tall for a low car; knees now bend for low vehicles (`src/player/clips.js`). Hand gap 0.18 m to 0.08 m against a 0.17 m limit.
+- `m6-library`, `driven-m1-seed7`, `driven-m6`: the scripted driver was stuck each time (retrying a gap too narrow; pinned behind a pavement stall; a path cutting across Horniman Circle garden). No soft-lock found. Fixes in `src/missions/driver.js`; the ring fix is in `lanePath`, so mission and gang cars get it too.
+- Left: `traffic=0` still leaves some moving cars; the hand is 0.18 m off the door handle while opening a supercar door (nothing asserts it). `driven-m4`, `m5`, `m7` not rerun by the fixer after the `lanePath` change.
+
+**Fixer, traffic / police (Opus, 249,239 tokens).**
+- Police ramming (`wanted-5`, `chase7-3-marine-7`, 3/3 each): this round's rush-hour slowdown on Marine Drive also applied during a manhunt, so patrol cars jammed behind a slow wall of traffic. Off from three stars. A patrol car pressed against a halted player now backs off and tries again rather than once only.
+- `arms-police`: fragile scenario (all shots came before the drive, so the wait ended while crews were still in their cars). Now requires a dismount, more than 3 shots after the stop and a living officer: stricter, 3/3.
+- Traffic balance, partly fixed: the balancer counted every vehicle within 150 m, so a queue at the next light hid that few were passing. For a viewer on foot it now weighs vehicles passed and still to come, trims queues beyond the viewer and steers traffic to the short direction; at the wheel the earlier balancing stays (the new one cost `driven-m1-seed2026` its time limit). Fixer's own single runs: `traffic9` 9/12 (all "2 to 1" line checks pass; the three Marine Drive scenarios fail "usually five or more", NCPA median 4 one way), and two `traffic8` scenarios that passed before now miss narrowly (2.1 and 2.3 against 2.0).
+- `lookCorridor` in `traffic.js` is only a safe early-out, unrelated.
+
+**Decision.** The on-foot balancing is kept. Before it, one side of a street could stand empty for half a minute at Lion Gate while the other queued (the player's complaint); after it, the remaining misses are narrow ratio misses and a thin NCPA end. Neither state passes everything; the rerun parts `rr*` record what the kept state does.
+
+### Round 9 stopped at the usage limit (2 Jan 2027), before the critic
+
+Weekly usage reached 65% (all models; Fable 78%), the player's stop line, just after the critic was started. The critic was stopped before it wrote anything. **Round 9 has no critic scores yet and is not tagged; remote `main` is still round 8.** Everything is on `wip/round-9`.
+
+State of the build at the stop:
+- Second runs after the fixes (`captures/round-9/rr*`): 131 of 137. All mission, menu, radio, sound, mansion, pull-out, police-weapon and police-chase scenarios pass. Six fail, all traffic balance: `traffic9-marine-1947`, `-7`, `-2026` (NCPA end of Marine Drive thin one way) and `traffic8-evening-1-1947`, `-evening-2-1947`, `-noon-2-7` (Shahid Bhagat Singh Road 2.1 to 2.5 to 1).
+- Whole packet: 796 scenarios run, 788 pass, zero console errors. Also failing: `render8-rain-drive` (resolution drops to 75% in rain on integrated graphics) and `cam7-platform`.
+- Performance, part `p`, integrated graphics, run alone twice (the first run was disturbed by other load and is discarded): load median 6.9 s, 25 of 28 inside 8 s (round 8: median 8.7 s, none inside). Frame pacing: the display was at 144 Hz during this run, so frames are 13.9 ms (72 fps) or 20.8 ms (48 fps); median frame 13.9 ms in 21 rows and 20.8 ms in 7; the 95% rule is met in 4 of 28 rows; median 25.5% of frames over 18.5 ms; worst single frame 56.9 ms. Not comparable with round 8's figures, which were on a 60 Hz grid. `p60` (an earlier run on a 60 Hz grid, `perf9` and `smoke` only, before the fixes): 1.7% late standing, 5.4% driving, 12.1% in a chase.
+- Found by this: on a 144 Hz display the game flips between 72 and 48 fps rather than holding one rate. Candidate for the next round.
+
+Usage this round so far (subagent tokens; resumed agents counted per segment, so these are floors): SHOPS 335,087; HILL ~343,517; PERF 1 ~332,238; VEHICLES ≥173,620; PEOPLE ≥190,876; DETAILS 305,245 + ~327,000; MISSIONS ~480,000; TRAFFIC ≥117,000; VIEW ≥237,588; FX ~160,000; CHATTER ~232,000; WEATHER ~480,000; JACK 361,434; UI-MOTION 258,121; PERF 2 ~450,000; fixer (player/UI/missions) 270,557; fixer (traffic/police) 249,239. About 5.3 M, all Opus. Critic (Fable): stopped, not counted.
+
+To finish round 9 when usage allows: run one fresh Fable critic on `captures/round-9/` (brief as in earlier rounds, writes `CRITIC.md`), add the scores row and the top 3 here and in README, commit, tag `round-9`, push `main` and the tag, delete `wip/round-9`.
