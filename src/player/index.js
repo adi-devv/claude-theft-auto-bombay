@@ -12,12 +12,13 @@ const GRIPS = { scooter: [0.267, 0.993, -0.315], bike: [0.31, 1.043, -0.345] }; 
 const WALK = 1.4, RUN = 3.05, SPRINT = 6.95, AIM = 1.4, COVER = 1.3; // 5, 11 and 25 km/h
 import { LONG, WEAPONS } from '../combat/weapons.js';
 import { createEating } from './eating.js';
+import { createSwim } from './swim.js';
 import { GRAB, LET_GO, createVictim, standAt, pullTime, gripPoints, handleAt, gapTo } from './haul.js';
 
 export default function create(G) {
   const P = G.player, I = G.input;
   let ch = null, seq = null, down = null;
-  let vy = 0, airborne = false, holdT = 0, punchT = 0, fireT = 0, reloadT = 0, jumpCd = 0, windT = 0, mark = null, waterT = 0, lightState = null, fallFrom = 0, coverShape = null, walkKey = false, seat = null, sitCd = 0;
+  let vy = 0, airborne = false, holdT = 0, punchT = 0, fireT = 0, reloadT = 0, jumpCd = 0, windT = 0, mark = null, lightState = null, fallFrom = 0, coverShape = null, walkKey = false, seat = null, sitCd = 0;
   const lean = { f: 0, s: 0, pf: 0, ps: 0 }; // body lean into acceleration and turns, radians
   const safe = { x: P.pos.x, z: P.pos.z, h: P.heading, t: 0 };
   const prev = { x: P.pos.x, y: 0, z: P.pos.z, h: P.heading };
@@ -25,12 +26,13 @@ export default function create(G) {
   const vis = { h: P.heading };       // heading as drawn
   const res = {}, found = [], tmp = new THREE.Vector3(), q4 = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const counters = { enters: 0, exits: 0, pullOuts: 0, bails: 0 };
-  const gy = (x, z) => G.world.groundY(x, z) ?? 0;
+  const gy = (x, z, y = P.pos.y) => G.world.groundY(x, z, y) ?? 0; // y: on the tracks under a bridge, or on the bridge
   const clutch = { R: new THREE.Vector3(), L: new THREE.Vector3(), wR: 0, wL: 0 }, spot = { o: 0, z: 0 }; // where the hands are kept while somebody is dragged out
   const syncPrev = () => { prev.x = P.pos.x; prev.y = P.pos.y; prev.z = P.pos.z; prev.h = P.heading; vis.h = P.heading; lean.f = lean.s = lean.pf = lean.ps = 0; };
   const hurt = (amount, by, kind) => { if (G.combat?.damagePlayer) G.combat.damagePlayer(amount, { by, kind }); else if (!P.god) P.health = Math.max(0, P.health - amount); };
   const arm = () => WEAPONS[P.weapon] || WEAPONS.fist, gun = () => !arm().melee && !arm().thrown && P.weapons[P.weapon]?.owned; // a gun, not a stick or a bottle
   const eating = createEating(G); let loading = false;
+  const swim = createSwim(G, P, { ch: () => ch, gy, safe, hurt, teleport: (x, z, h) => teleport(x, z, h), camYaw: () => camYaw(), collide: () => collide(), settle() { vy = 0; airborne = false; windT = punchT = reloadT = 0; mark = null; lean.f = lean.s = 0; } });
 
   // ---------- on foot ----------
   function collide(skip = null) {
@@ -54,11 +56,11 @@ export default function create(G) {
   }
 
   function vertical(dt) {
-    const g = gy(P.pos.x, P.pos.z), d = g - P.pos.y;
+    const g = swim.floor(P.pos.x, P.pos.z), d = g - P.pos.y;
     if (airborne || d < -0.45) {
       if (!airborne) { airborne = true; vy = 0; fallFrom = P.pos.y; }
       vy -= 13 * dt; P.pos.y += vy * dt;
-      if (P.pos.y <= g) { const drop = fallFrom - g; P.pos.y = g; airborne = false; vy = 0; ch.land(clamp(0.65 + drop * 0.2, 0.65, 1.3)); if (drop > 3.2) { hurt((drop - 3) * 14, null, 'fall'); knock(0.2); } }
+      if (P.pos.y <= g) { const drop = fallFrom - g; P.pos.y = g; airborne = false; vy = 0; ch.land(clamp(0.65 + drop * 0.2, 0.65, 1.3)); if (drop > 2.4) { const n = Math.round(Math.pow(drop - 2, 1.35) * 7); knock(clamp(drop * 0.12, 0.2, 1.4)); hurt(n, null, 'fall'); G.audio?.play?.('thud', { x: P.pos.x, z: P.pos.z, gain: clamp(drop * 0.16, 0.4, 1) }); G.stats.falls = (G.stats.falls || 0) + 1; G.events.emit('player:fell', { drop, damage: n }); } }
     } else P.pos.y += clamp(d, -4 * dt, 5 * dt); // kerbs and steps
   }
 
@@ -67,6 +69,7 @@ export default function create(G) {
   function foot(dt) {
     if (down) return downed(dt);
     if (seat) return seated(dt);
+    if (swim.step(dt, airborne)) { api.prompt = swim.climb ? { key: 'Space', text: 'Climb out' } : null; near = null; if (swim.on && I.pressed('enterExit')) tryEnter(); return; }
     const own = !!G.cameraSys?.first; // seen from the player's own eyes the body faces where they look
     const mx = I.axis('moveX'), my = I.axis('moveY'), moving = mx !== 0 || my !== 0;
     punchT -= dt; fireT -= dt; reloadT -= dt; jumpCd -= dt;
@@ -74,12 +77,12 @@ export default function create(G) {
     P.sprinting = moving && (!own || my > 0) && I.down('sprint') && !P.aiming && !P.inCover;
     holdT = moving ? holdT + dt : 0;
     let sp = !moving ? 0 : P.aiming ? AIM : P.inCover ? COVER : P.sprinting ? SPRINT : walkKey || holdT < 0.16 ? WALK : RUN;
-    const deep = G.world.floodDepth?.(P.pos.x, P.pos.z) || 0; if (deep > 0.05) sp *= 1 - 0.72 * Math.min(1, (deep - 0.05) / 0.4); // wading
+    const deep = Math.max(G.world.floodDepth?.(P.pos.x, P.pos.z) || 0, P.pos.y < -1.55 && G.world.surface(P.pos.x, P.pos.z) === 'water' ? swim.wading() : 0); if (deep > 0.05) sp *= 1 - 0.72 * Math.min(1, (deep - 0.05) / 0.4); // wading
     if (P.talking) sp = 0; if (punchT > 0) sp *= 0.25; if (eating.active) sp = Math.min(sp, WALK * 0.7); if (reloadT > 0) sp = Math.min(sp, RUN * 0.7);
     const dir = camYaw() + Math.atan2(mx, my), was = Math.hypot(P.vel.x, P.vel.z), h0 = P.heading;
     let v = was;
     if (P.aiming || P.inCover || airborne || own) { // strafing: the body faces the aim, the feet go anywhere
-      const tx = Math.sin(dir) * sp, tz = -Math.cos(dir) * sp, acc = (airborne ? 2.5 : moving ? 9 : 11) * dt, dx = tx - P.vel.x, dz = tz - P.vel.z, dl = Math.hypot(dx, dz);
+      const tx = Math.sin(dir) * sp, tz = -Math.cos(dir) * sp, acc = (airborne ? (moving && was < 3 ? 12 : 2.5) : moving ? 9 : 11) * dt, dx = tx - P.vel.x, dz = tz - P.vel.z, dl = Math.hypot(dx, dz);
       if (dl > acc) { P.vel.x += (dx / dl) * acc; P.vel.z += (dz / dl) * acc; } else { P.vel.x = tx; P.vel.z = tz; }
       const want = P.aiming || own ? camYaw() : Math.hypot(P.vel.x, P.vel.z) > 0.25 ? Math.atan2(P.vel.x, -P.vel.z) : P.heading, rate = (P.aiming || own ? 14 : 8) * dt;
       P.heading = wrap(P.heading + clamp(wrap(want - P.heading) * Math.min(1, dt * 14), -rate, rate));
@@ -101,9 +104,9 @@ export default function create(G) {
     const k = 1 - Math.exp(-6 * dt), turn = wrap(P.heading - h0) / dt;
     lean.f += (clamp((v - was) / dt * 0.016, -0.12, 0.09) * (P.aiming ? 0.3 : 1) - lean.f) * k; lean.s += (clamp(turn * v * 0.0075, -0.13, 0.13) - lean.s) * k;
     if (I.pressed('jump') && !airborne && jumpCd <= 0 && !P.inCover) { windT = 0.12; jumpCd = 0.95; ch.play('jump', { fade: 0.05, restart: true }); }
-    else if (windT > 0 && (windT -= dt) <= 0 && !airborne) { airborne = true; vy = 4.4; fallFrom = P.pos.y; } // off the ground once the knees have bent
+    else if (windT > 0 && (windT -= dt) <= 0 && !airborne) { airborne = true; vy = moving && lowBy() ? 5 : 4.4; fallFrom = P.pos.y; } // off the ground once the knees have bent
     P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
-    collide(); vertical(dt); water(dt);
+    collide(); vertical(dt);
     v = Math.hypot(P.pos.x - prev.x, P.pos.z - prev.z) / dt; P.speed = v; // what was really covered
     cover(); lunge(dt);
     if (I.pressed('fire') && !gun() && punchT <= 0 && !airborne && (arm().melee || P.weapons[P.weapon].clip > 0)) {
@@ -204,10 +207,6 @@ export default function create(G) {
     if (s > 0 && !G.world.colliders?.blocked(x, z, 0.25, P.pos.y + 0.5)) { P.pos.x = x; P.pos.z = z; collide(); }
   }
 
-  function water(dt) {
-    if (P.pos.y < -0.9 && G.world.surface(P.pos.x, P.pos.z) === 'water') { waterT += dt; P.vel.multiplyScalar(0.94); if (waterT > 1.1) { waterT = 0; hurt(12, null, 'fall'); teleport(safe.x, safe.z, safe.h); G.ui?.toast?.('You scramble back ashore', 'info'); } } else waterT = 0;
-  }
-
   const COVER_GAP = 0.68;
   let coverEnd = 0;
   // A wall or pillar taller than a person, close by and near one of its ends: which way that end is
@@ -252,7 +251,7 @@ export default function create(G) {
   function knock(time = 0.6, vx = 0, vz = 0, up = 0) { if (P.mode === 'dead' || P.mode === 'busted') return; if (seat) offSeat(); down = { t: 0, lie: 0.75 + time, up: false }; P.vel.x = vx; P.vel.z = vz; if (up) { airborne = true; vy = up; fallFrom = P.pos.y; } P.inCover = P.aiming = false; ch.play('fall', { fade: 0.1, restart: true }); }
   function downed(dt) {
     down.t += dt; const k = Math.max(0, 1 - (airborne ? 0.2 : 3.6) * dt); P.vel.x *= k; P.vel.z *= k;
-    P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; collide(); vertical(dt); water(dt);
+    P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; collide(); vertical(dt);
     P.speed = Math.hypot(P.vel.x, P.vel.z);
     if (!down.up && down.t > down.lie && P.speed < 1.2 && P.health > 0) { down.up = true; down.t0 = down.t; ch.play('getUp', { fade: 0.15, restart: true }); }
     if (down.up && down.t - down.t0 > 1.1) { down = null; P.vel.set(0, 0, 0); }
@@ -290,6 +289,7 @@ export default function create(G) {
     return true;
   }
   function board(v) {
+    swim.reset();
     P.mode = 'driving'; P.vehicle = v; v.driver = 'player'; v.occupants = Math.max(1, v.occupants); v.wake(); v.doorTarget = 0; v.ai.playerTook = true;
     Object.assign(v.ctrl, { throttle: 0, brake: 0, steer: 0, handbrake: false, horn: false, indicator: 0 });
     v.tags.delete('parked');
@@ -384,10 +384,15 @@ export default function create(G) {
     if (instant) { const e = exitSpot(v); release(v, false); v.doorTarget = 0; P.mode = 'foot'; P.pos.set(e.x, gy(e.x, e.z), e.z); P.vel.set(0, 0, 0); P.speed = 0; vy = 0; airborne = false; seq = null; ch.play('idle', { fade: 0 }); syncPrev(); return true; }
     if (P.mode !== 'driving') return false;
     const sp = Math.hypot(v.vel.x, v.vel.z);
-    if (v.spec.water) { const e = shoreSpot(v, 8); if (!e) { G.ui?.toast?.('Too far from shore', 'info'); return false; } if (sp > 4) { G.ui?.toast?.('Slow down first', 'info'); return false; } const dx = e.x - v.pos.x, dz = e.z - v.pos.z; exitVehicle(true); P.heading = wrap(Math.atan2(dx, -dz)); syncPrev(); return true; }
+    if (v.spec.water) { const e = shoreSpot(v, 8); if (sp > 4) { G.ui?.toast?.('Slow down first', 'info'); return false; } if (!e) return overboard(v); const dx = e.x - v.pos.x, dz = e.z - v.pos.z; exitVehicle(true); P.heading = wrap(Math.atan2(dx, -dz)); syncPrev(); return true; }
     if (sp > 5 && !v.tipped) { bail(v, sp); return true; }
     P.mode = 'exiting'; seq = { kind: 'exit', v, phase: 'brake', t: 0 };
     return true;
+  }
+  // Over the side into open water: a boat nowhere near land, or a car that has gone under.
+  function overboard(v) {
+    const c = Math.cos(v.heading), s = Math.sin(v.heading), C = G.world.colliders, side = [1, -1].find((k) => !C?.blocked(v.pos.x + c * k * (v.hx + 0.8), v.pos.z + s * k * (v.hx + 0.8), R, -1)) || 1, x = v.pos.x + c * side * (v.hx + 0.8), z = v.pos.z + s * side * (v.hx + 0.8);
+    release(v, false); v.doorTarget = 0; P.mode = 'foot'; P.speed = 0; seq = null; swim.into(x, z, wrap(v.heading + side * Math.PI / 2)); syncPrev(); return true;
   }
   function bail(v, sp) {
     windT = 0;     const e = exitSpot(v), c = Math.cos(v.heading), s = Math.sin(v.heading), side = e.side || doorSide(v), vx = v.vel.x, vz = v.vel.z;
@@ -450,7 +455,7 @@ export default function create(G) {
     P.aiming = P.inCover = P.sprinting = false;
     if (v.spec.twoWheeler) { const s = v.spec.seat[0], g = GRIPS[v.type] || GRIPS.scooter; ch.bars = [g[0], g[1] - s[1] + 0.05, g[2] - s[2]]; }
     ch.steer = v.steer; ch.play(v.spec.twoWheeler ? 'sitBike' : 'sitCar');
-    if (v.sunk && v.sinkT > 1.8) { const d = { ...safe }; exitVehicle(true); hurt(10, null, 'fall'); teleport(d.x, d.z, d.h); G.ui?.toast?.('You swim ashore', 'info'); return; }
+    if (v.sunk && v.sinkT > 1.8) { overboard(v); hurt(10, null, 'fall'); return; }
     if (v.surf !== 'water' && G.time.t - safe.t > 0.5) { safe.t = G.time.t; safe.x = P.pos.x; safe.z = P.pos.z; safe.h = P.heading; }
     if (I.pressed('enterExit')) exitVehicle();
   }
@@ -486,9 +491,9 @@ export default function create(G) {
   function teleport(x, z, heading = P.heading) {
     if (P.mode === 'entering' || (P.mode === 'exiting' && !P.vehicle)) { if (seq?.v) seq.v.doorTarget = 0; seq = null; P.mode = 'foot'; }
     if (P.mode === 'exiting') { P.mode = 'driving'; seq = null; }
-    const y = gy(x, z), v = P.vehicle;
+    const y = gy(x, z, 99), v = P.vehicle;
     if (v) { v.pos.set(x, y, z); v.y = y; v.vy = 0; v.vel.set(0, 0, 0); v.heading = heading; v.yawRate = 0; v.speed = 0; v.gy.fill(y); v.gyMean = y; v.freshGround = true; v.tip = v.tipV = v.roll = v.rollV = 0; v.tipped = false; v.righting = 0; v.sunk = false; v.sinkT = 0; for (const w of v.skidW) w.on = false; Object.assign(v.prev, { x, y, z, h: heading, roll: 0, pitch: 0 }); }
-    if (seat) leaveSeat(); P.pos.set(x, y, z); P.vel.set(0, 0, 0); P.speed = 0; P.heading = wrap(heading); vy = 0; airborne = false; down = null; P.inCover = false;
+    if (seat) leaveSeat(); P.pos.set(x, y, z); P.vel.set(0, 0, 0); P.speed = 0; P.heading = wrap(heading); vy = 0; airborne = false; down = null; P.inCover = false; swim.reset();
     safe.x = x; safe.z = z; safe.h = heading; syncPrev(); G.cameraSys?.snap?.();
   }
   function respawn(x, z, heading = 0) {
@@ -500,7 +505,7 @@ export default function create(G) {
 
   const extras = createExtras(G);
   function stop(mode, clip) {
-    if (P.mode === mode) return;
+    if (P.mode === mode) return; swim.reset();
     if (P.vehicle) exitVehicle(true); else if (seq?.v) seq.v.doorTarget = 0;
     if (seat) offSeat(); seq = null; down = null; P.mode = mode; P.aiming = P.inCover = P.sprinting = false; P.vel.set(0, 0, 0); P.speed = 0;
     ch.play(clip, { fade: 0.18, restart: true });
@@ -508,7 +513,7 @@ export default function create(G) {
 
   const ofPlayer = (by) => by === 'player' || by === P || by === ch || by?.character === ch;
 
-  const api = { teleport, enterVehicle, exitVehicle, respawn, throwOff, hitByVehicle, syncToVehicle, knock, eating, prompt: null, haulInfo: () => (ch.clutch ? { R: clutch.wR > 0.9 ? +gapTo(ch, 1, clutch.R).toFixed(2) : null, L: clutch.wL > 0.9 ? +gapTo(ch, -1, clutch.L).toFixed(2) : null } : null) };
+  const api = { swim, teleport, enterVehicle, exitVehicle, respawn, throwOff, hitByVehicle, syncToVehicle, knock, eating, prompt: null, haulInfo: () => (ch.clutch ? { R: clutch.wR > 0.9 ? +gapTo(ch, 1, clutch.R).toFixed(2) : null, L: clutch.wL > 0.9 ? +gapTo(ch, -1, clutch.L).toFixed(2) : null } : null) };
 
   return {
     name: 'player',
@@ -554,19 +559,19 @@ export default function create(G) {
         return;
       }
       if (P.mode === 'train') {
-        ch.root.position.copy(P.pos); ch.root.rotation.set(0, -P.heading, 0);
+        const R = G.trains?.figure?.(G.params.manual ? 1 : alphaIn) || { x: P.pos.x, y: P.pos.y, z: P.pos.z, h: P.heading }; ch.root.position.set(R.x, R.y, R.z); ch.root.rotation.set(0, -R.h, 0);
         if (ch.clip === 'sit') { // the window seat just past the doorway (coach frame: x across, z along)
-          const side = (G.trains?.aboard?.x ?? 1) < 0 ? -1 : 1, h = P.heading - side * Math.PI / 2, c = Math.cos(h), n = Math.sin(h), x = side * 0.36, z = 1.25;
+          const side = (G.trains?.aboard?.x ?? 1) < 0 ? -1 : 1, h = R.h - side * Math.PI / 2, c = Math.cos(h), n = Math.sin(h), x = side * 0.36, z = 1.25;
           ch.root.position.x += x * c - z * n; ch.root.position.z += x * n + z * c; ch.root.position.y += 0.46; ch.root.rotation.y = -(h + Math.PI);
         }
         return;
-      } // drawn with the coach, which does not interpolate
+      }
       const x = prev.x + (P.pos.x - prev.x) * alpha, y = prev.y + (P.pos.y - prev.y) * alpha, z = prev.z + (P.pos.z - prev.z) * alpha, h = prev.h + wrap(P.heading - prev.h) * alpha;
       const dv = Math.hypot(P.pos.x - prev.x, P.pos.z - prev.z) > 3;
       eul.set(-(lean.pf + (lean.f - lean.pf) * alpha), -h, -(lean.ps + (lean.s - lean.ps) * alpha)); q4.setFromEuler(eul);
       if (dv) ch.root.position.copy(P.pos); else ch.root.position.set(x, y, z);
       ch.root.quaternion.copy(q4);
     },
-    telemetry: () => ({ mode: P.mode, phase: seq?.phase ?? null, clip: ch?.clip, down: !!down, airborne, y: +P.pos.y.toFixed(2), aiming: P.aiming, inCover: P.inCover, sitting: !!P.sitting, characters: G.characters?.stats.live ?? 0, ...counters }),
+    telemetry: () => ({ mode: P.mode, phase: seq?.phase ?? null, clip: ch?.clip, down: !!down, airborne, y: +P.pos.y.toFixed(2), aiming: P.aiming, inCover: P.inCover, sitting: !!P.sitting, swimming: !!P.swimming, offshore: P.swimming ? +swim.offshore(P.pos.x, P.pos.z).d.toFixed(1) : 0, characters: G.characters?.stats.live ?? 0, ...counters }),
   };
 }

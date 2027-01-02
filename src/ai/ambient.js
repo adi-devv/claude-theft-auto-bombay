@@ -153,6 +153,7 @@ export function createAmbient(G, traffic, peds) {
   const trains = createTrains(G, traffic, peds, mat);
   buildBirds();
   return {
+    ease: trains.ease, rest: trains.rest,
     update(dt) { trains.update(); stepBirds(dt); },
     frame() {
       const t = G.time.t, night = G.time.night > 0.3;

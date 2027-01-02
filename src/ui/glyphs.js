@@ -22,6 +22,7 @@ export const GLYPH = {
   car: 'M5.500 9l1.800-4.500h9.400L18.500 9 21 10.500V17h-2v2h-2.500v-2h-9v2H5v-2H3v-6.500z M5.500 12v2H8v-2z M16 12v2h2.500v-2z',
   cash: 'M2.500 6h19v12h-19z M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z',
   block: 'M4 21V8h7V3h9v18z',
+  home: 'M12 2.500l10 9h-3v9.500h-5v-6h-4v6H5v-9.500H2z',
   door: 'M5 2.500h14V21.500H5z M7.500 5v14h9V5z M8.500 6l6 2v11l-6 1.500z',
 };
 export const WEAPON_GLYPH = {
@@ -65,7 +66,8 @@ export const KIND = {
   station: { glyph: 'train', color: '#e7c6ff' },
   stash: { glyph: 'target', color: '#ffb36b', shape: 'diamond' },
   chase: { glyph: 'car', color: '#ff5a4e', shape: 'hex' }, door: { glyph: 'door', color: '#e8d4b0' }, cab: { glyph: 'car', color: '#ffe06a', shape: 'circle' },
-  hospital: { glyph: 'cross', color: '#ffffff', shape: 'cross' }, police: { glyph: 'shield', color: '#6ea6ff', shape: 'shield' }, waypoint: { glyph: 'pin', color: '#f2a93b', shape: 'pin' },
+  hospital: { glyph: 'cross', color: '#ffffff', shape: 'cross' }, police: { glyph: 'shield', color: '#6ea6ff', shape: 'shield' }, waypoint: { glyph: 'pin', color: '#4b9bff', shape: 'pin' },
+  home: { glyph: 'home', color: '#6fcf8a' }, tower: { glyph: 'tower', color: '#e8d4b0' },
 };
 
 // Round 6 weapons (combat/weapons.js): bat, lathi, chopper, katta, Bandobast .38, petrol bomb, SMG, .303.

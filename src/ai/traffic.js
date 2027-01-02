@@ -155,7 +155,7 @@ export function createTraffic(G, nav, VS) {
     const c = [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255].map((v) => Math.pow(v, 2.2));
     const a = {
       id: nextId++, type, hex, c, hz: d.length / 2, hx: d.width / 2, two: type === 'bike' || type === 'scooter',
-      role: opts.role || 'traffic', siren: false, goal: null,
+      role: opts.role || 'traffic', siren: false, goal: opts.goal || null, trail: opts.trail || null, vip: opts.role === 'vip', // trail: the way a convoy's leader went (ai/convoy.js)
       legs: [{ road, dir, lane, path: null, len: road.sB - road.sA }], bound: opts.bound ?? -1, // sent out to a street that is short of traffic
      
       u, y: laneY(road, lane), res: 0, v: 0, a: 0, vt: 0,
@@ -171,6 +171,7 @@ export function createTraffic(G, nav, VS) {
       topV: type === 'auto' ? 12.5 : (d.topSpeed || 30) * 0.85,
       dec: clamp((d.brake ?? 0.8) * 9, 2.8, 9), b: Math.min(3, (d.brake ?? 0.8) * 9 * 0.55), // hardest and comfortable braking of this type
     };
+    if (a.trail && !a.trail.lead) a.trail.lead = a;
     onNewRoad(a, a.legs[0]);
     ensurePlan(a);
     locate(a, 0, P);
@@ -279,7 +280,8 @@ export function createTraffic(G, nav, VS) {
   function ensurePlan(a) {
     while (a.legs.length < 3) {
       const leg = a.legs[a.legs.length - 1];
-      const e = chooseExit(a, leg);
+      let e = null;
+      if (a.trail) { const k = leg.road.index * 2 + (leg.dir > 0 ? 1 : 0), w = a.trail.way; if (a.trail.lead === a || !w.has(k)) w.set(k, chooseExit(a, leg)); e = w.get(k); } else e = chooseExit(a, leg);
       const n = leg.road.lanes, m = e.road.lanes;
       const on = nav.along(leg.road, e.road, e.angle);
       const want = on ? (a.type === 'bus' ? 0 : Math.min(leg.lane, m - 1)) : a.type === 'bus' && e.turn === 'straight' ? 0
@@ -363,7 +365,7 @@ export function createTraffic(G, nav, VS) {
         a.why = 'free';
         if (!a.grant) { // crossed the line without a reservation (pushed, or panicking)
           cur.path.st.holders.push({ a, path: cur.path }); a.grant = cur.path;
-          if (a.sig === 'red' && !a.siren && a.panicT <= 0) stats.redRuns++;
+          if (a.sig === 'red' && !a.siren && !a.vip && a.panicT <= 0) stats.redRuns++;
         }
         unwait(a);
         if (a.old && a.old !== a.grant) dropHolder(a, a.old);
@@ -441,18 +443,18 @@ export function createTraffic(G, nav, VS) {
     fixPath(a);
     const p = a.legs[1].path, st = p.st, node = p.node, now = G.time.t;
     a.sig = node.kind === 'signal' ? net.signal(node.id, p.from, now) : 'green';
-    const wild = a.siren || a.panicT > 0 || (T.chase >= 3 && a.yieldSiren); // a queue with sirens behind it clears the junction, red or not (still giving way to whoever is in it)
+    const wild = a.siren || a.vip || a.panicT > 0 || (T.chase >= 3 && a.yieldSiren); // a queue with sirens behind it clears the junction, red or not (still giving way to whoever is in it)
     if (a.sig === 'red' && p.left && p.fl === 0 && !wild && dist < 5) a.sig = 'left'; // free left: a red is a give-way for those turning left
     if (!wild) {
       if (a.sig === 'red') { a.why = 'red'; a.reqT = now; return false; }
       if (a.sig === 'amber' && dist > (a.v * a.v) / (2 * a.b)) { a.why = 'red'; a.reqT = now; return false; }
     }
     if (a.why !== 'yield' && a.why !== 'full') { a.reqT = now; }
-    if (a.benched > now && !a.siren) { a.why = 'yield'; a.yBy = 'benched'; return false; }
+    if (a.benched > now && !a.siren && !a.vip) { a.why = 'yield'; a.yBy = 'benched'; return false; }
     const unseen = !a.veh && a.stuckT > 4 && a.role === 'traffic' && !visible(a.x, a.z, 20); // off in the distance behind the viewer: just get on with it
     if (!a.waitSt) { a.waitSt = st; st.waiters.push(a); }
     const push = a.pushT > now && !p.ring && a.why !== 'full' && dist < 8 && !st.holders.some((h) => h.a !== a && nav.conflicts(h.path, p) && (standsAcross(h, p) || (h.a.legs[0].path === h.path ? !nav.cleared(h.path, p, h.a.u - h.a.hz) : h.a.v > 4)));
-    if (!a.siren && !unseen && !push) {
+    if (!a.siren && !a.vip && !unseen && !push) {
       const filter = mustFilter(p, now, a);
       if (!p.ring && !p.right && node.kind === 'signal' && a.panicT <= 0 && dist > (a.v * a.v) / (2 * a.b) && lateGreen(p, now)) for (const w of st.waiters) {
         const wp = w.legs[1]?.path;
@@ -728,6 +730,7 @@ export function createTraffic(G, nav, VS) {
       for (const b of list) {
         if (b === a || (Math.abs(b.y - y) > a.hx + b.hx + 0.2 && (b.legs[0].lane !== ln || b.pass))) continue; // in that lane, or on its way into it
         const d = b.u - a.u, room = a.hz + b.hz;
+        if (b.vip && !a.vip && Math.abs(d) < 24) return -1; // nobody cuts into a convoy
         if (d >= 0) { if (d < room + 2 + moving * 0.35) return -1; ahead = Math.min(ahead, d - room); }
         else if (-d < room + (a.behind ? 1 : 2) + Math.max(0, b.v - moving) * (a.behind ? 0.9 : 2.2)) return -1; // people let you in, a little grudgingly
       }
@@ -756,7 +759,7 @@ export function createTraffic(G, nav, VS) {
       if (want !== leg.lane && rem < (a.stopAt !== null ? 1e9 : 60 + 45 * Math.abs(want - leg.lane)) && rem > 9 && !dead) {
         const ln = leg.lane + Math.sign(want - leg.lane);
         if (tryLane(ln) > 0) return go(ln);
-      } else if ((dead && rem > 14) || (a.type !== 'bus' && rem > 55 && a.gapAgent && a.gap < Math.max(24, 8 + moving * 2.4) && a.gapV < target(a, r) * 0.8 && a.why === 'free')) {
+      } else if ((dead && rem > 14) || (a.type !== 'bus' && !a.vip && rem > 55 && a.gapAgent && a.gap < Math.max(24, 8 + moving * 2.4) && a.gapV < target(a, r) * 0.8 && a.why === 'free')) {
         const need = dead && a.gapVeh && !a.gapVeh.ai.agent ? 2 : a.gap + 9; // nothing ahead will move: any lane that does is better
         for (const ln of [leg.lane + 1, leg.lane - 1]) {
           if (ln < 0 || ln >= r.lanes) continue;
@@ -851,6 +854,7 @@ export function createTraffic(G, nav, VS) {
     if (road.kind === 'avenue' && T.chase < 3) v *= 1 - 0.42 * rush; // (not in a manhunt: a slow wall of cars is one no patrol car gets through)
     // in the rush hours the sea front is full and slow, and the waves let through by the lights close up into one stream
     if (a.role === 'police') v = a.siren ? road.speed * 1.75 * (a.boost || 1) : road.speed * 0.8;
+    if (a.vip) v = road.speed * 1.12 * (a.boost || 1);
     if (a.panicT > 0) v *= 1.45;
     if (a.yieldSiren) v *= T.chase < 3 ? 0.45 : a.legs[0].road && a.legs[0].len - a.u > 16 ? 0.22 : 0.8; // in to the kerb and nearly stop, but never in the mouth of a junction
     if (a.pass && !a.pass.filter && a.role !== 'police') v *= 1.15;
@@ -913,7 +917,7 @@ export function createTraffic(G, nav, VS) {
     if (cross < 60) acc = Math.min(acc, idm(a.v, Math.max(0.5, v0), Math.max(0.05, cross + 0.6), 0, 0.6, am, b, 0.6));
     if (leg.road && !a.grant) {
       const d = leg.len - a.u - a.hz - STOP_GAP;
-      if (d > 2 && !a.siren && a.panicT <= 0) { // drivers who know the lights ease off early and arrive as they change
+      if (d > 2 && !a.siren && !a.vip && a.panicT <= 0) { // drivers who know the lights ease off early and arrive as they change
         if (a.n % (a.lod > 1 ? 4 : 10) === 0) a.goAt = arriveAt(a, d, v0);
         if (a.goAt > G.time.t) acc = Math.min(acc, clamp((Math.max(1.2, a.goD(d) / (a.goAt - G.time.t + 0.7)) - a.v) * 0.9, -2.2, am));
       }
@@ -1163,6 +1167,7 @@ export function createTraffic(G, nav, VS) {
   }
 
   function jam(a, dt) { // ---- everything that keeps the streets from seizing up
+    if (a.vip && (stepN + a.id) % 15 === 0 && a.v < 9 && a.gap < 16 && a.gapAgent?.role === 'traffic' && !visible(a.gapAgent.x, a.gapAgent.z, 12)) removeAgent(a.gapAgent); // the road was cleared for them
     if (a.siren && !a.direct && (stepN + a.id) % 15 === 0 && a.gap < 20 && a.gapV < a.v + 2 && a.gapV < 8) {
       goAround(a);
       // Out of the player's sight the way simply opens up.

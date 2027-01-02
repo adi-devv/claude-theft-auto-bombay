@@ -300,7 +300,7 @@ export default function create(G) {
       s.clip += n; s.ammo -= n;
       G.audio?.play?.('reloaded', { gain: 0.6 });
     }
-    if (p.mode !== 'foot' && p.mode !== 'driving') return;
+    if ((p.mode !== 'foot' && p.mode !== 'driving') || p.swimming) return;
     const drive = p.mode === 'driving';
     // Several weapons share a number key: again for the next one.
     for (let k = 1; k <= 4; k++) if (I.pressed(`weapon${k}`)) {

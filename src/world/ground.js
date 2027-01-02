@@ -364,6 +364,7 @@ export function buildEdges(G, chunkGeo, F, out) {
 // Sleepers, rail webs and the overhead wires go to nearGeo: too fine to see from far off.
 export function buildRail(G, chunkGeo, nearGeo, F, out) {
   const { map, colliders, spawnPoints } = G.world;
+  const over = (x, z) => F.outerDist(x, z) < 0.3; // a road or its footpath passes above
   const at = (r, s) => { // point on a polyline by length
     let i = 0; const P = r.pts; while (i < P.length - 2 && s > Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])) { s -= Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); i++; }
     const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(1, s / l);
@@ -387,12 +388,17 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
       }
       g = far;
       // Retaining walls and parapet of the cutting; a plain boundary wall on the flat.
+      const bridged = cut && [-1, -0.5, 0, 0.5, 1].some((t) => [-e, 0, e].some((u) => over(mx + Math.cos(h) * r.half * t - Math.sin(h) * u, mz + Math.sin(h) * r.half * t + Math.cos(h) * u)));
       for (const sd of [-1, 1]) {
-        if (onDeck(r, s)) continue; // a station's deck opens on to the street here
+        if (onDeck(r, s)) { // a station's deck opens on to the street here; the bank runs on beneath it
+          const x = sd * r.half, a = x + sd * bank(p.y), b = x + sd * bank(q.y); g.mat('plain', '#545e35'); const E = e + 0.6; if (sd > 0) g.quad([x, y0 - 0.03, E], [a, -0.48, E], [b, -0.48, -E], [x, y1 - 0.03, -E], 0, 0, 1, 1); else g.quad([a, -0.48, E], [x, y0 - 0.03, E], [x, y1 - 0.03, -E], [b, -0.48, -E], 0, 0, 1, 1); continue;
+        }
         const x = sd * r.half, ba = bank(p.y), bb = bank(q.y), bw = (ba + bb) / 2, P = (o) => [mx + Math.cos(h) * o, mz + Math.sin(h) * o], [wx, wz] = P(x), top = x + sd * bw, [tx, tz] = P(top);
         const under = [0, 0.5, 1].some((t) => F.outerDist(...P(x + sd * bw * t)) < 0.2); // a road or its footpath passes over
         if (under) {
-          if (cut) { const lo = Math.min(y0, y1) - 0.2; g.mat('rustic', '#7d7568', { seed: 5 }).box(x - 0.3, lo, -e, x + 0.3, -0.35, e, 3, { front: false, back: false }); if (bw > 0.3) { g.mat('plain', '#6a645a'); g.floor(Math.min(x, top), -e, Math.max(x, top), e, 0.10); } }
+          if (cut) { const lo = Math.min(y0, y1) - 0.2; (F.shelf ||= new Set()).add(`${r.id}:${Math.round(s / st)}:${sd}`); g.mat('rustic', '#7d7568', { seed: 5 }).box(x - 0.3, lo, -e, x + 0.3, -0.35, e, 3, { front: false, back: false });
+            for (const u of [-e, e]) if (bw > 0.3) g.box(Math.min(x, top), lo, u - 0.06, Math.max(x, top), 0.09, u + 0.06, 3, { left: false, right: false }); // the ends, where the planted bank begins
+            colliders.addBox(wx, wz, 0.35, e, h, { y0: -9, y1: -0.9, tag: 'railwall' }); if (bw > 0.3) { g.mat('plain', '#6a645a'); g.floor(Math.min(x, top), -e, Math.max(x, top), e, 0.10); } }
           if (F.outerDist(wx, wz) < 0.2 && F.roadDist(wx, wz) > 0.2) g.mat('concrete', '#8d877b').box(x - 0.3, -2.0, -e, x + 0.3, KERB, e, 3);
           if (F.outerDist(tx, tz) < 0.2) continue;
         }
@@ -415,17 +421,17 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
         g = near; g.mat('metal', '#3f5a4c'); for (let u = -e; u < e; u += 0.75) g.box(top - 0.025, 0.86, u, top + 0.025, 1.95, u + 0.05, 2, { back: false }); g.box(top - 0.03, 1.7, -e, top + 0.03, 1.76, e, 2, { front: false, back: false }); g = far;
         g.mat('concrete', '#8f897b').box(x - sd * 0.75 - 0.22, y0 - 0.1, -e, x - sd * 0.75 + 0.22, y0 + 0.16, e, 1.5, { front: false, back: false });
         if (Math.round(s / st) % 13 === 6) { const q = x - sd * 1.0; g.mat('metal', '#5b6064').box(q - 0.07, y0, -0.07, q + 0.07, y0 + 4.6, 0.07, 2); g.mat('plain', '#18191a').box(q - 0.2, y0 + 3.6, -0.14, q + 0.2, y0 + 4.7, 0.14, 2); g.mat('panel', sd > 0 ? '#20ff70' : '#ff3018', { lit: 1 }).cbox(q, y0 + (sd > 0 ? 3.8 : 4.3), 0, 0.2, 0.2, 0.32, 1); }
-        colliders.addBox(tx, tz, 0.35, e, h, { y0: -7, y1: 2.3, tag: 'railwall' });
+        colliders.addBox(tx, tz, 0.25, e, h, { y0: -7, y1: 1.95, tag: 'railwall' });
       }
       // Overhead line: portal every 42 m, contact and messenger wires.
       const W = r.half - 0.6;
-      if (Math.round(s / st) % 5 === 3) {
+      if (Math.round(s / st) % 5 === 3 && !bridged) { // never up through a road
         g.mat('metal', '#6d6f70');
         for (const x of [-W, W]) g.box(x - 0.16, y0, -0.16, x + 0.16, y0 + 7.4, 0.16, 2);
         g.box(-W, y0 + 6.9, -0.14, W, y0 + 7.35, 0.14, 1.2, { bottom: true });
         for (let k = 0; k < r.tracks; k++) g.box(off(k) - 0.05, y0 + 5.7, -0.05, off(k) + 0.05, y0 + 6.9, 0.05, 2);
       }
-      g = near; for (let k = 0; k < r.tracks; k++) for (const dy of onDeck(r, s) ? [5.65] : [5.65, 6.7]) { g.mat('plain', '#26221f'); const o = off(k), t = 0.018; g.quad([o - t, y0 + dy, e], [o + t, y0 + dy, e], [o + t, y1 + dy, -e], [o - t, y1 + dy, -e]); g.quad([o, y0 + dy - t, e], [o, y1 + dy - t, -e], [o, y1 + dy + t, -e], [o, y0 + dy + t, e]); g.quad([o, y1 + dy - t, -e], [o, y0 + dy - t, e], [o, y0 + dy + t, e], [o, y1 + dy + t, -e]); }
+      g = near; for (let k = 0; k < r.tracks; k++) for (const dy of onDeck(r, s) || bridged ? [5.65] : [5.65, 6.7]) { g.mat('plain', '#26221f'); const o = off(k), t = 0.018; g.quad([o - t, y0 + dy, e], [o + t, y0 + dy, e], [o + t, y1 + dy, -e], [o - t, y1 + dy, -e]); g.quad([o, y0 + dy - t, e], [o, y1 + dy - t, -e], [o, y1 + dy + t, -e], [o, y0 + dy + t, e]); g.quad([o, y1 + dy - t, -e], [o, y0 + dy - t, e], [o, y0 + dy + t, e], [o, y1 + dy + t, -e]); }
       g = far;
       // Side platforms against the boundary walls, under sheet roofs on brackets.
       if (r.platform && !cut && s < r.platform.to) for (const sd of [-1, 1]) {
@@ -453,6 +459,25 @@ export function buildRail(G, chunkGeo, nearGeo, F, out) {
       }
     }
     buildHalts(G, chunkGeo, out, r);
+    // The roads that cross the cutting: a slab under the carriageway, an edge beam and a railing either side.
+    // The railing stops a car; somebody on foot can jump it and drop on to the tracks.
+    for (const road of G.world.roadnet.roads) {
+      if (road.bridge !== r.id) continue;
+      for (let i = 0; i < road.pts.length - 1; i++) {
+        const A = road.pts[i], B = road.pts[i + 1], L = Math.hypot(B.x - A.x, B.z - A.z), n = Math.max(1, Math.round(L / 2.4)), h = Math.atan2(B.x - A.x, -(B.z - A.z)), e = L / n / 2 + 0.02;
+        for (let j = 0; j < n; j++) {
+          const t = (j + 0.5) / n, x = A.x + (B.x - A.x) * t, z = A.z + (B.z - A.z) * t, lo = -road.half - road.footL, hi = road.half + road.footR, open = (o) => { const q = F.railAt(x + Math.cos(h) * o, z + Math.sin(h) * o); return q && q.rail.id === r.id && q.y < -0.3 && q.d < q.half + 0.6; };
+          const g = chunkGeo(x, z), near = nearGeo(x, z); if (!open(lo) && !open(0) && !open(hi)) continue;
+          g.at(x, 0, z, h).flood(0).mat('concrete', '#8d877b').box(lo, -0.19, -e, hi, -0.06, e, 3, { top: false, bottom: true, front: false, back: false });
+          for (const [o, sd] of [[lo, -1], [hi, 1]]) {
+            if (!open(o)) continue; const a = o - sd * 0.16;
+            g.mat('concrete', '#a39c8d').box(a - 0.16, -0.6, -e, a + 0.16, 0.36, e, 3, { front: false, back: false, bottom: true }); near.at(x, 0, z, h).flood(0).mat('metal', '#2f6a78');
+            near.box(a - 0.04, 1.02, -e, a + 0.04, 1.1, e, 2, { front: false, back: false, bottom: true }).box(a - 0.03, 0.68, -e, a + 0.03, 0.73, e, 2, { front: false, back: false, bottom: true }); for (const u of [-e / 2, e / 2]) near.box(a - 0.04, 0.36, u - 0.04, a + 0.04, 1.04, u + 0.04, 2, { top: false });
+            colliders.addBox(x + Math.cos(h) * a, z + Math.sin(h) * a, 0.16, e, h, { y0: -0.5, y1: 1.1, tag: 'bridgerail', low: true });
+          }
+        }
+      }
+    }
     if (r.id === 'central') { const p = at(r, 27), g = chunkGeo(p.x, p.z).at(p.x, 0, p.z, p.h).flood(0.1, 1); for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) { const a = sd * (r.half - 0.3), b = sd * (r.half + 2 - i / 3); g.mat('concrete', i % 2 ? '#a8a192' : '#96907f').box(Math.min(a, b), 0, -7, Math.max(a, b), 0.2 + i * 0.17, 7, 2); } }
     // Platforms can be walked on: a 6 m ramp at the station end, then 0.92 m up.
     if (r.platform) out.platforms.push((x, z) => {

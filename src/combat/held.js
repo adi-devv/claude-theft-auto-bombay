@@ -61,7 +61,7 @@ export function createHeld(G, fx) {
     frame(more) {
       for (const id in n) n[id] = 0;
       const pl = G.player, c = G.camera.position;
-      if (pl.character && pl.mode === 'foot') {
+      if (pl.character && pl.mode === 'foot' && !pl.swimming) {
         if (pl.eating) put(pl.character, 'vadapav', null);
         else if (pl.weapon !== 'fist' && !(WEAPONS[pl.weapon]?.thrown && pl.weapons[pl.weapon].clip <= 0)) {
           put(pl.character, pl.weapon, !WEAPONS[pl.weapon]?.melee && !WEAPONS[pl.weapon]?.thrown && (kickT > 0 || pl.aiming) ? playerAim() : null); gunAt.setFromMatrixPosition(M);

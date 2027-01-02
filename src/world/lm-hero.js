@@ -168,9 +168,9 @@ export function horniman(g, k, F, colliders, masses) {
   // Garden: iron railings between stone piers, four gates, radial paths, a central fountain.
   g.at(cx, 0.14, cz, 0).flood(0); const R = 21.9, M = 144;
   for (let i = 0; i < M; i++) {
-    const a = ((i + 0.5) / M) * TAU, q = a / (Math.PI / 2); if (Math.abs(q - Math.round(q)) < 0.06) continue; const x = Math.sin(a) * R, z = -Math.cos(a) * R;
-    g.mat('metal', '#2b332c').push(x, 0, z, a); for (const y of [0.25, 1.35]) g.box(-0.49, y, -0.03, 0.49, y + 0.07, 0.03, 2, { left: false, right: false }); for (const u of [-0.36, -0.12, 0.12, 0.36]) g.box(u - 0.025, 0, -0.025, u + 0.025, 1.65, 0.025, 2, { top: false }); g.pop();
-    if (i % 3 === 1) colliders.addBox(cx + x, cz + z, 1.45, 0.12, a, { y1: 1.6, tag: 'railing' });
+    if (i % 3 !== 1) continue; const a = ((i + 0.5) / M) * TAU, q = a / (Math.PI / 2), x = cx + Math.sin(a) * R, z = cz - Math.cos(a) * R; if (Math.abs(q - Math.round(q)) < 0.06) continue;
+    const ref = {}; (F.fence ||= []).push({ pool: 'garden', x, y: 0.14, z, h: a, s: 1, ref }); // a panel of three: props.js hangs it, so that it can be knocked down
+    colliders.addBox(x, z, 1.45, 0.12, a, { y1: 1.6, tag: 'railing', low: true, breakable: true, ref });
   }
   for (let q = 0; q < 4; q++) for (const s of [-1, 1]) { const a = (q * Math.PI) / 2 + s * 0.105; g.mat('plain', T).push(Math.sin(a) * R, 0, -Math.cos(a) * R, a).cbox(0, 0, 0, 0.8, 2.5, 0.8, 3).cbox(0, 2.5, 0, 1.05, 0.22, 1.05, 3, { bottom: true }).pop(); g.dome(Math.sin(a) * R, -Math.cos(a) * R, 0.36, 2.72, { seg: 10, rows: 4, ribs: 2 }); }
   g.mat('steps', '#d9c9a6'); for (let q = 0; q < 4; q++) { g.push(0, 0, 0, (q * Math.PI) / 2); g.floor(-1.3, -R, 1.3, -4.4, 0.05, 3); g.pop(); } g.lathe(0, 0, [[6.4, 0.05], [0, 0.055]], 28, 8);

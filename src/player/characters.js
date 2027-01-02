@@ -411,6 +411,13 @@ export function createCharacters(G) {
     G.scene.add(ch.root); people.add(ch); aux(ch)[12] = aux(ch)[8] = 0; aux(ch)[15] = 1; features(ch, name, role === 'player', r);
     return ch;
   }
+  // Another colour on one part of somebody's clothes ('top', 'bottom', 'shoe' ...), for good.
+  function recolour(ch, part, hex) {
+    const rig = ch?.rig, i = SLOT[part]; if (!rig?.lut || i === undefined) return false;
+    c0.set(hex); const lut = rig.lut = rig.lut.slice(); lut[i] = [c0.r * 65535, c0.g * 65535, c0.b * 65535, lut[i][3]];
+    for (const g of new Set([rig.mesh.geometry, rig.mid, rig.full, rig.close])) if (g?.userData?.slots) paint(rig, g);
+    return true;
+  }
   // The face near the camera: the expression, a mouth that moves while they speak, and at night a soft key light.
   function faceStep(ch, near, dt) {
     const M = moodOf(ch), m = ch.mood, e = aux(ch), said = m.said > 0;
@@ -459,7 +466,7 @@ export function createCharacters(G) {
   });
   const setFill = (ch, v) => { if (ch?.rig) aux(ch)[8] = v; }; // a little light of their own, for the player at night
   const setFade = (ch, v) => { if (ch?.rig) { ch.fade = Math.max(0, Math.min(0.94, v)); aux(ch)[12] = ch.fade; ch.root.renderOrder = ch.fade ? 5 : 0; } };
-  return { create, stats, clearView, setFade, setFill, weaponGeometry, clips: Object.keys(CLIPS) };
+  return { create, recolour, stats, clearView, setFade, setFill, weaponGeometry, clips: Object.keys(CLIPS) };
 }
 const moodOf = (ch) => ch.rig.bones[MOOD].matrixWorld.elements;
 const aux = (ch) => ch.rig.bones[AUX].matrixWorld.elements;

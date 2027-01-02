@@ -56,7 +56,7 @@ export default function create(G) {
     if (m?.key && m.action) return m;
     if (own?.text) return { key: own.key || 'E', text: G.missions?.trains?.label(own.text) || own.text };
     if (m?.key) return m;
-    if (G.talk?.active) return null;
+    if (G.talk?.active || G.scenes?.view?.talk) return null;
     if (G.talk?.prompt) return G.talk.prompt;
     if (p.mode === 'foot' && !p.inCover && !p.aiming && G.vehicleSys?.nearest) {
       let v = null;
@@ -74,7 +74,7 @@ export default function create(G) {
       hud = createHud(G, root, map); hud.prompt = prompt; hud.camHeading = mapHeading;
       ticket = document.createElement('div'); ticket.className = 'ticket'; ticket.style.pointerEvents = 'none'; root.appendChild(ticket);
       card = document.createElement('div'); card.className = 'start'; root.appendChild(card);
-      pointer = createPointer(G, hud.el, hud); say = createTalkList(G, hud.bc); film = createSceneUI(G, root, hud.bc); hud.sayEl = say.el; hud.askEl = film.chat; hud.posters = [ticket, card];
+      pointer = createPointer(G, hud.el, hud); say = createTalkList(G, hud.aside); film = createSceneUI(G, root, hud.aside); hud.sayEl = say.el; hud.askEl = film.chat; hud.posters = [ticket, card];
       down = document.createElement('div'); down.className = 'down'; root.appendChild(down);
       fade = document.createElement('div'); fade.className = 'fade'; root.appendChild(fade);
       menus = createMenus(G, root, map, hud);

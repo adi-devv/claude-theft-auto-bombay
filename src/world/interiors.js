@@ -7,9 +7,10 @@ import MUSEUM from './rooms-museum.js';
 import AQUARIUM from './rooms-aquarium.js';
 import { METRO, entranceSigns } from './rooms-metro.js';
 import PRIVATE from './rooms-private.js';
+import { HOME, wear } from './room-home.js';
 import { roomMaterial } from './room-kit.js';
 
-const ROOMS = [CAFE_ROOM, LIBRARY, MUSEUM, AQUARIUM, ...METRO, ...PRIVATE]; // `share`: rooms that are one place under several names
+const ROOMS = [CAFE_ROOM, LIBRARY, MUSEUM, AQUARIUM, ...METRO, ...PRIVATE, HOME]; // `share`: rooms that are one place under several names
 const FAR = 4000, GAP = 220, REACH = 2.1, OFF = FAR - GAP / 2;
 
 export function createInteriors(G, nearGeo) {
@@ -38,8 +39,9 @@ export function createInteriors(G, nearGeo) {
     });
   }
   function open() { // after the city has settled its ground
-    const gy = W.groundY, sf = W.surface; W.groundY = (x, z) => (x > OFF ? cur?.def.rise?.(x, z) ?? 0 : gy(x, z)); W.surface = (x, z) => (x > OFF ? 'plaza' : sf(x, z));
+    const gy = W.groundY, sf = W.surface; W.groundY = (x, z, y) => (x > OFF ? cur?.def.rise?.(x, z) ?? 0 : gy(x, z, y)); W.surface = (x, z) => (x > OFF ? 'plaza' : sf(x, z));
     veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;background:#050403;opacity:0;pointer-events:none;z-index:40;display:none'; document.body.appendChild(veil);
+    G.events.on('game:loaded', () => wear(G, G.stats.shirt || 0, true)); // they come back in what they had on
     entranceSigns(G); W.interiors = api; const q = new URLSearchParams(location.search).get('inside'); if (q && api.list.some((l) => l.id === q)) start = q;
   }
 
@@ -68,8 +70,11 @@ export function createInteriors(G, nearGeo) {
     if (id && P.wanted > 0) { G.ui?.toast?.('Nobody will let you in with the police after you', 'bad'); return false; }
     plan = { id }; if (now) { swap(); plan = null; } return true;
   }
+  // The lights go down, something is done, and they come up again in the same room.
+  api.rest = (call) => { if (plan || !cur) return false; plan = { id: cur.info.id, call }; return true; };
   function leave() { const b = cur; b.g.visible = false; cur = null; api.inside = null; hook(false); return b.info; }
   function swap() {
+    if (plan.call) { const f = plan.call; plan.done = true; wait = 0.9; f(); return; }
     const id = plan.id; plan.done = true; wait = 0.3;
     if (id) { cur = make(id); cur.g.visible = true; api.inside = cur.info; hook(true); G.playerSys?.teleport?.(cur.at.x, cur.at.z, 0); G.events.emit('interior:enter', { id, name: cur.info.name }); }
     else { const i = leave(), d = api.list.find((l) => l.id === i.id).door; G.playerSys?.teleport?.(d.x, d.z, d.heading); G.events.emit('interior:exit', { id: i.id, name: i.name }); }

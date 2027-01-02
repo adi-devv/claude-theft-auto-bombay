@@ -55,6 +55,9 @@ export function createVehicleVoice(syn, out) {
   const e = ctx.createOscillator(), drive = gain(0.5), sh = ctx.createWaveShaper(), body = filt('lowpass', 500, 0.8), bodyG = gain(0.5), f1 = filt('bandpass', 300), f2 = filt('bandpass', 900), g1 = gain(), g2 = gain(), ck = filt('bandpass', 2000, 4), ckG = gain();
   const wob = gain(8); sh.curve = syn.curve;
   brown.connect(wob).connect(e.detune);
+  // The other bank of cylinders, a few cents away; the low note under both; and breath in the strength of it all.
+  const e2 = ctx.createOscillator(), twin = gain(), anti = gain(-8), low = osc('triangle', 40), lowG = gain(), flut = gain(); e2.detune.value = 7;
+  brown.connect(anti).connect(e2.detune); e2.connect(twin).connect(drive); low.connect(lowG).connect(hp); wob.connect(low.detune); brown.connect(flut).connect(miss.gain);
   e.connect(drive).connect(sh); sh.connect(body).connect(bodyG).connect(hp); sh.connect(f1).connect(g1).connect(hp); sh.connect(f2).connect(g2).connect(hp); sh.connect(ck).connect(ckG).connect(hp);
   // Breath and rattle: noise opened by every firing.
   const gate = gain(0.3), beat = gain(0.7), nf = filt('bandpass', 1500), ng = gain();
@@ -72,10 +75,10 @@ export function createVehicleVoice(syn, out) {
   const hs = [0, 1, 2].map(() => osc('sawtooth', 440)), hv = hs.map(() => gain()), hf = filt('bandpass', 1000), hl = filt('lowpass', 3000, 0.5), hb = gain(), he = gain(1), hg = gain();
   hs.forEach((o, i) => o.connect(hv[i]).connect(hl)); hl.connect(he); hl.connect(hf).connect(hb).connect(he); he.connect(hg).connect(pan);
   const s1 = osc('sawtooth', 700), srf = filt('bandpass', 1100, 0.8), srg = gain(); s1.connect(srf).connect(srg).connect(pan);
-  const all = [e, w, so, bo, white, brown, ...hs, s1];
+  const all = [e, e2, low, w, so, bo, white, brown, ...hs, s1];
   all.forEach((x) => (x === white || x === brown ? x.start(0, rnd.next() * 1.5) : x.start()));
 
-  let putt = null, cur = null, prof = null, horn = null, load = 0, gear = 1, coughing = false, pom = 0, pomI = 0, honking = false, hornEnd = 0;
+  let putt = null, cur = null, prof = null, horn = null, load = 0, gear = 1, coughing = false, missT = 0, missAt = 0, pom = 0, pomI = 0, honking = false, hornEnd = 0;
 
   // A string of pops down the exhaust: `n` of them over `sec` seconds.
   function pops(n, sec, g) {
@@ -107,9 +110,10 @@ export function createVehicleVoice(syn, out) {
       // The two kinds of engine take turns: whichever is not wanted is unplugged and costs nothing.
       const was = !!prof?.putter, is = !!v.engine.putter;
       if (is && !putt) { putt = putter(ctx, syn, K, miss); all.push(...putt.all); }
-      if (is !== was) { putt?.plug(is); if (is) { e.disconnect(drive); e.disconnect(beat); } else { e.connect(drive); e.connect(beat); } }
+      if (is !== was) { putt?.plug(is); if (is) { e.disconnect(drive); e.disconnect(beat); twin.disconnect(); lowG.disconnect(); } else { e.connect(drive); e.connect(beat); twin.connect(drive); lowG.connect(hp); } }
       cur = v; prof = v.engine; horn = v.horn; load = 0; gear = 1; honking = false;
-      e.setPeriodicWave(engineWave(ctx, waves, prof));
+      e.setPeriodicWave(engineWave(ctx, waves, prof)); e2.setPeriodicWave(engineWave(ctx, waves, prof)); twin.gain.value = prof.twin || 0; flut.gain.value = prof.deep ? 0.07 : 0;
+      jump(e2.frequency, prof.f[0] / prof.amps.length); jump(low.frequency, prof.f[0] * (prof.deep?.[0] || 1));
       jump(hp.frequency, prof.hp); jump(e.frequency, prof.f[0] / prof.amps.length); jump(miss.gain, 1); jump(pg.gain, 0); jump(vg.gain, 0);
       [[f1, g1, prof.form[0]], [f2, g2, prof.form[1]]].forEach(([f, g, [hz, q, a]]) => { f.frequency.value = hz; f.Q.value = q; g.gain.value = a; });
       nf.frequency.value = prof.hiss[0]; nf.Q.value = prof.hiss[1]; ck.frequency.value = prof.clack[0]; ck.Q.value = prof.clack[1];
@@ -124,14 +128,16 @@ export function createVehicleVoice(syn, out) {
       const r = clamp((s.rpm - 0.14) / 0.86), L = clamp(s.load), back = s.gear === -1, up1 = 1 / p.gain; // up1: for what should not follow the engine's own level
       this.gain = G; this.own = !!s.own; this.fire = fire; this.dop = dop;
       set(e.frequency, (mix(p.f[0], p.f[1], r) / p.amps.length) * dop, 0.045);
-      set(wob.gain, (10 + 400 * p.skew) * (1 - r * 0.7) + dmg * 90);
+      const shake = (10 + 400 * p.skew) * (1 - r * 0.7) + dmg * 90; set(wob.gain, shake);
+      if (p.twin) { set(e2.frequency, (mix(p.f[0], p.f[1], r) / p.amps.length) * dop, 0.045); set(anti.gain, -shake); }
+      if (p.deep) { set(low.frequency, mix(p.f[0], p.f[1], r) * p.deep[0] * dop, 0.045); set(lowG.gain, p.deep[1] * (0.55 + 0.45 * L) * (p.deep[0] < 1 ? 0.6 + 0.4 * r : 1 - 0.3 * r)); } else set(lowG.gain, 0);
       set(drive.gain, mix(p.drive[0], p.drive[1], clamp(L * 0.75 + r * 0.25)));
       set(body.frequency, mix(p.cut[0], p.cut[1], r) * (0.62 + 0.55 * L), 0.05);
       set(dull.frequency, Math.min(400 + 11000 * bright * bright, ctx.sampleRate * 0.48));
       set(ng.gain, p.putter ? 0 : p.hiss[2] * (0.5 + 0.5 * r + 0.8 * L) * (1 + dmg));
       set(ckG.gain, p.clack[2] * (1 - r * 0.35) * (0.8 + 0.5 * L) + dmg * dmg * 0.9);
       if (fire > 0) { set(w.frequency, (650 + 2300 * fire * fire) * dop, 0.1); set(wg.gain, (0.05 + 0.1 * fire) * up1); }
-      else if (back && s.speed > 0.4 && !p.wash) { set(w.frequency, (240 + s.speed * 95) * dop); set(wg.gain, 0.11 * up1); }
+      else if (back && s.speed > 0.4 && !p.wash && !p.putter) { set(w.frequency, (240 + s.speed * 95) * dop); set(wg.gain, 0.11 * up1); }
       else if (p.whine) { const k = p.whine[4]; set(w.frequency, mix(p.whine[1], p.whine[2], r * (1 - k * 0.5) + L * k * 0.5) * dop, 0.05 + k * 0.3); set(wg.gain, p.whine[3] * up1 * 0.6 * (1 - k + k * L) * (0.3 + r), 0.05 + k * 0.25); }
       else set(wg.gain, 0);
       const level = p.putter ? putt.update(p.putter, clamp(s.rpm), L, s.far, dop) : p.gain * mix(p.idle, 1, r) * (1 - 0.5 * (1 - L) * Math.min(1, r * 2.5));
@@ -146,9 +152,11 @@ export function createVehicleVoice(syn, out) {
       }
       load = L; if (s.gear !== undefined) gear = s.gear;
       // A sick engine drops beats and coughs.
-      const cough = on > 0.5 && (s.misfire > 0 || (dmg > 0.4 && rnd.next() < (dmg - 0.35) * 0.16));
+      const gone = clamp(t - missAt, 0, 0.1); missAt = t;
+      if (on > 0.5 && dmg > 0.4 && t > missT + 0.03 && rnd.next() < (dmg - 0.35) * 22 * gone) missT = t + 0.06 + rnd.next() * 0.09; // one stroke and a bit goes missing
+      const cough = on > 0.5 && (s.misfire > 0 || t < missT);
       if (cough && !coughing) pops(2, 0.12, (1.1 * dmg + 0.3) * up1);
-      coughing = cough; set(miss.gain, cough ? 0.22 : 1, 0.018);
+      coughing = cough; set(miss.gain, cough ? 0.05 : 1, 0.008);
       // Tyres.
       const sq = clamp((s.slip - 0.28) * 1.5), roll = clamp(s.speed / 26); this.slip = sq;
       set(sg.gain, sq * (1 - s.wet * 0.8) * 2.4 * G * bright, 0.04);
@@ -186,14 +194,14 @@ export function createDriveRig(syn, out) {
   const all = [white, brown, mo, m2]; all.forEach((x) => x.start());
   return {
     scraping: 0, wind: 0, roll: 0, wet: 0, trainGain: 0,
-    // s: { speed, wet, surf, open 0..1 (no roof), scrape 0..1, gain, air, big (heavy vehicle), wash }
+    // s: { speed, wet, surf, open 0..1 (no roof), scrape 0..1, gain, air, big (heavy vehicle), wash, plain (nothing but tyres over the engine) }
     drive(s) {
       const v = s.speed, k = clamp(v / 34), G = s.gain, loose = s.surf === 'sand' || s.surf === 'grass' ? 1 : 0, down = s.air ? 0 : 1;
-      this.scraping = s.scrape; this.wind = k * k * (0.16 + 0.16 * s.open) * G;
+      this.scraping = s.scrape; this.wind = s.plain ? 0 : k * k * (0.16 + 0.16 * s.open) * G;
       this.roll = (s.wash ? clamp(v / 9) * 0.2 : clamp(v / 28) * (0.045 + loose * 0.22) * down) * G;
       this.wet = (s.wash ? clamp(v / 14) * 0.05 : clamp(v / 20) * s.wet * 0.12 * down) * G;
-      set(wind.g, this.wind, 0.15); set(wind.f, 380 + v * 26, 0.15); set(buffet.g, k * k * (0.35 + 0.5 * s.open) * G, 0.15);
-      set(hum.g, s.wash ? 0 : clamp(v / 22) * (0.3 + 0.2 * s.big) * down * G); set(hum.f, 130 + v * 7);
+      set(wind.g, this.wind, 0.15); set(wind.f, 380 + v * 26, 0.15); set(buffet.g, s.plain ? 0 : k * k * (0.35 + 0.5 * s.open) * G, 0.15);
+      set(hum.g, s.wash || s.plain ? 0 : clamp(v / 22) * (0.3 + 0.2 * s.big) * down * G); set(hum.f, 130 + v * 7);
       set(roll.g, this.roll); set(roll.f, loose ? 420 : 620 + v * 14); set(wet.g, this.wet); set(sc.gain, s.scrape * 0.9 * G, 0.03);
     },
     train(d, speed, side, G) {

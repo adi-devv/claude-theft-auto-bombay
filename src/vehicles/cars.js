@@ -546,6 +546,35 @@ export const SHAPES = {
     },
   },
 
+  // The Rajmahal Sovereign: a stately thing with an upright grille like a temple door, a bonnet one could land on,
+  // and a rear half made for whoever is not driving.
+  limo: {
+    L: 5.6, W: 1.98, sill: 0.25, zF: -1.86, zR: 1.66, wheelR: 0.39, archR: 0.435, lip: 0.016,
+    deck: [[-2.8, 0.96], [-2.66, 1.03], [-1.9, 1.08], [-1.0, 1.115], [0.9, 1.13], [1.9, 1.12], [2.5, 1.05], [2.8, 0.94]],
+    plan: [[-2.8, 0.88], [-2.5, 0.95], [-1.7, 0.99], [0, 1], [1.4, 1], [2.2, 0.96], [2.8, 0.85]],
+    section: [[0, 0.95], [0.2, 0.975], [0.5, 0.99], [0.78, 1], [0.88, 0.985], [1, 0.955]],
+    bowF: 0.1, bowR: 0.14, leanF: 0.05, leanR: 0.2, shoulder: 0.07, chromeTrim: true, bonnetBulge: 0.03,
+    seatX: 0.42, seatY: 0.62, seatZ: -0.02, rearSeatZ: 1.12, seatMat: mat(0xb9a27a, 0.5),
+    cabin: { lines: [[-1.02, -0.42, 'p'], [-0.8, -0.34, 'w'], [0.36, 0.34, 'k'], [0.45, 0.43, 'w'], [1.34, 1.12, 'p'], [2.12, 1.5]], roofY: roof(1.63, 0.045, 0.1), roofHW: 0.66, crown: 0.05, bowF: 0.12, bowR: 0.12, bulge: 0.025 },
+    seams: [-0.8, 0.4, 1.4], handles: [0.24, 0.56], handleY: 0.93, mirrorZ: -0.68, handleMat: M.chrome,
+    detail(k) {
+      const { b, face, rect, z1, PART: P } = k;
+      face(-1, rect(-0.34, 0.44, 0.34, 0.99), 0.035, M.chrome, 3); face(-1, rect(-0.3, 0.47, 0.3, 0.95), 0.045, GRILLE, 3);
+      for (let i = -7; i <= 7; i++) face(-1, rect(i * 0.039 - 0.009, 0.47, i * 0.039 + 0.009, 0.95), 0.06, M.chrome, 1);
+      b.use(M.chrome).box(0, 1.045, k.z0 + 0.1, 0.03, 0.05, 0.05); b.ring(0, 1.1, k.z0 + 0.1, 0.034, 0.008, 12); // a small wheel on the bonnet
+      for (const s of [1, -1]) {
+        face(-1, rect(s * 0.47, 0.66, s * 0.84, 0.86), 0.012, M.chrome, 4); face(-1, rect(s * 0.49, 0.675, s * 0.825, 0.845), 0.018, M.black, 4); face(-1, rect(s * 0.51, 0.7, s * 0.8, 0.82), 0.024, headM, 4);
+        face(-1, rect(s * 0.5, 0.56, s * 0.78, 0.6), 0.016, s > 0 ? M.indR : M.indL, 3);
+        face(1, rect(s * 0.68, 0.6, s * 0.86, 0.9), 0.016, M.chrome, 2); face(1, rect(s * 0.695, 0.7, s * 0.845, 0.885), 0.022, M.tail, 2); face(1, rect(s * 0.695, 0.655, s * 0.845, 0.69), 0.022, s > 0 ? M.indR : M.indL, 2); face(1, rect(s * 0.695, 0.615, s * 0.845, 0.645), 0.022, M.rev, 2);
+        face(1, rect(s * 0.5, 0.29, s * 0.72, 0.35), 0.06, M.chrome, 2);
+        for (const z of [-1.3]) b.use(M.chrome).box(s * (k.HW - 0.006), 0.8, z, 0.012, 0.03, 0.34);
+      }
+      face(1, rect(-0.4, 0.9, 0.4, 0.925), 0.02, M.chrome, 6);
+      face(-1, rect(-0.84, 0.3, 0.84, 0.42), 0.055, withPart(M.chrome, P.BUMPER_F), 10); face(-1, rect(-0.8, 0.25, 0.8, 0.3), 0.03, withPart(M.trim, P.BUMPER_F), 8);
+      face(1, rect(-0.84, 0.36, 0.84, 0.48), 0.055, withPart(M.chrome, P.BUMPER_R), 10); face(1, rect(-0.8, 0.26, 0.8, 0.36), 0.04, withPart(M.trim, P.BUMPER_R), 8);
+    },
+  },
+
   // Three square boxes: an eighties saloon that refuses to die.
   sedan3: {
     L: 4.08, W: 1.62, sill: 0.25, zF: -1.28, zR: 1.14, wheelR: 0.28, archR: 0.325, archFlat: 0.96, cladRows: 1, lip: 0.008,

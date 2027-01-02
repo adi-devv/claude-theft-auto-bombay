@@ -35,7 +35,7 @@ export function buildHalts(G, chunkGeo, out, r) {
     for (const s of [-1, 1]) { // a name frame over each street end
       const x = s * (B - 1.2); g.mat('plain', '#1c4f8c'); for (const z of [-2.7, 2.7]) g.box(x - 0.12, TOP, z - 0.12, x + 0.12, 3.6, z + 0.12, 2); g.box(x - 0.14, 3.5, -2.9, x + 0.14, 3.62, 2.9, 2, { bottom: true });
     }
-    put(d, 0, -DECK / 2 + 0.2, half, 0.3, { y0: -8, y1: -0.7, tag: 'railwall' });
+    for (const c of ISLANDS) put(d, c, -DECK / 2 + 0.2, WIDE, 0.2, { y0: -8, y1: -0.7, tag: 'railwall' }); // the backs of the stairs
     // Stairs.
     const m = along(r, (q.from + q.plat) / 2), L = q.plat - q.from, low = m.y + 0.13 + 0.92, n = 18;
     for (const c of ISLANDS) {
@@ -67,9 +67,7 @@ export function buildHalts(G, chunkGeo, out, r) {
         for (const v of [-1, 1]) { const x = c + v * 1.5, P = [[c, T + 3.4, z], [x, T + 3.7, z], [x, T + 3.7, -z], [c, T + 3.4, -z]], U = P.map(([i, j, w]) => [i, j - 0.05, w]); if (v > 0) { f.quad(...P); f.quad(...U.reverse()); } else { f.quad(...P.reverse()); f.quad(...U); } }
         f.mat('panel', '#e8f2ff', { lit: 1 }).box(c - 0.08, T + 3.22, -1.0, c + 0.08, T + 3.3, 1.0, 1, { top: false, bottom: true });
       }
-      for (const v of [-1, 1]) put(p, v * (half - 0.1), 0, 0.3, z, { y0: -8, y1: -1.2, tag: 'railwall' });
     }
-    const end = along(r, q.to + 1); put(end, 0, 0, half, 0.3, { y0: -8, y1: -1.5, tag: 'railwall' });
     // What feet stand on down there. The street's own ground lies level across the cutting.
     const segs = []; let acc = 0;
     for (let i = 1; i < r.pts.length; i++) { const [ax, az, ay] = r.pts[i - 1], [bx, bz, by] = r.pts[i], l = Math.hypot(bx - ax, bz - az); if (acc + l > q.from && acc < q.to + 2) segs.push({ ax, az, ay, by, ux: (bx - ax) / l, uz: (bz - az) / l, l, acc }); acc += l; }

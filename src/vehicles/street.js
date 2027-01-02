@@ -13,7 +13,7 @@ const KINDS = {
   bollard: { m: 45, v: 2.5, c: 0.4, up: 0.8, parts: [['bollard', 0.3]] },
   bench: { m: 60, v: 2.2, c: 0.4, up: 0.8, parts: [['bench', 0.3]] },
   barricade: { m: 50, v: 2.2, c: 0.6, up: 0.7, parts: [['barricade', 0.3]] },
-  railing: { m: 70, v: 2.5, c: 0.55, up: 0.4, parts: [['railing', 0.4]] },
+  railing: { m: 70, v: 2.5, c: 0.55, up: 0.4, parts: [['railing', 0.4], ['garden', 0.4], ['paling', 0.4]] },
   cart: { m: 110, v: 2.5, c: 0.6, up: 0.7, parts: [['handcart', 0.3]] },
   stall: { m: 130, v: 2.5, c: 0.8, up: 0.5, parts: [['stall', 0.4], ['vada', 0.4], ['rack', 0.4], ['bags', 0.4], ['curio', 0.4], ['kiosk', 0.4], ['umbrella', 0.8], ['sign', 1.3]] },
   bikes: { m: 150, v: 2.8, c: 0.5, up: 0.3, parts: [['bikes', 0.3]] },

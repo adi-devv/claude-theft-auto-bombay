@@ -14,6 +14,7 @@ export const SCENE_CSS = `
 .film .veil { position: absolute; inset: 0; background: #07050a; opacity: 0; } .film .veil.up { visibility: visible; }
 .pick { display: none; text-align: left; background: ${C.ink}e6; border-left: .28em solid ${C.lamp}; padding: .7em .9em .8em; font-size: 1.15em; pointer-events: auto !important; } .pick.on { display: block; }
 .pick h4 { margin: 0 0 .45em; font-size: 1.1em; font-weight: 600; color: ${C.lamp}; } .pick button { all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: .7em; width: 100%; cursor: pointer; padding: .32em .6em .36em .4em; font-size: 1.12em; font-weight: 600; pointer-events: auto !important; } .pick button.at, .pick button:hover { background: ${C.lamp}38; }
+.aside .pick { background: linear-gradient(90deg, ${C.ink}00, ${C.ink}8c 30%); border: 0; padding: .3em .5em .4em 1.6em; font-size: 1em; max-width: 19em; } .aside .pick h4 { margin: 0 0 .15em .4em; font-size: .95em; } .aside .pick button { padding: .12em .4em; font-size: 1em; gap: 0; }
 .film .pick { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); min-width: 26em; max-width: min(44em, 80vw); font-size: 1.25em; }
 .filming > .hud, .filming > .ticket, .filming > .start { opacity: 0 !important; visibility: hidden !important; }
 .menu-open .film { visibility: hidden; }

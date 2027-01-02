@@ -102,14 +102,14 @@ export function createField(G) {
 
   // Rail corridors: distance to the centreline and track height there.
   const rails = map.RAIL.map((r) => ({ ...r, half: (r.tracks * r.gauge) / 2 + 1.6 }));
-  const railSeg = rails.flatMap((r) => r.pts.slice(1).map((q, k) => { const p = r.pts[k], dx = q[0] - p[0], dz = q[1] - p[1]; return { r, ax: p[0], az: p[1], ay: p[2], dx, dz, dy: q[2] - p[2], l2: dx * dx + dz * dz }; }));
+  const railSeg = rails.flatMap((r) => { let acc = 0; return r.pts.slice(1).map((q, k) => { const p = r.pts[k], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), g = { r, ax: p[0], az: p[1], ay: p[2], dx, dz, dy: q[2] - p[2], l2: dx * dx + dz * dz, l, acc }; acc += l; return g; }); });
   function railAt(x, z) {
     let best = null, bd = 1e18, bt = 0;
     for (let i = 0; i < railSeg.length; i++) {
       const s = railSeg[i]; let t = ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
       const ex = x - s.ax - s.dx * t, ez = z - s.az - s.dz * t, d = ex * ex + ez * ez; if (d < bd) { bd = d; best = s; bt = t; }
     }
-    if (!best) return null; const y = best.ay + best.dy * bt; return { rail: best.r, d: Math.sqrt(bd), y, half: best.r.half + bank(y) };
+    if (!best) return null; const y = best.ay + best.dy * bt; return { rail: best.r, d: Math.sqrt(bd), y, half: best.r.half + bank(y), s: best.acc + best.l * bt, side: (z - best.az) * best.dx - (x - best.ax) * best.dz < 0 ? -1 : 1 };
   }
 
   // Nearest road segment at any distance: rings of 40 m cells outwards. Ties go to the segment

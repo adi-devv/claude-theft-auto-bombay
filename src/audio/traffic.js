@@ -52,15 +52,16 @@ export function createTraffic(G, { play, ear, quiet, bustle, radioOn }) {
       let c = pool.find((k) => k.vehicle === v);
       if (!c) { c = free.pop(); if (!c) continue; c.vehicle = v; c.setType(v.type, v.spec); } else if (!own && d > 30 && (turn + c.i) & 1) continue; // far ones take turns
       const ctl = v.ctrl || {}, thr = ctl.throttle || 0, sp = Math.abs(v.speed || 0), range = ctl.siren ? RANGE * 3 : RANGE, fresh = t - q.at;
+      const old = !!sound(v).putter; // the auto sounds as it did in rounds 1 to 5, loudness included
       s.own = own; s.gear = v.gear ?? 1; s.speed = sp; s.slip = clamp(Math.abs(v.slip || 0)); s.wet = G.weather.wetness; s.horn = !!ctl.horn;
-      s.rpm = rpmOf(v); s.load = (s.gear === -1 ? Math.abs(thr) : clamp(thr)) * (v.shiftT > 0 ? 0.25 : 1);
+      s.rpm = rpmOf(v); s.load = (s.gear === -1 ? Math.abs(thr) : clamp(thr)) * (v.shiftT > 0 && !old ? 0.25 : 1);
       s.brake = Math.max(ctl.brake || 0, thr < 0 && (v.speed || 0) > 1 ? -thr : 0);
       s.on = q.on && fresh >= 0 ? 1 : 0;
       if (own && fresh >= 0 && fresh < 1.2) { const k = Math.exp(-fresh * 4); s.rpm = Math.max(s.rpm, 0.14 + 0.42 * k); s.load = Math.max(s.load, 0.5 * k); } // it catches with a flare
       s.dmg = clamp((650 - (v.health ?? 1000)) / 500); s.misfire = v.misfire || 0;
       s.fire = n.burning ? clamp(1 - v.health / FIRE_HP, 0.02, 1) : 0;
       s.siren = ctl.siren ? (d < 25 ? 2 : 1) : 0;
-      s.gain = (own ? 0.62 : ((mine ? 0.36 : 0.6) / (1 + d / 9)) * Math.max(0, 1 - d / range)) * (mine && radioOn() ? 0.42 : 1) * hush; s.far = own ? 0 : Math.min(1, d / range);
+      s.gain = (own ? 0.62 : ((mine ? 0.36 : old ? 0.8 : 0.6) / (1 + d / 9)) * Math.max(0, 1 - d / range)) * (mine && radioOn() && !(own && old) ? 0.42 : 1) * hush; s.far = own ? 0 : Math.min(1, d / range);
       const dx = v.pos.x - ear.x, dz = v.pos.z - ear.z;
       s.pan = own || d < 2 ? 0 : ((dx * ear.rx + dz * ear.rz) / d) * 0.8;
       // Doppler: the pitch falls as the gap opens. A little more than physics gives, so a pass is noticed.
@@ -95,7 +96,7 @@ export function createTraffic(G, { play, ear, quiet, bustle, radioOn }) {
   function drive(R, v, hush) {
     if (!v || v.destroyed) { rig.speed = rig.scrape = scrape = 0; rig.gain = 0; R.drive(rig); return; }
     const g = grinding(v); scrape = g > scrape ? g : Math.max(g, scrape - 0.25);
-    rig.speed = Math.abs(v.speed || 0); rig.wet = G.weather.wetness; rig.surf = v.surf; rig.air = !!v.airborne; rig.wash = !!v.spec?.water;
+    rig.speed = Math.abs(v.speed || 0); rig.wet = G.weather.wetness; rig.surf = v.surf; rig.air = !!v.airborne; rig.wash = !!v.spec?.water; rig.plain = !!sound(v).putter;
     rig.open = v.spec?.twoWheeler || v.spec?.wheels === 3 || v.spec?.water ? 1 : 0; rig.big = v.spec?.mass > 3000 ? 1 : 0; rig.scrape = scrape < 0.1 ? 0 : scrape; rig.gain = hush;
     R.drive(rig);
   }
