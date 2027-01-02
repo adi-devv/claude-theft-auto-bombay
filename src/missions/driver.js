@@ -215,7 +215,7 @@ export function installAutopilot(G, H) {
       };
       for (let i = 0; i < 9000 && H.stage() === s; i++) {
         const a = ctx().auto; if (P.mode === 'train') { if (a.off) { H.tap('interact'); H.s(20); } else H.s(6); yield; continue; }
-        if (a.tr && a.door) { yield* tread(() => a.door.z, () => !ctx()?.auto.tr || P.mode !== 'foot'); if (ctx()?.auto.tr) yield* H.walk(() => ctx()?.auto.door, 0.3, { max: 60, done: () => P.mode === 'train' || !ctx()?.auto.tr }); H.s(3); yield; continue; }
+        if (a.tr && a.door) { yield* tread(() => a.door.z, () => !ctx()?.auto.tr || P.mode !== 'foot'); if (ctx()?.auto.tr) yield* H.walk(() => ctx()?.auto.door, 0.3, { max: 60, done: () => P.mode === 'train' || !ctx()?.auto.tr }); if (P.mode === 'foot' && ctx()?.auto.tr) H.tap('interact'); /* somebody is standing in the doorway: ask, as the prompt says */ H.s(3); yield; continue; }
         const g = spot(), far = g ? Math.hypot(g.x - P.pos.x, g.z - P.pos.z) : 0; if (far > 1.2 && Math.hypot(g.x - line().x, g.z - line().z) < 0.5 && Math.abs(P.pos.x - line().x) < 1.6) { yield* tread(() => spot()?.z ?? P.pos.z, () => H.stage() !== s || P.mode !== 'foot' || !!ctx()?.auto.tr); H.s(6); yield; } else if (far > 1.4) yield* H.walk(spot, 1.2, { max: 120, done: () => H.stage() !== s || P.mode !== 'foot' }); else { H.s(6); yield; }
       }
     },

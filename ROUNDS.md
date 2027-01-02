@@ -1988,10 +1988,12 @@ Built by one agent, without a critic; still part of round 9's work in progress.
 - *Sea.* The player can swim. From 45 m out the current pulls; past 85 m, after five seconds, they are swept away, lose 35 health and are put down a few steps inland with their back to the water.
 - *Railway.* The cutting has a real floor, bridges have railings that hold a walker and can be jumped, also from a standstill; drops over 2.4 m hurt. `world.groundY(x, z, y)` takes a height so a bridge and the track under it are both ground. Overhead gantries are left out where a road crosses (they stood over Princess Street and S. V. P. Road). Trains, riders and camera are interpolated between simulation steps.
 - *Railings.* Horniman Circle and the maidans have breakable railings (`field.fence`, pools `garden` and `paling`): a car goes through, slower and dented.
-- *Mouse.* Third person turns at half the old rate, first person and aiming at 0.7, and there is a "Mouse speed" slider. Mouse travel in tests was adjusted to match.
+- *Mouse.* Third person turns at half the old rate, first person and aiming at 0.7, and there is a "Mouse speed" slider.
 - *Map.* The next story mission (orange), home (green) and the player's own pin (blue, with a blue route) stay on the edge of the small map. Clicking an icon on the large map puts the blue dot on it. Icons are our own drawings.
 - *Home.* Kabir's flat on Veer Nariman Road: sleep to evening or morning and save, change shirt. It does not heal (no free health, as asked before).
 - *Tower.* The Malabar Hill tower is called Aasmaan House: inspired by the real skyline, not a copy of any private home.
 - *VIP movement.* First after 7 to 12 minutes, then every 13 to 22: police jeep, black saloons and SUVs around a limousine, the Rajmahal Sovereign (an invented car). Never during a mission, a chase or indoors. Hitting it is a crime.
 
-New scenarios: `life10.json`.
+New scenarios: `life10.json`. Changed: `people-far-shore` (leaving a boat at sea used to be refused, now he swims); the scripted player presses `E` at a train door when somebody stands in it; radio, map-edge and recorded-voice checks follow the new behaviour.
+
+Checked on the GTX 1650 (not on integrated graphics yet), folders `captures/tmp-L1` to `L5` (not kept in git). Drawing stays inside the budget: at most 375 draw calls, 1.41 M triangles, 40 programs. Still failing, all from before: `traffic9-marine-1947`, `-7`, `-2026` (thin NCPA end) and `cam7-platform`.
