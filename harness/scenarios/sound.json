@@ -495,7 +495,7 @@
      "wait": 700
     },
     {
-     "eval": "__game.G.playerSys.enterVehicle(__game.G.vehicles.find((v) => v.type === \"sedan\")); 1"
+     "eval": "__game.G.playerSys.enterVehicle(__game.G.vehicles.filter((v) => v.type === \"sedan\" && !v.driver).at(-1)); 1"
     },
     {
      "wait": 4500

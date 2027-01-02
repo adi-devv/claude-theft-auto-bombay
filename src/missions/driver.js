@@ -22,7 +22,10 @@ export function lanePath(net, stops, { lane = 0, grip = 7, vmax = 30 } = {}) {
       let from = dir > 0 ? road.sA : road.sB, to = dir > 0 ? road.sB : road.sA;
       if (k === 0) from = clamp(s0.s, road.sA, road.sB);
       if (k === r.roads.length - 1) to = clamp(s1.s, road.sA, road.sB);
-      if ((to - from) * dir < 1) return;
+      if ((to - from) * dir < 1) { // setting off from the edge of a roundabout: still round it, and not across the garden in the middle
+        if (i || k || r.roads.length < 2 || net.nodes.get(dir > 0 ? road.b : road.a)?.kind !== 'roundabout') return;
+        from = to;
+      }
       const last = legs[legs.length - 1];
       if (last && last.road === road && last.dir === dir) last.to = to; else legs.push({ road, dir, from, to });
     });
@@ -151,17 +154,29 @@ export function installAutopilot(G, H) {
   const alight = function* () { if (!P.vehicle) return; yield* H.stopCar(); H.tap('enterExit'); yield* mode('foot'); };
   const ride = () => ctx()?.kept.at(-1)?.v;
   const walkTo = function* (get, near, s, o = {}) { const far = () => { const t = get(); return t && H.stage() === s && Math.hypot(t.x - P.pos.x, t.z - P.pos.z) > near + 1.5; };
-    yield* H.walk(get, near, { max: 900, done: () => H.stage() !== s, ...o });
+    // No nearer for four seconds (behind a stall, in a doorway): look for the way round, then walk on.
+    let best = 1e9, idle = 0; const jam = () => { const t = get(); if (!t) return false; const d = Math.hypot(t.x - P.pos.x, t.z - P.pos.z); if (d < best - 0.5) { best = d; idle = 0; } return ++idle > 80; };
+    if (!o.done && !o.max) for (let k = 0; k < 6; k++) {
+      best = 1e9; idle = 0; yield* H.walk(get, near, { max: 900, ...o, done: () => H.stage() !== s || jam() });
+      if (!far() || idle <= 80 || Math.hypot(get().x - P.pos.x, get().z - P.pos.z) > 36) break;
+      yield* squeeze(get(), () => H.stage() !== s);
+    } else yield* H.walk(get, near, { max: 900, done: () => H.stage() !== s, ...o });
     if (o.done || o.max || !far()) return; // against a wall: out to the kerb and round the corner, as anyone would
     const n = G.world.roadnet.nearest(P.pos.x, P.pos.z, 60); if (n) yield* H.walk(() => n, 2.5, { max: 160, done: () => H.stage() !== s });
     if (far()) yield* H.walk(get, near, { max: 400, done: () => H.stage() !== s });
-    if (far() && Math.hypot(get().x - P.pos.x, get().z - P.pos.z) < 36) for (const q of dryWay(get(), 0.5, 0.36)) yield* H.walk(() => q, 0.35, { max: 30, done: () => H.stage() !== s }); // in a pocket between a wall and a car: look for the way out of it
+    if (far() && Math.hypot(get().x - P.pos.x, get().z - P.pos.z) < 36) yield* squeeze(get(), () => H.stage() !== s); // in a pocket between a wall and a car: look for the way out of it
   };
   const seat = function* (v) { for (let k = 0; k < 4 && run() && !P.vehicle && v; k++) { yield* H.board(v); H.s(6); yield; } };
   const spot = () => H.goal();
   // Over dry stone only: places to walk through on a fine grid, round the water.
+  // Out of a pocket. A gap that proves too narrow is remembered for a minute, and the next go tries another way.
+  let shut = [];
+  const squeeze = function* (to, done) {
+    shut = shut.filter((q) => G.time.t - q.t < 60);
+    for (const q of dryWay(to, 0.5, 0.36)) { yield* H.walk(() => q, 0.35, { max: 30, done }); if (done() || P.mode !== 'foot') return; if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) > 0.4) { shut.push({ x: q.x, z: q.z, t: G.time.t }); return; } }
+  };
   const dryWay = (to, U = 1.25, room = 0.5) => {
-    const cars = G.vehicles.filter((v) => Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 75 * U + 8), N = 75, q0 = [N, N], key = (a, b) => a * 200 + b, X = (a) => x0 + (a - N) * U, Z = (b) => z0 + (b - N) * U, x0 = P.pos.x, z0 = P.pos.z, from = new Map([[key(N, N), null]]), wet = (a, b) => { const r = U < 1 && Math.hypot(a - N, b - N) * U < 1.3 ? 0.1 : room; /* squeezed in already: any way out will do */ return G.world.surface(X(a), Z(b)) === 'water' || G.world.colliders.blocked(X(a), Z(b), r) || cars.some((v) => { const x = X(a) - v.pos.x, z = Z(b) - v.pos.z, s = Math.sin(v.heading), c = Math.cos(v.heading); return Math.abs(x * c + z * s) < v.hx + r * 0.8 && Math.abs(x * s - z * c) < v.hz + r * 0.8; }); };
+    const cars = G.vehicles.filter((v) => Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 75 * U + 8), N = 75, q0 = [N, N], key = (a, b) => a * 200 + b, X = (a) => x0 + (a - N) * U, Z = (b) => z0 + (b - N) * U, x0 = P.pos.x, z0 = P.pos.z, from = new Map([[key(N, N), null]]), wet = (a, b) => { const r = U < 1 && Math.hypot(a - N, b - N) * U < 1.3 ? 0.1 : room; /* squeezed in already: any way out will do */ return G.world.surface(X(a), Z(b)) === 'water' || (U < 1 && shut.some((q) => Math.hypot(q.x - X(a), q.z - Z(b)) < 0.35)) || G.world.colliders.blocked(X(a), Z(b), r) || cars.some((v) => { const x = X(a) - v.pos.x, z = Z(b) - v.pos.z, s = Math.sin(v.heading), c = Math.cos(v.heading); return Math.abs(x * c + z * s) < v.hx + r * 0.8 && Math.abs(x * s - z * c) < v.hz + r * 0.8; }); };
     for (const list = [q0]; list.length;) {
       const [a, b] = list.shift(); if (Math.hypot(X(a) - to.x, Z(b) - to.z) < 2.2) { const out = []; for (let q = [a, b]; q; q = from.get(key(...q))) out.unshift({ x: X(q[0]), z: Z(q[1]) }); return out; }
       for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = [a + i, b + j]; if (p[0] < 0 || p[1] < 0 || p[0] > 2 * N || p[1] > 2 * N || from.has(key(...p)) || wet(...p)) continue; from.set(key(...p), [a, b]); list.push(p); }
@@ -190,7 +205,7 @@ export function installAutopilot(G, H) {
         const a = ctx().auto; if (ctx().held || G.player.mode !== 'foot') { H.s(6); yield; continue; }
         if (a.tap) { H.tap('interact'); for (let k = 0; k < 15 && H.stage() === s; k++) { H.s(6); yield; } continue; }
         if (a.hold) { I.inject('interact', true); for (let k = 0; k < 40 && H.stage() === s && ctx().auto.hold; k++) { H.s(3); yield; } I.inject('interact', false); H.s(3); yield; continue; }
-        const g = spot(); if (g) { const x = P.pos.x, z = P.pos.z, free = () => H.stage() !== s || ctx().auto.tap; yield* walkTo(spot, 1.1, s, { max: 500, done: free }); if (!free() && P.mode === 'foot' && Math.hypot(P.pos.x - x, P.pos.z - z) < 1.5 && spot()) for (const q of dryWay(spot(), 0.5, 0.36)) yield* H.walk(() => q, 0.35, { max: 30, done: free }); } H.s(3); yield;
+        const g = spot(); if (g) { const x = P.pos.x, z = P.pos.z, free = () => H.stage() !== s || ctx().auto.tap; yield* walkTo(spot, 1.1, s, { max: 500, done: free }); if (!free() && P.mode === 'foot' && Math.hypot(P.pos.x - x, P.pos.z - z) < 1.5 && spot()) yield* squeeze(spot(), free); } H.s(3); yield;
       }
     },
     *train(s) {

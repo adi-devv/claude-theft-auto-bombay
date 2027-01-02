@@ -719,11 +719,11 @@
    },
    "steps": [
     {
-     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand('mk1', 0.5); H.seated = 0; H.shots = 0; H.first = null; G.events.on('weapon:fired', (e) => { if (e.by?.role !== 'cop') return; H.shots++; if (e.by.vehicle || !G.peds.includes(e.by)) H.seated++; if (H.first === null) H.first = G.police.telemetry().dismounts; });\n g.debug.spawnVehicle('suv', true); p.god = true; H.s(10); g.debug.setWanted(3); H.s(60 * 4); H.drive = 0; G.input.inject('forward', true); for (let i = 0; i < 12; i++) { H.s(60); if (p.vehicle) p.vehicle.health = 1000; } G.input.inject('forward', false); H.mid = [H.shots, H.seated]; G.input.inject('jump', true); H.until(() => H.shots > 3, 60 * 60, () => { if (p.vehicle) p.vehicle.health = 1000; }); return [H.mid, H.shots, H.seated, H.first, G.police.telemetry()]; })()",
+     "eval": "(() => { const g = __game, G = g.G, p = G.player; H.stand('mk1', 0.5); H.seated = 0; H.shots = 0; H.first = null; G.events.on('weapon:fired', (e) => { if (e.by?.role !== 'cop') return; H.shots++; if (e.by.vehicle || !G.peds.includes(e.by)) H.seated++; if (H.first === null) H.first = G.police.telemetry().dismounts; });\n g.debug.spawnVehicle('suv', true); p.god = true; H.s(10); g.debug.setWanted(3); H.s(60 * 4); H.drive = 0; G.input.inject('forward', true); for (let i = 0; i < 12; i++) { H.s(60); if (p.vehicle) p.vehicle.health = 1000; } G.input.inject('forward', false); H.mid = [H.shots, H.seated]; const out = G.police.telemetry().total.dismounts; H.after = 0; G.events.on('weapon:fired', (e) => { if (e.by?.role === 'cop') H.after++; }); G.input.inject('jump', true); H.until(() => H.after > 3 && (H.out = G.police.telemetry().total.dismounts - out) > 0 && G.peds.some((q) => q.role === 'cop' && !q.dead), 60 * 60, () => { if (p.vehicle) p.vehicle.health = 1000; }); return [H.mid, H.shots, H.seated, H.first, G.police.telemetry()]; })()",
      "as": "police"
     },
     {
-     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.shots > 3 && H.seated === 0; })()",
+     "assert": "(() => { const g = __game, G = g.G, p = G.player; return H.shots > 3 && H.after > 3 && H.out > 0 && H.seated === 0; })()",
      "msg": "shots only from officers on their feet"
     },
     {

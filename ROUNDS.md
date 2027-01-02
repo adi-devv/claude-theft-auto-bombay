@@ -1923,3 +1923,18 @@ Still wrong: worst frames 161.6 ms (`perf9-drive`) and 250 ms (`perf9-chase`); `
 - Files: new `src/vehicles/{models,model-store}.js`; `src/vehicles/{render,index,geo,others,street}.js`, `src/world/{mapdata,field,ground,dress,lm-lettering,geo,index}.js`, `src/render/index.js`, `src/player/{characters,detail}.js`, `src/missions/shops.js`, `src/ai/trains.js`, `src/ui/index.js`.
 
 Decision: the scored capture doubles as the combined check this round (828 scenarios, so one pass, not two): parts `a`, `b`, `c` on the GTX three at once, part `p` alone on integrated graphics afterwards; failures are fixed and rerun into `rr-*` parts as in round 8.
+
+### Round 9 capture, first pass (2 Jan, GTX 1650, three lanes)
+
+The scored capture doubled as the combined check. Build: commit `10b1375`.
+
+| Part | Suites | Passed |
+|---|---|---|
+| a | arms, balance, cars, cars9, city8, drive, gait8, guide, hill8, hill9, fx9, jack9, view9, ui9, traffic9 | 198 / 204 |
+| b | landmarks, look7, life, life7, life8, details9, shops9, weather9, chatter9, people, people7, people8, people9 | 254 / 256 |
+| c | play, mansion8, mapui8, missions8, missions9, scenes8, setpiece8, social, sound, transit, seasons8, world | 247 / 253 |
+| d2 | traffic8, 8 of 39 | 7 / 8 |
+
+Failures (15): `arms-police` (scenario error, no officer left standing), `jack9-super` (hands leave the driver), `traffic9-marine-1947`, `traffic9-lines-evening-1947`, `traffic9-marine-7`, `traffic9-lines-night-7`, `traffic8-morning-1-1947` (two-way balance), `wanted-5` (patrol cars do not ram; failed again on rerun), `chase7-3-marine-7` (no contact in 25 s), `menus` (P resumes), `radio-picker` (HUD names the station), `sound-events` (door and engine sounds), `driven-m1-seed7`, `driven-m6` (not passed by driving), `m6-library` (timed out).
+
+Two Opus fixers took them: one for traffic and police (`src/ai/traffic.js`, `src/ai/police.js`), one for player, UI, missions and sound. Fixed scenarios are rerun into `rr-*` parts.

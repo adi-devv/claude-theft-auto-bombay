@@ -355,7 +355,7 @@ export function createPolice(G, nav, traffic, peds, VS) {
       // The player has stopped (boxed in, or on purpose) and this car has not had its go: whoever faces them drives in,
       // and one that is already up against them backs off a car's length first.
       const still = pv < 3 && eager && stars >= 3 && !c.ramAt, facing = (Math.sin(v.heading) * dx - Math.cos(v.heading) * dz) / (d || 1) > 0.6;
-      if (still && facing && d < reach + 2.5 && Math.abs(v.speed) < 1.2 && !c.backed) { c.backed = true; c.rev = 1.2; c.revS = 0; }
+      if (still && facing && d < reach + 2.5 && Math.abs(v.speed) < 1.2 && c.closeT - (c.backed ?? -9) > 3.5) { c.backed = c.closeT; c.rev = 1.2; c.revS = 0; } // and again if that came to nothing
       if (role > 1) { // in file, well back: room for the two in front to work and for the player to get out
         const back = reach + 9 + (role - 2) * 8;
         fwd = along > 2 ? reach + 14 : -back; off = c.side * (along > 2 ? 3.4 : 1.4);

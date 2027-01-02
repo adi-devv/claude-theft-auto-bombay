@@ -11,7 +11,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function createMenus(G, root, map, hud) {
   const mk = (cls) => { const d = document.createElement('div'); d.className = `menu ${cls}`; root.appendChild(d); return d; };
   const pause = mk('pause'), full = mk('full'), shopEl = mk('shopm'), title = mk('title');
-  let open = null, sel = 0, tab = 'night', shopId = null, items = [], msg = '', ourRelease = false, turnedAt = -1e9, heldAt = 0, over = null, byLock = false, escAt = -1e9; // turnedAt: when play last stopped or went on; byLock: it was the browser letting the mouse go that stopped it; escAt: the last Escape the page saw; over: the menu a map was opened from
+  let open = null, sel = 0, tab = 'night', shopId = null, items = [], msg = '', ourRelease = false, turnedAt = -1e9, heldAt = 0, over = null, byLock = false, escAt = -1e9, byP = false; // turnedAt: when play last stopped or went on; byLock: it was the browser letting the mouse go that stopped it; escAt: the last Escape the page saw; byP: the last pause key was P, which plays on from anywhere, while Escape goes back one page at a time; over: the menu a map was opened from
 
   const settings = { volume: 0.8, radio: 0.7, sfx: 0.9, voice: 0.9, spoken: true, street: true, quality: G.params.q };
   const store = () => (G.params.nosave ? null : (() => { try { return window.localStorage; } catch { return null; } })());
@@ -202,7 +202,7 @@ export function createMenus(G, root, map, hud) {
 
   // ---------- keys inside menus ----------
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape') escAt = e.timeStamp;
+    if (e.code === 'Escape') { escAt = e.timeStamp; byP = false; } else if (e.code === 'KeyP') byP = true;
     if (!open) return;
     const k = e.code, n = open === 'pause' ? NAV.length : open === 'shop' ? items.length : open === 'title' ? titleItems.length : 0;
     const slider = e.target?.dataset?.set;
@@ -238,8 +238,8 @@ export function createMenus(G, root, map, hud) {
       const I = G.input;
       if (I.pressed('pause')) {
         if (open === 'title' || (byLock && Math.abs(escAt - turnedAt) < 60)) { byLock = false; return; } click(); // one press can arrive twice: as the lock let go and as a key. Two presses, however quick, are two.
-        if (open === 'map' && over) { const k = over; over = null; show(k); return; }
-        if (open === 'pause' && tab !== 'night') { tab = 'night'; sel = 0; msg = ''; drawPause(); return; } // a page of the menu: back to its front first
+        if (!byP && open === 'map' && over) { const k = over; over = null; show(k); return; }
+        if (!byP && open === 'pause' && tab !== 'night') { tab = 'night'; sel = 0; msg = ''; drawPause(); return; } // a page of the menu: back to its front first
         open ? close() : show('pause'); if (!open && !api.started && title.dataset.was) api.started = true;
       } else if (I.pressed('map')) { if (open === 'map') { click(); close(); } else if (!open) { click(); show('map'); } }
     },
