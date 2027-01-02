@@ -418,16 +418,16 @@
      "as": "seen"
     },
     {
-     "assert": "G.ui.map.seen.every((q) => !q.edge)",
-     "msg": "no arrows on the frame without a job or a pin"
+     "assert": "G.ui.map.seen.every((q) => !q.edge || (q.dot && ['mission', 'home'].includes(q.kind)))",
+     "msg": "without a job or a pin only the next mission and home keep to the frame, as dots"
     },
     {
      "eval": "G.ui.setWaypoint({ x: 30, z: 640 }); __game.step(90); G.ui.map.seen",
      "as": "pinned"
     },
     {
-     "assert": "G.ui.map.seen.filter((q) => q.edge).length === 1 && !!G.ui.map.gps.pts",
-     "msg": "with a pin: one arrow on the frame and a route"
+     "assert": "G.ui.map.seen.filter((q) => q.edge && q.kind === 'waypoint' && q.dot).length === 1 && !!G.ui.map.gps.pts",
+     "msg": "with a pin: one blue dot on the frame and a route"
     },
     {
      "shot": "pin-arrow",

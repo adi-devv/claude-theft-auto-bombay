@@ -187,6 +187,7 @@ export function createProps(G, F, group, out) {
   mk('royal', palm(R0, 11.5, 15, 8, 9, 4, true), leaf, 480, { far: palm(RL, 11.5, 11, 5, 4, 3, true), ...LOD }); mk('tuft', tuft(R0), leaf, 34, { shadow: false });
   mk('scoot', DRESS.scoot(), prop, 110); mk('moto', DRESS.moto(), prop, 90, { shadow: false }); mk('cycle', DRESS.cycle(), prop, 65, { shadow: false }); mk('erick', DRESS.erick(), prop, 130, { shadow: false }); mk('handcart', DRESS.handcart(), prop, 120); mk('kiosk', DRESS.kiosk(), prop, 170, { color: true }); mk('katta', DRESS.katta(), prop, 150, { shadow: false }); mk('feeder', DRESS.feeder(), prop, 130); mk('barricade', DRESS.barricade(), prop, 140);
   mk('cargo', DRESS.cargo(), prop, 140, { color: true }); mk('lorry', DRESS.lorry(), prop, 260, { color: true }); mk('railing', DRESS.railing(), prop, 130, { shadow: false }); mk('span', DRESS.span(), prop, 170, { shadow: false });
+  mk('garden', DRESS.garden(), prop, 190, { shadow: false }); mk('paling', DRESS.paling(), prop, 260, { shadow: false, far: DRESS.paling(true), lodR: 48 });
   mk('planter', M.planter(), prop, 140, { shadow: false }); for (const k in CLUTTER) mk(k, CLUTTER[k](), prop, REACH[k], { shadow: false });
   mk('shrub', bush(R0), leaf, 150, { shadow: false });
   const signTex = createSignAtlas(), names = [...new Set([...roadnet.roads.map((r) => r.name), ...map.ESTATES.map((e) => e.name)])].slice(0, 48), plates = createPlateAtlas(names);
@@ -333,6 +334,8 @@ export function createProps(G, F, group, out) {
 
     // Railings keep the crowd on the footpath at the corners of the busiest junctions.
     for (const id of ['cst', 'mk_churchgate', 'crawford', 'metro', 'regal', 'flora']) { const nd = roadnet.nodes.get(id); for (const l of nd.links) { const r = l.road, d = l.end === 'b' ? -1 : 1, s0 = d > 0 ? r.sA + 10.5 : r.sB - 10.5; for (const side of [-1, 1]) for (let i = 0; i < 6; i++) { const p = roadnet.offsetPoint(r, s0 + d * i * 3, side * (r.half + 0.46)); if (F.roadDist(p.x, p.z) < 0.25 || clash(p.x, p.z, 0.2) || colliders.blocked?.(p.x, p.z, 0.25)) continue; const h = p.heading + Math.PI / 2, gid = pools.railing.add(p.x, 0.15, p.z, h); colliders.addBox(p.x, p.z, 1.5, 0.06, h, { y1: 1.1, tag: 'railing', low: true, breakable: true, ref: loose(['railing', gid]) }); } } }
+    // The iron railings of the gardens and maidans: their colliders are in already, here are the panels.
+    for (const q of F.fence || []) Object.assign(q.ref, loose([q.pool, pools[q.pool].add(q.x, q.y, q.z, q.h, q.s)]));
     for (const [x, z, s, kind] of out.yardTrees) if (!colliders.blocked?.(x, z, 0.5)) plant(kind, x, z, s, 0.12, true);
     clutter.streets();
     // Last of all, whatever is still bare.

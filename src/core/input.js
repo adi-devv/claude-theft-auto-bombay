@@ -11,6 +11,9 @@ const KEYS = {
 // Same physical key, different meaning by context — consumers read the one they need.
 const ALIAS = { jump: ['handbrake'], reload: ['radio'] };
 const MOUSE = { 0: 'fire', 2: 'aim' };
+// How far the view turns for a movement of the hand: `mouse` is the player's setting, `view` is set by the camera
+// (third person turns slower than one's own eyes). Movement put in by injectLook is not scaled.
+const speed = { mouse: 1, view: 0.5 };
 
 export function createInput(target = null) {
   const live = new Set(); // actions held right now (async, from DOM events)
@@ -53,7 +56,7 @@ export function createInput(target = null) {
       if (!locked && !(want && e.target === target)) return;
       // The browser reports the jump to where it holds the pointer as movement, on taking the mouse and, on Windows, now and then after.
       const m = Math.hypot(e.movementX, e.movementY); if (skip > 0) { skip--; if (m > 40) return; } if (m > 220 && m > usual * 8 + 80) { usual += 20; return; } usual += (m - usual) * 0.3;
-      mdx += e.movementX; mdy += e.movementY;
+      const k = speed.mouse * speed.view; mdx += e.movementX * k; mdy += e.movementY * k;
     });
     target.addEventListener('wheel', (e) => { wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === target; skip = 2; usual = 0; mdx = mdy = 0; if (locked) clearTimeout(timer); });
@@ -61,7 +64,7 @@ export function createInput(target = null) {
   }
 
   return {
-    look, pending,
+    look, pending, speed,
     get locked() { return locked; }, get wanted() { return want; },
     requestLock() { want = true; spared = false; ask(); again(0); },
     releaseLock() { want = false; clearTimeout(timer); if (typeof document !== 'undefined') document.exitPointerLock?.(); },

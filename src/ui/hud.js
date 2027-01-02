@@ -29,7 +29,8 @@ export function createHud(G, root, map) {
     <div class="br"><div class="fan sh"><canvas></canvas><div class="v"></div><div class="r"></div></div>
       <div class="gun"><div><div class="n"></div><div class="w"></div><div class="rl"></div></div><div class="ic"></div></div></div>
     <div class="dial"></div>
-    <div class="bc"><div class="plaque"></div><div class="whois"></div><div class="prompt"><kbd></kbd><span></span></div><div class="sub"></div></div>
+    <div class="aside"><div class="whois"></div></div>
+    <div class="bc"><div class="plaque"></div><div class="prompt"><kbd></kbd><span></span></div><div class="sub"></div></div>
     <div class="xh"><u></u><i></i><i></i><i></i><i></i></div><div class="hm"></div><div class="count sh"></div>`;
   root.appendChild(el);
   const $ = (s) => el.querySelector(s);
@@ -41,7 +42,7 @@ export function createHud(G, root, map) {
     fan: $('.fan'), fanC: $('.fan canvas'), fanV: $('.fan .v'), fanR: $('.fan .r'), mini: $('.mini'), hp: $('.sill .h'), hpN: $('.sill .h b'), arN: $('.sill .a b'), ar: $('.sill .a'),
     prompt: $('.prompt'), pKey: $('.prompt kbd'), pText: $('.prompt span'), sub: $('.sub'), xh: $('.xh'), xi: [...el.querySelectorAll('.xh i')], hm: $('.hm'), hurt: $('.hurt'), faint: $('.faint'), from: $('.from'), count: $('.count'),
   };
-  const hints = createHints(G, $('.hints')), bc = $('.bc'), mapbox = $('.mapbox'), tr = $('.tr');
+  const hints = createHints(G, $('.hints')), bc = $('.bc'), aside = $('.aside'), mapbox = $('.mapbox'), tr = $('.tr');
   // Write-if-changed helpers.
   const memo = new Map();
   // Things that change often and never move a panel; anything else has the layout looked at again.
@@ -64,14 +65,14 @@ export function createHud(G, root, map) {
   let dialT = 0, dialFull = false, whoT = 0, place = null;
   const cards = []; let gunAt = -9;
   // The first time somebody speaks: their name and trade, once per saved game.
-  function introduce(who) { const p = castOf(who); if (!p || G.stats[`met_${p.name}`]) return; G.stats[`met_${p.name}`] = 1; cards.push(p); }
+  function introduce(who) { const p = castOf(who); if (!p || G.stats[`met_${p.name}`]) return; G.stats[`met_${p.name}`] = 1; if (!p.you) cards.push(p); } // nobody needs telling who they are themselves
   const callout = { district: null, road: null, roadT: 0, roadCand: null, dT: 0, rT: 0, x: 0, z: 0 };
 
   function fmtTimer(t) { const s = Math.max(0, t); return s < 10 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
 
   let sized = -1;
   const api = {
-    el, toasts, callout, hints, bc, rects: [], hold: false,
+    el, toasts, callout, hints, bc, aside, rects: [], hold: false,
     // Is anything using the one contextual slot (the poster at the top, the dial, or the foot of the screen)?
     get context() { return api.hold || (dialT > 0 && !!G.player.vehicle) || !!sub || whoT > 0 || !!memo.get('prompt') || !!memo.get('plaque') || !!G.talk?.active || !!G.scenes?.talking; },
     get waiting() { return !!sub || !!subs.length || !!api.prompt(); }, get subtitle() { return sub; }, get speaking() { return !!sub || !!subs.length; },
@@ -108,7 +109,7 @@ export function createHud(G, root, map) {
     update(dt) {
       hints.update(dt);
       // While a ticket or a job card is up the speech waits its turn: one thing to read at a time.
-      const held = api.hold || (dialT > 0 && dialFull); cls(bc, 'bcHeld', 'held', api.hold || (dialT > 0 && !!G.player.vehicle));
+      const held = api.hold || (dialT > 0 && dialFull); cls(bc, 'bcHeld', 'held', api.hold || (dialT > 0 && !!G.player.vehicle)); cls(aside, 'asideHeld', 'held', api.hold || (dialT > 0 && !!G.player.vehicle));
       // A line said aloud (G.voice) keeps its caption until it has been said, and not much longer.
       if (sub) {
         const v = sub.v; if (sub.t > 0 && !held) { sub.t -= dt; if (v?.mode === 'words') { if (G.voice.holding(sub.line)) sub.t = Math.max(sub.t, 0.4); else if (v.how === 'ended') sub.t = Math.min(sub.t, 0.7); } }
@@ -252,7 +253,7 @@ export function createHud(G, root, map) {
     const h = memo.get('jobOn') ? ui.job.offsetHeight : 0;
     for (const e of slotsOf()) if (e) { const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) seen.push([e, r]); }
     for (const [e, r] of seen) {
-      const held = bc.contains(e) && bc.classList.contains('held'), off = held || (e.classList.contains('place') && !e.classList.contains('on'));
+      const held = (bc.contains(e) || aside.contains(e)) && bc.classList.contains('held'), off = held || (e.classList.contains('place') && !e.classList.contains('on'));
       const hit = !off && R.some((q) => r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1);
       if (hit !== e.classList.contains('yield')) e.classList.toggle('yield', hit);
       if (!hit && !off) R.push(r);

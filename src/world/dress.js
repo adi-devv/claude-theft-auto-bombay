@@ -85,6 +85,13 @@ export const DRESS = {
   railing() { // steel pedestrian barrier, 3 m
     const g = new PG(); g.mat('#c9a227', 0.55, 0.3); for (const x of [-1.5, 1.5]) g.box(x - 0.04, 0, -0.04, x + 0.04, 1.08, 0.04); g.mat('#3a3d40', 0.5, 0.5).box(-1.5, 0.98, -0.025, 1.5, 1.03, 0.025).box(-1.5, 0.18, -0.025, 1.5, 0.23, 0.025); for (let i = 1; i < 12; i++) g.box(-1.5 + i * 0.25 - 0.01, 0.2, -0.01, -1.5 + i * 0.25 + 0.01, 1.0, 0.01); return g.build();
   },
+  garden() { // Horniman Circle: an iron panel, 2.9 m, along x
+    const g = new PG(); g.mat('#2b332c', 0.5, 0.4); for (const y of [0.25, 1.35]) g.box(-1.45, y, -0.03, 1.45, y + 0.07, 0.03); for (let i = 0; i < 12; i++) { const u = -1.32 + i * 0.24; g.box(u - 0.025, 0, -0.025, u + 0.025, 1.65, 0.025); } return g.build();
+  },
+  paling(far = false) { // round the maidans: a knee wall, iron bars, a stone pier at one end; 4 m along z
+    const g = new PG(); g.mat('#a09682', 0.95).box(-0.16, 0, -2, 0.16, 0.5, 2); g.mat('#2f4a3a', 0.5, 0.4).box(-0.025, 1.45, -2, 0.025, 1.51, 2); if (!far) g.box(-0.02, 0.62, -2, 0.02, 0.66, 2);
+    for (let u = -1.86, d = far ? 0.72 : 0.27; u < 2; u += d) g.box(-0.016, 0.5, u - 0.016, 0.016, 1.62, u + 0.016); g.mat('#b3a88f', 0.95).box(-0.24, 0, -2.2, 0.24, 1.75, -1.8); return g.build();
+  },
   span() { // cables and festival bunting across a street; unit half-width on x, hung at y = 0
     const g = new PG(), sag = (t, d) => -d * (1 - t * t), C = ['#c4301f', '#e0a21c', '#2f7a4a', '#e8e0cc', '#24507c', '#b84a7a']; g.mat('#1c1c1e', 0.8);
     for (const [z, d, y] of [[0.25, 0.7, 0.5], [0.4, 0.95, 0.62], [0.32, 0.55, 0.9], [0, 0.8, 0]]) for (let i = 0; i < 8; i++) { const a = -1 + i / 4, b = a + 0.25, p = [a, y + sag(a, d), z], q = [b, y + sag(b, d), z], e = 0.014; g.quad([p[0], p[1] - e, z], [q[0], q[1] - e, z], [q[0], q[1] + e, z], [p[0], p[1] + e, z]).quad([q[0], q[1] - e, z], [p[0], p[1] - e, z], [p[0], p[1] + e, z], [q[0], q[1] + e, z]); }

@@ -171,7 +171,7 @@ G = {
     map,                        // mapdata module
     roadnet,                    // section 4.1
     colliders,                  // section 4.2
-    groundY(x, z),              // 0 on roads, kerb height on footpaths, etc.
+    groundY(x, z, y),           // y (optional): on a bridge or under it; 0 on roads, kerb height on footpaths, etc.
     surface(x, z),              // 'road'|'footpath'|'plaza'|'grass'|'sand'|'rail'|'water'|'block'
                                 //   ('block' = un-zoned land: building plots and their forecourts)
     bounds,                     // playable rectangle { minX, maxX, minZ, maxZ }

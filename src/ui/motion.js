@@ -71,14 +71,14 @@ ${each(SHOWN)} { opacity: 0; transition: opacity var(--norm) var(--leave), trans
 ${each(SHOWN, '.on')} { opacity: 1; translate: none; transition-timing-function: var(--enter), var(--enter), linear, linear; }
 @starting-style { ${each(SHOWN, '.on')} { opacity: 0; translate: 0 calc(.5em * var(--go)); } .job.on, .whois.on { translate: calc(-1em * var(--go)) 0; } .menu.on, .ptr.on, .xh.on, .down.on, .film .leave.on, .film .next.on { translate: none; } }
 .xh, .xh.on, .ptr, .ptr.on { transition-duration: var(--fast); } .start.on, .ticket.on, .down, .down.on, .title, .ticket.on.out { transition-duration: var(--slow); }
-.say.on.wait { opacity: .55; } .ticket.on.out { opacity: 0; transition-timing-function: var(--leave); }
+.say.on.wait { opacity: 0; } .ticket.on.out { opacity: 0; transition-timing-function: var(--leave); }
 #ui .menu:not(.on), #ui .menu:not(.on) *, #ui .gone, #ui .gone *, #ui .start, #ui .pick:not(.on), #ui .pick:not(.on) * { pointer-events: none !important; }
 
 /* panels put aside for another: the same fade */
 .hud { transition: opacity var(--norm), visibility var(--norm); } .hud.hush { opacity: 0; visibility: hidden; }
 .menu-open .start, .menu-open .ticket, .menu-open .film { opacity: 0; }
 .film { transition: opacity var(--norm), visibility 0s var(--slow); } .film.on { transition: opacity var(--norm); } .film .barT, .film .barB { transition: transform var(--slow) var(--enter); }
-.yield, .bc.held > * { opacity: 0 !important; }
+.yield, .bc.held > *, .aside.held > * { opacity: 0 !important; }
 .mapbox, .mini, .where { transition: opacity var(--norm), visibility var(--norm); } .hud.indoors .mini, .hud.indoors .where { opacity: 0; }
 .place { transition: opacity var(--norm) var(--leave), transform var(--norm) var(--leave), visibility var(--norm); transform: translateX(calc(-.6em * var(--go))); } .place.on { transform: none; transition-duration: var(--slow); transition-timing-function: var(--enter); }
 

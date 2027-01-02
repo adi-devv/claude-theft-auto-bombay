@@ -407,11 +407,11 @@
      "step": 10
     },
     {
-     "assert": "document.querySelectorAll('.bc .pick.on button').length === 2 && S.shown('.bc .pick')",
+     "assert": "document.querySelectorAll('.hud .pick.on button').length === 2 && S.shown('.hud .pick')",
      "msg": "the question is on the HUD"
     },
     {
-     "assert": "(() => { const a = document.querySelector('.bc .pick').getBoundingClientRect(); return ['.mapbox', '.tr', '.job.on', '.prompt.on', '.gun.on'].every((q) => { const e = document.querySelector('.hud ' + q); if (!e || getComputedStyle(e).visibility === 'hidden') return true; const b = e.getBoundingClientRect(); return !b.width || a.left >= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top; }); })()",
+     "assert": "(() => { const a = document.querySelector('.hud .pick').getBoundingClientRect(); return ['.mapbox', '.tr', '.job.on', '.prompt.on', '.gun.on'].every((q) => { const e = document.querySelector('.hud ' + q); if (!e || getComputedStyle(e).visibility === 'hidden') return true; const b = e.getBoundingClientRect(); return !b.width || a.left >= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top; }); })()",
      "msg": "it covers nothing else"
     },
     {

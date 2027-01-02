@@ -153,11 +153,11 @@ export default function create(G) {
 
   function feet(dt) {
     const p = G.player;
-    if (p.mode !== 'foot' || (p.pos.y - G.world.groundY(p.pos.x, p.pos.z)) > 0.25) return;
+    if (p.mode !== 'foot' || p.swimming || (p.pos.y - G.world.groundY(p.pos.x, p.pos.z)) > 0.25) return;
     const sp = Math.abs(p.speed || 0);
     if (sp < 0.5) { stepPhase = 0.7; return; }
     stepPhase += (dt * sp) / (sp > 4 ? 1.45 : 0.78);
-    if (stepPhase >= 1) { stepPhase -= 1; play(G.weather.wetness > 0.5 ? 'splash' : 'step', { gain: 0.25 + Math.min(0.35, sp * 0.05), pitch: 0.85 + rng.next() * 0.3 }); }
+    if (stepPhase >= 1) { stepPhase -= 1; play(G.weather.wetness > 0.5 || p.pos.y < -1.5 ? 'splash' : 'step', { gain: 0.25 + Math.min(0.35, sp * 0.05), pitch: 0.85 + rng.next() * 0.3 }); }
   }
 
   const speech = G.voice = createVoice(G, { graph: () => A, muted: () => muted, master: () => vol.master, ear });

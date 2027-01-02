@@ -31,7 +31,8 @@ export default function create(G) {
     for (let i = G.markers.length - 1; i >= 0; i--) if (G.markers[i].fixed) G.markers.splice(i, 1);
     const out = [...shops.markers()];
     const doors = G.world.interiors?.list || []; doorsShown = doors.length;
-    for (const d of doors) if (d.door) out.push({ id: `door:${d.id}`, kind: 'door', x: d.door.x, z: d.door.z, label: d.name, blip: true, radius: 1.2 });
+    for (const d of doors) if (d.door) out.push({ id: `door:${d.id}`, kind: d.kind === 'home' ? 'home' : 'door', x: d.door.x, z: d.door.z, label: d.name, blip: true, radius: 1.2 });
+    { const t = G.world.map.PLACES?.aasmaan; if (t) out.push({ id: 'place:aasmaan', kind: 'tower', x: t.x, z: t.z, label: 'Aasmaan House', blip: true, world: false, route: false, radius: 2 }); }
     for (const s of G.combat?.stash?.spots || []) if (known.has(s.id) && !G.combat.stash.found.has(s.id)) out.push({ id: `stash:${s.id}`, kind: 'stash', x: s.x, z: s.z, label: 'Hidden find', blip: true, world: false, route: false, radius: 1.5 });
     if (!engine.active && !side.busy) {
       out.push(...side.markers());

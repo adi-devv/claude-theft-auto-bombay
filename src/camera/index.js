@@ -134,7 +134,7 @@ export default function create(G) {
   }
   // People standing on the line from the player out along −dir.
   function crowdOn(d, len) { let n = 0; for (const p of G.peds) { if (!p?.pos || p.vehicle) continue; const dx = p.pos.x - P.pos.x, dz = p.pos.z - P.pos.z, t = -(dx * d.x + dz * d.z); if (t > 0.3 && t < len + 0.5 && Math.abs(dx * d.z - dz * d.x) < 0.7) n++; } return n; }
-  const groundClamp = (p) => { const g = (G.world.groundY(p.x, p.z) ?? 0) + 0.32; if (p.y < g) p.y = g; };
+  const groundClamp = (p) => { const g = Math.max((G.world.groundY(p.x, p.z, P.pos.y) ?? 0) + 0.32, P.swimming ? -1.2 : -99); if (p.y < g) p.y = g; };
 
   function chase(dt, v) {
     avoid = true;
@@ -294,13 +294,13 @@ export default function create(G) {
   function trainCam(dt) {
     const look = I.look, H = P.heading, view = ride, side = (G.trains?.aboard?.x ?? 1) < 0 ? -1 : 1, first = snapNext || !wasTrain;
     if (!wasTrain) { offYaw = offPitch = 0; }
-    if (look.dx || look.dy) { const q = offPitch; offYaw = wrap(offYaw + look.dx * SENS); offPitch = clamp(q - look.dy * SENS, -0.7, 0.5); lookT = 0; } else lookT += dt;
+    if (look.dx || look.dy) { const q = offPitch; offYaw = wrap(offYaw + look.dx * SENS); offPitch = clamp(q - look.dy * SENS, -0.7, 0.5); now.hy = look.dx * SENS; now.hp = offPitch - q; lookT = 0; } else lookT += dt;
     grip(SENS, 0, -1e9, 1e9, offPitch, -0.7, 0.5);
     if (first || (scanT -= dt) <= 0) { scan(H); scanT = 0.8; } lookOut = first ? lookGo : damp(lookOut, lookGo, 1.4, dt);
     if (view) offY = lift = seat.yaw = seat.up = 0;
-    let cy = (view === 0 ? H + lookOut : view === 1 ? H + side * 0.62 : H + Math.PI + backGo) + offYaw, cp = clamp((view === 0 ? -0.2 : view === 1 ? -0.04 : -0.05) + offPitch, -1.2, 0.5);
+    let cy = (view === 0 ? H + lookOut : view === 1 ? H - side * 0.5 : H + Math.PI + backGo) + offYaw, cp = clamp((view === 0 ? -0.2 : view === 1 ? -0.04 : -0.05) + offPitch, -1.2, 0.5);
     forward(cy, cp, dir);
-    if (view === 1) { const q = P.character.root.position; piv.set(q.x, q.y + 0.72, q.z); arm = 1.35; } // seated: from the gangway, across the player to the window
+    if (view === 1) { const h = H - side * Math.PI / 2, c = Math.cos(h), s = Math.sin(h), x = side * 0.36, z = 1.25; piv.set(P.pos.x + x * c - z * s, P.pos.y + 1.18, P.pos.z + x * s + z * c); arm = 1.35; } // seated: from the gangway, across the player to the window
     else if (view === 0) { // the coach is a room of its own: stay between its sides and under its roof, looking a little down
       const a = G.trains?.aboard, ch = H - (a?.h ?? 0), c = Math.cos(ch), s = Math.sin(ch), ax = a?.x ?? 0; coach = coachBox; coach.cos = c; coach.sin = s; coach.x = P.pos.x - c * ax; coach.z = P.pos.z - s * ax; coach.top = P.pos.y + 2.12;
       const in_ = ax - clamp(ax, -0.5, 0.5); piv.set(P.pos.x - c * in_, P.pos.y + 1.45, P.pos.z - s * in_); /* the lens keeps to the gangway */ n = 0; const az = a?.z ?? 0, dz = DIM.DOORS.reduce((b, d) => (Math.abs(d - az) < Math.abs(b - az) ? d : b), DIM.DOORS[0]); // the screens either side of the doorway hide whoever stands in it
@@ -395,10 +395,11 @@ export default function create(G) {
       else if (v) { mode = 'chase'; if (cycle === FIRST) { fp = true; fpDrive(dt, v); } else if (cycle === 2) bonnet(dt, v); else chase(dt, v); }
       else { const aim = P.mode === 'foot' && P.aiming; mode = aim ? 'aim' : 'foot'; if (cycle === FIRST && P.mode !== 'dead' && P.mode !== 'busted' && P.mode !== 'cutscene') { fp = true; fpFoot(dt, aim); } else orbitCam(dt, aim); }
       wasFp = fp;
-      if (wasTrain && !riding) { snapNext = fresh = offTrain = true; } wasTrain = riding;
-      if (cut || riding || was.p.distanceToSquared(now.p) > 100) { now.hy = now.hp = 0; copyRig(was, now); if (cut || riding) snapNext = false; }
+      const on = riding && !wasTrain; if (wasTrain && !riding) { snapNext = fresh = offTrain = true; } wasTrain = riding; // on: this is the first step aboard
+      if (cut || on || was.p.distanceToSquared(now.p) > 100) { now.hy = now.hp = 0; copyRig(was, now); if (cut || on) snapNext = false; }
     },
     frame(alphaIn, frameDt = 1 / 60) {
+      if (I.speed) I.speed.view = fp || mode === 'aim' ? 0.7 : 0.5; // the hand turns a camera on its long arm more gently than a head
       // Too close to show the player without filling the frame: leave the figure out.
       const rt = P.character?.root; if (rt) { const on = !G.debugCam && !fp && !P.vehicle && P.mode !== 'cutscene' && (mode === 'foot' || mode === 'aim'), hide = (on && arm < 0.45) || (fp && mode === 'train' && !G.debugCam); /* the arm on the strap would fill the view */ if (hide !== hid) { hid = hide; rt.visible = !hide; } G.characters?.setFade?.(P.character, on && arm < 0.95 ? 0.85 * Math.min(1, (0.95 - arm) / 0.4) : 0); }
       const own = fp && !G.debugCam, nz = own ? 0.07 : 0.3; behead(own); if (G.camera.near !== nz) { G.camera.near = nz; G.camera.updateProjectionMatrix(); }

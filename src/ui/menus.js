@@ -13,10 +13,10 @@ export function createMenus(G, root, map, hud) {
   const pause = mk('pause'), full = mk('full'), shopEl = mk('shopm'), title = mk('title');
   let open = null, sel = 0, tab = 'night', shopId = null, items = [], msg = '', ourRelease = false, turnedAt = -1e9, heldAt = 0, over = null, byLock = false, escAt = -1e9, byP = false; // turnedAt: when play last stopped or went on; byLock: it was the browser letting the mouse go that stopped it; escAt: the last Escape the page saw; byP: the last pause key was P, which plays on from anywhere, while Escape goes back one page at a time; over: the menu a map was opened from
 
-  const settings = { volume: 0.8, radio: 0.7, sfx: 0.9, voice: 0.9, spoken: true, street: true, quality: G.params.q };
+  const settings = { volume: 0.8, radio: 0.7, sfx: 0.9, voice: 0.9, mouse: 0.5, spoken: true, street: true, quality: G.params.q };
   const store = () => (G.params.nosave ? null : (() => { try { return window.localStorage; } catch { return null; } })());
   try { Object.assign(settings, JSON.parse(store()?.getItem(SETTINGS_KEY) || '{}')); settings.quality = G.params.q; } catch { /* first run */ }
-  function applySettings() { G.audio?.setVolumes?.(settings.volume, settings.radio, settings.sfx); G.voice?.configure({ on: settings.spoken, volume: settings.voice }); try { store()?.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode */ } }
+  function applySettings() { G.audio?.setVolumes?.(settings.volume, settings.radio, settings.sfx); G.voice?.configure({ on: settings.spoken, volume: settings.voice }); G.input.speed.mouse = 0.3 + settings.mouse * 1.4; try { store()?.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode */ } }
 
   // ---------- open / close ----------
   function show(which) {
@@ -72,7 +72,7 @@ export function createMenus(G, root, map, hud) {
         <tr><td>Side jobs done</td><td>${(s.jobs || 0) + (s.yachts || 0)}</td></tr><tr><td>Races won</td><td>${s.racesWon || 0} of ${s.races || 0}</td></tr><tr><td>Hospital visits</td><td>${s.wasted || 0}</td></tr><tr><td>Nights in the lock-up</td><td>${s.busted || 0}</td></tr></table>
         <table>${(G.missions?.list || []).map((m) => { const d = G.missions.done().includes(m.id), n = G.missions.next === m.id; return `<tr><td style="color:${d ? C.leaf : n ? C.lamp : C.dim}">${d || n ? esc(m.title) : 'Not yet'}</td><td>${d ? 'Done' : n ? `See ${esc(m.giver)}` : ''}</td></tr>`; }).join('')}</table></div>`,
       controls: () => `<h2>Controls</h2><div class="cols keymap">${KEYS.map(([h, rows]) => `<div><p class="cap">${h}</p><table>${rows.map(([k, t]) => `<tr><td><kbd>${k}</kbd></td><td>${t}</td></tr>`).join('')}</table></div>`).join('')}</div>`,
-      settings: () => `<h2>Settings</h2>${[['volume', 'Volume'], ['radio', 'Radio'], ['sfx', 'Street and engines'], ['voice', 'Dialogue']].map(([k, n]) => `<div class="set"><label for="s-${k}">${n}</label><input id="s-${k}" data-set="${k}" type="range" min="0" max="1" step="0.05" value="${settings[k]}"></div>`).join('')}
+      settings: () => `<h2>Settings</h2>${[['volume', 'Volume'], ['radio', 'Radio'], ['sfx', 'Street and engines'], ['voice', 'Dialogue'], ['mouse', 'Mouse speed']].map(([k, n]) => `<div class="set"><label for="s-${k}">${n}</label><input id="s-${k}" data-set="${k}" type="range" min="0" max="1" step="0.05" value="${settings[k]}"></div>`).join('')}
         <div class="set"><label>Picture quality</label>${['low', 'med', 'high'].map((q) => `<button class="opt ${settings.quality === q ? 'sel' : ''}" data-q="${q}">${{ low: 'Low', med: 'Medium', high: 'High' }[q]}</button>`).join('')}</div>${[['spoken', 'Spoken dialogue'], ['street', 'Street talk captions']].map(([k, n]) => `<div class="set"><label>${n}</label>${[[true, 'On'], [false, 'Off']].map(([on, t]) => `<button class="opt ${settings[k] === on ? 'sel' : ''}" data-flip="${k}" data-on="${on ? 1 : ''}">${t}</button>`).join('')}</div>`).join('')}<div class="set"><label>Scenes seen before</label>${[['0', 'Play'], ['1', 'Skip']].map(([k, n]) => `<button class="opt ${!!G.stats.skipSeen === (k === '1') ? 'sel' : ''}" data-seen="${k}">${n}</button>`).join('')}</div><p class="note">Changing the picture quality reloads the night at the same place and time. Save first to keep your progress.</p>`,
       people: () => `<h2>People</h2><div class="people">${CAST.map((q) => { const known = q.you || !q.after || s[`met_${q.name}`] || G.missions?.done().includes(q.after); return `<div class="${known ? '' : 'no'}" style="border-color:${q.color}"><b>${esc(q.name)}</b><small>${esc(q.role)}${known ? '' : ' · not met yet'}</small><p>${esc(q.bio)}</p></div>`; }).join('')}</div>`,
       radio: () => `<h2>Radio</h2><div class="band">${[{ id: '', name: 'Off', style: 'engine and rain' }, ...(G.audio?.radio?.stations || [])].map((q) => `<button class="opt ${(G.audio?.radio?.id || '') === q.id ? 'sel' : ''}" data-st="${q.id}">${esc(q.name)}<small>${esc(q.style)}</small></button>`).join('')}</div><p class="note">Plays in any vehicle. At the wheel: <kbd>,</kbd> and <kbd>.</kbd> tune, <kbd>N</kbd> lists every station, <kbd>0</kbd> is off.</p>`,
@@ -148,6 +148,12 @@ export function createMenus(G, root, map, hud) {
     glide = { from: now, a: cv.animate([{ transform: put(pic, now), opacity: 0 }, { transform: put(pic, pic), opacity: 1 }], t), b: under.animate([{ transform: put(now, now) }, { transform: put(now, pic) }], { ...t, fill: 'forwards' }) };
     glide.a.onfinish = still;
   }
+  // A click on an icon sets the blue dot, and the road to it, on the place itself.
+  function hitPin(x, y) {
+    let best = null, bd = 16 * dpr();
+    for (const m of G.markers) { if (!m.fixed || !m.blip) continue; const [sx, sy] = map.toScreen(m.x, m.z), d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = m; } }
+    if (best) map.setWaypoint({ x: best.x, z: best.z, label: best.label }); return best;
+  }
   let drag = null;
   cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
   cv.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved > 5) { map.view.x -= (dx * dpr()) / map.view.zoom; map.view.z -= (dy * dpr()) / map.view.zoom; limit(); ask(1); } });
@@ -156,7 +162,7 @@ export function createMenus(G, root, map, hud) {
       const w = map.toWorld(e.clientX * dpr(), e.clientY * dpr()), cur = map.gps.waypoint;
       const [sx, sy] = cur ? map.toScreen(cur.x, cur.z) : [-1e4, 0];
       if (cur && Math.hypot(sx - e.clientX * dpr(), sy - e.clientY * dpr()) < 22) map.setWaypoint(null);
-      else { const n = G.world.roadnet.nearest(w.x, w.z, 260); map.setWaypoint(n ? { x: n.x, z: n.z } : null); }
+      else if (!hitPin(e.clientX * dpr(), e.clientY * dpr())) { const n = G.world.roadnet.nearest(w.x, w.z, 260); map.setWaypoint(n ? { x: n.x, z: n.z } : null); }
       click(); ask(2);
     }
     drag = null;

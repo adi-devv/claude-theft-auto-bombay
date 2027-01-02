@@ -1977,3 +1977,21 @@ At the player's request the game is live at https://adi-devv.github.io/claude-th
 ### Also hosted on Firebase, for a shorter address (2 Jan 2027)
 
 The player found the GitHub Pages address too long. A new free Firebase project, `sobo-nights`, now serves the same build at https://sobo-nights.web.app (360 files; docs, captures and harness are not served). Seen loading and running there with no console errors. None of the player's other Firebase projects was touched. GitHub Pages stays up as a second copy.
+
+### Player's requests after round 9 (2 Jan 2027)
+
+Built by one agent, without a critic; still part of round 9's work in progress.
+
+**Decisions.**
+- *Talking.* Subtitles are one slim line low on the screen and choices a small list at the side, so the view stays clear. Dialogue is recorded once with Sarvam's Indian-English voices (`tools/voices.mjs`, model `bulbul:v4-flash`; each named character has a voice of their own, passers-by share eight) into `voice/`; the page only plays files and never holds a key. All 2,771 are recorded (45 MB, fetched one at a time as they are spoken). A line without a recording falls back to an installed Indian voice, then to the babble.
+- *Sound.* Engines rewritten (firing pulses through body resonances, a sub-octave for the big cars, crackle and turbo on the supercars). The autorickshaw is the one from rounds 1 to 5. The ten stations are replaced by eight composed songs on synthesised instruments. All measured, none heard by the builder.
+- *Sea.* The player can swim. From 45 m out the current pulls; past 85 m, after five seconds, they are swept away, lose 35 health and are put down a few steps inland with their back to the water.
+- *Railway.* The cutting has a real floor, bridges have railings that hold a walker and can be jumped, also from a standstill; drops over 2.4 m hurt. `world.groundY(x, z, y)` takes a height so a bridge and the track under it are both ground. Overhead gantries are left out where a road crosses (they stood over Princess Street and S. V. P. Road). Trains, riders and camera are interpolated between simulation steps.
+- *Railings.* Horniman Circle and the maidans have breakable railings (`field.fence`, pools `garden` and `paling`): a car goes through, slower and dented.
+- *Mouse.* Third person turns at half the old rate, first person and aiming at 0.7, and there is a "Mouse speed" slider. Mouse travel in tests was adjusted to match.
+- *Map.* The next story mission (orange), home (green) and the player's own pin (blue, with a blue route) stay on the edge of the small map. Clicking an icon on the large map puts the blue dot on it. Icons are our own drawings.
+- *Home.* Kabir's flat on Veer Nariman Road: sleep to evening or morning and save, change shirt. It does not heal (no free health, as asked before).
+- *Tower.* The Malabar Hill tower is called Aasmaan House: inspired by the real skyline, not a copy of any private home.
+- *VIP movement.* First after 7 to 12 minutes, then every 13 to 22: police jeep, black saloons and SUVs around a limousine, the Rajmahal Sovereign (an invented car). Never during a mission, a chase or indoors. Hitting it is a crime.
+
+New scenarios: `life10.json`.

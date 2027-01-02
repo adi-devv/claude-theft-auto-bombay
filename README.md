@@ -13,7 +13,7 @@ nothing is downloaded at runtime.
 > choices and set-pieces (safe-cracking, sneaking, a foot chase, a boat leg, a train leg), side
 > jobs, fares, races, shops, rooms you can walk into, local trains and a metro you can ride,
 > a full day and night, three seasons with monsoon storms, HUD, a plain square minimap and
-> full map, ten radio stations and saving. Known faults: it does not hold 60 fps on integrated
+> full map, eight radio songs and saving. Known faults: it does not hold 60 fps on integrated
 > graphics (some frames run late) and takes 8 to 9 s to load; a few scripted mission runs
 > fail; traffic is still lopsided on parts of Marine Drive. It is still far from the
 > commercial bar it is judged against. Each round an independent critic scored it and the

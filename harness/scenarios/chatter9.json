@@ -584,7 +584,7 @@
      "wait": 1000
     },
     {
-     "eval": "(() => { const G = __game.G; G.barks.on = false; G.barks.silence(); const F = (window.F = { said: [], cancels: 0, cur: null }); const v = (name, lang, localService) => ({ name, lang, localService }); F.Utterance = function (t) { this.text = t; }; F.getVoices = () => [v('Cloud Heera Online (Natural)', 'en-IN', false), v('Heera', 'en-IN', true), v('Ravi', 'en-IN', true), v('Hemant', 'hi-IN', true), v('Zira', 'en-US', true)]; F.speak = (u) => { F.cur = u; F.said.push({ text: u.text, voice: u.voice.name, volume: u.volume, pitch: u.pitch, t: performance.now() }); setTimeout(() => { if (F.cur === u) u.onstart?.(); }, 40); setTimeout(() => { if (F.cur === u) { F.cur = null; u.onend?.(); } }, 1500); }; F.cancel = () => { F.cancels++; const u = F.cur; F.cur = null; u?.onerror?.({ error: 'canceled' }); }; H.m0 = G.voice.say({ text: 'Muted line', who: 'Man', rank: 2 }); H.mutedSaid = F.said.length; G.audio.unmute(); G.voice.useEngine(F); G.voice.configure({ on: true, volume: 0.8 }); return G.audio.muted; })()",
+     "eval": "(() => { const G = __game.G; G.barks.on = false; G.barks.silence(); const F = (window.F = { said: [], cancels: 0, cur: null }); const v = (name, lang, localService) => ({ name, lang, localService }); F.Utterance = function (t) { this.text = t; }; F.getVoices = () => [v('Cloud Jenny Online (Natural)', 'en-US', false), v('Heera', 'en-IN', true), v('Ravi', 'en-IN', true), v('Hemant', 'hi-IN', true), v('Zira', 'en-US', true)]; F.speak = (u) => { F.cur = u; F.said.push({ text: u.text, voice: u.voice.name, volume: u.volume, pitch: u.pitch, t: performance.now() }); setTimeout(() => { if (F.cur === u) u.onstart?.(); }, 40); setTimeout(() => { if (F.cur === u) { F.cur = null; u.onend?.(); } }, 1500); }; F.cancel = () => { F.cancels++; const u = F.cur; F.cur = null; u?.onerror?.({ error: 'canceled' }); }; H.m0 = G.voice.say({ text: 'Muted line', who: 'Man', rank: 2 }); H.mutedSaid = F.said.length; G.audio.unmute(); G.voice.useEngine(F); G.voice.configure({ on: true, volume: 0.8 }); return G.audio.muted; })()",
      "as": "muted-after"
     },
     {
@@ -652,7 +652,7 @@
     },
     {
      "assert": "F.said.every((s) => !/Cloud/.test(s.voice))",
-     "msg": "a network voice is never used"
+     "msg": "an online voice that is not Indian is never used"
     },
     {
      "assert": "F.said.some((s) => s.voice === \"Heera\" && /nine/.test(s.text)) && F.said.some((s) => s.voice === \"Ravi\") && F.said.some((s) => s.voice === \"Hemant\" && /[\\u0900-\\u097f]/.test(s.text))",
@@ -697,6 +697,96 @@
     {
      "assert": "H.tv.byRank.ambient.started > 1 && H.tv.maxWait < 1",
      "msg": "street talk is spoken too, never late"
+    }
+   ]
+  },
+  {
+   "name": "chatter9-recorded",
+   "about": "Recorded lines are played from their files, in the right person's voice; an Indian online voice comes before an installed one; a missing file falls back.",
+   "params": {
+    "seed": 1947,
+    "manual": 0,
+    "freeze": 1,
+    "weather": "clear",
+    "pos": "gateway",
+    "time": 17.5
+   },
+   "steps": [
+    {
+     "wait": 1000
+    },
+    {
+     "eval": "(async () => { const G = __game.G, M = await import('/src/audio/voice.js'), id = (t) => M.hash(t).toString(36); G.barks.on = false; G.barks.silence(); G.audio.unmute(); G.voice.configure({ on: true, volume: 0.8 }); const n = 24000, b = new DataView(new ArrayBuffer(44 + n * 2)), w = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 24000, true); b.setUint32(28, 48000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, 'data'); b.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.sin(i * 0.06) * 6000, true); H.got = []; const real = window.fetch; window.fetch = (u, o) => { u = String(u); if (!u.startsWith('clip:')) return real(u, o); H.got.push(u.slice(5)); return u.includes(id('This file is gone.')) ? Promise.resolve(new Response('', { status: 404 })) : Promise.resolve(new Response(b.buffer.slice(0))); }; const F = (window.F = { said: [], cur: null }), v = (name, lang, localService) => ({ name, lang, localService }); F.Utterance = function (t) { this.text = t; }; F.getVoices = () => [v('Heera', 'en-IN', true), v('Ravi', 'en-IN', true), v('Neerja Online (Natural)', 'en-IN', false), v('Jenny Online (Natural)', 'en-US', false)]; F.speak = (u) => { F.cur = u; F.said.push(u.voice.name); setTimeout(() => u.onstart?.(), 30); setTimeout(() => { if (F.cur === u) { F.cur = null; u.onend?.(); } }, 500); }; F.cancel = () => { F.cur = null; }; G.voice.useEngine(F); H.id = id; G.voice.useClips({ base: 'clip:', lines: { [id('We leave at nine.')]: ['firoza', 'm'], [id('Mind the stall!')]: ['m', 'f'], [id('This file is gone.')]: ['f'] } }); return 1; })()"
+    },
+    {
+     "wait": 600
+    },
+    {
+     "eval": "(() => { H.a = __game.G.voice.say({ text: 'We leave at nine.', who: 'Firoza', rank: 2 }); return 1; })()"
+    },
+    {
+     "wait": 400
+    },
+    {
+     "assert": "H.a.mode === 'words' && H.a.begun && !H.a.done && H.got[0] === H.id('We leave at nine.') + '-firoza.mp3' && F.said.length === 0",
+     "msg": "a recorded line plays from its file, in that person's own voice"
+    },
+    {
+     "wait": 1100
+    },
+    {
+     "assert": "H.a.how === 'ended' && H.a.wait < 0.5",
+     "msg": "it is heard to its end, and began at once"
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice; H.b = V.say({ text: 'Mind the stall!', who: 'Woman', rank: 1 }); return 1; })()"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "eval": "(() => { const V = __game.G.voice; H.c = V.say({ text: 'We leave at nine.', who: 'Man', rank: 2 }); return 1; })()"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "assert": "H.got.includes(H.id('Mind the stall!') + '-f.mp3') && H.b.how === 'cancelled' && H.c.begun && H.got.includes(H.id('We leave at nine.') + '-m.mp3')",
+     "msg": "a woman gets the woman's recording; a job's line cuts a reaction short"
+    },
+    {
+     "wait": 1300
+    },
+    {
+     "eval": "(() => { H.d = __game.G.voice.say({ text: 'This file is gone.', who: 'Woman', rank: 2 }); return 1; })()"
+    },
+    {
+     "wait": 400
+    },
+    {
+     "assert": "H.d.begun && H.d.mode === 'words' && F.said.length === 1 && F.said[0] === 'Neerja Online (Natural)'",
+     "msg": "a missing file is spoken by the browser instead, an Indian online voice first"
+    },
+    {
+     "wait": 700
+    },
+    {
+     "eval": "(() => { H.e = __game.G.voice.say({ text: 'Nobody has recorded this one.', who: 'Man', rank: 2 }); return 1; })()"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "assert": "F.said.length === 2 && F.said[1] !== 'Jenny Online (Natural)'",
+     "msg": "a line with no recording still speaks with an Indian voice"
+    },
+    {
+     "eval": "(() => __game.G.voice.telemetry())()",
+     "as": "voice"
+    },
+    {
+     "assert": "__game.G.errors.length === 0",
+     "msg": "no errors"
     }
    ]
   },

@@ -41,7 +41,7 @@ export function chapterKit(G, kit, Do) {
   }
   function hook() {
     if (hooked) return; hooked = true;
-    const W = G.world, base = W.groundY; W.groundY = (x, z) => (up.pad && (x - up.pad.x) ** 2 + (z - up.pad.z) ** 2 < 112 ? up.pad.y : base(x, z));
+    const W = G.world, base = W.groundY; W.groundY = (x, z, y) => (up.pad && (x - up.pad.x) ** 2 + (z - up.pad.z) ** 2 < 112 ? up.pad.y : base(x, z, y));
     for (const e of ['mission:failed', 'mission:passed']) G.events.on(e, tidy);
   }
 

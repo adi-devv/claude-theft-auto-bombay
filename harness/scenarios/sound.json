@@ -80,7 +80,7 @@
      "step": 5
     },
     {
-     "eval": "window.SL = null; (async () => { const A = __game.G.audio, out = {}; for (const t of ['ultra', 'superbike', 'truck', 'electric']) out[t] = { idle: await A.renderTest('engine', t, 1.6, { rpm: 0.14, load: 0, state: { speed: 0 } }), high: await A.renderTest('engine', t, 1.6, { rpm: 0.92, load: 1, state: { speed: 0 } }) }; window.RL = {}; const ear = (q) => q.rms * Math.sqrt(q.mid + q.high); for (const s of A.radio.stations) RL[s.id] = ear(await A.renderTest('radio', s.id, 5)); for (const t of ['sedan', 'bus', 'sports', 'auto']) RL['eng_' + t] = +(ear(await A.renderTest('engine', t, 1.4, { rpm: 0.6, load: 0.6, state: { speed: 0 } })) * 0.26 * 0.9).toFixed(4); window.SL = out; })(); 1"
+     "eval": "window.SL = null; (async () => { const A = __game.G.audio, out = {}; for (const t of ['ultra', 'superbike', 'truck', 'electric']) out[t] = { idle: await A.renderTest('engine', t, 1.6, { rpm: 0.14, load: 0, state: { speed: 0 } }), high: await A.renderTest('engine', t, 1.6, { rpm: 0.92, load: 1, state: { speed: 0 } }) }; window.RL = {}; const ear = (q) => q.rms * Math.sqrt(q.mid + q.high); for (const s of A.radio.stations) RL[s.id] = ear(await A.renderTest('radio', s.id, 5)); for (const t of ['sedan', 'bus', 'sports']) RL['eng_' + t] = +(ear(await A.renderTest('engine', t, 1.4, { rpm: 0.6, load: 0.6, state: { speed: 0 } })) * 0.26 * 0.9).toFixed(4); window.SL = out; })(); 1"
     },
     {
      "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.SL || Date.now() - t0 > 150000) { clearInterval(k); r(!!window.SL); } }, 50); })",
@@ -144,11 +144,11 @@
      "msg": "scooter above taxi above SUV; sports car above sedan"
     },
     {
-     "assert": "SH.auto.held.punch > SH.sedan.held.punch * 2",
-     "msg": "the auto's bulb is squeezed again and again; the car's horn holds"
+     "assert": "SH.auto.held.dom > 395 && SH.auto.held.dom < 435 && SH.auto.held.punch < SH.sedan.held.punch * 3",
+     "msg": "the auto has its two flat notes of the early rounds back"
     },
     {
-     "assert": "Object.keys(SH).every((t) => t === \"auto\" || Math.abs(SH[t].held.dom / SH[t].one.dom - 1) < 0.12)",
+     "assert": "Object.keys(SH).every((t) => Math.abs(SH[t].held.dom / SH[t].one.dom - 1) < 0.12)",
      "msg": "traffic honks with the same horn the player holds"
     }
    ]

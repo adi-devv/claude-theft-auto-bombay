@@ -9,6 +9,7 @@ const TAU = Math.PI * 2;
 // Flat tones, the same by day and by night. One accent, kept for where to go; red and blue only for police.
 export const TONE = {
   sea: '#1b2831', land: '#33373a', park: '#3b483f', block: '#3a3e42', road: '#979c9e', rail: '#757a7d',
+  home: '#6fcf8a', dot: '#4b9bff',
   ink: '#17191c', text: '#ebe8e1', soft: '#a9acab', accent: '#f2a93b', red: '#e2574f', blue: '#5c8fe8',
 };
 const MAIN = 15, MINOR = 7.5, WIDE = 24; // metres of stroke for the two weights of road; the bay drive keeps its true width close up
@@ -20,9 +21,11 @@ const SHORT = {
   'Shoorji Vallabhdas Marg': 'S. V. Marg', 'Maharshi Karve Road': 'M. Karve Road', 'P. J. Ramchandani Marg': 'P. J. Ramchandani',
 };
 // Landmarks named even with the whole city on screen; the rest are named a step closer in.
-const KNOWN = new Set(['gateway', 'cst', 'crawford', 'rajabai', 'wankhede', 'museum', 'airindia', 'mantralaya', 'antilia']);
+const KNOWN = new Set(['gateway', 'cst', 'crawford', 'rajabai', 'wankhede', 'museum', 'airindia', 'mantralaya']);
+// What the player can steer by from anywhere: these keep to the edge of the small map, each in its own colour.
+const PINS = { mission: TONE.accent, waypoint: TONE.dot, home: TONE.home };
 const LEGEND = [
-  ['mission', 'Story'], ['race', 'Street race'], ['boat', 'Boat job'], ['dabba', 'Tiffin round'], ['sights', 'Sightseeing fare'], ['ferry', 'Harbour launch'], ['cab', 'Free taxi'], ['door', 'Open building'], ['stash', 'Hidden find'],
+  ['mission', 'Next story mission'], ['home', 'Your home'], ['tower', 'Aasmaan House'], ['race', 'Street race'], ['boat', 'Boat job'], ['dabba', 'Tiffin round'], ['sights', 'Sightseeing fare'], ['ferry', 'Harbour launch'], ['cab', 'Free taxi'], ['door', 'Open building'], ['stash', 'Hidden find'],
   ['food', 'Food'], ['vadapav', 'Vada pav'], ['arms', 'Umbrella shop'], ['garage', 'Garage'],
 ];
 
@@ -128,13 +131,13 @@ export function createMap(G) {
   // ---------- shared overlays ----------
   // One icon: a light glyph on a dark disc, or a dark glyph on the accent for the place to go.
   function icon(g, x, y, s, glyph, active) {
-    g.beginPath(); g.arc(x, y, s * 0.65, 0, TAU); g.fillStyle = active ? TONE.accent : TONE.ink; g.fill();
+    g.beginPath(); g.arc(x, y, s * 0.65, 0, TAU); g.fillStyle = active === true ? TONE.accent : active || TONE.ink; g.fill();
     g.fillStyle = active ? TONE.ink : TONE.text; drawGlyph(g, glyph, x, y, s * 0.84);
   }
   const stamps = new Map();
   // The same, as a picture kept for the minimap; `grow` lets the goal breathe without a new one.
   function stamp(g, x, y, s, glyph, active, grow = 1) {
-    const px = Math.ceil(s * 1.4), k = `${glyph}|${active ? 1 : 0}|${px}`;
+    const px = Math.ceil(s * 1.4), k = `${glyph}|${active || 0}|${px}`;
     let c = stamps.get(k);
     if (!c) { if (stamps.size > 90) stamps.clear(); c = document.createElement('canvas'); c.width = c.height = px; icon(c.getContext('2d'), px / 2, px / 2, s, glyph, active); stamps.set(k, c); }
     const z = px * grow; g.drawImage(c, x - z / 2, y - z / 2, z, z);
@@ -147,9 +150,10 @@ export function createMap(G) {
     north = { em, c }; return c;
   }
   const glyphOf = (m) => (GLYPH[m.glyph] ? m.glyph : (KIND[m.kind] || KIND.objective).glyph);
+  const pinOf = (m) => (m.track ? null : PINS[m.kind]); // a colour of its own
   const isGoal = (m) => !m.fixed; // a job's own markers and the player's pin
   // The same icon as a picture, for the legend.
-  function iconUrl(kind, active) { const c = document.createElement('canvas'); c.width = c.height = 48; icon(c.getContext('2d'), 24, 24, 36, glyphOf({ kind }), active); return c.toDataURL(); }
+  function iconUrl(kind, active) { const c = document.createElement('canvas'); c.width = c.height = 48; icon(c.getContext('2d'), 24, 24, 36, glyphOf({ kind }), PINS[kind] || active); return c.toDataURL(); }
   function arrow(g, x, y, rot, s) {
     g.save(); g.translate(x, y); g.rotate(rot);
     g.beginPath(); g.moveTo(0, -s); g.lineTo(s * 0.7, s * 0.8); g.lineTo(0, s * 0.42); g.lineTo(-s * 0.7, s * 0.8); g.closePath();
@@ -164,7 +168,7 @@ export function createMap(G) {
     g.beginPath();
     let q = f(bx, bz); g.moveTo(q[0], q[1]);
     for (let i = from + 1; i < r.length; i++) { const a = f(r[i].x, r[i].z); if (i < r.length - 1) { const b = f(r[i + 1].x, r[i + 1].z); g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } else g.lineTo(a[0], a[1]); }
-    g.lineCap = g.lineJoin = 'round'; g.lineWidth = w; g.strokeStyle = TONE.accent; g.stroke();
+    g.lineCap = g.lineJoin = 'round'; g.lineWidth = w; g.strokeStyle = gps.waypoint && !gps.waypoint.track ? TONE.dot : TONE.accent; g.stroke(); // blue to the player's own dot
   }
 
   // ---------- minimap ----------
@@ -230,27 +234,34 @@ export function createMap(G) {
       let e = lit.get(q); if (!e || e.arrowed !== arrowed) { e = { a: 0, arrowed }; lit.set(q, e); }
       e.a = Math.min(1, e.a + step); if (e.a < 1) lively = true; e.n = pass; e.glyph = glyph; e.x = x; e.z = z; e.goal = goal; e.s = s; return e.a;
     };
-    const spot = (q, kind, glyph, x, z, goal, s, grow) => {
+    const spot = (q, kind, glyph, x, z, goal, s, grow, pin) => {
       let [bx, by] = at(x, z);
       const inside = bx > edge && by > edge && bx < w - edge && by < h - edge;
-      if (!inside && !goal) return;
+      if (!inside && !goal && !pin) return;
       if (!inside) { // a small arrow on the frame, pointing the way
         const dx = bx - px, dy = by - py, m = em * 0.75;
         const k = Math.min(dx > 0 ? (w - m - px) / dx : dx < 0 ? (m - px) / dx : Infinity, dy > 0 ? (h - m - py) / dy : dy < 0 ? (m - py) / dy : Infinity);
         bx = px + dx * k; by = py + dy * k;
+        if (pin && !free(bx, by, em)) { const side = Math.abs(bx - m) < 1 || Math.abs(bx - (w - m)) < 1; for (const o of [1.25, -1.25, 2.5, -2.5]) { const u = side ? bx : Math.min(w - m, Math.max(m, bx + o * em)), q = side ? Math.min(h - m, Math.max(m, by + o * em)) : by; if (free(u, q, em)) { bx = u; by = q; break; } } } // another dot is there: beside it
         if (!free(bx, by, em)) return;
+        if (pin) { // a dot in its colour; the house keeps its shape
+          g.globalAlpha = shade(q, kind, glyph, x, z, pin, s, true);
+          if (kind === 'home') stamp(g, bx, by, em * 1.05, glyph, pin); else { g.beginPath(); g.arc(bx, by, em * 0.46, 0, TAU); g.lineWidth = em * 0.3; g.strokeStyle = TONE.ink; g.stroke(); g.fillStyle = pin; g.fill(); }
+          g.globalAlpha = 1; seen.push({ kind, x: bx, y: by, edge: true, goal: !!goal, dot: true }); return;
+        }
         g.save(); g.globalAlpha = shade(q, kind, glyph, x, z, goal, s, true); g.translate(bx, by); g.rotate(Math.atan2(dx, -dy)); g.beginPath(); g.moveTo(0, -em * 0.55); g.lineTo(em * 0.5, em * 0.4); g.lineTo(-em * 0.5, em * 0.4); g.closePath();
         g.lineJoin = 'round'; g.lineWidth = em * 0.3; g.strokeStyle = TONE.ink; g.stroke(); g.fillStyle = TONE.accent; g.fill(); g.restore();
         seen.push({ kind, x: bx, y: by, edge: true, goal: true }); return;
       }
       if (!free(bx, by, em * 1.5)) return;
-      g.globalAlpha = shade(q, kind, glyph, x, z, goal, s, false); stamp(g, bx, by, s, glyph, goal, grow); g.globalAlpha = 1; seen.push({ kind, x: bx, y: by, edge: false, goal: !!goal });
+      g.globalAlpha = shade(q, kind, glyph, x, z, pin || goal, s, false); stamp(g, bx, by, s, glyph, pin || goal, grow); g.globalAlpha = 1; seen.push({ kind, x: bx, y: by, edge: false, goal: !!goal });
     };
     // Only the place to go moves: it breathes, slowly.
     const breath = 1 + 0.07 * Math.sin(G.time.t * 2.6);
-    for (const m of G.markers) if (m.blip && isGoal(m)) lively = true, spot(m, m.kind, glyphOf(m), m.x, m.z, true, em * 1.5, !gps.target || gps.target === m ? breath : 1);
-    for (const m of G.markers) if (m.blip && !isGoal(m) && m.kind === 'mission') spot(m, m.kind, glyphOf(m), m.x, m.z, false, em * 1.45);
-    for (const m of G.markers) if (m.blip && !isGoal(m) && m.kind !== 'mission') spot(m, m.kind, glyphOf(m), m.x, m.z, false, em * 1.25);
+    for (const m of G.markers) if (m.blip && isGoal(m)) lively = true, spot(m, m.kind, glyphOf(m), m.x, m.z, true, em * 1.5, !gps.target || gps.target === m ? breath : 1, pinOf(m));
+    for (const m of G.markers) if (m.blip && !isGoal(m) && m.kind === 'mission') spot(m, m.kind, glyphOf(m), m.x, m.z, false, em * 1.45, 1, pinOf(m));
+    for (const m of G.markers) if (m.blip && m.kind === 'home') spot(m, m.kind, glyphOf(m), m.x, m.z, false, em * 1.35, 1, pinOf(m));
+    for (const m of G.markers) if (m.blip && !isGoal(m) && m.kind !== 'mission' && m.kind !== 'home') spot(m, m.kind, glyphOf(m), m.x, m.z, false, em * 1.25);
     for (const q of stations) spot(q, 'station', 'train', q.x, q.z, false, em * 1.25);
     for (const q of map.SERVICES.hospitals) spot(q, 'hospital', 'cross', q.x, q.z, false, em * 1.25);
     for (const q of map.SERVICES.policeStations) spot(q, 'police', 'shield', q.x, q.z, false, em * 1.25);
@@ -322,10 +333,10 @@ export function createMap(G) {
     { const [x, y] = toScreen(G.player.pos.x, G.player.pos.z); box(x, y, em * 0.9, em * 0.9); }
     { const k = w / (g.canvas.clientWidth || w); for (const e of g.canvas.parentNode?.querySelectorAll('.legend, .keys') || []) { const r = e.getBoundingClientRect(); taken.push([r.left * k, r.top * k, r.right * k, r.bottom * k]); } }
     const ms = G.markers.filter((q) => q.blip);
-    for (const m of ms) if (isGoal(m)) spot(m, em * 1.55, glyphOf(m), true);
-    for (const m of ms) if (!isGoal(m) && m.kind === 'mission') spot(m, em * 1.5, glyphOf(m));
+    for (const m of ms) if (isGoal(m)) spot(m, em * 1.55, glyphOf(m), pinOf(m) || true);
+    for (const m of ms) if (!isGoal(m) && (m.kind === 'mission' || m.kind === 'home')) spot(m, em * 1.5, glyphOf(m), pinOf(m));
     for (const q of stations) spot(q, em * 1.25, 'train');
-    for (const m of ms) if (!isGoal(m) && m.kind !== 'mission') spot(m, em * 1.25, glyphOf(m));
+    for (const m of ms) if (!isGoal(m) && m.kind !== 'mission' && m.kind !== 'home') spot(m, em * 1.25, glyphOf(m));
     for (const q of map.SERVICES.hospitals) spot(q, em * 1.25, 'cross');
     for (const q of map.SERVICES.policeStations) spot(q, em * 1.25, 'shield');
     // must: draw in the least covered place even when none is free.
@@ -345,6 +356,7 @@ export function createMap(G) {
     for (const [x, y, s, glyph, goal] of icons) icon(g, x, y, s, glyph, goal);
     const beside = (hw, hh) => [[0, 0], [em * 0.9 + hw, 0], [-em * 0.9 - hw, 0], [0, em * 0.9 + hh], [0, -em * 0.9 - hh], [em + hw, hh * 1.6], [-em - hw, hh * 1.6], [em + hw, -hh * 1.6], [-em - hw, -hh * 1.6]];
     for (const known of [true, false]) if (known || near > 1.8) for (const l of map.LANDMARKS) if (!l.backdrop && l.name && KNOWN.has(l.id) === known) { const [x, y] = toScreen(l.x, l.z); name(l.name, x, y, em * 0.9, 400, TONE.soft, beside, false); }
+    { const t = G.markers.find((q) => q.kind === 'tower'); if (t) { const [x, y] = toScreen(t.x, t.z); name(t.label, x, y, em * 0.95, 500, TONE.text, beside, true); } }
     // The water, wherever there is open sea on screen.
     for (const [text, wx, wz] of [['Arabian Sea', -930, 260], ['Back Bay', -720, -430], ['Bombay Harbour', 470, 330]]) { const [sx, sy] = toScreen(wx, wz); g.font = `400 ${em * 1.1}px ${FONT}`; g.letterSpacing = `${(em * 0.2).toFixed(2)}px`; const hw = g.measureText(text).width / 2; if (!cover(sx, sy, hw, em) && sx - hw > 4 && sx + hw < w - 4) { g.fillStyle = '#6f8391'; g.fillText(text, sx, sy); } g.letterSpacing = '0px'; }
     const [x, y] = toScreen(G.player.pos.x, G.player.pos.z);

@@ -44,7 +44,7 @@ export function moreSounds({ ctx, noise, tone, rnd, brown }) {
   };
   // Horns for honks no voice is free to play; held horns are part of the vehicle voice.
   for (const [type, h] of Object.entries(HORNS)) {
-    const beats = h.pat ? [[0, h.pat[0]], [h.pat[0] + h.pat[1], h.pat[2]]] : [[0, h.f[0] < 200 ? 0.6 : 0.24]], [at, on] = beats[beats.length - 1];
+    const beats = h.pat ? [[0, h.pat[0]], [h.pat[0] + h.pat[1], h.pat[2]]] : [[0, h.hold || (h.f[0] < 200 ? 0.6 : 0.24)]], [at, on] = beats[beats.length - 1];
     S[hornFor(type)] = { len: at + on + h.r + 0.15, wet: h.f[0] < 200 ? 0.3 : 0.12, fn(o, t, p) {
       const lp = ctx.createBiquadFilter(), bp = ctx.createBiquadFilter(), bg = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = h.lp; lp.Q.value = 0.5; bp.type = 'bandpass'; bp.frequency.value = h.bp[0]; bp.Q.value = h.bp[1]; bg.gain.value = h.bp[2] * 2;
       lp.connect(o); lp.connect(bp).connect(bg).connect(o);

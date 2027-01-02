@@ -24,7 +24,7 @@ export const CSS = `
 .job .clk { font-size: .95em; color: ${C.dim}; } .job .clk:empty, .job .timer:empty, .job .far:empty, .job .tip:empty { display: none; }
 .job .tip { font-size: .98em; color: ${C.cream}; opacity: .9; margin-top: .35em; line-height: 1.25; }
 .bar span { display: flex; justify-content: space-between; gap: 1em; max-width: 18.500em; } .bar span em { font-style: normal; font-weight: 700; white-space: nowrap; }
-.yield, .bc.held > * { visibility: hidden !important; }
+.yield, .bc.held > *, .aside.held > * { visibility: hidden !important; }
 .job .foot { margin-top: .4em; } .job .name:empty, .job .obj:empty { display: none; } .job.note .hints, .job.note .tip, .job.teach .tip { display: none; }
 .hints { display: flex; flex-wrap: wrap; gap: .3em .9em; align-items: center; } .hints:empty { display: none; }
 .hints div { display: flex; align-items: center; gap: .25em; font-size: .98em; font-weight: 600; animation: slideR .25s cubic-bezier(.2,.8,.2,1); } .hints span { margin-left: .2em; } .hints .ok { color: ${C.leaf}; opacity: .75; }
@@ -82,7 +82,7 @@ export const CSS = `
 
 /* --- centre --- */
 .bc { position: absolute; left: 51%; bottom: 2.4em; transform: translateX(-50%); width: 33em; max-width: 40vw; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .8em; }
-.sub { font-size: 1.42em; font-weight: 500; background: ${C.ink}c9; padding: .35em .9em .42em; display: none; line-height: 1.3; font-family: "Segoe UI", system-ui, sans-serif; } .sub.on { display: inline-block; } .sub b { color: ${C.lamp}; font-weight: 700; margin-right: .45em; }
+.sub { font-size: 1.42em; font-weight: 500; text-shadow: 0 0 .2em ${C.ink}, 0 .06em .1em ${C.ink}, 0 0 .5em ${C.ink}, 0 0 1em ${C.ink}; padding: .1em .4em; display: none; line-height: 1.3; font-family: "Segoe UI", system-ui, sans-serif; } .sub.on { display: inline-block; } .sub b { color: ${C.lamp}; font-weight: 700; margin-right: .45em; }
 .bark { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; } .bark div { position: absolute; left: 0; bottom: 0; transform: translate(-50%, .5em); width: max-content; max-width: 19em; text-align: center; font: 500 1.16em/1.28 "Segoe UI", system-ui, sans-serif; background: ${C.ink}b8; padding: .28em .7em .34em; opacity: 0; transition: opacity .2s ease-out, transform .25s cubic-bezier(.2,.8,.2,1); } .bark.on div { opacity: .94; transform: translate(-50%, 0); } .bark b { color: ${C.lamp}; font-weight: 700; margin-right: .4em; font-size: .88em; } .bark.loud div { background: ${C.ink}d6; } .bark.loud b { color: ${C.cream}; opacity: .75; }
 .prompt { display: none; align-items: center; gap: .65em; font-size: 1.25em; font-weight: 600; background: ${C.ink}d6; padding: .35em .95em .35em .4em; } .prompt.on { display: flex; }
 kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em; text-align: center; background: ${C.cream}; color: ${C.ink}; padding: .1em .45em .14em; border-bottom: .16em solid ${C.lamp}; }
@@ -100,7 +100,8 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 .menu-open .ticket { visibility: hidden; }
 .ticket { position: absolute; left: 53%; top: 5.5%; width: 39em; margin-left: -19.5em; color: #2a2030; display: none; filter: drop-shadow(0 .5em 1.6em #000a); }
 .ticket.slip { left: auto; right: 2.4em; top: 17em; margin: 0; width: 27em; font-size: .62em; } .ticket.slip .stub { display: none; } .ticket.slip .paper { min-height: 0; } .ticket.slip .stamp { width: 4em; height: 4em; font-size: 1em; bottom: .6em; } .ticket.slip h1 { font-size: 2.6em; }
-.whois { display: none; text-align: left; background: ${C.ink}e0; border-left: .3em solid; padding: .4em 1.1em .5em .8em; } .whois.on { display: block; animation: slideR .3s cubic-bezier(.2,.8,.2,1); } .whois b { display: block; font-size: 1.6em; line-height: 1.1; } .whois small { font-size: 1.05em; color: ${C.dim}; font-weight: 600; }
+.aside { position: absolute; right: 1.5em; bottom: 8em; width: max-content; max-width: 21em; display: flex; flex-direction: column; align-items: flex-end; gap: .6em; text-shadow: 0 0 .2em ${C.ink}, 0 .06em .1em ${C.ink}, 0 0 .6em ${C.ink}; }
+.whois { display: none; text-align: right; border-right: .22em solid; padding: .05em .6em .1em 0; } .whois.on { display: block; animation: slideR .3s cubic-bezier(.2,.8,.2,1); } .whois b { display: block; font-size: 1.25em; line-height: 1.1; } .whois small { font-size: .92em; color: ${C.cream}; opacity: .85; font-weight: 600; }
 .dial { position: absolute; right: 1.6em; bottom: 20em; width: 19em; display: none; background: ${C.ink}e0; padding: .5em 0 .45em; } .dial.on { display: block; } .dial div { padding: .18em 1em .2em .8em; border-left: .25em solid transparent; color: ${C.dim}; display: flex; justify-content: space-between; align-items: baseline; gap: .8em; white-space: nowrap; } .dial div small { font-size: .85em; overflow: hidden; text-overflow: ellipsis; } .dial div.sel { color: ${C.cream}; border-color: ${C.lamp}; background: #ffffff14; } .dial.full { width: 25em; bottom: 13em; } .dial p { margin: .4em 1em 0; font-size: .9em; color: ${C.dim}; }
 .plaque { width: 30em; text-align: left; display: none; background: #efe3c8; color: #2a2030; padding: .9em 1.3em 1em; border-top: .3em solid #a8792f; } .plaque.on { display: block; } .plaque b { font-size: 1.4em; } .plaque p { margin: .3em 0 0; font-size: 1.12em; line-height: 1.35; font-weight: 500; }
 .hud.indoors .mini, .hud.indoors .where, .hud.indoors .mapbox::after, .hud.indoors .place.road { visibility: hidden; } .hud.indoors .mapbox { box-shadow: none; }
@@ -179,6 +180,6 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.75em;
 }
 @media (max-height: 420px) and (min-aspect-ratio: 8/5) { .bc { left: 50%; width: 27em; } .place h2 { font-size: 1.5em; } .place h2 + p { display: none; } .plate { font-size: 1em; } }
 @media (max-height: 420px) { .pane { top: 5%; bottom: 3%; } .pane h2 { margin-bottom: .35em; } .pane .keymap table { font-size: 1.02em; } .cols.keymap { gap: .5em 1.5em; } }
-.say { text-align: left; display: none; min-width: 13em; background: ${C.ink}d6; padding: .5em .7em .6em; font-size: 1.12em; } .say.on { display: block; } .say.wait { opacity: .55; }
-.say h4 { margin: 0 0 .35em; font-size: 1em; color: ${C.lamp}; font-weight: 700; } .say div { padding: .22em .4em; font-weight: 600; } .say div.at { background: ${C.lamp}33; } .say kbd { margin-right: .6em; }
+.say { text-align: left; display: none; min-width: 11em; background: linear-gradient(90deg, ${C.ink}00, ${C.ink}8c 30%); padding: .3em .5em .35em 1.6em; font-size: .98em; } .say.on { display: block; } .say.wait { opacity: 0; }
+.say h4 { margin: 0 0 .15em .4em; font-size: .92em; color: ${C.lamp}; font-weight: 700; } .say div { padding: .1em .4em; font-weight: 600; } .say div.at { background: ${C.lamp}33; } .say kbd, .aside .pick kbd { background: none; border: 0; color: ${C.lamp}; min-width: 1em; padding: 0; margin-right: .55em; text-align: left; }
 `;

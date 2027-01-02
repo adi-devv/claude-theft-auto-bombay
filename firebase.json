@@ -18,7 +18,8 @@
       "*.log"
     ],
     "headers": [
-      { "source": "**/*.@(html|js|mjs|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      { "source": "**/*.@(html|js|mjs|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "voice/*.mp3", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
     ]
   }
 }

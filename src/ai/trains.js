@@ -165,7 +165,7 @@ export function createTrains(G, traffic, peds, mat) {
   function nearestBoardable(x, z, max = 3) {
     let best = null, bd = max;
     for (const tr of list) {
-      if (!tr.doorsOpen || tr.dwell < 0.8 || Math.abs(G.world.groundY(x, z) - tr.y) > 2.5) continue;
+      if (!tr.doorsOpen || tr.dwell < 0.8 || Math.abs(G.world.groundY(x, z, P.pos.y) - tr.y) > 2.5) continue;
       if (Math.hypot(tr.x - x, tr.z - z) > 130) continue;
       for (let c = 0; c < tr.cars; c++) {
         coachAt(tr, c);
@@ -201,7 +201,7 @@ export function createTrains(G, traffic, peds, mat) {
     coachAt(train, coach);
     for (const side of aboard.x < 0 ? [-1, 1] : [1, -1]) for (const out of [2.2, 2.35, 2.05]) { // whichever side has a platform
       world(C, side * out, dz, w);
-      const g = G.world.groundY(w.x, w.z); if (g < C.y + 0.4 || g > C.y + 1.6 || G.world.colliders.blocked(w.x, w.z, 0.3, g + 0.5)) continue;
+      const g = G.world.groundY(w.x, w.z, C.y); if (g < C.y + 0.4 || g > C.y + 1.6 || G.world.colliders.blocked(w.x, w.z, 0.3, g + 0.5)) continue;
       step(w.x, w.z, C.h + side * (Math.PI / 2));
       G.events.emit('train:alighted', { train, line: train.line, station: train.at || train.station });
       return true;
@@ -209,14 +209,14 @@ export function createTrains(G, traffic, peds, mat) {
     return false;
   }
   function step(x, z, h) {
-    leave(); offT = G.time.t; P.mode = 'foot';
-    if (G.playerSys?.teleport) G.playerSys.teleport(x, z, h); else { P.pos.set(x, G.world.groundY(x, z), z); P.heading = h; }
+    const low = P.pos.y; leave(); offT = G.time.t; P.mode = 'foot';
+    if (G.playerSys?.teleport) { G.playerSys.teleport(x, z, h); if (low < -1.5) P.pos.y = G.world.groundY(x, z, low); } else { P.pos.set(x, G.world.groundY(x, z), z); P.heading = h; }
   }
   // Off a moving train: a stumble at walking pace, a bad fall at speed.
   function jump() {
     const a = aboard, tr = a.train, v = Math.abs(tr.speed), side = Math.sign(a.x) || 1; coachAt(tr, a.coach);
     for (const out of [2.5, 2.9, 2.2, 3.4]) {
-      world(C, side * out, a.z, w); const g = G.world.groundY(w.x, w.z);
+      world(C, side * out, a.z, w); const g = G.world.groundY(w.x, w.z, C.y);
       if (g > C.y + 1.6 || g < C.y - 2 || G.world.colliders.blocked(w.x, w.z, 0.3, g + 0.5)) continue;
       const h = C.h + (tr.speed < 0 ? Math.PI : 0), vx = Math.sin(h) * v, vz = -Math.cos(h) * v; step(w.x, w.z, h); hitT = G.time.t + 1; // clear of its own wheels
       if (v > 2.5) G.playerSys?.knock?.(0.2 + v * 0.07, vx * 0.7, vz * 0.7, 1);
@@ -292,10 +292,11 @@ export function createTrains(G, traffic, peds, mat) {
 
   function update() {
     const t = G.time.t, dt = clamp(t - was, 0, 0.1); was = t;
+    if (aboard) { aboard.ox = P.pos.x; aboard.oy = P.pos.y; aboard.oz = P.pos.z; aboard.oh = P.heading; }
     for (const tr of list) {
-      const old = tr.state;
+      const old = tr.state; tr.d0 = tr.d;
       if (tr.holdT > t - 0.1 && tr.doorsOpen && tr.dwell < 4) tr.phase += tr.cycle - dt;
-      setState(tr, t);
+      setState(tr, t); tr.d1 = tr.d; if (!(Math.abs(tr.d1 - tr.d0) < 3)) tr.d0 = tr.d1; // moved along the timetable
       if (G.time.step > 2) { if (tr.state === 'platform' && tr.dwell < 2.5 && tr.dwell > 0.5) horn(tr); else if (tr.state === 'in' && tr.eta < 14 && tr.eta > 11) horn(tr); else if ((G.time.step + tr.track) % 15 === 0 && onTheLine(tr)) horn(tr, true); }
       coachAt(tr, tr.cars >> 1); tr.x = C.x; tr.y = C.y; tr.z = C.z; tr.heading = C.h;
       if (old !== tr.state && G.time.step > 2) {
@@ -324,6 +325,14 @@ export function createTrains(G, traffic, peds, mat) {
   }
 
   // ---------- drawing ----------
+  // A picture falls between two steps: the trains, and whoever rides in one, are shown that far along.
+  function ease(a) { for (const tr of list) if (tr.d1 !== undefined) tr.d = tr.d0 + (tr.d1 - tr.d0) * a; }
+  function rest() { for (const tr of list) if (tr.d1 !== undefined) tr.d = tr.d1; }
+  const fig = { x: 0, y: 0, z: 0, h: 0 };
+  function figure(a) {
+    const b = aboard; if (!b || b.ox === undefined) return null; const dh = Math.atan2(Math.sin(P.heading - b.oh), Math.cos(P.heading - b.oh));
+    fig.x = b.ox + (P.pos.x - b.ox) * a; fig.y = b.oy + (P.pos.y - b.oy) * a; fig.z = b.oz + (P.pos.z - b.oz) * a; fig.h = b.oh + dh * a; return fig;
+  }
   function draw(night, lamp) {
     if (aboard && aboard.face !== null && P.character?.root) { coachAt(aboard.train, aboard.coach); P.character.root.rotation.set(0, -(C.h + aboard.face), 0); }
     coachesDrawn = 0;
@@ -382,10 +391,10 @@ export function createTrains(G, traffic, peds, mat) {
   build();
   for (const tr of list) { setState(tr, G.time.t); coachAt(tr, tr.cars >> 1); tr.x = C.x; tr.y = C.y; tr.z = C.z; tr.heading = C.h; }
   peds?.extras?.push(riders, platformFolk, (crowd) => G.metro?.riders?.(crowd, makeLook, POSE));
-  const api = { list, due, hurry, hold, spare: null /* (train) → a place to put the player instead of killing them */, HALTS, DOORS, nearestBoardable, board, alight, coachAt, FLOOR, get aboard() { return aboard; } };
+  const api = { list, due, hurry, hold, spare: null /* (train) → a place to put the player instead of killing them */, HALTS, DOORS, nearestBoardable, board, alight, coachAt, figure, FLOOR, get aboard() { return aboard; } };
   G.trains = api;
   return {
-    update, draw, api,
+    update, draw, ease, rest, api,
     telemetry: () => ({ trains: list.length, trainHorns: horns, trainsAtPlatform: list.filter((q) => q.doorsOpen).length, coaches: coachesDrawn, aboard: aboard ? { train: aboard.train.id, state: aboard.train.state, coach: aboard.coach } : null }),
   };
 }

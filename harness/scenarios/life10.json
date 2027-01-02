@@ -1,0 +1,332 @@
+{
+ "suite": "life10",
+ "about": "Home, the map pins, the VIP convoy, the sea, the railway bridges, park railings, the mouse.",
+ "scenarios": [
+  {
+   "name": "life10-home",
+   "about": "The flat: its icon, its door, the bed that passes the night, a change of shirt; no free health.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "seed": 1947,
+    "time": 11,
+    "weather": "clear",
+    "pos": "gateway"
+   },
+   "steps": [
+    {
+     "eval": "window.G = __game.G; window.P = G.player; window.D = __game.debug; 1"
+    },
+    {
+     "eval": "window.L = G.world.interiors.list.find((q) => q.kind === 'home'); P.health = 60; D.teleport(L.door.x, L.door.z, L.door.heading * 57.3 + 180); __game.step(5); [L, G.missions.prompt.text]",
+     "as": "door"
+    },
+    {
+     "assert": "/^Enter Kabir/.test(G.missions.prompt.text)",
+     "msg": "the flat has a door on the street"
+    },
+    {
+     "assert": "G.markers.some((m) => m.kind === 'home' && m.blip) && G.markers.some((m) => m.kind === 'tower' && m.label === 'Aasmaan House')",
+     "msg": "home and the tower are on the map"
+    },
+    {
+     "eval": "G.missions.prompt.action(); __game.step(90); window.OX = P.pos.x; D.teleport(OX - 1.1, -2.7, 180); __game.step(10); [G.world.interiors.inside?.id, G.missions.prompt.text]",
+     "as": "in"
+    },
+    {
+     "assert": "G.world.interiors.inside?.id === 'home' && /save/.test(G.missions.prompt.text)",
+     "msg": "inside, by the bed"
+    },
+    {
+     "shot": "flat"
+    },
+    {
+     "eval": "G.save.storage = (() => { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: (k) => { delete m[k]; } }; })(); window.DAY = G.calendar.date.key; G.missions.prompt.action(); __game.step(150); window.H1 = G.time.clock; G.missions.prompt.action(); __game.step(150); [H1, G.time.clock, DAY, G.calendar.date.key, P.health, !!G.save.peek()]",
+     "as": "slept"
+    },
+    {
+     "assert": "H1 > 18.9 && H1 < 19.3 && G.time.clock > 6.9 && G.time.clock < 7.3 && G.calendar.date.key !== DAY",
+     "msg": "rest to evening, then sleep to the next morning"
+    },
+    {
+     "assert": "P.health === 60 && !!G.save.peek()",
+     "msg": "the game is saved and nothing healed"
+    },
+    {
+     "eval": "D.teleport(OX + 2.2, -1.9, 90); __game.step(10); G.missions.prompt.action(); __game.step(5); G.stats.shirt",
+     "as": "shirt"
+    },
+    {
+     "assert": "G.stats.shirt === 1",
+     "msg": "another shirt"
+    },
+    {
+     "eval": "D.teleport(OX, 3.6, 180); __game.step(5); G.missions.prompt.action(); __game.step(90); [G.world.interiors.inside, P.pos.x]",
+     "as": "out"
+    },
+    {
+     "assert": "!G.world.interiors.inside && Math.hypot(P.pos.x - L.door.x, P.pos.z - L.door.z) < 1",
+     "msg": "back in the street"
+    }
+   ]
+  },
+  {
+   "name": "life10-pins",
+   "about": "The small map: the next mission, home and the blue dot keep to its edge; an icon picked on the sheet takes the dot.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "seed": 1947,
+    "time": 11,
+    "weather": "clear",
+    "pos": "gateway"
+   },
+   "steps": [
+    {
+     "eval": "window.G = __game.G; window.P = G.player; window.D = __game.debug; 1"
+    },
+    {
+     "eval": "D.teleport(60, 300, 0); G.ui.setWaypoint({ x: -400, z: 420 }); __game.step(90); G.ui.map.seen",
+     "as": "seen"
+    },
+    {
+     "assert": "['mission', 'home', 'waypoint'].every((k) => G.ui.map.seen.some((q) => q.kind === k && q.dot))",
+     "msg": "three dots on the edge"
+    },
+    {
+     "assert": "!!G.ui.map.gps.pts && G.ui.map.gps.target.kind === 'waypoint'",
+     "msg": "and a road to the blue one"
+    },
+    {
+     "shot": "dots"
+    },
+    {
+     "down": "KeyM"
+    },
+    {
+     "step": 2
+    },
+    {
+     "up": "KeyM"
+    },
+    {
+     "step": 2
+    },
+    {
+     "wait": 500
+    },
+    {
+     "eval": "(() => { const m = G.markers.find((q) => q.kind === 'home'), cv = [...document.querySelectorAll('canvas.fullmap')].pop(), dpr = cv.width / cv.clientWidth, [x, y] = G.ui.map.toScreen(m.x, m.z); for (const t of ['pointerdown', 'pointerup']) cv.dispatchEvent(new PointerEvent(t, { clientX: x / dpr + 4, clientY: y / dpr, bubbles: true })); return [G.ui.map.gps.waypoint?.label, x, y]; })()",
+     "as": "pick"
+    },
+    {
+     "wait": 500
+    },
+    {
+     "assert": "/Kabir/.test(G.ui.map.gps.waypoint?.label || '')",
+     "msg": "home can be picked on the big map"
+    },
+    {
+     "shot": "sheet"
+    }
+   ]
+  },
+  {
+   "name": "life10-convoy",
+   "about": "VIP movement: a police jeep, four black cars and the limousine between them cross the player's street together.",
+   "params": {
+    "manual": 1,
+    "seed": 1947,
+    "time": 17,
+    "weather": "clear",
+    "pos": "gateway"
+   },
+   "steps": [
+    {
+     "eval": "window.G = __game.G; window.P = G.player; window.D = __game.debug; 1"
+    },
+    {
+     "eval": "D.teleport(-486, -60, 90); __game.step(60); window.VW = { near: 1e9, max: 0 }; G.convoy.send(); G.convoy.cars.map((c) => c.type)",
+     "as": "line"
+    },
+    {
+     "assert": "G.convoy.cars.length === 6 && G.convoy.cars.filter((c) => c.type === 'limo').length === 1 && G.convoy.cars[0].v.ctrl.siren",
+     "msg": "six cars, the limousine among them, a siren in front"
+    },
+    {
+     "assert": "G.convoy.cars.every((c) => Math.hypot(c.a.x - P.pos.x, c.a.z - P.pos.z) > 75)",
+     "msg": "they come from out of sight"
+    },
+    {
+     "eval": "for (let i = 0; i < 20; i++) { __game.step(60); VW.near = Math.min(VW.near, ...G.convoy.cars.map((c) => Math.hypot(c.a.x - P.pos.x, c.a.z - P.pos.z))); VW.max = Math.max(VW.max, G.convoy.telemetry().spread); } VW",
+     "as": "pass"
+    },
+    {
+     "assert": "VW.near < 30 && VW.max < 60 && G.convoy.cars.length === 6",
+     "msg": "past the player, and still together"
+    },
+    {
+     "shot": "pass"
+    },
+    {
+     "eval": "window.LV = G.convoy.cars.find((c) => c.type === 'limo'); G.convoy.end(); [G.convoy.cars.length, LV.a.role, G.convoy.next]",
+     "as": "end"
+    },
+    {
+     "assert": "LV.a.role === 'traffic' && G.convoy.next >= 780",
+     "msg": "then ordinary cars again, and a long wait for the next"
+    }
+   ]
+  },
+  {
+   "name": "life10-swim",
+   "about": "Off the Marine Drive wall: he swims, the current takes him, and the sea gives him back.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "seed": 1947,
+    "time": 11,
+    "weather": "clear",
+    "pos": "gateway"
+   },
+   "steps": [
+    {
+     "eval": "window.G = __game.G; window.P = G.player; window.D = __game.debug; 1; window.I = G.input; window.SW = () => G.systems.player.instance.telemetry(); 1"
+    },
+    {
+     "eval": "(() => { let q = null; for (let z = -300; z < 200 && !q; z += 10) for (let x = -700; x < -250; x += 1) if (W_(x, z) === 'water' && W_(x + 3, z) !== 'water' && W_(x + 3, z) !== 'sand') { q = [x + 3, z]; break; } function W_(a, b) { return G.world.surface(a, b); } let x = q[0]; while (G.world.colliders.blocked(x, q[1], 0.4) && x < q[0] + 20) x += 0.5; window.SHORE = [x + 1, q[1]]; D.teleport(x + 1, q[1], -90); __game.step(20); I.inject('forward', true); __game.step(50); I.inject('jump', true); __game.step(4); I.inject('jump', false); __game.step(216); return SW(); })()",
+     "as": "wet"
+    },
+    {
+     "assert": "SW().swimming && P.health > 0",
+     "msg": "over the wall and swimming"
+    },
+    {
+     "shot": "swim"
+    },
+    {
+     "eval": "I.inject('sprint', true); window.FAR = 0; for (let i = 0; i < 160 && !G.stats.swept; i++) { __game.step(60); FAR = Math.max(FAR, SW().offshore || 0); } I.inject('sprint', false); I.inject('forward', false); __game.step(30); [FAR, G.stats.swept, P.health, P.pos.x, P.pos.y, P.pos.z, SW().swimming, G.world.surface(P.pos.x, P.pos.z)]",
+     "as": "swept"
+    },
+    {
+     "assert": "G.stats.swept === 1 && FAR > 60 && P.health > 0 && P.health < 100 && !SW().swimming && G.world.surface(P.pos.x, P.pos.z) !== 'water'",
+     "msg": "swept away far out, and back on the shore, hurt but alive"
+    }
+   ]
+  },
+  {
+   "name": "life10-bridge",
+   "about": "The bridges over the railway: the railing holds a walker, a jump clears it, the drop to the tracks hurts, and one can walk on under the bridge.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "seed": 1947,
+    "time": 11,
+    "weather": "clear",
+    "pos": "gateway"
+   },
+   "steps": [
+    {
+     "eval": "window.G = __game.G; window.P = G.player; window.D = __game.debug; 1; window.I = G.input; 1"
+    },
+    {
+     "eval": "(async () => { const { along } = await import('/src/world/transit-halts.js'), r = G.world.map.RAIL[0], out = []; for (const b of [532, 812]) { const e = along(r, b - 3.5); P.health = 100; D.teleport(e.x, e.z, e.h * 1); D.teleport(e.x, e.z, e.h * 57.2958); __game.step(20); const y0 = P.pos.y; I.inject('forward', true); __game.step(150); const y1 = P.pos.y; I.inject('jump', true); __game.step(4); I.inject('jump', false); __game.step(90); I.inject('forward', false); __game.step(60); out.push({ y0, y1, y2: P.pos.y, hp: P.health }); const q = along(r, b + 3); D.teleport(q.x, q.z, q.h * 57.2958 + 180); P.health = 100; __game.step(10); I.inject('forward', true); let top = -99; for (let k = 0; k < 14; k++) { __game.step(30); top = Math.max(top, P.pos.y); } I.inject('forward', false); out[out.length - 1].under = top; out[out.length - 1].went = Math.hypot(P.pos.x - q.x, P.pos.z - q.z); } window.BR = out; return out; })()",
+     "as": "falls"
+    },
+    {
+     "assert": "new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (window.BR || Date.now() - t0 > 60000) { clearInterval(k); r(!!window.BR); } }, 50); })",
+     "msg": "both bridges were tried"
+    },
+    {
+     "eval": "BR",
+     "as": "falls2"
+    },
+    {
+     "assert": "BR.every((q) => q.y1 > -0.5 && q.y2 < -3 && q.hp < 90 && q.hp > 0)",
+     "msg": "held by the railing, then over it, and hurt by the fall"
+    },
+    {
+     "assert": "BR.every((q) => q.under < -3 && q.went > 12)",
+     "msg": "and straight on under the bridge at the level of the tracks"
+    },
+    {
+     "shot": "tracks"
+    }
+   ]
+  },
+  {
+   "name": "life10-railings",
+   "about": "Park railings: a car goes through them slower and dented, and they lie where they fell.",
+   "params": {
+    "manual": 1,
+    "traffic": 0,
+    "peds": 0,
+    "seed": 1947,
+    "time": 11,
+    "weather": "clear",
+    "pos": "gateway"
+   },
+   "steps": [
+    {
+     "eval": "window.G = __game.G; window.P = G.player; window.D = __game.debug; 1"
+    },
+    {
+     "eval": "(() => { const rails = (x, z, r) => G.world.colliders.query(x, z, r, []).filter((c) => c.tag === 'railing' && c.ref?.onBreak).length, a = Math.PI / 4, h = a + Math.PI, x = 205 + Math.sin(a) * 32, z = 12 - Math.cos(a) * 32; D.teleport(x, z, h * 57.2958); D.spawnVehicle('sedan', true); __game.step(4); const v = P.vehicle; v.pos.x = x; v.pos.z = z; v.heading = h; __game.step(20); const at = [x + Math.sin(h) * 14, z - Math.cos(h) * 14], n0 = rails(...at, 6), h0 = v.health; v.vel.set(Math.sin(h) * 15, 0, -Math.cos(h) * 15); v.speed = 15; G.input.inject('forward', true); let min = 99; for (let i = 0; i < 24; i++) { __game.step(4); min = Math.min(min, v.speed); } G.input.inject('forward', false); window.RL = { n0, n1: rails(...at, 6), min, lost: h0 - v.health }; return RL; })()",
+     "as": "rails"
+    },
+    {
+     "assert": "RL.n1 < RL.n0 && RL.min < 14 && RL.lost > 0",
+     "msg": "railings broken, the car slowed and dented"
+    },
+    {
+     "shot": "through"
+    }
+   ]
+  },
+  {
+   "name": "life10-mouse",
+   "about": "The mouse turns the third-person view at half the old rate, and the setting changes it.",
+   "params": {
+    "seed": 1947,
+    "pos": "gateway",
+    "traffic": 0,
+    "peds": 0,
+    "time": 11
+   },
+   "steps": [
+    {
+     "eval": "window.G = __game.G; window.P = G.player; window.D = __game.debug; 1"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "assert": "G.input.speed.view === 0.5 && Math.abs(G.input.speed.mouse - 1) < 0.01",
+     "msg": "third person at half speed"
+    },
+    {
+     "eval": "G.cameraSys.view = 3; 1"
+    },
+    {
+     "wait": 300
+    },
+    {
+     "assert": "G.input.speed.view === 0.7",
+     "msg": "a little quicker through his own eyes"
+    },
+    {
+     "eval": "G.cameraSys.view = 0; G.ui.menus.show('pause'); G.ui.menus.act('settings'); (() => { const e = document.querySelector('#s-mouse'); e.value = 0; e.dispatchEvent(new Event('input', { bubbles: true })); return G.input.speed.mouse; })()",
+     "as": "slow"
+    },
+    {
+     "assert": "Math.abs(G.input.speed.mouse - 0.3) < 0.01",
+     "msg": "the slider slows it"
+    }
+   ]
+  }
+ ]
+}

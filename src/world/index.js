@@ -1,5 +1,6 @@
 // The city: builds ground, sea, railway, buildings, landmarks and street furniture from the map
 // contract, registers collisions and spawn points, and streams level of detail.
+import { HALTS, DECK } from './transit-halts.js';
 import * as THREE from 'three';
 import { createField, RECT } from './field.js';
 import { Geo } from './geo.js';
@@ -97,9 +98,8 @@ export default function create(G) {
         for (let k = 0; k < n; k++) {
           if (k % 9 === 4) continue; const t = (k + 0.5) / n; let x = 0, y = 0, ok = false; for (const inn of [0.6, 1.6, 2.6, 3.6]) { x = a[0] + (b[0] - a[0]) * t + ix * sd * inn; y = a[1] + (b[1] - a[1]) * t + iz * sd * inn; if (F.outerDist(x, y) > 0.35) { ok = true; break; } } const r = F.railAt(x, y);
           if (!ok || F.overlaps(x, y, 0.3, l, h, 0) || F.inKeep(x, y) || (r && r.d < r.half + 1) || !map.isLand(x, y)) continue;
-          edgeGeo(x, y).at(x, 0.1, y, h).flood(0).mat('rustic', '#a09682', { seed: 5 }).box(-0.16, 0, -l, 0.16, 0.5, l, 2.4, { front: false, back: false }).mat('metal', '#2f4a3a').box(-0.025, 1.45, -l, 0.025, 1.51, l, 2, { front: false, back: false });
-          chunk(x, y).todo.push((g) => { g.at(x, 0.1, y, h).flood(0).mat('metal', '#2f4a3a'); for (let u = -l + 0.1; u < l; u += 0.22) g.box(-0.014, 0.5, u, 0.014, 1.62, u + 0.028, 2, { back: false, top: false }); g.mat('ashlar', '#b3a88f').box(-0.24, 0, -l - 0.2, 0.24, 1.75, -l + 0.2, 2.4); });
-          colliders.addBox(x, y, 0.16, l, h, { y1: 1.6, tag: 'railing', low: true, breakable: true });
+          const ref = {}; (F.fence ||= []).push({ pool: 'paling', x, y: 0.1, z: y, h, s: [1, 1, l / 2], ref }); // props.js hangs the panel, so that a car can take it down
+          colliders.addBox(x, y, 0.16, l, h, { y1: 1.6, tag: 'railing', low: true, breakable: true, ref });
         }
       }
       if (z.id === 'oval') continue;
@@ -153,7 +153,18 @@ export default function create(G) {
       const slope = (x, z) => x < -545 && x > -836 && z < -735 && z > -1012;
       const platform = (x, z) => { for (const f of out.platforms) { const y = f(x, z); if (y !== null) return y; } return null; };
       W.surface = (x, z) => { const s = surf(x, z); if (s !== 'road' && s !== 'footpath' && (out.jets.inside(x, z) || platform(x, z) !== null)) return 'plaza'; return s === 'water' && ((slope(x, z) && beachY(G, x, z) > -0.7) || (shore.inside(x, z) && shore.height(x, z) > -1.2 && shore.height(x, z) !== null)) ? 'sand' : s; };
-      W.groundY = (x, z) => out.jets.inside(x, z) ? out.jets.top : platform(x, z) ?? (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z) + (x < -765 ? map.hillY(x, z) : 0));
+      // The railway cutting is open: track bed and planted banks. Something already down there (y, its
+      // feet) stays down there when it passes beneath a road or a station's deck.
+      const cutting = (x, z, y) => {
+        if (x < -690 || x > -270 || z > -395) return null; const r = F.railAt(x, z); if (!r || r.y > -0.02) return null;
+        const low = y !== undefined && y < -1.5, core = r.rail.half, deck = (HALTS[r.rail.id] || []).some((h) => r.s >= h.deck && r.s <= h.deck + DECK); if (r.d > r.half) return deck && !low && r.d < r.half + 1.4 ? 0.12 : null;
+        if (!low) { if (deck) return 0.12; if (F.outerDist(x, z) < 0) return null; }
+        const bed = r.y + 0.13; if (r.d < core) return bed;
+        if (F.shelf?.has(`${r.rail.id}:${Math.floor(r.s / 6)}:${r.side}`)) return low ? bed : 0.1;
+        return Math.min(bed + (0.12 - bed) * ((r.d - core) / (r.half - core)), low && deck ? -0.5 : 1);
+      };
+      W.spawnPoints.parking = W.spawnPoints.parking.filter((p) => !(cutting(p.x, p.z) < -0.3)); // nobody parks over the tracks
+      W.groundY = (x, z, y) => out.jets.inside(x, z) ? out.jets.top : platform(x, z) ?? cutting(x, z, y) ?? (slope(x, z) && surf(x, z) === 'water' ? Math.max(-2, beachY(G, x, z)) : gy(x, z) + (x < -765 ? map.hillY(x, z) : 0));
       rooms.open();
       W.landmark = (id) => W.landmarks.find((l) => l.id === id) || null;
       for (const [x, z] of [[252, 510], [262, 560], [250, 600], [274, 535], [286, 590], [246, 640], [268, 660], [300, 560]]) W.spawnPoints.boats.push({ x, z, heading: G.rng.at('boat', x, z).range(-0.6, 0.6) + 0.3 });

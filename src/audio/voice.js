@@ -1,6 +1,7 @@
-// Everything anybody says aloud (G.voice). Words come from the browser's own speech with voices
-// installed on this machine only: a network voice is never used, so no text leaves the computer.
-// Where there is no such voice, a babble of syllables made here stands in for the words. One thing
+// Everything anybody says aloud (G.voice). A line that has been recorded (voice/, made once by
+// tools/voices.mjs) is played from its file. Any other is said by the browser's own speech: an
+// Indian voice, installed or online, before any other installed one. No other online voice is used.
+// Where there is none of these, a babble of syllables made here stands in for the words. One thing
 // is said in words at a time: a job's dialogue (rank 2) over a reaction (1) over street talk (0).
 import { SAY } from '../ai/lines.js';
 
@@ -12,8 +13,11 @@ const WOMEN = /heera|kalpana|zira|hazel|susan|linda|catherine|eva|samantha|veena
 const MEN = /ravi|hemant|david|mark|george|richard|james|sean|rishi|daniel|alex|fred|oliver|thomas|prabhat|madhur|\bmale|\bman\b/i;
 // Who in the story is a woman, and who is old: [woman, old].
 const KNOWN = { Firoza: [1, 0], Nalini: [1, 1], Savitri: [1, 0], 'Inspector Kamat': [1, 0], Pinky: [1, 0], Dadi: [1, 1], Ira: [1, 0], Woman: [1, 0], Aunty: [1, 0], Colonel: [0, 1], 'Professor D’Mello': [0, 1], Bosco: [0, 1], 'Old man': [0, 1], Uncle: [0, 1] };
+export const slug = (who) => String(who || '').toLowerCase().replace(/[^a-z]+/g, '');
+export const womanly = (who) => !!KNOWN[who]?.[0];
+const INDIAN = /^(en|hi)-in$/;
 const KEEP = /^(AC|TV|EMI|EMIs|CST|I)$/;
-const hash = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h; };
+export const hash = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h; };
 
 // How much of a line is Hindi or Marathi, and the line as a voice should be given it.
 export function hindiShare(text) { let n = 0, k = 0; for (const w of text.match(/[A-Za-z']+/g) || []) { n++; if (SAY[w.toLowerCase()]) k++; } return n ? k / n : 0; }
@@ -62,8 +66,9 @@ function babble(A, out, text, v, gain, pan, secs) {
 // `audio`: { graph() → the live WebAudio graph or null, muted(), master() volume, ear }.
 export function createVoice(G, audio) {
   const P = G.player, set = { on: true, volume: 0.9 }, people = new Map(), chosen = {}, cries = [];
-  const count = NAMES.map(() => ({ asked: 0, started: 0, ended: 0, cancelled: 0, dropped: 0 })), S = { words: 0, babble: 0, silent: 0, maxWait: 0, failed: 0, log: [] };
+  const count = NAMES.map(() => ({ asked: 0, started: 0, ended: 0, cancelled: 0, dropped: 0 })), S = { words: 0, babble: 0, silent: 0, maxWait: 0, failed: 0, clips: 0, log: [] };
   let T = 0, cur = null, next = null, readyAt = 0, list = null, heardAt = 0, broken = 0, warm = false, woken = false, triedAt = 0, retryAt = 0, wasPaused = false;
+  let clips = null, clipsAsked = false; const tape = new Map(); // recorded lines: which there are, and those already fetched
   let engine; // a stand-in, for tests; null means there is none
   const synth = () => (engine !== undefined ? engine : typeof window !== 'undefined' ? window.speechSynthesis : null) || null;
   const now = () => performance.now() / 1000;
@@ -74,7 +79,7 @@ export function createVoice(G, audio) {
     if (list?.length && list.from === s) return list;
     if (now() < heardAt && list?.from === s) return list; // asked a moment ago: they arrive late
     heardAt = now() + 2; list = [];
-    try { for (const v of s.getVoices() || []) if (v.localService === true && !/online|google|natural/i.test(v.name) && /^(en|hi)/i.test(v.lang)) { const l = v.lang.replace('_', '-').toLowerCase(); list.push({ v, hi: l.startsWith('hi'), home: l === 'en-in', sex: WOMEN.test(v.name) ? 1 : MEN.test(v.name) ? 0 : -1 }); } } catch { /* none */ }
+    try { for (const v of s.getVoices() || []) { const l = String(v.lang).replace('_', '-').toLowerCase(), net = v.localService !== true || /online|google|natural/i.test(v.name); if (net ? INDIAN.test(l) : /^(en|hi)/.test(l)) list.push({ v, net, late: 0, hi: l.startsWith('hi'), home: l === 'en-in', sex: WOMEN.test(v.name) ? 1 : MEN.test(v.name) ? 0 : -1 }); } } catch { /* none */ }
     list.from = s; return list;
   }
   function person(q) {
@@ -85,11 +90,11 @@ export function createVoice(G, audio) {
     people.set(key, v); return v;
   }
   function voiceFor(v, hindi) {
-    const all = voices(); if (!all.length) return null;
-    const take = (f) => { const a = all.filter(f); return a.length ? a[v.pick % a.length] : null; }, s = v.female ? 1 : 0;
+    const all = voices().filter((q) => q.late < 2); if (!all.length) return null; // one that keeps being late (a slow line to it) is given up
+    const take = (f) => { let a = all.filter(f); if (a.some((q) => q.net)) a = a.filter((q) => q.net); return a.length ? a[v.pick % a.length] : null; } /* the online ones sound far more like people */, s = v.female ? 1 : 0;
     if (hindi) return take((q) => q.hi && q.sex === s) || take((q) => q.hi);
     if (v.abroad) return take((q) => !q.hi && !q.home && q.sex === s) || take((q) => !q.hi);
-    return take((q) => q.home && q.sex === s) || take((q) => !q.hi && q.sex === s) || take((q) => q.home) || take((q) => !q.hi);
+    return take((q) => q.home && q.sex === s) || take((q) => q.home) || take((q) => q.hi && q.net) || take((q) => !q.hi && q.sex === s) || take((q) => !q.hi);
   }
 
   // ---------- one line ----------
@@ -99,7 +104,7 @@ export function createVoice(G, audio) {
   function hush(h) { // stop it, whichever way it is being said
     if (!h || h.done) return;
     if (h === next) next = null;
-    if (h === cur) { cur = null; finish(h, 'cancelled'); try { synth()?.cancel(); } catch { /* gone */ } readyAt = now() + 0.06; return; } // a voice asked to speak in the same breath as a cancel may stay silent
+    if (h === cur) { cur = null; finish(h, 'cancelled'); if (h.tape) { h.sound?.stop(); return; } try { synth()?.cancel(); } catch { /* gone */ } readyAt = now() + 0.06; return; } // a voice asked to speak in the same breath as a cancel may stay silent
     const i = cries.indexOf(h); if (i >= 0) { cries.splice(i, 1); h.sound?.stop(); }
     finish(h, 'cancelled');
   }
@@ -108,7 +113,41 @@ export function createVoice(G, audio) {
     if (h.rank < 2 && cries.length >= 3) return finish(h, 'dropped');
     h.mode = 'babble'; h.sound = babble(A, A.duck, h.text, h.v, h.gain * 0.5 * soft, h.pan, h.secs); h.until = T + h.sound.dur; cries.push(h); begin(h);
   }
+  // ---------- recorded lines ----------
+  function askClips() {
+    if (clipsAsked || typeof fetch === 'undefined') return; clipsAsked = true;
+    const base = new URL('../../voice/', import.meta.url).href;
+    fetch(`${base}index.json`).then((r) => (r.ok ? r.json() : null)).then((m) => { if (m?.lines && !clips) clips = { base, lines: m.lines }; }).catch(() => { /* none */ });
+  }
+  function clipFor(h) { // somebody of the story has a voice of their own; the street has women's and men's
+    const k = hash(h.text).toString(36), have = clips?.lines[k]; if (!have) return null;
+    const own = slug(h.who), any = h.v.female ? 'f' : 'm', slot = have.includes(own) ? own : have.includes(any) ? any : null;
+    return slot && tape.get(`${k}-${slot}`) !== 'none' ? `${k}-${slot}` : null;
+  }
+  function reel(id) {
+    let b = tape.get(id); if (b && b !== 'none') { tape.delete(id); tape.set(id, b); return b; }
+    b = fetch(`${clips.base}${id}.mp3`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((d) => audio.graph().ctx.decodeAudioData(d)).catch((e) => { tape.set(id, 'none'); throw e; });
+    tape.set(id, b); if (tape.size > 90) for (const [k, v] of tape) if (v !== 'none') { tape.delete(k); break; }
+    return b;
+  }
+  function play(h) {
+    h.mode = 'words'; h.sent = now(); cur = h;
+    reel(h.tape).then((buf) => {
+      if (h.done || h !== cur) return;
+      const A = audio.graph(); if (!A || A.ctx.state !== 'running') { cur = null; return finish(h, 'dropped'); }
+      const { ctx } = A, src = ctx.createBufferSource(), g = ctx.createGain(), pn = ctx.createStereoPanner();
+      src.buffer = buf; src.playbackRate.value = h.own ? 1 : 0.95 + 0.1 * ((h.v.seed * 0.37) % 1); g.gain.value = h.gain * 1.15; pn.pan.value = h.pan; src.connect(g).connect(pn).connect(A.duck);
+      src.onended = () => { g.disconnect(); pn.disconnect(); if (h === cur) { cur = null; finish(h, 'ended'); } };
+      h.sound = { stop() { try { g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); src.stop(ctx.currentTime + 0.1); } catch { /* already over */ } } };
+      src.start(); S.clips++; begin(h);
+    }, () => { if (h !== cur) return; cur = null; h.tape = null; instead(h); });
+  }
+  function instead(h) { // the file could not be had
+    const v = broken < 3 ? voiceFor(h.v, hindiShare(h.text) >= 0.5) : null; chosen[h.who || 'somebody'] = v ? v.v.name : 'babble';
+    if (!v) return cry(h); h.voice = v; h.say = spoken(h.text, v.hi); speak(h);
+  }
   function speak(h) {
+    if (h.tape) return play(h);
     const s = synth(); let u;
     try {
       u = new (engine?.Utterance || window.SpeechSynthesisUtterance)(h.say); u.voice = h.voice.v; u.lang = h.voice.v.lang; u.volume = Math.min(1, h.gain * audio.master());
@@ -140,10 +179,11 @@ export function createVoice(G, audio) {
       const over = cur && cur.rank > rank || cries.some((c) => c.rank > rank) || (next && next.rank > rank);
       if (rank === 2 || rank > 0) { if (cur && (rank > cur.rank || rank === 2)) hush(cur); if (next && (rank > next.rank || rank === 2)) hush(next); for (let i = cries.length; i--;) if (cries[i] && (rank > cries[i].rank || rank === 2)) hush(cries[i]); }
       if (over) { finish(h, 'dropped'); return null; }
-      const hindi = hindiShare(text) >= 0.5, voice = broken < 3 ? voiceFor(h.v, hindi) : null;
-      chosen[h.who || 'somebody'] = voice ? voice.v.name : 'babble';
-      if (!voice) { cry(h); return h.done ? null : h; } // nobody here can say it: better a babble than nonsense
-      h.voice = voice; h.say = spoken(text, voice.hi);
+      h.tape = clipFor(h); h.own = !!h.tape && h.tape.endsWith(`-${slug(h.who)}`);
+      const hindi = hindiShare(text) >= 0.5, voice = h.tape || broken >= 3 ? null : voiceFor(h.v, hindi);
+      chosen[h.who || 'somebody'] = h.tape ? `recorded ${h.tape}` : voice ? voice.v.name : 'babble';
+      if (!voice && !h.tape) { cry(h); return h.done ? null : h; } // nobody here can say it: better a babble than nonsense
+      if (voice) { h.voice = voice; h.say = spoken(text, voice.hi); }
       if (!cur && !next && now() >= readyAt) speak(h);
       else if (next && next.rank > rank) cry(h, 0.6);
       else { if (next) { const o = next; next = null; cry(o, 0.6); } next = h; }
@@ -155,7 +195,8 @@ export function createVoice(G, audio) {
     hush(rank = 2) { if (cur && cur.rank <= rank) hush(cur); if (next && next.rank <= rank) hush(next); for (let i = cries.length; i--;) if (cries[i]?.rank <= rank) hush(cries[i]); },
     configure(o) { if (o.on !== undefined) set.on = !!o.on; if (o.volume !== undefined) set.volume = +o.volume; if (!set.on) api.hush(2); },
     // The first words out of a voice come late: have one loaded before it is needed.
-    warm() { woken = true; if (warm || audio.muted() || !set.on) return; const all = voices(); if (!all.length) return; warm = true; const two = all.filter((q) => q.home || q.hi); try { for (const v of (two.length ? two : all).slice(0, 3)) { const u = new (engine?.Utterance || window.SpeechSynthesisUtterance)('a'); u.voice = v.v; u.volume = 0; synth().speak(u); } } catch { /* it will be slow once */ } },
+    warm() { woken = true; if (warm || audio.muted() || !set.on) return; askClips(); const all = voices(); if (!all.length) return; warm = true; const two = all.filter((q) => q.home || q.hi); try { for (const v of (two.length ? two : all).slice(0, 3)) { const u = new (engine?.Utterance || window.SpeechSynthesisUtterance)('a'); u.voice = v.v; u.volume = 0; synth().speak(u); } } catch { /* it will be slow once */ } },
+    useClips(c) { api.hush(2); clipsAsked = true; clips = c; tape.clear(); }, // tests
     useEngine(e) { api.hush(2); engine = e; list = null; broken = 0; heardAt = 0; }, // tests
     update(dt, paused) {
       if (paused || (typeof document !== 'undefined' && document.hidden)) { if (!wasPaused) api.hush(2); wasPaused = true; return; }
@@ -165,13 +206,13 @@ export function createVoice(G, audio) {
       if (broken >= 3 && t > retryAt) { if (retryAt) broken = 2; retryAt = t + 40; } // slow or blocked: babble for a while, then try once more
       if (!cur && !next) return;
       if (cur) {
-        if (!cur.begun && t - cur.asked > (cur.rank === 2 ? 1.2 : SLOW)) { const h = cur; cur = null; try { synth()?.cancel(); } catch { /* gone */ } readyAt = t + 0.06; broken++; S.failed++; cry(h); } // it has not begun: babble it rather than say it late
+        if (!cur.begun && t - cur.asked > (cur.rank === 2 ? 1.2 : SLOW)) { const h = cur; cur = null; if (!h.tape) { try { synth()?.cancel(); } catch { /* gone */ } readyAt = t + 0.06; if (h.voice?.net) h.voice.late++; else broken++; } S.failed++; cry(h); } // it has not begun: babble it rather than say it late
         else if (cur.begun && t - cur.sent > 4 + cur.text.length * 0.16) hush(cur); // the end was never reported
       }
       if (next && t - next.asked > LATE) { const h = next; next = null; finish(h, 'dropped'); }
       if (next && !cur && t >= readyAt) { const h = next; next = null; speak(h); }
     },
-    telemetry: () => ({ on: set.on, volume: set.volume, muted: audio.muted(), local: voices().map((q) => `${q.v.name} (${q.v.lang})`), chosen: { ...chosen }, byRank: Object.fromEntries(NAMES.map((n, i) => [n, { ...count[i] }])), words: S.words, babble: S.babble, silent: S.silent, failed: S.failed, maxWait: +S.maxWait.toFixed(3), waiting: next ? +(now() - next.asked).toFixed(2) : 0, now: cur ? cur.text : cries[0]?.text || null, log: S.log.slice(-40) }),
+    telemetry: () => ({ on: set.on, volume: set.volume, muted: audio.muted(), local: voices().map((q) => `${q.v.name} (${q.v.lang})`), recorded: clips ? Object.keys(clips.lines).length : 0, clips: S.clips, chosen: { ...chosen }, byRank: Object.fromEntries(NAMES.map((n, i) => [n, { ...count[i] }])), words: S.words, babble: S.babble, silent: S.silent, failed: S.failed, maxWait: +S.maxWait.toFixed(3), waiting: next ? +(now() - next.asked).toFixed(2) : 0, now: cur ? cur.text : cries[0]?.text || null, log: S.log.slice(-40) }),
   };
   return api;
 }
