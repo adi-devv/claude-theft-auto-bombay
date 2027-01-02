@@ -1,0 +1,24 @@
+{
+  "hosting": {
+    "site": "sobo-nights",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/.*/**",
+      "**/node_modules/**",
+      "captures/**",
+      "harness/**",
+      "tools/**",
+      "*.md",
+      "server.mjs",
+      "package.json",
+      "package-lock.json",
+      "*.stackdump",
+      "*.log"
+    ],
+    "headers": [
+      { "source": "**/*.@(html|js|mjs|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  }
+}

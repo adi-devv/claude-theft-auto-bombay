@@ -1973,3 +1973,7 @@ To finish round 9 when usage allows: run one fresh Fable critic on `captures/rou
 ### Hosted on GitHub Pages (2 Jan 2027)
 
 At the player's request the game is live at https://adi-devv.github.io/claude-theft-auto-bombay/ from a `gh-pages` branch holding only `index.html`, `src/` and `vendor/` (361 files). Pages was switched from the unused Actions setting to serve that branch. The hosted build is round 9 as it stood at the usage stop (`cf23c96`: checked, not yet scored). Seen loading and running on the live address with no console errors. Decisions: GitHub Pages over Firebase (no new project needed; none of the existing Firebase projects was for the game); the title stays "SoBo Nights".
+
+### Also hosted on Firebase, for a shorter address (2 Jan 2027)
+
+The player found the GitHub Pages address too long. A new free Firebase project, `sobo-nights`, now serves the same build at https://sobo-nights.web.app (360 files; docs, captures and harness are not served). Seen loading and running there with no console errors. None of the player's other Firebase projects was touched. GitHub Pages stays up as a second copy.

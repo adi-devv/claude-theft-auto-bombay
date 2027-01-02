@@ -95,6 +95,8 @@ names; every business, person and radio station is fictional. three.js is MIT li
 
 ## Play online
 
-The game is hosted on GitHub Pages: https://adi-devv.github.io/claude-theft-auto-bombay/
+https://sobo-nights.web.app (Firebase Hosting, project `sobo-nights`)
 
-The `gh-pages` branch holds only what the browser needs (`index.html`, `src/`, `vendor/`). It is updated by hand from a checked build, not on every commit.
+To update it from a checked build: `firebase deploy --only hosting`. `firebase.json` keeps everything but the game files (`index.html`, `src/`, `vendor/`) off the site.
+
+A second copy is on GitHub Pages, https://adi-devv.github.io/claude-theft-auto-bombay/, from the `gh-pages` branch. Neither follows commits by itself.
